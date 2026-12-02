@@ -1,0 +1,573 @@
+class_name CombatRules
+extends RefCounted
+
+# Authoritative combat simulation, independent of nodes, input and rendering.
+# Timing contract for implemented actions:
+# - A play spends energy and logs first. Its finite effect list is copied to a FIFO
+#   queue, resolved in card order, then the card moves to its destination. Victory
+#   is checked after the card moves; lethal self-loss drops queued later effects.
+# - End turn moves hand cards, then enemies act left to right. Each enemy clears
+#   Block, takes Poison, checks for a terminal result, resolves one queued move,
+#   ticks durations, advances intent, and checks the result again.
+# - A dispatch drains the queue synchronously before another command is legal.
+# - After an exhausted played card moves, the first-exhaust relic queues its
+#   Energy effect. A potion consumes its slot, logs use, then queues its listed
+#   effects in order. Both finish before another command can be accepted.
+# No arbitrary action cap is imposed on separate player-controlled commands.
+const Content = preload("res://scripts/game_content.gd")
+const HAND_LIMIT := 10
+const START_ENERGY := 3
+const TURN_DRAW := 5
+const UINT32_MASK := 0xffffffff
+const DURATION_STATUSES := ["weak", "vulnerable"]
+
+var definitions: Dictionary
+var fights: Dictionary
+var relic_definitions: Dictionary
+var potion_definitions: Dictionary
+var validation_error := ""
+
+func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
+		relic_data: Dictionary = {}, potion_data: Dictionary = {}) -> void:
+	definitions = (Content.cards() if card_definitions.is_empty() else card_definitions).duplicate(true)
+	fights = (Content.encounters() if encounters.is_empty() else encounters).duplicate(true)
+	relic_definitions = (Content.relics() if relic_data.is_empty() else relic_data).duplicate(true)
+	potion_definitions = (Content.potions() if potion_data.is_empty() else potion_data).duplicate(true)
+	validation_error = validate_content()
+
+func _natural(value: Variant) -> bool:
+	return typeof(value) == TYPE_INT and value >= 0
+
+func _valid_item_effects(effects: Variant) -> bool:
+	if typeof(effects) != TYPE_ARRAY or effects.is_empty():
+		return false
+	for effect in effects:
+		if typeof(effect) != TYPE_DICTIONARY \
+				or not ["energy", "draw"].has(effect.get("kind")) \
+				or not _natural(effect.get("amount")) or effect["amount"] == 0:
+			return false
+	return true
+
+func validate_content() -> String:
+	var status_names: Array = _actor("", 1)["status"].keys()
+	var kinds := ["attack", "area", "block", "draw", "energy", "selfLoss", "status", "create"]
+	for id in definitions:
+		var card: Variant = definitions[id]
+		if typeof(card) != TYPE_DICTIONARY or str(card.get("name", "")).is_empty() \
+				or not _natural(card.get("cost")) \
+				or not ["attack", "skill", "power", "status", "curse"].has(card.get("type")) \
+				or typeof(card.get("effects")) != TYPE_ARRAY:
+			return "Invalid card: " + str(id)
+		if card.has("upgrade"):
+			if typeof(card["upgrade"]) != TYPE_DICTIONARY \
+					or typeof(card["upgrade"].get("effects")) != TYPE_ARRAY \
+					or (card["upgrade"].has("cost") and not _natural(card["upgrade"]["cost"])):
+				return "Invalid upgrade: " + str(id)
+		var effects: Array = card["effects"].duplicate()
+		if card.has("upgrade"):
+			effects.append_array(card["upgrade"]["effects"])
+		for effect in effects:
+			if typeof(effect) != TYPE_DICTIONARY or not kinds.has(effect.get("kind")) \
+					or not _natural(effect.get("amount")) \
+					or (effect.has("hits") and (not _natural(effect["hits"]) or effect["hits"] == 0)) \
+					or (effect.get("kind") == "status" and (not status_names.has(effect.get("status")) \
+						or not ["self", "enemy"].has(effect.get("target")))) \
+					or (effect.get("kind") == "create" and not definitions.has(effect.get("card"))):
+				return "Invalid card effect: " + str(id)
+	for id in fights:
+		var enemies: Variant = fights[id]
+		if typeof(enemies) != TYPE_ARRAY or enemies.is_empty():
+			return "Empty encounter: " + str(id)
+		for enemy in enemies:
+			if typeof(enemy) != TYPE_DICTIONARY or str(enemy.get("name", "")).is_empty() \
+					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
+					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
+				return "Invalid enemy: " + str(id)
+			for move in enemy["moves"]:
+				if typeof(move) != TYPE_DICTIONARY \
+						or not ["attack", "block", "strength", "weak", "vulnerable"].has(move.get("kind")) \
+						or not _natural(move.get("amount")) \
+						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
+					return "Invalid enemy move: " + str(id)
+	for id in relic_definitions:
+		var relic: Variant = relic_definitions[id]
+		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
+				or str(relic.get("description", "")).is_empty() \
+				or relic.get("trigger") != "first_played_exhaust" \
+				or not _valid_item_effects(relic.get("effects")):
+			return "Invalid relic: " + str(id)
+	for id in potion_definitions:
+		var potion: Variant = potion_definitions[id]
+		if typeof(potion) != TYPE_DICTIONARY or str(potion.get("name", "")).is_empty() \
+				or str(potion.get("description", "")).is_empty() \
+				or not _valid_item_effects(potion.get("effects")):
+			return "Invalid potion: " + str(id)
+	return ""
+
+func _actor(actor_name: String, hp: int) -> Dictionary:
+	return {
+		"name": actor_name, "hp": hp, "maxHp": hp, "block": 0, "move": 0,
+		"status": {"strength": 0, "dexterity": 0, "weak": 0, "vulnerable": 0, "poison": 0}
+	}
+
+# Mulberry32's 32-bit multiply without relying on signed 64-bit overflow.
+func _mul32(a: int, b: int) -> int:
+	var low := (a & 0xffff) * (b & 0xffff)
+	var cross := (a >> 16) * (b & 0xffff) + (a & 0xffff) * (b >> 16)
+	return (low + (cross << 16)) & UINT32_MASK
+
+func _shuffle(cards: Array, rng: Dictionary) -> void:
+	for index in range(cards.size() - 1, 0, -1):
+		rng["shuffle"] = (int(rng["shuffle"]) + 0x6d2b79f5) & UINT32_MASK
+		var sample: int = rng["shuffle"]
+		sample = _mul32(sample ^ (sample >> 15), sample | 1)
+		sample = (sample ^ ((sample + _mul32(sample ^ (sample >> 7), sample | 61)) & UINT32_MASK)) & UINT32_MASK
+		var unit := float((sample ^ (sample >> 14)) & UINT32_MASK) / 4294967296.0
+		var other := int(floor(unit * float(index + 1)))
+		var temp: Variant = cards[index]
+		cards[index] = cards[other]
+		cards[other] = temp
+
+func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> int:
+	var base: int = maxi(0, amount + int(attacker["status"]["strength"]))
+	var weak := 3 if int(attacker["status"]["weak"]) > 0 else 4
+	var vulnerable := 3 if int(defender["status"]["vulnerable"]) > 0 else 2
+	return (base * weak * vulnerable) / 8
+
+func _card_of(instance: Dictionary) -> Dictionary:
+	var base: Dictionary = definitions[instance["card"]]
+	if not instance["upgraded"]:
+		return base
+	var card: Dictionary = base.duplicate(true)
+	for key in base["upgrade"]:
+		card[key] = base["upgrade"][key].duplicate(true) if base["upgrade"][key] is Array or base["upgrade"][key] is Dictionary else base["upgrade"][key]
+	card["name"] = str(base["name"]) + "+"
+	return card
+
+func _needs_target(card: Dictionary) -> bool:
+	for effect in card["effects"]:
+		if effect["kind"] == "attack" or effect.get("target") == "enemy":
+			return true
+	return false
+
+func _add_card(state: Dictionary, card_id: String, upgraded: bool = false) -> Dictionary:
+	var item := {"card": card_id, "upgraded": upgraded, "uid": state["nextUid"]}
+	state["nextUid"] += 1
+	return item
+
+func _draw(state: Dictionary, count: int) -> void:
+	var hand: Array = state["piles"]["hand"]
+	var draw: Array = state["piles"]["draw"]
+	var discard: Array = state["piles"]["discard"]
+	for _step in range(count):
+		if hand.size() >= HAND_LIMIT:
+			break
+		if draw.is_empty():
+			if discard.is_empty():
+				break
+			draw.append_array(discard)
+			discard.clear()
+			_shuffle(draw, state["rng"])
+		hand.append(draw.pop_back())
+
+func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
+	var event := {"kind": kind}
+	event.merge(detail)
+	state["events"].append(event)
+
+func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index: int, bypass_block: bool = false) -> void:
+	if int(defender["hp"]) <= 0 or amount <= 0:
+		return
+	var absorbed: int = 0 if bypass_block else mini(int(defender["block"]), amount)
+	var loss: int = mini(int(defender["hp"]), amount - absorbed)
+	defender["block"] -= absorbed
+	defender["hp"] -= loss
+	_log(state, "damage", {"actor": defender["name"], "target": target_index, "amount": loss, "absorbed": absorbed})
+	if defender["hp"] == 0:
+		_log(state, "death", {"actor": defender["name"]})
+
+func _settle(state: Dictionary) -> void:
+	if state["player"]["hp"] == 0:
+		state["result"] = "defeat"
+		return
+	for enemy in state["enemies"]:
+		if enemy["hp"] > 0:
+			return
+	state["result"] = "victory"
+
+func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amount: int, hits: int = 1) -> void:
+	for _hit in range(hits):
+		if source["hp"] == 0:
+			break
+		for index in target_indices:
+			var target: Dictionary = state["player"] if index == -1 else state["enemies"][index]
+			if target["hp"] > 0:
+				_damage(state, target, _attack_value(amount, source, target), index)
+
+func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
+	target["block"] += amount
+	_log(state, "block", {"actor": target["name"], "amount": amount})
+
+func _give_status(state: Dictionary, target: Dictionary, key: String, amount: int) -> void:
+	if target["hp"] == 0:
+		return
+	target["status"][key] += amount
+	_log(state, "status", {"actor": target["name"], "key": key, "amount": amount})
+
+func _tick_poison(state: Dictionary, target: Dictionary, target_index: int) -> void:
+	if target["status"]["poison"] == 0:
+		return
+	_damage(state, target, target["status"]["poison"], target_index, true)
+	target["status"]["poison"] -= 1
+
+func _tick_duration(target: Dictionary) -> void:
+	for key in DURATION_STATUSES:
+		if target["status"][key] > 0:
+			target["status"][key] -= 1
+
+func _start_player(state: Dictionary) -> void:
+	state["turn"] += 1
+	state["player"]["block"] = 0
+	_tick_poison(state, state["player"], -1)
+	_settle(state)
+	if state["result"] != null:
+		return
+	state["energy"] = START_ENERGY
+	_draw(state, TURN_DRAW)
+	_log(state, "turn", {"turn": state["turn"]})
+
+func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var player: Dictionary = state["player"]
+	var amount: int = effect["amount"]
+	match effect["kind"]:
+		"attack":
+			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
+		"area":
+			var targets := []
+			for index in range(state["enemies"].size()):
+				targets.append(index)
+			_strike(state, player, targets, amount, effect.get("hits", 1))
+		"block":
+			_gain_block(state, player, maxi(0, amount + int(player["status"]["dexterity"])))
+		"draw":
+			_draw(state, amount)
+		"energy":
+			state["energy"] += amount
+		"selfLoss":
+			_damage(state, player, amount, -1, true)
+		"status":
+			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
+			_give_status(state, target, effect["status"], amount)
+		"create":
+			for _index in range(amount):
+				var pile: Array = state["piles"]["hand"] if state["piles"]["hand"].size() < HAND_LIMIT else state["piles"]["discard"]
+				pile.append(_add_card(state, effect["card"]))
+
+func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
+	var enemy: Dictionary = state["enemies"][index]
+	match move["kind"]:
+		"attack":
+			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
+		"block":
+			_gain_block(state, enemy, move["amount"])
+		"strength":
+			_give_status(state, enemy, "strength", move["amount"])
+		_:
+			_give_status(state, state["player"], move["kind"], move["amount"])
+
+func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -> void:
+	match effect["kind"]:
+		"energy":
+			state["energy"] += effect["amount"]
+			_log(state, "energy", {"source": source, "amount": effect["amount"]})
+		"draw":
+			var before: int = state["piles"]["hand"].size()
+			_draw(state, effect["amount"])
+			_log(state, "draw", {"source": source, "amount": state["piles"]["hand"].size() - before})
+
+func _queue_item_effects(state: Dictionary, effects: Array, source: String) -> void:
+	for effect in effects:
+		state["actionQueue"].append({
+			"type": "item_effect", "source": source, "effect": effect.duplicate(true)
+		})
+	_drain_action_queue(state)
+
+func _drain_action_queue(state: Dictionary) -> void:
+	if state["resolving"]:
+		push_error("Combat action queue entered recursively")
+		return
+	state["resolving"] = true
+	while not state["actionQueue"].is_empty():
+		var action: Dictionary = state["actionQueue"].pop_front()
+		match action["type"]:
+			"card_effect":
+				if state["player"]["hp"] > 0:
+					_card_effect(state, action["effect"], action["target"])
+			"enemy_move":
+				if state["result"] == null and state["enemies"][action["index"]]["hp"] > 0:
+					_apply_enemy_move(state, action["index"], action["move"])
+			"item_effect":
+				_apply_item_effect(state, action["effect"], action["source"])
+	state["resolving"] = false
+
+func _trigger_relics_after_play(state: Dictionary, destination: String) -> void:
+	if destination != "exhaust":
+		return
+	for id in state["relics"]:
+		if state["relicUsed"][id] or relic_definitions[id]["trigger"] != "first_played_exhaust":
+			continue
+		state["relicUsed"][id] = true
+		_log(state, "relic", {"id": id})
+		_queue_item_effects(state, relic_definitions[id]["effects"], id)
+
+func _use_potion(state: Dictionary, slot: int) -> void:
+	var id: String = state["potions"][slot]
+	state["potions"][slot] = null
+	_log(state, "potion", {"id": id, "slot": slot})
+	_queue_item_effects(state, potion_definitions[id]["effects"], id)
+
+func _play(state: Dictionary, command: Dictionary) -> void:
+	var hand: Array = state["piles"]["hand"]
+	var index := -1
+	for cursor in range(hand.size()):
+		if hand[cursor]["uid"] == command["uid"]:
+			index = cursor
+			break
+	var instance: Dictionary = hand.pop_at(index)
+	var card := _card_of(instance)
+	var enemy_index: int = -1 if command["target"] == null else command["target"]
+	state["energy"] -= card["cost"]
+	_log(state, "play", {"card": card["name"]})
+	# The resolving card stays outside all piles until queued effects finish.
+	for effect in card["effects"]:
+		state["actionQueue"].append({"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index})
+	_drain_action_queue(state)
+	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
+	state["piles"][destination].append(instance)
+	_log(state, "move", {"uid": instance["uid"], "to": destination})
+	_trigger_relics_after_play(state, destination)
+	_settle(state)
+
+func _enemy_turn(state: Dictionary, index: int) -> void:
+	var enemy: Dictionary = state["enemies"][index]
+	if enemy["hp"] == 0:
+		return
+	enemy["block"] = 0
+	_tick_poison(state, enemy, index)
+	_settle(state)
+	if state["result"] != null or enemy["hp"] == 0:
+		return
+	var moves: Array = fights[state["encounter"]][index]["moves"]
+	var move: Dictionary = moves[enemy["move"]]
+	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
+	_drain_action_queue(state)
+	_tick_duration(enemy)
+	enemy["move"] = (int(enemy["move"]) + 1) % moves.size()
+	_settle(state)
+
+func _end_turn(state: Dictionary) -> void:
+	_tick_duration(state["player"])
+	var retained := []
+	for instance in state["piles"]["hand"]:
+		var card := _card_of(instance)
+		if card.get("ethereal", false):
+			state["piles"]["exhaust"].append(instance)
+			_log(state, "move", {"uid": instance["uid"], "to": "exhaust"})
+		elif card.get("retain", false):
+			retained.append(instance)
+		else:
+			state["piles"]["discard"].append(instance)
+	state["piles"]["hand"] = retained
+	for index in range(state["enemies"].size()):
+		if state["result"] != null:
+			break
+		_enemy_turn(state, index)
+	if state["result"] == null:
+		_start_player(state)
+
+func setup_error(options: Dictionary) -> String:
+	if not validation_error.is_empty():
+		return validation_error
+	var seed: Variant = options.get("seed")
+	var encounter: Variant = options.get("encounter")
+	var deck: Variant = options.get("deck")
+	var hp: Variant = options.get("hp", 64)
+	if not _natural(seed) or seed > UINT32_MASK or not fights.has(encounter) \
+			or not _natural(hp) or hp == 0 or typeof(deck) != TYPE_ARRAY or deck.is_empty():
+		return "Invalid combat setup"
+	var owned_relics: Variant = options.get("relics", [])
+	var held_potions: Variant = options.get("potions", [])
+	if typeof(owned_relics) != TYPE_ARRAY or typeof(held_potions) != TYPE_ARRAY:
+		return "Invalid combat items"
+	var seen := {}
+	for id in owned_relics:
+		if typeof(id) != TYPE_STRING or not relic_definitions.has(id) or seen.has(id):
+			return "Invalid combat relic"
+		seen[id] = true
+	for id in held_potions:
+		if id != null and (typeof(id) != TYPE_STRING or not potion_definitions.has(id)):
+			return "Invalid combat potion"
+	return ""
+
+func start(options: Dictionary) -> Dictionary:
+	var error := setup_error(options)
+	if not error.is_empty():
+		push_error(error)
+		return {}
+	var seed: int = options["seed"]
+	var encounter: String = options["encounter"]
+	var deck: Array = options["deck"]
+	var hp: int = options.get("hp", 64)
+	var owned_relics: Array = options.get("relics", [])
+	var held_potions: Array = options.get("potions", [])
+	var state := {
+		"version": 1, "seed": seed, "encounter": encounter,
+		"player": _actor("The Bellkeeper", hp), "enemies": [],
+		"energy": 0, "turn": 0, "nextUid": 1, "result": null,
+		"piles": {"draw": [], "hand": [], "discard": [], "exhaust": [], "powers": []},
+		"rng": {"shuffle": (seed ^ 0x61797473) & UINT32_MASK},
+		"events": [], "commands": [], "actionQueue": [], "resolving": false,
+		"relics": owned_relics.duplicate(true), "relicUsed": {},
+		"potions": held_potions.duplicate(true)
+	}
+	for id in owned_relics:
+		state["relicUsed"][id] = false
+	for enemy in fights[encounter]:
+		state["enemies"].append(_actor(enemy["name"], enemy["hp"]))
+	for entry in deck:
+		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
+		if typeof(item) != TYPE_DICTIONARY or not definitions.has(item.get("card")) \
+				or (item.get("upgraded", false) and not definitions[item["card"]].has("upgrade")):
+			push_error("Invalid deck card")
+			return {}
+		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
+	_shuffle(state["piles"]["draw"], state["rng"])
+	_start_player(state)
+	return state
+
+func rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if state["resolving"] or not state["actionQueue"].is_empty():
+		return "Resolution in progress."
+	if state["result"] != null:
+		return "Combat is over."
+	if command.get("type") == "end":
+		return null
+	if command.get("type") == "potion":
+		var slot: Variant = command.get("slot")
+		if not _natural(slot) or slot >= state["potions"].size() or state["potions"][slot] == null:
+			return "Select an occupied potion slot."
+		return null
+	if command.get("type") != "play":
+		return "Unknown action."
+	var instance: Dictionary = {}
+	for item in state["piles"]["hand"]:
+		if item["uid"] == command.get("uid"):
+			instance = item
+			break
+	if instance.is_empty():
+		return "Card is no longer in hand."
+	var card := _card_of(instance)
+	if card.get("unplayable", false):
+		return "Unplayable."
+	if state["energy"] < card["cost"]:
+		return "Insufficient energy."
+	if _needs_target(card):
+		var target: Variant = command.get("target")
+		if not _natural(target) or target >= state["enemies"].size() or state["enemies"][target]["hp"] <= 0:
+			return "Select a living enemy."
+	return null
+
+func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
+	var reason: Variant = rejection(state, command)
+	if reason != null:
+		return {"ok": false, "reason": reason}
+	var accepted: Dictionary
+	match command["type"]:
+		"end":
+			accepted = {"type": "end"}
+		"potion":
+			accepted = {"type": "potion", "slot": command["slot"]}
+		_:
+			accepted = {"type": "play", "uid": command["uid"],
+				"target": command.get("target") if _natural(command.get("target")) else null}
+	state["commands"].append(accepted)
+	match accepted["type"]:
+		"end":
+			_end_turn(state)
+		"potion":
+			_use_potion(state, accepted["slot"])
+		_:
+			_play(state, accepted)
+	return {"ok": true}
+
+func replay(options: Dictionary, commands: Array) -> Dictionary:
+	var state := start(options)
+	if state.is_empty():
+		return {}
+	for command in commands:
+		var result := dispatch(state, command)
+		if not result["ok"]:
+			push_error("Invalid replay: " + str(result["reason"]))
+			return {}
+	return state
+
+func preview(state: Dictionary, instance: Dictionary, target_index: int = -1) -> Array:
+	if _needs_target(_card_of(instance)) and (target_index < 0 or target_index >= state["enemies"].size() \
+			or state["enemies"][target_index]["hp"] <= 0):
+		return []
+	var copy: Dictionary = state.duplicate(true)
+	copy["events"] = []
+	copy["commands"] = []
+	if not dispatch(copy, {"type": "play", "uid": instance["uid"], "target": target_index})["ok"]:
+		return []
+	var hits := []
+	for event in copy["events"]:
+		if event["kind"] == "damage" and event["target"] >= 0:
+			hits.append(event)
+	return hits
+
+func view(state: Dictionary) -> Dictionary:
+	var hand := []
+	for instance in state["piles"]["hand"]:
+		var card := _card_of(instance).duplicate(true)
+		card.merge(instance.duplicate(true), true)
+		card["target"] = _needs_target(card)
+		hand.append(card)
+	var counts := {}
+	for pile_name in state["piles"]:
+		counts[pile_name] = state["piles"][pile_name].size()
+	var relics := []
+	for id in state["relics"]:
+		var definition: Dictionary = relic_definitions[id]
+		relics.append({
+			"id": id, "name": definition["name"], "description": definition["description"],
+			"used": state["relicUsed"][id]
+		})
+	var potions := []
+	for id in state["potions"]:
+		if id == null:
+			potions.append(null)
+		else:
+			var definition: Dictionary = potion_definitions[id]
+			potions.append({
+				"id": id, "name": definition["name"], "description": definition["description"]
+			})
+	var enemies := []
+	for index in range(state["enemies"].size()):
+		var enemy: Dictionary = state["enemies"][index]
+		var move: Dictionary = fights[state["encounter"]][index]["moves"][enemy["move"]]
+		var intent: Variant = null
+		if enemy["hp"] > 0:
+			intent = move.duplicate(true)
+			if move["kind"] == "attack":
+				intent["amount"] = _attack_value(move["amount"], enemy, state["player"])
+		enemies.append({
+			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
+			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent
+		})
+	return {
+		"player": state["player"].duplicate(true), "turn": state["turn"],
+		"energy": state["energy"], "result": state["result"], "hand": hand,
+		"counts": counts, "relics": relics, "potions": potions, "enemies": enemies,
+		"events": state["events"].slice(maxi(0, state["events"].size() - 12)).duplicate(true)
+	}

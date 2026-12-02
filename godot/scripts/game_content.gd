@@ -1,0 +1,102 @@
+class_name GameContent
+extends RefCounted
+
+# Original Bellwrought development content. Return fresh containers so callers
+# cannot change the definitions used by another combat.
+static func _attack(amount: int, hits: int = 1) -> Dictionary:
+	var effect := {"kind": "attack", "amount": amount}
+	if hits != 1:
+		effect["hits"] = hits
+	return effect
+
+static func _block(amount: int) -> Dictionary:
+	return {"kind": "block", "amount": amount}
+
+static func _status(target: String, key: String, amount: int) -> Dictionary:
+	return {"kind": "status", "target": target, "status": key, "amount": amount}
+
+static func cards() -> Dictionary:
+	return {
+		"bellHammer": {"name": "Bell Hammer", "type": "attack", "cost": 1,
+			"effects": [_attack(7)], "upgrade": {"effects": [_attack(10)]}},
+		"hookAndBrace": {"name": "Hook and Brace", "type": "attack", "cost": 1,
+			"effects": [_attack(4), _block(4)], "upgrade": {"effects": [_attack(6), _block(6)]}},
+		"closeShutters": {"name": "Close Shutters", "type": "skill", "cost": 1,
+			"effects": [_block(6)], "upgrade": {"effects": [_block(9)]}},
+		"copperSplinter": {"name": "Copper Splinter", "type": "attack", "cost": 0,
+			"exhaust": true, "effects": [_attack(3)], "upgrade": {"effects": [_attack(5)]}},
+		"tearTheClapper": {"name": "Tear the Clapper", "type": "skill", "cost": 1,
+			"effects": [{"kind": "create", "card": "copperSplinter", "amount": 3}],
+			"upgrade": {"effects": [{"kind": "create", "card": "copperSplinter", "amount": 4}]}},
+		"steadyRinging": {"name": "Steady Ringing", "type": "power", "cost": 1,
+			"effects": [_status("self", "dexterity", 1)],
+			"upgrade": {"effects": [_status("self", "dexterity", 2)]}},
+		"rustFlake": {"name": "Rust Flake", "type": "status", "cost": 0,
+			"unplayable": true, "ethereal": true, "effects": []},
+		"cathedralSweep": {"name": "Cathedral Sweep", "type": "attack", "cost": 1,
+			"effects": [{"kind": "area", "amount": 5}],
+			"upgrade": {"effects": [{"kind": "area", "amount": 8}]}},
+		"tollTwice": {"name": "Toll Twice", "type": "attack", "cost": 1,
+			"effects": [_attack(4, 2)], "upgrade": {"effects": [_attack(5, 2)]}},
+		"markTheSeam": {"name": "Mark the Seam", "type": "skill", "cost": 0,
+			"exhaust": true, "effects": [_status("enemy", "vulnerable", 1)],
+			"upgrade": {"effects": [_status("enemy", "vulnerable", 2)]}},
+		"bitterOil": {"name": "Bitter Oil", "type": "skill", "cost": 1,
+			"effects": [_status("enemy", "poison", 3), _status("enemy", "weak", 1)],
+			"upgrade": {"effects": [_status("enemy", "poison", 5), _status("enemy", "weak", 1)]}},
+		"woundUp": {"name": "Wound Up", "type": "skill", "cost": 0, "exhaust": true,
+			"effects": [{"kind": "selfLoss", "amount": 2}, {"kind": "energy", "amount": 1},
+				{"kind": "draw", "amount": 2}],
+			"upgrade": {"effects": [{"kind": "selfLoss", "amount": 2},
+				{"kind": "energy", "amount": 2}, {"kind": "draw", "amount": 2}]}},
+		"hushCloth": {"name": "Hush Cloth", "type": "skill", "cost": 1, "retain": true,
+			"effects": [_block(8)], "upgrade": {"effects": [_block(10)]}},
+		"redSparks": {"name": "Red Sparks", "type": "skill", "cost": 1,
+			"effects": [{"kind": "selfLoss", "amount": 2}, _status("self", "strength", 2)],
+			"upgrade": {"effects": [{"kind": "selfLoss", "amount": 2},
+				_status("self", "strength", 3)]}}
+	}
+
+static func encounters() -> Dictionary:
+	return {
+		"corroded": [{"name": "Corroded Beadle", "hp": 38, "moves": [
+			{"kind": "attack", "amount": 8}, {"kind": "block", "amount": 7},
+			{"kind": "attack", "amount": 6, "hits": 2}]}],
+		"rookery": [
+			{"name": "Gutter Chime", "hp": 22, "moves": [
+				{"kind": "attack", "amount": 5}, {"kind": "weak", "amount": 1},
+				{"kind": "attack", "amount": 7}]},
+			{"name": "Lead Talon", "hp": 27, "moves": [
+				{"kind": "strength", "amount": 2}, {"kind": "attack", "amount": 6},
+				{"kind": "attack", "amount": 4, "hits": 2}]}
+		],
+		"sexton": [{"name": "Sexton of Glass", "hp": 74, "moves": [
+			{"kind": "vulnerable", "amount": 2}, {"kind": "attack", "amount": 13},
+			{"kind": "block", "amount": 12}, {"kind": "attack", "amount": 5, "hits": 3},
+			{"kind": "strength", "amount": 3}]}]
+	}
+
+static func starting_deck() -> Array:
+	return [
+		"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters",
+		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
+	]
+
+static func relics() -> Dictionary:
+	return {
+		"copperLatch": {
+			"name": "Copper Latch",
+			"description": "The first card you play that Exhausts each combat grants 1 Energy.",
+			"trigger": "first_played_exhaust",
+			"effects": [{"kind": "energy", "amount": 1}]
+		}
+	}
+
+static func potions() -> Dictionary:
+	return {
+		"sparkVial": {
+			"name": "Spark Vial",
+			"description": "Gain 2 Energy. Draw 1 card.",
+			"effects": [{"kind": "energy", "amount": 2}, {"kind": "draw", "amount": 1}]
+		}
+	}

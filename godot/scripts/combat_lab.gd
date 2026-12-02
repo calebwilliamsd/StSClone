@@ -1,0 +1,402 @@
+extends Control
+
+# This screen is a native input and rendering adapter. CombatRules owns every
+# gameplay transition; rebuilding these controls cannot consume gameplay RNG.
+const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton"]
+const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Ash Sexton"]
+
+var rules
+var combat: Dictionary = {}
+var card_definitions: Dictionary = {}
+var selected_uid := -1
+var busy := false
+
+var seed_input: LineEdit
+var encounter_picker: OptionButton
+var hero_label: Label
+var relic_label: Label
+var potion_row: HBoxContainer
+var pile_label: Label
+var message_label: Label
+var enemy_row: HBoxContainer
+var hand_row: HBoxContainer
+var event_label: Label
+var end_button: Button
+
+func _ready() -> void:
+	get_window().min_size = Vector2i(900, 700)
+	rules = CombatRules.new()
+	card_definitions = GameContent.cards()
+	_build_interface()
+	_start_fight()
+
+func _draw() -> void:
+	var width := size.x
+	var height := size.y
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#111724"))
+	draw_rect(Rect2(0, 0, width, height * 0.57), Color("#24283b"))
+	draw_rect(Rect2(0, height * 0.57, width, height * 0.43), Color("#181c2a"))
+	var glow := Color("#6e513c", 0.28)
+	draw_circle(Vector2(width * 0.73, height * 0.26), minf(width, height) * 0.23, glow)
+	for i in range(6):
+		var x := width * (float(i) + 0.25) / 5.5
+		var tower_width := maxf(64.0, width * 0.095)
+		var top := height * (0.19 if i % 2 == 0 else 0.31)
+		draw_rect(Rect2(x, top, tower_width, height * 0.4), Color("#171c2b"))
+		draw_circle(Vector2(x + tower_width * 0.5, top), tower_width * 0.5, Color("#171c2b"))
+		draw_rect(Rect2(x + tower_width * 0.28, top + tower_width * 0.2,
+			tower_width * 0.44, tower_width * 0.9), Color("#a8693e", 0.24))
+	draw_line(Vector2(0, height * 0.57), Vector2(width, height * 0.57), Color("#a77c55", 0.28), 3)
+
+func _build_interface() -> void:
+	var outer := MarginContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		outer.add_theme_constant_override("margin_" + side, 22)
+	add_child(outer)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 13)
+	outer.add_child(column)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	column.add_child(header)
+	var title := _label("BELLWROUGHT", 29, Color("#edcf9b"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	header.add_child(_label("COMBAT LAB  /  PHASE 2", 15, Color("#b9a98e")))
+
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 10)
+	column.add_child(controls)
+	controls.add_child(_label("Seed", 16, Color("#e2d9c8")))
+	seed_input = LineEdit.new()
+	seed_input.text = "42"
+	seed_input.custom_minimum_size = Vector2(105, 42)
+	seed_input.add_theme_font_size_override("font_size", 17)
+	controls.add_child(seed_input)
+	controls.add_child(_label("Encounter", 16, Color("#e2d9c8")))
+	encounter_picker = OptionButton.new()
+	encounter_picker.custom_minimum_size = Vector2(205, 42)
+	for name in ENCOUNTER_NAMES:
+		encounter_picker.add_item(name)
+	encounter_picker.select(1)
+	controls.add_child(encounter_picker)
+	var restart := _button("Restart fight", Color("#4a5167"), Color("#bcaa88"))
+	restart.pressed.connect(_start_fight)
+	controls.add_child(restart)
+	var filler := Control.new()
+	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_child(filler)
+	end_button = _button("End turn  [Space]", Color("#89503c"), Color("#e6ad78"))
+	end_button.pressed.connect(_end_turn)
+	controls.add_child(end_button)
+
+	var arena := HBoxContainer.new()
+	arena.add_theme_constant_override("separation", 18)
+	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(arena)
+	var hero_panel := PanelContainer.new()
+	hero_panel.custom_minimum_size = Vector2(275, 220)
+	hero_panel.add_theme_stylebox_override("panel", _panel(Color("#293043", 0.95), Color("#c79565"), 3))
+	arena.add_child(hero_panel)
+	var hero_margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		hero_margin.add_theme_constant_override("margin_" + side, 16)
+	hero_panel.add_child(hero_margin)
+	var hero_stack := VBoxContainer.new()
+	hero_stack.add_theme_constant_override("separation", 10)
+	hero_margin.add_child(hero_stack)
+	hero_stack.add_child(_label("THE BELLKEEPER", 18, Color("#f2cf94")))
+	hero_label = _label("", 24, Color("#f4e7d0"))
+	hero_stack.add_child(hero_label)
+	var hero_note := _label("Copper, stone, and a narrow margin for error.", 14, Color("#b2b8c4"))
+	hero_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_stack.add_child(hero_note)
+	relic_label = _label("", 14, Color("#d0b98c"))
+	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_stack.add_child(relic_label)
+	potion_row = HBoxContainer.new()
+	potion_row.add_theme_constant_override("separation", 8)
+	hero_stack.add_child(potion_row)
+
+	enemy_row = HBoxContainer.new()
+	enemy_row.add_theme_constant_override("separation", 14)
+	enemy_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arena.add_child(enemy_row)
+
+	var status_panel := PanelContainer.new()
+	status_panel.add_theme_stylebox_override("panel", _panel(Color("#191f30", 0.95), Color("#667084"), 1))
+	column.add_child(status_panel)
+	var status_margin := MarginContainer.new()
+	status_margin.add_theme_constant_override("margin_left", 12)
+	status_margin.add_theme_constant_override("margin_right", 12)
+	status_margin.add_theme_constant_override("margin_top", 8)
+	status_margin.add_theme_constant_override("margin_bottom", 8)
+	status_panel.add_child(status_margin)
+	var status_column := VBoxContainer.new()
+	status_margin.add_child(status_column)
+	pile_label = _label("", 15, Color("#c7cad2"))
+	status_column.add_child(pile_label)
+	message_label = _label("", 16, Color("#f0ce91"))
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_column.add_child(message_label)
+
+	column.add_child(_label("HAND  •  CLICK A CARD, THEN CHOOSE A TARGET", 16, Color("#e0c18f")))
+	var hand_scroll := ScrollContainer.new()
+	hand_scroll.custom_minimum_size = Vector2(0, 196)
+	hand_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(hand_scroll)
+	hand_row = HBoxContainer.new()
+	hand_row.add_theme_constant_override("separation", 10)
+	hand_scroll.add_child(hand_row)
+
+	event_label = _label("", 14, Color("#abb2bf"))
+	event_label.custom_minimum_size = Vector2(0, 46)
+	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(event_label)
+
+func _label(value: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _panel(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
+
+func _button(value: String, background: Color, border: Color) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = Vector2(0, 44)
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_color_override("font_color", Color("#fff1d9"))
+	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+	button.add_theme_stylebox_override("normal", _panel(background, border, 1))
+	button.add_theme_stylebox_override("hover", _panel(background.lightened(0.16), border.lightened(0.2), 2))
+	button.add_theme_stylebox_override("pressed", _panel(background.darkened(0.2), border, 2))
+	button.add_theme_stylebox_override("disabled", _panel(Color("#2a2e38"), Color("#50535e"), 1))
+	return button
+
+func _start_fight() -> void:
+	if busy:
+		return
+	var seed_text := seed_input.text.strip_edges()
+	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
+		message_label.text = "Enter a whole seed between 0 and 4294967295."
+		return
+	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
+	combat = rules.start({
+		"seed": int(seed_text),
+		"encounter": encounter_id,
+		"deck": GameContent.starting_deck(),
+		"relics": ["copperLatch"],
+		"potions": ["sparkVial"]
+	})
+	selected_uid = -1
+	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+	_render()
+
+func _clear(container: Node) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+func _render() -> void:
+	var current: Dictionary = rules.view(combat)
+	var player: Dictionary = current.player
+	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d" % [
+		player.hp, player.maxHp, player.block, current.energy, current.turn
+	]
+	var relic_lines: Array[String] = []
+	for relic in current.get("relics", []):
+		relic_lines.append("RELIC  %s%s" % [relic.name, " (spent)" if relic.used else ""])
+	relic_label.text = "\n".join(relic_lines)
+	relic_label.tooltip_text = "\n".join(
+		current.get("relics", []).map(func(relic: Dictionary) -> String: return relic.description)
+	)
+	_clear(potion_row)
+	var potions: Array = current.get("potions", [])
+	for slot in range(potions.size()):
+		var potion: Variant = potions[slot]
+		if potion == null:
+			continue
+		var potion_button := _button("Use %s" % potion.name, Color("#66553c"), Color("#d5ae69"))
+		potion_button.tooltip_text = potion.description
+		potion_button.disabled = current.result != null
+		potion_button.pressed.connect(_on_potion_pressed.bind(slot))
+		potion_row.add_child(potion_button)
+	var counts: Dictionary = current.counts
+	pile_label.text = "DRAW  %d    DISCARD  %d    EXHAUST  %d    POWERS  %d" % [
+		counts.draw, counts.discard, counts.exhaust, counts.powers
+	]
+	_clear(enemy_row)
+	var enemies: Array = current.enemies
+	var selected_instance: Dictionary = {}
+	if selected_uid >= 0:
+		for instance in combat["piles"]["hand"]:
+			if instance["uid"] == selected_uid:
+				selected_instance = instance
+				break
+	for index in range(enemies.size()):
+		var enemy: Dictionary = enemies[index]
+		var intent_text := "DEFEATED"
+		if enemy.intent != null:
+			var intent: Dictionary = enemy.intent
+			intent_text = "NEXT  %s %d" % [str(intent.kind).to_upper(), intent.amount]
+			if intent.has("hits"):
+				intent_text += " × %d" % intent.hits
+		if not selected_instance.is_empty() and enemy.hp > 0:
+			var forecast: Array = rules.preview(combat, selected_instance, index)
+			var predicted_damage := 0
+			for hit in forecast:
+				if hit["target"] == index:
+					predicted_damage += int(hit["amount"])
+			if predicted_damage > 0:
+				intent_text += "\nYOUR HIT  %d HP" % predicted_damage
+		var statuses := _status_text(enemy.status)
+		var enemy_button := _button("%s\nHP  %d / %d    BLOCK  %d\n%s%s" % [
+			enemy.name, enemy.hp, enemy.maxHp, enemy.block, intent_text, statuses
+		], Color("#35334a", 0.96), Color("#a56d55"))
+		enemy_button.custom_minimum_size = Vector2(225, 170)
+		enemy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		enemy_button.disabled = enemy.hp <= 0
+		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
+		enemy_row.add_child(enemy_button)
+	_clear(hand_row)
+	for item in current.hand:
+		var card: Dictionary = item
+		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		var text := "%s     %d ENERGY\n%s\n%s" % [
+			card.name, card.cost, str(card.type).to_upper(), _effect_text(card.effects)
+		]
+		var tint := Color("#714638") if card.type == "attack" else Color("#2f665d")
+		if card.type == "power":
+			tint = Color("#786334")
+		if card.type == "status" or card.type == "curse":
+			tint = Color("#484653")
+		var card_button := _button(text, tint, Color("#d4b17d"))
+		card_button.custom_minimum_size = Vector2(185, 170)
+		card_button.disabled = not playable
+		if card.uid == selected_uid:
+			card_button.add_theme_stylebox_override("normal", _panel(tint.lightened(0.25), Color("#fff2ce"), 3))
+		if card.get("unplayable", false):
+			card_button.tooltip_text = "Unplayable status or curse."
+		elif card.cost > current.energy:
+			card_button.tooltip_text = "Insufficient energy."
+		else:
+			card_button.tooltip_text = _effect_text(card.effects)
+		card_button.pressed.connect(_on_card_pressed.bind(card.uid))
+		hand_row.add_child(card_button)
+	end_button.disabled = current.result != null
+	if current.result != null:
+		message_label.text = "VICTORY — the belfry is quiet." if current.result == "victory" else "DEFEAT — the bell has fallen."
+	var lines: Array[String] = []
+	for event in current.events:
+		if event.kind == "play":
+			lines.append("Played %s" % event.card)
+		elif event.kind == "damage" and event.amount > 0:
+			lines.append("%s lost %d HP" % [event.actor, event.amount])
+		elif event.kind == "relic":
+			lines.append("Relic triggered")
+		elif event.kind == "potion":
+			lines.append("Potion used")
+	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
+
+func _status_text(statuses: Dictionary) -> String:
+	var parts: Array[String] = []
+	for key in statuses:
+		var amount: int = statuses[key]
+		if amount != 0:
+			parts.append("%s %d" % [str(key).capitalize(), amount])
+	return "\n" + ", ".join(parts) if not parts.is_empty() else ""
+
+func _effect_text(effects: Array) -> String:
+	var parts: Array[String] = []
+	for effect in effects:
+		var kind: String = effect.kind
+		var amount: int = effect.amount
+		match kind:
+			"attack":
+				var hits: int = effect.get("hits", 1)
+				parts.append("Deal %d damage" % amount if hits == 1 else "Deal %d × %d" % [amount, hits])
+			"area":
+				parts.append("Deal %d to all" % amount)
+			"block":
+				parts.append("Gain %d Block" % amount)
+			"draw":
+				parts.append("Draw %d" % amount)
+			"energy":
+				parts.append("Gain %d Energy" % amount)
+			"status":
+				parts.append("%s %d %s" % [str(effect.status).capitalize(), amount, effect.target])
+			"create":
+				var created: Dictionary = card_definitions.get(effect.card, {})
+				parts.append("Create %d %s" % [amount, created.get("name", effect.card)])
+			"selfLoss":
+				parts.append("Lose %d HP" % amount)
+	return "; ".join(parts)
+
+func _on_card_pressed(uid: int) -> void:
+	if busy or combat.is_empty():
+		return
+	var current: Dictionary = rules.view(combat)
+	for item in current.hand:
+		if item.uid == uid:
+			if item.target:
+				selected_uid = uid
+				message_label.text = "Choose a living enemy for %s. Escape cancels." % item.name
+				_render()
+			else:
+				_commit({"type": "play", "uid": uid})
+			return
+
+func _on_enemy_pressed(index: int) -> void:
+	if selected_uid < 0 or busy:
+		return
+	_commit({"type": "play", "uid": selected_uid, "target": index})
+
+func _end_turn() -> void:
+	if busy or combat.is_empty():
+		return
+	selected_uid = -1
+	_commit({"type": "end"})
+
+func _on_potion_pressed(slot: int) -> void:
+	if busy or combat.is_empty():
+		return
+	selected_uid = -1
+	_commit({"type": "potion", "slot": slot})
+
+func _commit(command: Dictionary) -> void:
+	busy = true
+	var result: Dictionary = rules.dispatch(combat, command)
+	selected_uid = -1
+	busy = false
+	if result.ok:
+		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+	else:
+		message_label.text = result.reason
+	_render()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE and selected_uid >= 0:
+			selected_uid = -1
+			message_label.text = "Choose a card to play."
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_SPACE and not event.alt_pressed and not event.ctrl_pressed \
+			and not event.meta_pressed and not seed_input.has_focus() \
+			and not encounter_picker.has_focus() and not encounter_picker.get_popup().visible:
+			_end_turn()
+			get_viewport().set_input_as_handled()

@@ -1,0 +1,284 @@
+extends SceneTree
+
+const Rules = preload("res://scripts/combat_rules.gd")
+const Content = preload("res://scripts/game_content.gd")
+
+var checks := 0
+var failures := 0
+
+func _check(label: String, ok: bool) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + label)
+
+func _options(deck: Array, encounter: String = "corroded", seed: int = 42, hp: int = 64) -> Dictionary:
+	return {"seed": seed, "encounter": encounter, "deck": deck, "hp": hp}
+
+func _play(rules: RefCounted, state: Dictionary, card_id: String, target: int = 0) -> bool:
+	for item in state["piles"]["hand"]:
+		if item["card"] == card_id:
+			return rules.dispatch(state, {"type": "play", "uid": item["uid"], "target": target})["ok"]
+	return false
+
+func _initialize() -> void:
+	var rules := Rules.new()
+	_check("content definitions valid", rules.validation_error.is_empty())
+	_check("starter deck and cards loaded", Content.starting_deck().size() == 10 and Content.cards().size() == 14)
+
+	var opening := rules.start(_options(Content.starting_deck(), "rookery"))
+	var again := rules.start(_options(Content.starting_deck(), "rookery"))
+	_check("seeded first draw", opening == again)
+	_check("seed 42 matches JavaScript shuffle", opening["piles"]["hand"].map(func(item): return item["card"]) == [
+		"bellHammer", "bellHammer", "tearTheClapper", "bellHammer", "closeShutters"] \
+		and opening["rng"]["shuffle"] == 939572726)
+	_check("opening resources and hand", opening["turn"] == 1 and opening["energy"] == 3 and opening["piles"]["hand"].size() == 5)
+	_check("default combat has no items", rules.view(opening)["relics"].is_empty()
+		and rules.view(opening)["potions"].is_empty())
+	_check("draw stack distinct from hand", opening["piles"]["draw"].size() == 5)
+	_check("rookery has two visible intents", rules.view(opening)["enemies"].size() == 2)
+
+	var attack := rules.start(_options(["bellHammer"]))
+	attack["enemies"][0]["block"] = 4
+	attack["player"]["status"]["strength"] = 2
+	attack["player"]["status"]["weak"] = 1
+	attack["enemies"][0]["status"]["vulnerable"] = 1
+	_check("modified attack accepted", _play(rules, attack, "bellHammer"))
+	_check("strength weak vulnerable block arithmetic", attack["enemies"][0]["hp"] == 32 and attack["enemies"][0]["block"] == 0)
+	_check("energy and discard after play", attack["energy"] == 2 and attack["piles"]["discard"].size() == 1)
+
+	var recycle := rules.start(_options(["bellHammer"]))
+	_check("play to discard", _play(rules, recycle, "bellHammer"))
+	rules.dispatch(recycle, {"type": "end"})
+	_check("draw into reshuffle", recycle["piles"]["hand"].size() == 1 and recycle["piles"]["hand"][0]["card"] == "bellHammer")
+	_check("reset energy and advance turn", recycle["turn"] == 2 and recycle["energy"] == 3)
+
+	var retain := rules.start(_options(["hushCloth"]))
+	rules.dispatch(retain, {"type": "end"})
+	_check("retain survives end turn", retain["piles"]["hand"].size() == 1 and retain["piles"]["hand"][0]["card"] == "hushCloth")
+	var ethereal := rules.start(_options(["rustFlake"]))
+	rules.dispatch(ethereal, {"type": "end"})
+	_check("ethereal exhausts", ethereal["piles"]["exhaust"].size() == 1 and ethereal["piles"]["hand"].is_empty())
+
+	var creation := rules.start(_options(["tearTheClapper"]))
+	_check("card creates three temporary attacks", _play(rules, creation, "tearTheClapper") and creation["piles"]["hand"].size() == 3)
+	_check("creation keeps unique ids", creation["nextUid"] == 5 and creation["piles"]["discard"].size() == 1)
+	_check("card effect queue drains after play", creation["actionQueue"].is_empty() and not creation["resolving"])
+	var power := rules.start(_options([{"card": "steadyRinging", "upgraded": true}, "closeShutters"]))
+	_check("upgraded power name", rules.view(power)["hand"][0]["name"] == "Steady Ringing+")
+	_check("upgraded power accepted", _play(rules, power, "steadyRinging"))
+	_check("power permanent pile and dexterity", power["piles"]["powers"].size() == 1 and power["player"]["status"]["dexterity"] == 2)
+	_check("dexterity raises block", _play(rules, power, "closeShutters") and power["player"]["block"] == 8)
+
+	var poison := rules.start(_options(["bitterOil"]))
+	poison["enemies"][0]["hp"] = 3
+	poison["enemies"][0]["status"]["poison"] = 3
+	rules.dispatch(poison, {"type": "end"})
+	_check("poison bypasses block and kills before move", poison["result"] == "victory" and poison["player"]["hp"] == 64)
+	_check("terminal action rejected", not rules.dispatch(poison, {"type": "end"})["ok"])
+	_check("enemy move queue drains after end", poison["actionQueue"].is_empty() and not poison["resolving"])
+
+	var custom_cards: Dictionary = Content.cards()
+	custom_cards["ordered"] = {"name": "Ordered", "type": "attack", "cost": 0, "effects": [
+		{"kind": "status", "target": "enemy", "status": "vulnerable", "amount": 1},
+		{"kind": "attack", "amount": 7},
+		{"kind": "selfLoss", "amount": 2}
+	]}
+	custom_cards["abort"] = {"name": "Abort", "type": "attack", "cost": 0, "effects": [
+		{"kind": "selfLoss", "amount": 2}, {"kind": "attack", "amount": 40},
+		{"kind": "energy", "amount": 5}
+	]}
+	var ordered_rules := Rules.new(custom_cards, Content.encounters())
+	var ordered := ordered_rules.start(_options(["ordered"], "corroded", 42, 2))
+	ordered["enemies"][0]["hp"] = 7
+	_check("queued ordered effects accepted", _play(ordered_rules, ordered, "ordered"))
+	var event_kinds: Array = ordered["events"].map(func(event): return event["kind"])
+	_check("queued status precedes attack and self-loss", event_kinds == [
+		"turn", "play", "status", "damage", "death", "damage", "death", "move"])
+	_check("player defeat precedes simultaneous victory", ordered["result"] == "defeat"
+		and ordered["enemies"][0]["hp"] == 0 and ordered["player"]["hp"] == 0)
+	_check("ordered queue settles before dispatch returns", ordered["actionQueue"].is_empty()
+		and not ordered["resolving"] and ordered["piles"]["discard"].size() == 1)
+	var aborted := ordered_rules.start(_options(["abort"], "corroded", 42, 2))
+	_check("lethal self-loss dispatch accepted", _play(ordered_rules, aborted, "abort"))
+	_check("lethal self-loss skips later queued effects", aborted["enemies"][0]["hp"] == 38
+		and aborted["energy"] == 3 and aborted["actionQueue"].is_empty()
+		and aborted["piles"]["discard"].size() == 1)
+
+	var enemy_order := rules.start(_options(["closeShutters"], "rookery"))
+	rules.dispatch(enemy_order, {"type": "end"})
+	var first_damage := -1
+	var second_status := -1
+	for index in range(enemy_order["events"].size()):
+		var event: Dictionary = enemy_order["events"][index]
+		if event["kind"] == "damage" and event["actor"] == "The Bellkeeper" and first_damage == -1:
+			first_damage = index
+		if event["kind"] == "status" and event["actor"] == "Lead Talon":
+			second_status = index
+	_check("enemy moves resolve left to right", first_damage >= 0 and second_status > first_damage)
+	_check("enemy queue drains before next turn", enemy_order["turn"] == 2
+		and enemy_order["actionQueue"].is_empty() and not enemy_order["resolving"])
+	var blocked_command := rules.start(_options(["bellHammer"]))
+	blocked_command["resolving"] = true
+	_check("command refused during resolution", not rules.dispatch(blocked_command, {"type": "end"})["ok"]
+		and blocked_command["commands"].is_empty())
+
+	var item_options := _options(["bellHammer", "copperSplinter", "copperSplinter", "rustFlake"])
+	item_options["relics"] = ["copperLatch"]
+	item_options["potions"] = ["sparkVial", null]
+	var item_state := rules.start(item_options)
+	var item_view := rules.view(item_state)
+	_check("item metadata visible with stable slots", item_view["relics"].size() == 1
+		and item_view["relics"][0]["id"] == "copperLatch"
+		and not item_view["relics"][0]["used"]
+		and item_view["potions"][0]["id"] == "sparkVial"
+		and item_view["potions"][1] == null)
+	_check("non-exhausted play does not use relic", _play(rules, item_state, "bellHammer")
+		and not item_state["relicUsed"]["copperLatch"] and item_state["energy"] == 2)
+	_check("first exhausted play grants energy", _play(rules, item_state, "copperSplinter")
+		and item_state["relicUsed"]["copperLatch"] and item_state["energy"] == 3)
+	var move_index := -1
+	var relic_index := -1
+	var relic_energy_index := -1
+	for index in range(item_state["events"].size()):
+		var event: Dictionary = item_state["events"][index]
+		if event["kind"] == "move" and event["to"] == "exhaust":
+			move_index = index
+		if event["kind"] == "relic" and event["id"] == "copperLatch":
+			relic_index = index
+		if event["kind"] == "energy" and event["source"] == "copperLatch":
+			relic_energy_index = index
+	_check("relic triggers after exhausted card moves", move_index >= 0
+		and relic_index > move_index and relic_energy_index > relic_index)
+	_check("relic queue drains before view", item_state["actionQueue"].is_empty()
+		and not item_state["resolving"] and rules.view(item_state)["relics"][0]["used"])
+	_check("second exhausted play gets no relic energy", _play(rules, item_state, "copperSplinter")
+		and item_state["energy"] == 3
+		and item_state["events"].filter(func(event): return event["kind"] == "relic").size() == 1)
+	_check("relic state replays", rules.replay(item_options, item_state["commands"]) == item_state)
+
+	var potion_options := _options(["bellHammer", "bellHammer", "bellHammer",
+		"closeShutters", "closeShutters", "hushCloth"])
+	potion_options["potions"] = ["sparkVial"]
+	var potion_state := rules.start(potion_options)
+	var potion_before: Dictionary = potion_state.duplicate(true)
+	_check("invalid potion slot rejected", not rules.dispatch(potion_state, {"type": "potion", "slot": 1})["ok"]
+		and not rules.dispatch(potion_state, {"type": "potion", "slot": -1})["ok"]
+		and not rules.dispatch(potion_state, {"type": "potion", "slot": "0"})["ok"]
+		and potion_state == potion_before)
+	_check("potion command accepted", rules.dispatch(potion_state, {"type": "potion", "slot": 0})["ok"])
+	_check("potion energy then draw", potion_state["energy"] == 5
+		and potion_state["piles"]["hand"].size() == 6
+		and potion_state["turn"] == 1)
+	var potion_events: Array = potion_state["events"].slice(1).map(func(event): return event["kind"])
+	_check("potion queue event order", potion_events == ["potion", "energy", "draw"]
+		and potion_state["events"][-1]["amount"] == 1)
+	_check("used potion slot remains empty", potion_state["potions"] == [null]
+		and rules.view(potion_state)["potions"] == [null])
+	var after_potion: Dictionary = potion_state.duplicate(true)
+	_check("potion one use and no mutation on rejection",
+		not rules.dispatch(potion_state, {"type": "potion", "slot": 0})["ok"]
+		and potion_state == after_potion)
+	_check("potion queue drains", potion_state["actionQueue"].is_empty() and not potion_state["resolving"])
+	_check("potion use replays", rules.replay(potion_options, potion_state["commands"]) == potion_state)
+	var bad_relic_options := _options(["bellHammer"])
+	bad_relic_options["relics"] = ["fake"]
+	var bad_potion_options := _options(["bellHammer"])
+	bad_potion_options["potions"] = ["fake"]
+	_check("unknown item IDs rejected by setup validation",
+		"relic" in rules.setup_error(bad_relic_options)
+		and "potion" in rules.setup_error(bad_potion_options))
+	var duplicate_relic_options := _options(["bellHammer"])
+	duplicate_relic_options["relics"] = ["copperLatch", "copperLatch"]
+	_check("duplicate relic IDs rejected", "relic" in rules.setup_error(duplicate_relic_options))
+	var invalid_potions: Dictionary = Content.potions()
+	invalid_potions["sparkVial"]["effects"] = [{"kind": "unknown", "amount": 2}]
+	var invalid_item_rules := Rules.new(Content.cards(), Content.encounters(),
+		Content.relics(), invalid_potions)
+	_check("invalid potion effect rejected", "potion" in invalid_item_rules.validation_error)
+	var ethereal_relic_options := _options(["rustFlake"])
+	ethereal_relic_options["relics"] = ["copperLatch"]
+	var ethereal_relic := rules.start(ethereal_relic_options)
+	rules.dispatch(ethereal_relic, {"type": "end"})
+	_check("ethereal end turn is not a played exhaust", not ethereal_relic["relicUsed"]["copperLatch"])
+
+	var illegal := rules.start(_options(["bellHammer", "rustFlake"]))
+	var before: Dictionary = illegal.duplicate(true)
+	var view: Dictionary = rules.view(illegal)
+	view["hand"][0]["effects"][0]["amount"] = 999
+	_check("invalid target rejected", not rules.dispatch(illegal, {"type": "play", "uid": view["hand"][0]["uid"], "target": 7})["ok"])
+	_check("rejection and view cannot mutate simulation", illegal == before)
+
+	var replay_options := _options(Content.starting_deck(), "rookery", 7)
+	var timeline := rules.start(replay_options)
+	for turn in range(8):
+		if timeline["result"] != null:
+			break
+		var visible: Dictionary = rules.view(timeline)
+		var candidate: Dictionary = {}
+		for item in visible["hand"]:
+			if not item.get("unplayable", false) and item["cost"] <= visible["energy"]:
+				candidate = item
+				break
+		var command: Dictionary = {"type": "end"} if candidate.is_empty() else {
+			"type": "play", "uid": candidate["uid"], "target": 0
+		}
+		if not rules.dispatch(timeline, command)["ok"]:
+			break
+	_check("accepted decisions replay exactly", rules.replay(replay_options, timeline["commands"]) == timeline)
+
+	var encounter_ids := ["corroded", "rookery", "sexton"]
+	var completed := 0
+	var decisions := 0
+	for seed in range(48):
+		var options := _options(Content.starting_deck(), encounter_ids[seed % encounter_ids.size()], seed)
+		var sample := rules.start(options)
+		var invariant_ok := true
+		for step in range(320):
+			if sample["result"] != null:
+				break
+			var visible: Dictionary = rules.view(sample)
+			var selected: Dictionary = {}
+			var living_target := 0
+			for index in range(visible["enemies"].size()):
+				if visible["enemies"][index]["hp"] > 0:
+					living_target = index
+					break
+			for card in visible["hand"]:
+				if card.get("unplayable", false) or card["cost"] > visible["energy"]:
+					continue
+				selected = card
+				if card["type"] == "attack":
+					break
+			var action: Dictionary = {"type": "end"} if selected.is_empty() else {
+				"type": "play", "uid": selected["uid"], "target": living_target
+			}
+			if not rules.dispatch(sample, action)["ok"]:
+				invariant_ok = false
+				break
+			var seen := {}
+			var total := 0
+			for pile in sample["piles"].values():
+				for item in pile:
+					seen[item["uid"]] = true
+					total += 1
+			if total != sample["nextUid"] - 1 or seen.size() != total \
+					or sample["energy"] < 0 or sample["player"]["hp"] < 0 \
+					or sample["piles"]["hand"].size() > 10 \
+					or not sample["actionQueue"].is_empty() or sample["resolving"]:
+				invariant_ok = false
+				break
+			decisions += 1
+		_check("seed %d: resources and card identity" % seed, invariant_ok)
+		_check("seed %d: deterministic replay" % seed, rules.replay(options, sample["commands"]) == sample)
+		if sample["result"] != null:
+			completed += 1
+	_check("48 isolated seeded fights terminate", completed == 48)
+	print("Seeded sample: ", completed, " fights, ", decisions, " accepted decisions")
+
+	var bad := Rules.new({"bad": {"name": "Bad", "type": "skill", "cost": 1,
+		"effects": [{"kind": "unknown", "amount": 1}]}}, Content.encounters())
+	_check("invalid effect rejected at construction", not bad.validation_error.is_empty())
+
+	print("Godot combat checks: ", checks, " total, ", failures, " failed")
+	quit(1 if failures else 0)

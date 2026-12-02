@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellwrought Combat Lab</title>
+<style>
+:root { color-scheme: dark; font: 16px/1.5 system-ui,sans-serif; background: #100f19; color: #f1e8d3; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 15%, #3b3450, transparent 65%); }
+main { max-width: 1170px; margin: auto; padding: clamp(16px, 4vw, 48px); }
+header, .bar { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+h1, h2, h3 { font-family: Georgia,serif; font-weight: normal; margin: 0; }
+h1 { font-size: clamp(32px, 5vw, 54px); letter-spacing: -.04em; }
+label, small { color: #d7c5a3; }
+section { margin: 28px 0; }
+.arena { padding: clamp(12px, 3vw, 28px); border: 1px solid #796986; border-radius: 24px 24px 6px 6px;
+  background: radial-gradient(ellipse at 50% 100%, #5c3e4699, transparent 65%), #211e30; }
+.actor, .cards { display: flex; gap: 12px; flex-wrap: wrap; }
+.actor { margin-top: 16px; }
+button, input, select { font: inherit; color: inherit; border: 1px solid #8a749a; border-radius: 6px; background: #2e273b; padding: 7px 12px; }
+button { cursor: pointer; }
+button:hover:not(:disabled), button:focus-visible { outline: 2px solid #ffd79e; outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .52; }
+.target, .card { text-align: left; }
+.target { flex: 1 1 200px; min-height: 126px; padding: 14px; }
+.target b, .card b, .card small { display: block; }
+.target b, .card b { font-family: Georgia,serif; font-size: 18px; font-weight: normal; }
+.target [data-intent] { display: block; color: #ffc47d; }
+.card { flex: 1 1 150px; max-width: 250px; min-height: 128px; padding: 12px;
+  background: linear-gradient(150deg,#30293d,#241d31); transition: background .15s; }
+.card[data-selected="true"] { border-color: #ffd398; background: #4c3644; }
+.card[data-kind="attack"] { border-top: 3px solid #df947e; }
+.card[data-kind="skill"] { border-top: 3px solid #98ccc0; }
+.card[data-kind="power"] { border-top: 3px solid #d8b271; }
+#message { min-height: 1.5em; color: #ffd398; }
+.time { font-variant-numeric: tabular-nums; }
+label, input { max-width: 153px; }
+#end { background: #75483f; border-color: #c5907c; }
+#log { color: #d7c5a3; padding-left: 20px; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Bellwrought</h1>
+  <div class="bar" aria-label="Encounter setup">
+    <label>Encounter <select id="encounter">
+      <option value="corroded">Corroded Beadle</option>
+      <option value="rookery">The Rookery</option>
+      <option value="sexton">Sexton of Glass</option>
+    </select></label>
+    <label id="seed-label">Seed <input id="seed" type="number" min="0" max="4294967295" value="42"></label>
+    <button id="restart" type="button">Restart</button>
+  </div>
+</header>
+<section class="arena" aria-label="Battlefield">
+  <div class="bar"><h2>The Bellkeeper</h2><span class="time" id="hero"></span></div>
+  <div class="actor" id="actors"></div>
+</section>
+<section aria-label="Player hand">
+  <div class="bar"><h2>Hand</h2><span id="piles" class="time"></span><button id="end" type="button">End Turn</button></div>
+  <p id="message" role="status" aria-live="polite"></p>
+  <div id="hand" class="cards"></div>
+</section>
+<details><summary>Combat log</summary><ol id="log"></ol></details>
+</main>
+<!-- Run the bundled combat, content and UI source here. -->
+</body>
+</html>
