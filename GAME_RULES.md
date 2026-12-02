@@ -4,6 +4,12 @@ The native Godot simulation in `godot/scripts/combat_rules.gd` is authoritative 
 
 The first original item interactions use that same queue. Copper Latch grants 1 Energy once per combat after a played card moves to Exhaust. Spark Vial consumes its potion slot, then resolves +2 Energy before drawing one card. These timings are design choices for Bellwrought, not reference-game parity claims.
 
+## Drowned Carillon and Bellkeeper cards
+
+The Drowned Carillon cycles through Brace (12 Block), Double Toll (13 damage twice), a standard attack (11 damage), and a gain of 2 Strength. Depleting its guard changes Double Toll to recovery. At the enemy turn boundary, the engine checks the guard before clearing Block, ticks Poison, then executes the surviving intent. Poison bypasses Block and can kill the boss, but it cannot break the guard. Weak adjusts each hit. The visible attack amount accounts for player Vulnerable expiring before the enemy phase.
+
+Wedge Strike checks for Block when its attack resolves. Castoff Mantle counts cards already in Exhaust and adds Dexterity once. Verdigris Poultice caps healing at maximum HP. Spare Ratchet draws after the opening hand. Kettle Plate grants 8 Block after the first Power enters the powers pile and receives no Dexterity bonus.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

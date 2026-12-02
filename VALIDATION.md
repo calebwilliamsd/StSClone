@@ -1,5 +1,12 @@
 # Validation
 
+## Phase 2 combat slice
+
+- Godot 4.7.2 passed 168 combat checks and 43 Bellkeeper card checks. The combat suite includes 48 earlier fights, 833 accepted decisions and exact replay. Boss tests cover partial and full guard removal, Block expiry, Poison and Weak, triggered relics, and the attack forecast when player Vulnerable expires.
+- The visible-information boss probe played both prepared decks over seeds 42–49. Guard Break won 8/8 in 3–5 turns with 46–57 HP and interrupted each charged attack it faced. Iron Ward won 8/8 in 7–9 turns with 62–64 HP and allowed up to two charges. All 16 replays reproduced the final state. These prepared decks establish two working combat strategies in this encounter. The sample contains no card rewards or run economy.
+- Windows input and layout were inspected at 1440×900 and 900×700. On seed 42, Guard Break forecast 12 Block removed and 1 HP damage from Wedge Strike, then changed the boss intent to Interrupted on the hit. The following turn began at 64 HP. With Iron Ward, Quiet the Room reduced the forecast from 13×2 to 9×2. Rivercoat and Kettle Plate helped reach 18 Block. Both hits resolved and the following turn began at 64 HP.
+- An independent read-only review checked boss ordering, relic timing, Godot parsing, and target interaction assumptions. No concrete fault was reported. Boss art provenance is recorded in [ART_DIRECTION.md](ART_DIRECTION.md). A packaged Windows build, complete acts, and independent human playtests remain pending.
+
 ## December 2, 2026
 
 - Restored the checkpoint files without changing the pre-existing MASTER_SPEC.md or Prompts.txt. `node lab.mjs test` passes 19 scenarios (18 focused plus one replay/invariant suite), 192 isolated fights and 9 DOM adapter checks. `node lab.mjs build` produced the browser lab.

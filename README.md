@@ -10,7 +10,9 @@ On this Windows machine, double-click `Run Bellwrought.cmd`. It launches the God
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
 
-Choose an encounter and seed, then click a card. For a targeted card, click a living enemy; Escape cancels targeting. Space ends the turn. The lab starts with a Copper Latch relic and one Spark Vial potion; click the potion to gain energy and draw a card. Restart uses the selected seed and encounter. The window supports sizes down to 900×700.
+The lab opens on the Drowned Carillon. Select Starter, Guard Break, or Iron Ward in the deck picker, then choose Restart Fight to apply the seed, encounter, and deck. Guard Break uses efficient burst damage to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. All presets start with one Spark Vial potion.
+
+Click a card to play it and choose a living enemy for targeted effects. Escape cancels targeting and Space ends the turn. Hover over a card to see keyword definitions and its upgrade. Reduce motion turns off impact flashes. The window supports sizes down to 900×700.
 
 ## Verify
 
@@ -18,6 +20,7 @@ Run from this folder:
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_combat.gd
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_bellkeeper_cards.gd -- --boss-probe
 node lab.mjs test
 node lab.mjs build
 ```

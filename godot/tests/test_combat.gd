@@ -24,7 +24,63 @@ func _play(rules: RefCounted, state: Dictionary, card_id: String, target: int = 
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
-	_check("starter deck and cards loaded", Content.starting_deck().size() == 10 and Content.cards().size() == 14)
+	_check("starter deck and cards loaded", Content.starting_deck().size() == 10 and Content.cards().size() == 30)
+
+	var boss_options := _options(["wedgeStrike", "bellHammer", "bitterOil", "closeShutters"], "carillon")
+	var boss := rules.start(boss_options)
+	_check("Carillon telegraphs its brace on turn one", rules.view(boss).enemies[0].intent.kind == "brace")
+	rules.dispatch(boss, {"type": "end"})
+	_check("brace creates 12 Block and telegraphs a double hit",
+		boss.enemies[0].block == 12 and rules.view(boss).enemies[0].intent ==
+		{"kind": "charged_attack", "amount": 13, "hits": 2})
+	var intact: Dictionary = boss.duplicate(true)
+	_play(rules, intact, "bellHammer")
+	_check("partial damage leaves Double Toll active",
+		intact.enemies[0].block == 5 and rules.view(intact).enemies[0].intent.kind == "charged_attack")
+	_play(rules, intact, "closeShutters")
+	rules.dispatch(intact, {"type": "end"})
+	_check("intact guard resolves both hits after Block expires",
+		intact.player.hp == 44 and intact.enemies[0].block == 0
+		and rules.view(intact).enemies[0].intent.kind == "attack")
+	_play(rules, boss, "wedgeStrike")
+	_check("breaking guard absorbs 12, loses 1 HP, and rewrites intent",
+		boss.enemies[0].hp == 107 and boss.enemies[0].block == 0
+		and rules.view(boss).enemies[0].intent.kind == "recover"
+		and boss.events.any(func(event): return event.kind == "guard_break"))
+	rules.dispatch(boss, {"type": "end"})
+	_check("interrupted boss loses its action and resumes the cycle",
+		boss.player.hp == 64 and rules.view(boss).enemies[0].intent.kind == "attack"
+		and boss.events.any(func(event): return event.kind == "recover"))
+	_check("interrupted boss fight replays", rules.replay(boss_options, boss.commands) == boss)
+	var poison_branch := rules.start(boss_options)
+	rules.dispatch(poison_branch, {"type": "end"})
+	_play(rules, poison_branch, "bitterOil")
+	rules.dispatch(poison_branch, {"type": "end"})
+	_check("Poison passes through Block and Weak reduces both charged hits",
+		poison_branch.enemies[0].hp == 105 and poison_branch.player.hp == 46)
+	var expiring := rules.start(boss_options)
+	rules.dispatch(expiring, {"type": "end"})
+	expiring.player.status.vulnerable = 1
+	_check("Double Toll forecast accounts for Vulnerable expiring before the enemy moves",
+		rules.view(expiring).enemies[0].intent.amount == 13)
+	rules.dispatch(expiring, {"type": "end"})
+	_check("expired Vulnerable leaves Double Toll damage unchanged", expiring.player.hp == 38)
+
+	var relic_options := _options(["steadyRinging", "rivercoat", "bellHammer", "bellHammer",
+		"closeShutters", "hookAndBrace", "hushCloth"])
+	relic_options["relics"] = ["spareRatchet", "kettlePlate"]
+	var relic_state := rules.start(relic_options)
+	_check("Spare Ratchet draws a sixth opening card",
+		relic_state.piles.hand.size() == 6 and relic_state.relicUsed.spareRatchet)
+	var plate_state := rules.start({"seed": 42, "encounter": "carillon",
+		"deck": ["steadyRinging", "rivercoat"], "relics": ["kettlePlate"]})
+	_play(rules, plate_state, "steadyRinging")
+	_check("Kettle Plate grants fixed Block after the first Power",
+		plate_state.player.block == 8 and plate_state.piles.powers.size() == 1
+		and plate_state.relicUsed.kettlePlate)
+	_play(rules, plate_state, "rivercoat")
+	_check("Kettle Plate does not trigger on the second Power",
+		plate_state.player.block == 15 and plate_state.piles.powers.size() == 2)
 
 	var opening := rules.start(_options(Content.starting_deck(), "rookery"))
 	var again := rules.start(_options(Content.starting_deck(), "rookery"))

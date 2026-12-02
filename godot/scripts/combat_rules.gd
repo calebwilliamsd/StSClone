@@ -43,14 +43,15 @@ func _valid_item_effects(effects: Variant) -> bool:
 		return false
 	for effect in effects:
 		if typeof(effect) != TYPE_DICTIONARY \
-				or not ["energy", "draw"].has(effect.get("kind")) \
+				or not ["energy", "draw", "block"].has(effect.get("kind")) \
 				or not _natural(effect.get("amount")) or effect["amount"] == 0:
 			return false
 	return true
 
 func validate_content() -> String:
 	var status_names: Array = _actor("", 1)["status"].keys()
-	var kinds := ["attack", "area", "block", "draw", "energy", "selfLoss", "status", "create"]
+	var kinds := ["attack", "attack_guard", "area", "block", "block_exhaust",
+		"draw", "energy", "selfLoss", "heal", "status", "create"]
 	for id in definitions:
 		var card: Variant = definitions[id]
 		if typeof(card) != TYPE_DICTIONARY or str(card.get("name", "")).is_empty() \
@@ -72,7 +73,8 @@ func validate_content() -> String:
 					or (effect.has("hits") and (not _natural(effect["hits"]) or effect["hits"] == 0)) \
 					or (effect.get("kind") == "status" and (not status_names.has(effect.get("status")) \
 						or not ["self", "enemy"].has(effect.get("target")))) \
-					or (effect.get("kind") == "create" and not definitions.has(effect.get("card"))):
+					or (effect.get("kind") == "create" and not definitions.has(effect.get("card"))) \
+					or (effect.get("kind") == "attack_guard" and not _natural(effect.get("bonus"))):
 				return "Invalid card effect: " + str(id)
 	for id in fights:
 		var enemies: Variant = fights[id]
@@ -83,17 +85,25 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
-			for move in enemy["moves"]:
+			var moves: Array = enemy["moves"]
+			for index in range(moves.size()):
+				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
-						or not ["attack", "block", "strength", "weak", "vulnerable"].has(move.get("kind")) \
+						or not ["attack", "block", "strength", "weak", "vulnerable",
+							"brace", "charged_attack"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
+				if move["kind"] == "brace" and (move["amount"] == 0 or index + 1 >= moves.size()
+						or not moves[index + 1] is Dictionary or moves[index + 1].get("kind") != "charged_attack"):
+					return "Brace must lead into a charged attack: " + str(id)
+				if move["kind"] == "charged_attack" and (index == 0 or moves[index - 1]["kind"] != "brace"):
+					return "Charged attack requires a brace: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
-				or relic.get("trigger") != "first_played_exhaust" \
+				or not ["first_played_exhaust", "first_played_power", "combat_start"].has(relic.get("trigger")) \
 				or not _valid_item_effects(relic.get("effects")):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:
@@ -146,7 +156,7 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(card: Dictionary) -> bool:
 	for effect in card["effects"]:
-		if effect["kind"] == "attack" or effect.get("target") == "enemy":
+		if effect["kind"] in ["attack", "attack_guard"] or effect.get("target") == "enemy":
 			return true
 	return false
 
@@ -202,7 +212,11 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 		for index in target_indices:
 			var target: Dictionary = state["player"] if index == -1 else state["enemies"][index]
 			if target["hp"] > 0:
+				var had_guard: bool = index >= 0 and target["block"] > 0 \
+					and _enemy_move(state, index)["kind"] == "charged_attack"
 				_damage(state, target, _attack_value(amount, source, target), index)
+				if had_guard and target["block"] == 0 and target["hp"] > 0:
+					_log(state, "guard_break", {"actor": target["name"], "target": index})
 
 func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
 	target["block"] += amount
@@ -242,6 +256,9 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 	match effect["kind"]:
 		"attack":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
+		"attack_guard":
+			var bonus: int = effect["bonus"] if state["enemies"][enemy_index]["block"] > 0 else 0
+			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
 		"area":
 			var targets := []
 			for index in range(state["enemies"].size()):
@@ -249,12 +266,20 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			_strike(state, player, targets, amount, effect.get("hits", 1))
 		"block":
 			_gain_block(state, player, maxi(0, amount + int(player["status"]["dexterity"])))
+		"block_exhaust":
+			var exhausted: int = state["piles"]["exhaust"].size()
+			_gain_block(state, player, maxi(0, amount + exhausted + int(player["status"]["dexterity"])))
 		"draw":
 			_draw(state, amount)
 		"energy":
 			state["energy"] += amount
 		"selfLoss":
 			_damage(state, player, amount, -1, true)
+		"heal":
+			var restored := mini(amount, int(player["maxHp"]) - int(player["hp"]))
+			player["hp"] += restored
+			if restored > 0:
+				_log(state, "heal", {"actor": player["name"], "amount": restored})
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)
@@ -266,10 +291,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	match move["kind"]:
-		"attack":
+		"attack", "charged_attack":
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
-		"block":
+		"block", "brace":
 			_gain_block(state, enemy, move["amount"])
+		"recover":
+			_log(state, "recover", {"actor": enemy["name"]})
 		"strength":
 			_give_status(state, enemy, "strength", move["amount"])
 		_:
@@ -284,6 +311,8 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -
 			var before: int = state["piles"]["hand"].size()
 			_draw(state, effect["amount"])
 			_log(state, "draw", {"source": source, "amount": state["piles"]["hand"].size() - before})
+		"block":
+			_gain_block(state, state["player"], effect["amount"])
 
 func _queue_item_effects(state: Dictionary, effects: Array, source: String) -> void:
 	for effect in effects:
@@ -310,11 +339,11 @@ func _drain_action_queue(state: Dictionary) -> void:
 				_apply_item_effect(state, action["effect"], action["source"])
 	state["resolving"] = false
 
-func _trigger_relics_after_play(state: Dictionary, destination: String) -> void:
-	if destination != "exhaust":
+func _trigger_relics(state: Dictionary, trigger: String) -> void:
+	if state["player"]["hp"] == 0:
 		return
 	for id in state["relics"]:
-		if state["relicUsed"][id] or relic_definitions[id]["trigger"] != "first_played_exhaust":
+		if state["relicUsed"][id] or relic_definitions[id]["trigger"] != trigger:
 			continue
 		state["relicUsed"][id] = true
 		_log(state, "relic", {"id": id})
@@ -345,20 +374,31 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
 	state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
-	_trigger_relics_after_play(state, destination)
+	match destination:
+		"exhaust":
+			_trigger_relics(state, "first_played_exhaust")
+		"powers":
+			_trigger_relics(state, "first_played_power")
 	_settle(state)
+
+func _enemy_move(state: Dictionary, index: int) -> Dictionary:
+	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
+	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
+		return {"kind": "recover", "amount": 0}
+	return move
 
 func _enemy_turn(state: Dictionary, index: int) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	if enemy["hp"] == 0:
 		return
+	# Read the charged intent before the owner's Block expires.
+	var move := _enemy_move(state, index)
 	enemy["block"] = 0
 	_tick_poison(state, enemy, index)
 	_settle(state)
 	if state["result"] != null or enemy["hp"] == 0:
 		return
 	var moves: Array = fights[state["encounter"]][index]["moves"]
-	var move: Dictionary = moves[enemy["move"]]
 	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
 	_drain_action_queue(state)
 	_tick_duration(enemy)
@@ -443,6 +483,7 @@ func start(options: Dictionary) -> Dictionary:
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
 	_shuffle(state["piles"]["draw"], state["rng"])
 	_start_player(state)
+	_trigger_relics(state, "combat_start")
 	return state
 
 func rejection(state: Dictionary, command: Dictionary) -> Variant:
@@ -553,14 +594,16 @@ func view(state: Dictionary) -> Dictionary:
 				"id": id, "name": definition["name"], "description": definition["description"]
 			})
 	var enemies := []
+	var player_at_enemy_phase: Dictionary = state["player"].duplicate(true)
+	_tick_duration(player_at_enemy_phase)
 	for index in range(state["enemies"].size()):
 		var enemy: Dictionary = state["enemies"][index]
-		var move: Dictionary = fights[state["encounter"]][index]["moves"][enemy["move"]]
 		var intent: Variant = null
 		if enemy["hp"] > 0:
+			var move := _enemy_move(state, index)
 			intent = move.duplicate(true)
-			if move["kind"] == "attack":
-				intent["amount"] = _attack_value(move["amount"], enemy, state["player"])
+			if move["kind"] in ["attack", "charged_attack"]:
+				intent["amount"] = _attack_value(move["amount"], enemy, player_at_enemy_phase)
 		enemies.append({
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent

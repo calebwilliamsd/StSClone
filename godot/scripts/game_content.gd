@@ -1,6 +1,8 @@
 class_name GameContent
 extends RefCounted
 
+const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
+
 # Original Bellwrought development content. Return fresh containers so callers
 # cannot change the definitions used by another combat.
 static func _attack(amount: int, hits: int = 1) -> Dictionary:
@@ -16,7 +18,7 @@ static func _status(target: String, key: String, amount: int) -> Dictionary:
 	return {"kind": "status", "target": target, "status": key, "amount": amount}
 
 static func cards() -> Dictionary:
-	return {
+	var starter := {
 		"bellHammer": {"name": "Bell Hammer", "type": "attack", "cost": 1,
 			"effects": [_attack(7)], "upgrade": {"effects": [_attack(10)]}},
 		"hookAndBrace": {"name": "Hook and Brace", "type": "attack", "cost": 1,
@@ -56,6 +58,11 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [{"kind": "selfLoss", "amount": 2},
 				_status("self", "strength", 3)]}}
 	}
+	starter.merge(BellkeeperCards.cards())
+	return starter
+
+static func deck_presets() -> Dictionary:
+	return BellkeeperCards.deck_presets()
 
 static func encounters() -> Dictionary:
 	return {
@@ -73,7 +80,12 @@ static func encounters() -> Dictionary:
 		"sexton": [{"name": "Sexton of Glass", "hp": 74, "moves": [
 			{"kind": "vulnerable", "amount": 2}, {"kind": "attack", "amount": 13},
 			{"kind": "block", "amount": 12}, {"kind": "attack", "amount": 5, "hits": 3},
-			{"kind": "strength", "amount": 3}]}]
+			{"kind": "strength", "amount": 3}]}],
+		"carillon": [{"name": "The Drowned Carillon", "hp": 108, "moves": [
+			{"kind": "brace", "amount": 12},
+			{"kind": "charged_attack", "amount": 13, "hits": 2},
+			{"kind": "attack", "amount": 11},
+			{"kind": "strength", "amount": 2}]}]
 	}
 
 static func starting_deck() -> Array:
@@ -89,6 +101,18 @@ static func relics() -> Dictionary:
 			"description": "The first card you play that Exhausts each combat grants 1 Energy.",
 			"trigger": "first_played_exhaust",
 			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"spareRatchet": {
+			"name": "Spare Ratchet",
+			"description": "Draw 1 additional card at the start of combat.",
+			"trigger": "combat_start",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"kettlePlate": {
+			"name": "Kettle Plate",
+			"description": "Gain 8 Block after the first Power you play each combat.",
+			"trigger": "first_played_power",
+			"effects": [_block(8)]
 		}
 	}
 
