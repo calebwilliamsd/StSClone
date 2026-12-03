@@ -1,6 +1,7 @@
 extends SubViewportContainer
 
 const Models = preload("res://scripts/stage_models.gd")
+const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
@@ -11,6 +12,7 @@ var world: Node3D
 var camera: Camera3D
 var impact_light: OmniLight3D
 var torch_lights: Array[OmniLight3D] = []
+var flames: Array[MeshInstance3D] = []
 var hero: Node3D
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
@@ -56,6 +58,13 @@ func _material(color: Color, metallic := 0.0, light := 0.0) -> StandardMaterial3
 		material.emission = color
 		material.emission_energy_multiplier = light
 	return material
+
+func _stone(tint: String, contrast := 0.26) -> ShaderMaterial:
+	var stone := ShaderMaterial.new()
+	stone.shader = StoneShader
+	stone.set_shader_parameter("stone_tint", Color(tint))
+	stone.set_shader_parameter("contrast", contrast)
+	return stone
 
 func _place(parent: Node3D, mesh: Mesh, material: Material, location: Vector3,
 		orientation := Vector3.ZERO) -> MeshInstance3D:
@@ -132,14 +141,14 @@ func _build_environment() -> void:
 	camera.look_at(Vector3(0, 1.58, -0.25))
 	camera.make_current()
 
-	var slate := _material(Color("#333749"))
-	var deep_stone := _material(Color("#242839"))
+	var slate := _stone("#3d4051", 0.47)
+	var deep_stone := _stone("#303142", 0.34)
 	var gild := _material(Color("#ae8456"), 0.47)
 	var floor_palette := [
-		_material(Color("#424456")), _material(Color("#363a4a")), _material(Color("#4a4959")),
-		_material(Color("#39394a")), _material(Color("#45404a"))]
+		_stone("#444457"), _stone("#383c4e"), _stone("#494958"),
+		_stone("#39394a"), _stone("#45404a")]
 	var patina := _material(Color("#34505c"), 0.45)
-	var ash := _material(Color("#222334"))
+	var ash := _stone("#282739", 0.35)
 	var coal := _material(Color("#ff783a"), 0.0, 1.5)
 	var wick := _material(EMBER, 0.0, 1.15)
 	_box(world, Vector3(50, 0.24, 44), Vector3(0, -0.31, -8), deep_stone)
@@ -157,6 +166,12 @@ func _build_environment() -> void:
 		var angle := TAU * index / 24.0
 		var point := Vector3(cos(angle) * 4.09, 0.02, sin(angle) * 4.09)
 		_box(world, Vector3(0.26, 0.014, 0.045), point, gild, Vector3(0, -angle, 0))
+		if index % 3 == 0:
+			_box(world, Vector3(0.13, 0.012, 0.14), point * 0.90, gild, Vector3(0, -angle + PI * 0.25, 0))
+	for axis in [-1, 1]:
+		for band in [0.34, 0.69]:
+			var inlay := _ring(world, band, 0.009, Vector3(axis * 0.77, 0.015, 0), gild)
+			inlay.scale = Vector3(1.0, 1.0, 1.78)
 
 	for side in [-1, 1]:
 		_box(world, Vector3(0.88, 9.0, 27.0), Vector3(side * 8.7, 3.72, -6.5), ash)
@@ -181,6 +196,7 @@ func _build_environment() -> void:
 			var flame := _column(world, 0.12, 0.01, 0.35 + i * 0.08,
 				torch + Vector3((i - 1) * 0.13, 1.35 + i * 0.06, 0), wick, 5)
 			flame.rotation.z = 0.20 - i * 0.18
+			flames.append(flame)
 		torch_lights.append(_lamp(torch + Vector3.UP * 1.55, EMBER, 1.8, 6.5))
 
 	# Repeated vaulted frames and a lit apse separate the middle and far planes.
@@ -194,13 +210,37 @@ func _build_environment() -> void:
 				Vector3(cos(angle) * 3.55, 3.23 + sin(angle) * 3.10, depth),
 				stone, Vector3(0, 0, angle))
 	_box(world, Vector3(16.0, 8.0, 0.72), Vector3(0, 3.3, -17.5), ash)
-	_ring(world, 2.0, 0.08, Vector3(0, 3.62, -16.96), gild, PI * 0.5)
-	_ring(world, 1.8, 0.028, Vector3(0, 3.62, -16.93), wick, PI * 0.5)
-	for idx in range(-3, 4):
-		_box(world, Vector3(0.07, 3.2, 0.16), Vector3(idx * 0.38, 3.62, -16.94), patina)
+	_build_oculus(gild, patina)
 	_lamp(Vector3(0, 3.5, -15), Color("#ca7d46"), 4.5, 11)
 	effects = Node3D.new()
 	world.add_child(effects)
+
+func _build_oculus(gild: Material, frame: Material) -> void:
+	var center := Vector3(0, 3.62, -16.91)
+	_ring(world, 2.03, 0.09, center, frame, PI * 0.5)
+	_ring(world, 1.86, 0.034, center + Vector3.FORWARD * -0.06, gild, PI * 0.5)
+	var metals := [
+		_material(Color("#764846"), 0.24, 0.56),
+		_material(Color("#412f4e"), 0.18, 0.36),
+		_material(Color("#30535b"), 0.16, 0.48),
+		_material(Color("#a2673f"), 0.16, 0.63)]
+	for index in range(12):
+		var angle := index * TAU / 12.0
+		var centerline := angle + TAU / 24.0
+		var panel := SurfaceTool.new()
+		panel.begin(Mesh.PRIMITIVE_TRIANGLES)
+		panel.set_normal(Vector3.BACK)
+		for vertex in [Vector3.ZERO, Vector3(cos(angle), sin(angle), 0) * 1.82,
+				Vector3(cos(angle + TAU / 12.0), sin(angle + TAU / 12.0), 0) * 1.82]:
+			panel.add_vertex(vertex)
+		var glass: StandardMaterial3D = metals[(index * 3 + index / 3) % metals.size()]
+		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_place(world, panel.commit(), glass, center)
+		var spoke := center + Vector3(cos(centerline), sin(centerline), 0) * 0.91
+		_box(world, Vector3(1.80, 0.033, 0.035), spoke + Vector3.BACK * 0.02,
+			gild, Vector3(0, 0, centerline))
+	_ring(world, 0.69, 0.033, center + Vector3.BACK * 0.035, frame, PI * 0.5)
+	_ring(world, 0.32, 0.07, center + Vector3.BACK * 0.08, gild, PI * 0.5)
 
 func set_encounter(encounter: String, enemies: Array) -> void:
 	presentation_revision += 1
@@ -256,6 +296,9 @@ func set_reduced_motion(enabled: bool) -> void:
 		body.rotation = baseline.body_rotation
 		(body.get_node("LeftArm") as Node3D).rotation = baseline.left
 		(body.get_node("RightArm") as Node3D).rotation = baseline.right
+		var head := body.get_node_or_null("Head") as Node3D
+		if head != null:
+			head.rotation = baseline.head
 		actor.position = baseline.position
 		baseline.dead = false
 		if baseline.defeated:
@@ -268,9 +311,11 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 	var torso := actor.get_node("Body") as Node3D
 	var left := torso.get_node("LeftArm") as Node3D
 	var right := torso.get_node("RightArm") as Node3D
+	var head := torso.get_node_or_null("Head") as Node3D
 	home[actor] = {
 		"position": point, "height": height, "body": torso.position, "body_rotation": torso.rotation,
-		"left": left.rotation, "right": right.rotation, "dead": false, "defeated": false}
+		"left": left.rotation, "right": right.rotation,
+		"head": head.rotation if head != null else Vector3.ZERO, "dead": false, "defeated": false}
 
 func pick_enemy(point: Vector2) -> int:
 	var nearest := -1
@@ -345,7 +390,8 @@ func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
 				callback.call())
 
 func _begin_strike(packet: Dictionary) -> void:
-	_play_pose(packet.source, "attack")
+	var heavy: bool = packet.damage + packet.absorbed >= 12 or home[packet.source].height > 3.0
+	_play_pose(packet.source, "heavy_attack" if heavy else "attack")
 	_swing(packet.source, packet.target)
 
 func _finish_strike(packet: Dictionary) -> void:
@@ -370,58 +416,85 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var torso := actor.get_node("Body") as Node3D
 	var left := torso.get_node("LeftArm") as Node3D
 	var right := torso.get_node("RightArm") as Node3D
+	var head := torso.get_node_or_null("Head") as Node3D
 	var toward := 1.0 if actor == hero else -1.0
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
+	var head_pose: Vector3 = rest.head
 	var position_delta := Vector3.ZERO
 	var duration := MOTION
 	match action:
-		"attack":
-			body_pose.z = toward * -0.22
-			right_pose.x -= 1.37
+		"attack", "heavy_attack":
+			var reach := 1.07 if action == "heavy_attack" else 0.74
+			body_pose.z = toward * -0.26
+			body_pose.y += toward * 0.25
+			right_pose.x -= 1.52
 			right_pose.z += toward * 0.37
-			left_pose.x -= 0.51
-			position_delta.x = toward * 0.82
+			left_pose.x -= 0.43
+			head_pose.x -= 0.08
+			position_delta = Vector3(toward * reach, 0.0, -0.13)
 		"defend":
-			left_pose.x -= 0.87
-			right_pose.x -= 0.61
-			position_delta.y = -0.12
+			left_pose.x -= 1.04
+			left_pose.z -= toward * 0.09
+			right_pose.x -= 0.39
+			body_pose.x += 0.12
+			head_pose.x -= 0.17
+			position_delta.y = -0.15
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
-			body_pose.z = toward * 0.27
+			body_pose.z = toward * 0.31
+			body_pose.y -= toward * 0.15
+			head_pose.x -= 0.29
 			position_delta.x = toward * -0.28
 			right_pose.x += 0.51
 		"death":
 			rest.dead = true
-			body_pose.z = toward * 1.26
+			body_pose.z = toward * 1.49
+			body_pose.y -= toward * 0.12
 			right_pose.z += toward * 0.75
 			left_pose.x -= 0.8
-			position_delta = Vector3(-toward * 0.37, -0.81, -0.22)
-			duration = 0.68
+			head_pose.x += 0.35
+			position_delta = Vector3(-toward * 0.43, 0.04, -0.23)
+			duration = 0.62
 	if reduced_motion:
 		if action == "death":
 			actor.position = rest.position + position_delta
 			torso.rotation = body_pose
 			left.rotation = left_pose
 			right.rotation = right_pose
+			if head != null:
+				head.rotation = head_pose
 		return
 	var tween := create_tween()
 	actor_motion[actor] = tween
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if action == "attack":
-		tween.tween_property(right, "rotation", rest.right + Vector3(0.59, 0.0, 0.09), 0.085)
+	if action in ["attack", "heavy_attack"]:
+		var windup := 0.82 if action == "heavy_attack" else 0.50
+		tween.tween_property(right, "rotation", rest.right + Vector3(windup, 0.06, 0.12), 0.085)
+		tween.parallel().tween_property(torso, "rotation",
+			rest.body_rotation + Vector3(0.0, -toward * 0.13, toward * 0.10), 0.085)
+	elif action == "death":
+		tween.tween_property(torso, "rotation",
+			rest.body_rotation + Vector3(0.20, 0.0, toward * 0.22), 0.14)
+		tween.parallel().tween_property(actor, "position", rest.position - Vector3.UP * 0.17, 0.14)
 	var out_time := duration if action == "death" else duration * 0.34
 	tween.tween_property(torso, "rotation", body_pose, out_time)
 	tween.parallel().tween_property(left, "rotation", left_pose, out_time)
 	tween.parallel().tween_property(right, "rotation", right_pose, out_time)
 	tween.parallel().tween_property(actor, "position", rest.position + position_delta, out_time)
+	if head != null:
+		tween.parallel().tween_property(head, "rotation", head_pose, out_time)
 	if action != "death":
+		if action == "defend":
+			tween.tween_interval(0.09)
 		tween.tween_property(torso, "rotation", rest.body_rotation, duration - out_time)
 		tween.parallel().tween_property(left, "rotation", rest.left, duration - out_time)
 		tween.parallel().tween_property(right, "rotation", rest.right, duration - out_time)
 		tween.parallel().tween_property(actor, "position", rest.position, duration - out_time)
+		if head != null:
+			tween.parallel().tween_property(head, "rotation", rest.head, duration - out_time)
 
 func _swing(source: Node3D, target: Node3D) -> void:
 	var pulse := Node3D.new()
@@ -430,15 +503,34 @@ func _swing(source: Node3D, target: Node3D) -> void:
 	var finish := target.position + Vector3(0, 1.18, 0.2)
 	pulse.position = start
 	var glow := _material(Color("#ffcd72") if source == hero else Color("#fb9d55"), 0.05, 1.25)
-	var arc := _ring(pulse, 0.56, 0.035, Vector3.ZERO, glow, PI * 0.5)
-	arc.scale = Vector3(0.22, 1.0, 0.56)
-	arc.rotation.y = -PI * 0.34 if source == hero else PI * 0.34
+	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var direction := 1.0 if source == hero else -1.0
+	var slash := _resonance_arc(pulse, glow, direction)
+	slash.scale = Vector3.ONE * 0.40
+	var echo := _resonance_arc(pulse, glow, direction)
+	echo.position.x = -direction * 0.38
+	echo.scale = Vector3.ONE * 0.26
 	var tween := pulse.create_tween()
 	tween.tween_interval(0.072)
 	tween.tween_property(pulse, "position", finish, 0.135)
-	tween.parallel().tween_property(arc, "scale", Vector3(0.38, 1.1, 0.93), 0.14)
-	tween.tween_property(arc, "scale", Vector3.ZERO, 0.12)
+	tween.parallel().tween_property(slash, "scale", Vector3.ONE * 1.09, 0.14)
+	tween.parallel().tween_property(echo, "scale", Vector3.ONE * 0.64, 0.14)
+	tween.tween_property(slash, "scale", Vector3.ONE * 1.24, 0.08)
+	tween.parallel().tween_property(glow, "emission_energy_multiplier", 0.01, 0.08)
 	tween.tween_callback(pulse.queue_free)
+
+func _resonance_arc(pulse: Node3D, glow: Material, direction: float) -> MeshInstance3D:
+	var ribbon := SurfaceTool.new()
+	ribbon.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	ribbon.set_normal(Vector3.BACK)
+	for segment in range(17):
+		var fraction := float(segment) / 16.0
+		var angle := lerpf(-1.25, 1.1, fraction)
+		var width := 0.18 * pow(sin(PI * fraction), 0.65)
+		for radius in [0.69 - width, 0.69]:
+			ribbon.add_vertex(Vector3(direction * cos(angle) * radius, sin(angle) * radius,
+				0.20 * cos(angle) + fraction * 0.31))
+	return _place(pulse, ribbon.commit(), glow, Vector3.ZERO, Vector3(0.0, -direction * 0.52, -direction * 0.33))
 
 func _ward(actor: Node3D) -> void:
 	var ward := Node3D.new()
@@ -446,9 +538,17 @@ func _ward(actor: Node3D) -> void:
 	ward.position = actor.position + Vector3(0, 1.0, 0.53)
 	var glow := _material(Color("#80cddd"), 0.0, 1.0)
 	var halo := _ring(ward, 0.83, 0.036, Vector3.ZERO, glow, PI * 0.5)
+	var inner := _ring(ward, 0.65, 0.013, Vector3.BACK * 0.05, glow, PI * 0.5)
+	for index in range(6):
+		var angle := index * TAU / 6.0
+		_box(ward, Vector3(0.19, 0.024, 0.024), Vector3(cos(angle), sin(angle), 0.055) * 0.75,
+			glow, Vector3(0, 0, angle))
+	ward.scale = Vector3.ONE * 0.64
 	halo.scale = Vector3.ONE * 0.55
 	var tween := ward.create_tween().set_parallel()
 	tween.tween_property(halo, "scale", Vector3.ONE * 1.13, 0.31)
+	tween.tween_property(inner, "scale", Vector3.ONE * 1.05, 0.31)
+	tween.tween_property(ward, "scale", Vector3.ONE * 1.07, 0.29)
 	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.30)
 	tween.chain().tween_callback(ward.queue_free)
 
@@ -498,10 +598,17 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	for index in range(torch_lights.size()):
 		torch_lights[index].light_energy = 1.8 if reduced_motion else 1.8 + sin(elapsed * 8.0 + index) * 0.2
+	for index in range(flames.size()):
+		var flicker := 0.0 if reduced_motion else sin(elapsed * 8.7 + index * 2.1) * 0.13
+		flames[index].scale.y = 1.0 + flicker
 	for actor in home:
 		var baseline: Dictionary = home[actor]
 		if baseline.dead or (actor_motion.has(actor) and actor_motion[actor].is_running()):
 			continue
 		var torso := actor.get_node("Body") as Node3D
-		var drift := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x) * 0.037
+		var sway := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x)
+		var drift := sway * 0.026
 		torso.position = baseline.body + Vector3.UP * drift
+		var head := torso.get_node_or_null("Head") as Node3D
+		if head != null:
+			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)

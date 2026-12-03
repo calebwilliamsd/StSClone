@@ -5,8 +5,9 @@ signal fight_finished(state: Dictionary)
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const Stage = preload("res://scripts/combat_stage.gd")
-const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon"]
-const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon"]
+const CombatCard = preload("res://scripts/combat_card.gd")
+const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort"]
+const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort"]
 const DECK_KEYS := ["starter", "pressure", "bulwark"]
 const DECK_NAMES := ["Starter", "Guard Break", "Iron Ward"]
 const DECK_RELICS := [["copperLatch"], ["copperLatch", "spareRatchet"], ["copperLatch", "kettlePlate"]]
@@ -23,12 +24,14 @@ var deck_picker: OptionButton
 var reduced_motion: CheckButton
 var hero_label: Label
 var hero_panel: PanelContainer
+var hero_hp: ProgressBar
 var relic_label: Label
-var potion_row: HBoxContainer
+var potion_row: VBoxContainer
 var pile_label: Label
 var message_label: Label
 var enemy_row: HBoxContainer
 var hand_row: HBoxContainer
+var hand_scroll: ScrollContainer
 var event_label: Label
 var end_button: Button
 var feedback_tween: Tween
@@ -120,8 +123,8 @@ func _build_interface() -> void:
 	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(arena)
 	hero_panel = PanelContainer.new()
-	hero_panel.custom_minimum_size = Vector2(275, 220)
-	hero_panel.add_theme_stylebox_override("panel", _panel(Color("#293043", 0.95), Color("#c79565"), 3))
+	hero_panel.custom_minimum_size = Vector2(239, 220)
+	hero_panel.add_theme_stylebox_override("panel", _panel(Color("#1e2431"), Color("#946e4d"), 1))
 	arena.add_child(hero_panel)
 	var hero_margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -131,13 +134,15 @@ func _build_interface() -> void:
 	hero_stack.add_theme_constant_override("separation", 10)
 	hero_margin.add_child(hero_stack)
 	hero_stack.add_child(_label("THE BELLKEEPER", 18, Color("#f2cf94")))
+	hero_hp = _health_bar(Color("#c76f5f"))
+	hero_stack.add_child(hero_hp)
 	hero_label = _label("", 24, Color("#f4e7d0"))
 	hero_stack.add_child(hero_label)
-	relic_label = _label("", 14, Color("#d0b98c"))
+	relic_label = _label("", 16, Color("#d0b98c"))
 	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_stack.add_child(relic_label)
-	potion_row = HBoxContainer.new()
-	potion_row.add_theme_constant_override("separation", 8)
+	potion_row = VBoxContainer.new()
+	potion_row.add_theme_constant_override("separation", 5)
 	hero_stack.add_child(potion_row)
 
 	var battlefield := VBoxContainer.new()
@@ -158,9 +163,9 @@ func _build_interface() -> void:
 	stage_pointer.gui_input.connect(_stage_input)
 	stage_pointer.set_drag_forwarding(Callable(), _can_drop_on_stage, _drop_on_stage)
 	stage_frame.add_child(stage_pointer)
-	reduced_motion.toggled.connect(stage.set_reduced_motion)
+	reduced_motion.toggled.connect(_motion_changed)
 	enemy_row = HBoxContainer.new()
-	enemy_row.custom_minimum_size.y = 112
+	enemy_row.custom_minimum_size.y = 108
 	enemy_row.add_theme_constant_override("separation", 14)
 	battlefield.add_child(enemy_row)
 
@@ -170,8 +175,8 @@ func _build_interface() -> void:
 	var status_margin := MarginContainer.new()
 	status_margin.add_theme_constant_override("margin_left", 12)
 	status_margin.add_theme_constant_override("margin_right", 12)
-	status_margin.add_theme_constant_override("margin_top", 8)
-	status_margin.add_theme_constant_override("margin_bottom", 8)
+	status_margin.add_theme_constant_override("margin_top", 3)
+	status_margin.add_theme_constant_override("margin_bottom", 3)
 	status_panel.add_child(status_margin)
 	var status_column := VBoxContainer.new()
 	status_margin.add_child(status_column)
@@ -181,16 +186,22 @@ func _build_interface() -> void:
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_column.add_child(message_label)
 
-	var hand_scroll := ScrollContainer.new()
-	hand_scroll.custom_minimum_size = Vector2(0, 158)
+	var hand_well := MarginContainer.new()
+	hand_well.add_theme_constant_override("margin_top", 5)
+	column.add_child(hand_well)
+	hand_scroll = ScrollContainer.new()
+	hand_scroll.custom_minimum_size = Vector2(0, 174)
 	hand_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(hand_scroll)
+	hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hand_well.add_child(hand_scroll)
 	hand_row = HBoxContainer.new()
+	hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_row.add_theme_constant_override("separation", 8)
 	hand_scroll.add_child(hand_row)
 
 	event_label = _label("", 14, Color("#abb2bf"))
-	event_label.custom_minimum_size = Vector2(0, 46)
+	event_label.custom_minimum_size = Vector2(0, 27)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(event_label)
 
@@ -225,6 +236,29 @@ func _button(value: String, background: Color, border: Color) -> Button:
 	button.add_theme_stylebox_override("pressed", _panel(background.darkened(0.2), border, 2))
 	button.add_theme_stylebox_override("disabled", _panel(Color("#2a2e38"), Color("#50535e"), 1))
 	return button
+
+func _health_bar(tint: Color) -> ProgressBar:
+	var meter := ProgressBar.new()
+	meter.show_percentage = false
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meter.custom_minimum_size.y = 6
+	var trough := _panel(Color("#141820"), Color("#141820"), 0)
+	var fill := _panel(tint, tint, 0)
+	trough.content_margin_top = 0
+	trough.content_margin_bottom = 0
+	fill.content_margin_top = 0
+	fill.content_margin_bottom = 0
+	meter.add_theme_stylebox_override("background", trough)
+	meter.add_theme_stylebox_override("fill", fill)
+	return meter
+
+func _motion_changed(enabled: bool) -> void:
+	stage.set_reduced_motion(enabled)
+	if enabled:
+		if feedback_tween != null and feedback_tween.is_valid():
+			feedback_tween.kill()
+		hero_panel.modulate = Color.WHITE
+	_render()
 
 func _start_fight() -> void:
 	if busy:
@@ -264,6 +298,8 @@ func _render() -> void:
 	var current: Dictionary = rules.view(combat)
 	stage.set_targeting(selected_uid >= 0)
 	var player: Dictionary = current.player
+	hero_hp.max_value = player.maxHp
+	hero_hp.value = player.hp
 	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d%s" % [
 		player.hp, player.maxHp, player.block, current.energy, current.turn, _status_text(player.status)
 	]
@@ -281,6 +317,7 @@ func _render() -> void:
 		if potion == null:
 			continue
 		var potion_button := _button("Use %s" % potion.name, Color("#66553c"), Color("#d5ae69"))
+		potion_button.custom_minimum_size.y = 34
 		potion_button.tooltip_text = potion.description
 		potion_button.disabled = current.result != null
 		potion_button.pressed.connect(_on_potion_pressed.bind(slot))
@@ -312,51 +349,10 @@ func _render() -> void:
 			intent_text += "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
 				intent_text += "  ·  Breaks the guard"
-		var statuses := _status_text(enemy.status)
-		var detail := "%s   ·   %d / %d HP   ·   %d Block\n%s%s" % [
-			enemy.name, enemy.hp, enemy.maxHp, enemy.block, intent_text, statuses]
-		var enemy_button := _button(detail, Color("#35334a", 0.96), Color("#a56d55"))
-		enemy_button.custom_minimum_size = Vector2(185, 112)
-		enemy_button.add_theme_font_size_override("font_size", 14)
-		enemy_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		enemy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		enemy_button.disabled = enemy.hp <= 0
+		var enemy_button := _intent_panel(enemy, intent_text)
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
-	_clear(hand_row)
-	for item in current.hand:
-		var card: Dictionary = item
-		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
-		var card_text := "%d  ·  %s\n%s\n%s" % [
-			card.cost, str(card.type).to_upper(), card.name, _effect_text(card.effects)
-		]
-		var keywords: Array[String] = []
-		for keyword in ["exhaust", "retain", "ethereal"]:
-			if card.get(keyword, false):
-				keywords.append(keyword.capitalize())
-		if not keywords.is_empty():
-			card_text += "\n" + " · ".join(keywords)
-		var tint := Color("#714638") if card.type == "attack" else Color("#2f665d")
-		if card.type == "power":
-			tint = Color("#786334")
-		if card.type == "status" or card.type == "curse":
-			tint = Color("#484653")
-		var card_button := _button(card_text, tint, Color("#d4b17d"))
-		card_button.custom_minimum_size = Vector2(130, 140)
-		card_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card_button.add_theme_font_size_override("font_size", 14)
-		card_button.disabled = not playable
-		if card.uid == selected_uid:
-			card_button.add_theme_stylebox_override("normal", _panel(tint.lightened(0.25), Color("#fff2ce"), 3))
-		if card.get("unplayable", false):
-			card_button.tooltip_text = "Unplayable status or curse."
-		elif card.cost > current.energy:
-			card_button.tooltip_text = "Insufficient energy."
-		else:
-			card_button.tooltip_text = _card_tooltip(card)
-		card_button.pressed.connect(_on_card_pressed.bind(card.uid))
-		card_button.set_drag_forwarding(_drag_card.bind(card_button, card), Callable(), Callable())
-		hand_row.add_child(card_button)
+	_render_hand(current)
 	end_button.disabled = current.result != null
 	leave_battle.visible = not run_encounter.is_empty() and current.result != null
 	if current.result != null:
@@ -380,14 +376,68 @@ func _render() -> void:
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
 
+func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
+	var imminent: bool = enemy.intent != null and enemy.intent.kind in ["attack", "charged_attack"]
+	var accent := Color("#dd9a71") if imminent else Color("#aab9cc")
+	var border := accent.darkened(0.40)
+	var panel := _button("", Color("#232836"), border)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(185, 108)
+	panel.disabled = enemy.hp <= 0
+	panel.accessibility_name = "%s. %d health. %s" % [enemy.name, enemy.hp, intent_text]
+	var stack := VBoxContainer.new()
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stack.offset_left = 14
+	stack.offset_right = -14
+	stack.offset_top = 6
+	stack.offset_bottom = -6
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(stack)
+	var heading := _label("%s   ·   %d/%d HP   ·   %d Block" % [
+		enemy.name, enemy.hp, enemy.maxHp, enemy.block], 17, Color("#f7e4c9"))
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(heading)
+	var meter := _health_bar(accent)
+	meter.max_value = enemy.maxHp
+	meter.value = enemy.hp
+	stack.add_child(meter)
+	var intent := _label(intent_text + _status_text(enemy.status), 17, accent)
+	intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(intent)
+	return panel
+
+func _render_hand(current: Dictionary) -> void:
+	var horizontal_offset := hand_scroll.scroll_horizontal
+	var previous_focus := hand_row.get_viewport().gui_get_focus_owner()
+	var focused_uid: int = previous_focus.get_meta("card_uid", -1) if is_instance_valid(previous_focus) else -1
+	_clear(hand_row)
+	for card in current.hand:
+		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		var button := CombatCard.new()
+		button.configure(card, _effect_text(card.effects), playable, card.uid == selected_uid,
+			reduced_motion.button_pressed)
+		button.set_meta("card_uid", card.uid)
+		button.tooltip_text = _card_tooltip(card)
+		if card.get("unplayable", false):
+			button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
+		elif card.cost > current.energy:
+			button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
+		button.pressed.connect(_on_card_pressed.bind(card.uid))
+		button.set_drag_forwarding(_drag_card.bind(button, card), Callable(), Callable())
+		hand_row.add_child(button)
+		if card.uid == focused_uid and playable:
+			button.grab_focus()
+	hand_scroll.set_deferred("scroll_horizontal", horizontal_offset)
+
 func _intent_text(intent: Variant) -> String:
 	if intent == null:
 		return "Defeated"
 	match intent.kind:
 		"brace":
-			return "Brace  ·  Gain %d Block\nDouble Toll follows next turn." % intent.amount
+			return "Brace  ·  Gain %d Block. Double Toll follows next turn." % intent.amount
 		"charged_attack":
-			return "Double Toll  ·  %d × %d damage\nBreak its remaining Block to interrupt." % [intent.amount, intent.get("hits", 1)]
+			return "Double Toll  ·  %d × %d damage. Break its Block to interrupt." % [intent.amount, intent.get("hits", 1)]
 		"recover":
 			return "Interrupted  ·  No attack this turn"
 	var value := "%s  ·  %d" % [str(intent.kind).capitalize(), intent.amount]
@@ -456,7 +506,8 @@ static func effect_text(effects: Array, definitions: Dictionary) -> String:
 			"energy":
 				parts.append("Gain %d Energy" % amount)
 			"status":
-				parts.append("%s %d %s" % [str(effect.status).capitalize(), amount, effect.target])
+				var verb := "Gain" if effect.target == "self" else "Apply"
+				parts.append("%s %d %s" % [verb, amount, str(effect.status).capitalize()])
 			"create":
 				var created: Dictionary = definitions.get(effect.card, {})
 				parts.append("Create %d %s" % [amount, created.get("name", effect.card)])

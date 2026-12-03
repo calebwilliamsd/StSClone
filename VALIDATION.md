@@ -1,5 +1,20 @@
 # Validation
 
+## Carillon visual gate and Tideworks pacing baseline
+
+- Refined both combat models, vault materials and lighting, landing poses, and per-hit effects. The centered card hand and larger type distinguish card name, cost, rules, and keywords. Added health bars and separated enemy intent from targeting forecasts. Independent review of 900×700 and 1440×900 Windows renders found no Phase 2V blocker.
+- At 900×700, dragged Hanging Weight onto the boss. It cost 2 Energy and dealt exactly 15 HP. Selected Hook and Brace to bring up its target ring and 4 HP forecast. Escape cleared the ring and left the boss at 93 HP. The updated full fight reached victory on turn 7 with 64 HP. The 25.1-second recording is `dist/Bellwrought-3D-Polish.mp4`.
+- Measured 1,436 live frame intervals per replay on Windows with an RTX 3080, Godot 4.7.2 OpenGL, and a 60 FPS cap. The 95th percentiles were 16.68 ms at 900×700, 16.69 ms at 1440×900, and 16.68 ms at 1920×1080. None of the three captures contained a measured frame interval over 20 ms. This establishes frame pacing for the scripted demonstration on the tested machine.
+- The first act now derives encounter composition and combat shuffle from the room and run seed. This removes the previous repeat pattern caused by selecting the encounter from low bits of the reward RNG. Bell Escort appeared in 12 of the 48 scored runs. Its two models and separate opening intents were also inspected in the Windows lab at 900×700. Native suites passed 168 combat, 43 card, and 38 act checks, plus the 1,025-seed map suite, route-to-reward integration, and 3D showcase.
+
+| Policy on seeds 100–123 | Act wins | Mean combat turns | Mean HP entering the boss | Cards bought |
+|---|---:|---:|---:|---:|
+| Fight route, scored card choice | 24/24 | 4.19 | 62.0/64 | 10 |
+| Market route, scored card choice | 24/24 | 4.40 | 62.9/64 | 22 |
+| Fight route, first legal card | 24/24 | 4.74 | 58.5/64 | 10 |
+
+The visible-information policies used the standard starting deck. All combats replayed exactly. Improvements in turn count and HP show some payoff for card choice, while every policy won every run in this sample. The market policy bought more cards and reached the boss slightly healthier. Human playtesting, first-act risk tuning, final production assets and Windows packaging remain open.
+
 ## Mandatory 3D demonstration and preserved first act
 
 - Audited the prior combat lab. Its play surface consisted of 2D controls, a painted boss image, drawn scenery and color tints. The replacement is a separate Godot 3D world with a perspective camera, generated meshes and animation pivots, directional cast shadows, colored lights and layered vault geometry. The renderer consumes accepted combat events. Animation timers and geometry stay outside deterministic rules and RNG.

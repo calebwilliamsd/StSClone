@@ -1,0 +1,120 @@
+extends Button
+
+const CARD_WIDTH := 148
+const CARD_HEIGHT := 164
+const PALETTE := {
+	"attack": Color("#e69d7c"),
+	"skill": Color("#88cebd"),
+	"power": Color("#e4bc77"),
+	"status": Color("#c0aecb"),
+	"curse": Color("#c0aecb")
+}
+
+var card: Dictionary
+var effect_lines: String
+var highlighted := false
+var reduce_motion := false
+var ink: Color
+var face: Control
+var glide: Tween
+
+func configure(definition: Dictionary, effect_text: String, available: bool, selected: bool, still: bool) -> void:
+	card = definition
+	effect_lines = effect_text
+	disabled = not available
+	highlighted = selected
+	reduce_motion = still
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
+	focus_mode = Control.FOCUS_ALL
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not disabled else Control.CURSOR_ARROW
+	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	ink = PALETTE[card.type]
+	face = Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.draw.connect(_draw_face)
+	add_child(face)
+	_build_labels()
+	mouse_entered.connect(_sync_face)
+	mouse_exited.connect(_sync_face)
+	focus_entered.connect(_sync_face)
+	focus_exited.connect(_sync_face)
+
+func _build_labels() -> void:
+	var layout := VBoxContainer.new()
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout.offset_left = 9
+	layout.offset_right = -9
+	layout.offset_top = 4
+	layout.offset_bottom = -5
+	layout.add_theme_constant_override("separation", 2)
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(layout)
+	var title_row := HBoxContainer.new()
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(title_row)
+	var energy := _line(str(card.cost), 19, Color("#fff0cc") if not disabled else Color("#b4ac9d"))
+	energy.custom_minimum_size.x = 28
+	title_row.add_child(energy)
+	var category := _line(str(card.type).to_upper(), 14, ink if not disabled else Color("#beaeb3"))
+	category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(category)
+	var heading := _line(card.name, 18, Color("#fff0d6") if not disabled else Color("#c8c0ba"))
+	heading.custom_minimum_size.y = 36
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.max_lines_visible = 2
+	layout.add_child(heading)
+	var body := _line(effect_lines, 16, Color("#f6e9d9") if not disabled else Color("#c5c1c6"))
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(body)
+	var tags: Array[String] = []
+	for keyword in ["exhaust", "retain", "ethereal"]:
+		if card.get(keyword, false):
+			tags.append(keyword.capitalize())
+	if not tags.is_empty():
+		layout.add_child(_line("  ·  ".join(tags), 14, ink.lightened(0.14)))
+
+func _line(value: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+func _sync_face() -> void:
+	face.queue_redraw()
+	if glide != null and glide.is_valid():
+		glide.kill()
+	var lift := -4.0 if not disabled and (is_hovered() or has_focus()) else 0.0
+	if reduce_motion:
+		face.position.y = 0.0
+	else:
+		glide = create_tween()
+		glide.tween_property(face, "position:y", lift, 0.10).set_trans(Tween.TRANS_QUAD)
+
+func _draw_face() -> void:
+	var w := face.size.x
+	var h := face.size.y
+	var over := not disabled and (is_hovered() or has_focus())
+	var accent := ink if not disabled else ink.lerp(Color("#706a77"), 0.57)
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#20242f").lerp(accent, 0.14 if over else 0.055)
+	frame.border_color = Color("#fff0bc") if highlighted else accent.darkened(0.27)
+	frame.set_border_width_all(2 if highlighted or over else 1)
+	frame.set_corner_radius_all(8)
+	face.draw_style_box(frame, Rect2(Vector2.ZERO, face.size))
+	var edge := Color(accent, 0.65)
+	face.draw_line(Vector2(9, 31), Vector2(w - 9, 31), edge, 1.0, true)
+	face.draw_line(Vector2(14, h - 7), Vector2(w - 14, h - 7), Color(accent, 0.22), 1.0, true)
+	face.draw_circle(Vector2(23, 17), 13, Color(accent, 0.23), true, -1, true)
+	face.draw_arc(Vector2(23, 17), 13, 0, TAU, 28, edge, 1.0, true)
+	for corner in [Vector2(8, h - 8), Vector2(w - 8, h - 8)]:
+		face.draw_rect(Rect2(corner - Vector2.ONE, Vector2(2, 2)), edge)

@@ -11,6 +11,10 @@ const START_HP := 64
 const START_GOLD := 99
 const POTION_SLOTS := 3
 const REMOVE_COST := 45
+const OPENING_FIGHTS := ["corroded", "rookery"]
+const LATE_FIGHTS := ["corroded", "rookery", "bell_escort"]
+const ENCOUNTER_SALT := 0xc2b2ae35
+const SHUFFLE_SALT := 0x27d4eb2f
 
 var state: Dictionary
 var _rooms: Dictionary = {}
@@ -23,12 +27,13 @@ func _init(seed: int, deck: Array = []) -> void:
 	_relics = Content.relics()
 	_potions = Content.potions()
 	var map: Array = ActMap.generate(seed)
-	for floor in map:
-		for room in floor:
+	for floor in range(map.size()):
+		for room in map[floor]:
 			_rooms[room["id"]] = room.duplicate(true)
+			_rooms[room["id"]]["floor"] = floor
 	var starting_deck: Array = Content.starting_deck() if deck.is_empty() else deck
 	state = {
-		"version": 1, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
+		"version": 2, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"map": map.duplicate(true), "current": "", "visited": [], "phase": "route",
 		"roomKind": "", "hp": START_HP, "maxHp": START_HP,
 		"deck": starting_deck.duplicate(true), "gold": START_GOLD,
@@ -49,6 +54,25 @@ func _natural(value: Variant) -> bool:
 func _random() -> int:
 	state["rng"] = (1664525 * int(state["rng"]) + 1013904223) & UINT32_MASK
 	return state["rng"]
+
+func _room_roll(room: Dictionary, salt: int) -> int:
+	# Combat identity and shuffle are properties of this room, independent of
+	# which reward offers were rolled along the path to it.
+	var floor_tag: int = (room["floor"] + 1) * 0x9e3779b9
+	var lane_tag: int = (room["lane"] + 1) * 0x85ebca77
+	var key := (int(state["seed"]) ^ floor_tag ^ lane_tag ^ salt) & UINT32_MASK
+	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
+	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
+	return key ^ (key >> 16)
+
+func _encounter(room: Dictionary) -> String:
+	match room["kind"]:
+		"boss":
+			return "carillon"
+		"elite":
+			return "sexton"
+	var choices := LATE_FIGHTS if room["floor"] >= 5 else OPENING_FIGHTS
+	return choices[_room_roll(room, ENCOUNTER_SALT) % choices.size()]
 
 func _pick_distinct(pool: Array, count: int) -> Array:
 	var remaining: Array = pool.duplicate()
@@ -129,9 +153,8 @@ func enter(room_id: String) -> Dictionary:
 	match room["kind"]:
 		"fight", "elite", "boss":
 			state["phase"] = "combat"
-			state["encounter"] = "carillon" if room["kind"] == "boss" else (
-				"sexton" if room["kind"] == "elite" else (["corroded", "rookery"][_random() % 2]))
-			state["combatSeed"] = _random()
+			state["encounter"] = _encounter(room)
+			state["combatSeed"] = _room_roll(room, SHUFFLE_SALT)
 		"rest":
 			state["phase"] = "rest"
 			var upgradable := []

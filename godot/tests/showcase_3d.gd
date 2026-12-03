@@ -16,9 +16,13 @@ const TURNS := [
 
 var screen
 var instant := false
+var measure_frames := false
+var previous_frame_usec := 0
+var frame_times: Array[float] = []
 
 func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
+	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
 
 func _play_showcase() -> void:
@@ -34,6 +38,8 @@ func _play_showcase() -> void:
 		quit(1)
 		return
 	await _beat(1.15)
+	if measure_frames:
+		process_frame.connect(_record_frame)
 	for turn in TURNS:
 		for card_name in turn:
 			if not await _play_named(card_name):
@@ -52,7 +58,29 @@ func _play_showcase() -> void:
 		quit(1)
 		return
 	print("3D showcase ended in victory on turn ", screen.combat.turn, " with ", screen.combat.player.hp, " HP.")
+	if measure_frames and not frame_times.is_empty():
+		_report_frame_timing()
 	quit()
+
+func _record_frame() -> void:
+	var tick := Time.get_ticks_usec()
+	if previous_frame_usec > 0:
+		frame_times.append(float(tick - previous_frame_usec) / 1000.0)
+	previous_frame_usec = tick
+
+func _report_frame_timing() -> void:
+	process_frame.disconnect(_record_frame)
+	var frames_over_20_ms := 0
+	for time in frame_times:
+		if time > 20.0:
+			frames_over_20_ms += 1
+	frame_times.sort()
+	var percentiles: Array[float] = []
+	for percentile in [0.5, 0.95, 0.99]:
+		percentiles.append(frame_times[ceili(percentile * frame_times.size()) - 1])
+	print("Native frame timing: ", frame_times.size(), " samples at ", root.size,
+		", p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, %d frames over 20 ms" % [
+			percentiles[0], percentiles[1], percentiles[2], frames_over_20_ms])
 
 func _play_named(card_name: String) -> bool:
 	var commands_before: int = screen.combat.commands.size()

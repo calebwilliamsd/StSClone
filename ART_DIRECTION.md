@@ -4,6 +4,8 @@ The Bellkeeper fights in ruined belfries built around dangerous resonant machine
 
 Native combat takes place in a modeled vault with a perspective camera, layered stone arches, floor inlays and pools of warm and cool light. The Bellkeeper wears a deep teal cloak and an aged brass mask. The Drowned Carillon has a split bronze shell, a glowing seam and a heavy side guard. Gold resonance rings and cool defensive wards carry different combat meanings. The Reduce motion toggle suppresses motion and impact effects while keeping cards, intent and damage information readable.
 
+The reviewed combat demonstration adds weathered bronze and pitted stone, a stained oculus behind the vault, and clearer cloth and armor silhouettes. The Bellkeeper has a pointed hood and a larger clapper. The Carillon's irregular shoulders and offset shield break up its silhouette. Head movement, weight shifts, bracing, and a stagger before the fall distinguish the animation poses. Centered card faces separate energy, type, name, effects, and keywords. Health bars and accent colors support explicit numbers and intent text.
+
 ## Asset provenance
 
 `godot/assets/drowned_carillon.png` was generated for Bellwrought using the built-in OpenAI ImageGen tool with no reference assets. The source is an original illustration of the project's walking belfry automaton.

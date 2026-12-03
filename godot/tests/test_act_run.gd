@@ -78,16 +78,16 @@ func _reach_kind(run: RefCounted, kind: String) -> bool:
 			return false
 	return false
 
-func _card_score(card: Dictionary, incoming: int, block: int) -> float:
+func _card_score(card: Dictionary, incoming: int, player_block: int, target_block: int) -> float:
 	var score := 0.0
 	for effect in card["effects"]:
 		match effect["kind"]:
 			"attack", "area":
 				score += effect["amount"] * effect.get("hits", 1)
 			"attack_guard":
-				score += effect["amount"] + (effect["bonus"] if block > 0 else 0)
+				score += effect["amount"] + (effect["bonus"] if target_block > 0 else 0)
 			"block", "block_exhaust":
-				score += min(effect["amount"], maxi(0, incoming - block)) * 1.4
+				score += min(effect["amount"], maxi(0, incoming - player_block)) * 1.4
 			"heal":
 				score += effect["amount"] * 1.5
 			"energy", "draw":
@@ -100,7 +100,7 @@ func _card_score(card: Dictionary, incoming: int, block: int) -> float:
 				score -= effect["amount"]
 	return score
 
-func _play_visible_combat(rules: RefCounted, combat: Dictionary) -> bool:
+func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := false) -> bool:
 	for _step in range(320):
 		if combat["result"] != null:
 			return true
@@ -121,7 +121,11 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary) -> bool:
 		for card in visible["hand"]:
 			if card.get("unplayable", false) or card["cost"] > visible["energy"]:
 				continue
-			var score := _card_score(card, incoming, visible["player"]["block"])
+			if first_legal:
+				selected = card
+				break
+			var score := _card_score(card, incoming, visible["player"]["block"],
+				visible["enemies"][target]["block"])
 			if score > best:
 				best = score
 				selected = card
@@ -144,10 +148,15 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary) -> bool:
 				return false
 	return combat["result"] != null
 
-func _run_visible_act(seed: int, deck: Array = []) -> Dictionary:
+func _run_visible_act(seed: int, deck: Array = [], market_first := false,
+		first_legal := false) -> Dictionary:
 	var run := Run.new(seed, deck)
 	var rules := Rules.new()
 	var combat_count := 0
+	var combat_turns := 0
+	var boss_entry_hp := -1
+	var purchases := 0
+	var encounters := {}
 	var replays_ok := true
 	var all_actions_ok := true
 	for _floor in range(run.state["map"].size()):
@@ -158,6 +167,9 @@ func _run_visible_act(seed: int, deck: Array = []) -> Dictionary:
 		var index := _room_index(run)
 		var priority := {"fight": 0, "treasure": 1, "rest": 2, "event": 3,
 			"shop": 4, "elite": 5, "boss": 6}
+		if market_first:
+			priority["shop"] = -2 if run.state["gold"] >= 45 else 4
+			priority["event"] = -1
 		legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
 		if not run.enter(legal[0])["ok"]:
 			all_actions_ok = false
@@ -165,11 +177,15 @@ func _run_visible_act(seed: int, deck: Array = []) -> Dictionary:
 		match run.state["phase"]:
 			"combat":
 				var options: Dictionary = run.combat_options()
+				if run.state["roomKind"] == "boss":
+					boss_entry_hp = options["hp"]
+				encounters[options["encounter"]] = encounters.get(options["encounter"], 0) + 1
 				var combat: Dictionary = rules.start(options)
-				if combat.is_empty() or not _play_visible_combat(rules, combat):
+				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal):
 					all_actions_ok = false
 					break
 				combat_count += 1
+				combat_turns += int(combat["turn"])
 				if rules.replay(options, combat["commands"]) != combat:
 					replays_ok = false
 				if not run.finish_combat(combat)["ok"]:
@@ -204,7 +220,8 @@ func _run_visible_act(seed: int, deck: Array = []) -> Dictionary:
 				var shop_offers: Array = run.state["offers"]["cards"]
 				for offer_index in range(shop_offers.size()):
 					if shop_offers[offer_index] != null and run.state["gold"] >= shop_offers[offer_index]["price"]:
-						run.shop_action("buy_card", offer_index)
+						if run.shop_action("buy_card", offer_index)["ok"]:
+							purchases += 1
 						break
 				if not run.shop_action("leave")["ok"]:
 					all_actions_ok = false
@@ -219,7 +236,46 @@ func _run_visible_act(seed: int, deck: Array = []) -> Dictionary:
 			all_actions_ok = false
 			break
 	return {"run": run, "actions_ok": all_actions_ok, "replays_ok": replays_ok,
-		"combats": combat_count}
+		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
+		"purchases": purchases, "encounters": encounters}
+
+func _report_act_probe(market_first: bool, first_legal := false) -> void:
+	var wins := 0
+	var losses := 0
+	var combats := 0
+	var turns := 0
+	var boss_attempts := 0
+	var boss_hp := 0
+	var ending_gold := 0
+	var ending_cards := 0
+	var purchases := 0
+	var clean := true
+	var encounters := {}
+	for seed in range(100, 124):
+		var result := _run_visible_act(seed, [], market_first, first_legal)
+		var run = result["run"]
+		var terminal: Variant = run.state["result"]
+		clean = clean and result["actions_ok"] and result["replays_ok"] and terminal in ["victory", "defeat"]
+		wins += int(terminal == "victory")
+		losses += int(terminal == "defeat")
+		combats += result["combats"]
+		turns += result["turns"]
+		purchases += result["purchases"]
+		for encounter in result["encounters"]:
+			encounters[encounter] = encounters.get(encounter, 0) + result["encounters"][encounter]
+		if result["boss_entry_hp"] >= 0:
+			boss_attempts += 1
+			boss_hp += result["boss_entry_hp"]
+		ending_gold += run.state["gold"]
+		ending_cards += run.state["deck"].size()
+	var route := "market route" if market_first else "fight route"
+	var policy := "first legal card" if first_legal else "scored card choice"
+	_check(route + " runs terminate with legal actions and exact combat replays", clean)
+	print("%s / %s, seeds 100–123: %d wins, %d defeats, %d combats, %.2f turns per combat, " % [
+		route, policy, wins, losses, combats, float(turns) / maxi(1, combats)]
+		+ "%d boss entries at %.1f mean HP, %d card purchases, %.1f final gold and %.1f cards on average" % [
+			boss_attempts, float(boss_hp) / maxi(1, boss_attempts), purchases, ending_gold / 24.0, ending_cards / 24.0])
+	print("Encounter mix: ", encounters)
 
 func _initialize() -> void:
 	var run := Run.new(42)
@@ -229,6 +285,22 @@ func _initialize() -> void:
 		and run.state["potions"] == [null, null, null])
 	_check("map has eight floors and legal starts", run.state["map"].size() == 8
 		and run.legal_rooms().size() == 3)
+	var room_a := Run.new(42)
+	var room_b := Run.new(42)
+	room_b.state["rng"] = 17
+	var room_id: String = room_a.legal_rooms()[0]
+	_check("room encounter and shuffle are independent of reward RNG",
+		room_a.enter(room_id)["ok"] and room_b.enter(room_id)["ok"]
+		and room_a.combat_options() == room_b.combat_options())
+	var distinct_starts := false
+	for seed in range(42, 50):
+		var opening := {}
+		for lane in range(3):
+			var route := Run.new(seed)
+			route.enter(route.legal_rooms()[lane])
+			opening[route.combat_options()["encounter"]] = true
+		distinct_starts = distinct_starts or opening.size() > 1
+	_check("the same seed can offer different combat compositions on different lanes", distinct_starts)
 	var snapshot: Dictionary = run.state.duplicate(true)
 	_check("illegal initial room has no effect", not run.enter("f7-l1")["ok"]
 		and run.state == snapshot)
@@ -336,5 +408,9 @@ func _initialize() -> void:
 		actual_run.state["visited"].size(), " rooms / ", actual["combats"], " combats; HP ",
 		actual_run.state["hp"], ", gold ", actual_run.state["gold"])
 
+	if "--act-probe" in OS.get_cmdline_user_args():
+		_report_act_probe(false)
+		_report_act_probe(true)
+		_report_act_probe(false, true)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)

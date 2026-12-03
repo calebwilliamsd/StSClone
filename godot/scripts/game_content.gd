@@ -65,7 +65,7 @@ static func deck_presets() -> Dictionary:
 	return BellkeeperCards.deck_presets()
 
 static func encounters() -> Dictionary:
-	return {
+	var roster := {
 		"corroded": [{"name": "Corroded Beadle", "hp": 38, "moves": [
 			{"kind": "attack", "amount": 8}, {"kind": "block", "amount": 7},
 			{"kind": "attack", "amount": 6, "hits": 2}]}],
@@ -87,6 +87,9 @@ static func encounters() -> Dictionary:
 			{"kind": "attack", "amount": 11},
 			{"kind": "strength", "amount": 2}]}]
 	}
+	# A later Tideworks fight pairs the Block of the Beadle with the Chime's Weak.
+	roster["bell_escort"] = [roster["corroded"][0], roster["rookery"][0]]
+	return roster
 
 static func starting_deck() -> Array:
 	return [
