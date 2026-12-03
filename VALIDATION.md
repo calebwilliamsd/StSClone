@@ -1,5 +1,30 @@
 # Validation
 
+## December 3, 2026 — three-act Windows preview
+
+- Exported a standalone x86-64 Windows executable with the game pack embedded and the Godot license notices alongside it. The export and packaged headless launch returned zero. Inspected the route map at 1440×900 and 900×700 and opened Run History at 900×700. In the packaged combat demo, Furnace Cantor's opening Scorch reduced HP from 64 to 60 and left three stacks. The next intent showed 8×2. Hollow Crown's Siphon left one Energy on turn two. Clicking Hollow Crown's model with Bell Hammer targeted dealt the forecast seven HP and spent one Energy. Both later bosses had distinct native models and region lighting. The Carillon recording remains `dist/Bellwrought-3D-Polish.mp4`.
+- The native suites passed 174 combat checks, 43 card checks, 61 run checks with all probe options, and 22 save checks. The screen test recovered an exact active fight and oath history from backups after deliberate journal and ledger damage. It verified that the first post-recovery write retained the good backup, and that a terminal history write failure preserves the result and error until a successful retry. An independent review found these recovery gaps and confirmed the fixes.
+- All 10,000 tested map seeds reproduced and passed structural checks. The sample produced 9,822 distinct route layouts and 7,732 distinct room layouts. The campaign's three region seeds use the same checked generator. The JavaScript comparison fixture also passed its 19 scenarios, 192 fights and nine adapter checks.
+
+| Tideworks policy on seeds 100–123 | Act wins | Mean combat turns | Mean HP entering Carillon | Cards bought |
+|---|---:|---:|---:|---:|
+| Fight route, scored card choice | 15/24 | 4.24 | 59.5/64 | 10 |
+| Market route, scored card choice | 18/24 | 4.56 | 61.8/64 | 22 |
+| Fight route, first legal card | 10/24 | 4.50 | 55.5/64 | 10 |
+
+The matched policies had each won 24 of 24 before the Tideworks adjustments. On the eight-seed three-act probe in the final preview, the market policy with the standard Bellkeeper deck won seed 106 through all 24 rooms and finished with 17 HP. All eight runs reached a terminal outcome and replayed exactly.
+
+| Campaign oath | Fight-route wins | Market-route wins | Market-route defeats by act |
+|---|---:|---:|---:|
+| Pilgrim | 2/48 | 7/48 | 10 / 19 / 12 |
+| Dry lantern | 1/48 | 6/48 | 12 / 22 / 8 |
+| Honed edges | 0/48 | 5/48 | 20 / 18 / 5 |
+| Empty purse | 0/48 | 4/48 | 20 / 18 / 6 |
+
+The 384-run matrix used seeds 200–247, the ordinary starter deck and scored card choices. Every combat and final campaign snapshot replayed exactly through the native rules. The two regular Kilnward encounters averaged up to 8 net HP lost per fight. Furnace Cantor's baseline averaged 34.9 net HP lost and defeated 15 of 32 arrivals on the same seeds with the card-buying market policy. Reducing the follow-up attack from 10×2 to 8×2 lowered that to 32.6 net HP lost and 13 defeats. On seeds 400–447, that boss defeated 10 of 28 arrivals after tuning, down from 14. Full campaign wins for that policy rose from 6 to 7 on the first sample and from 6 to 9 on the second.
+
+The market policy that also prioritized potions and removal won 5 of 48 and 4 of 48 on the two final samples. Those runs also bought fewer cards. Human balance, enjoyment and reference pacing remain unverified.
+
 ## Carillon visual gate and Tideworks pacing baseline
 
 - Refined both combat models, vault materials and lighting, landing poses, and per-hit effects. The centered card hand and larger type distinguish card name, cost, rules, and keywords. Added health bars and separated enemy intent from targeting forecasts. Independent review of 900×700 and 1440×900 Windows renders found no Phase 2V blocker.

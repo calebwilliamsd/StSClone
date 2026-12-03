@@ -1,6 +1,7 @@
 extends SubViewportContainer
 
 const Models = preload("res://scripts/stage_models.gd")
+const CampaignModels = preload("res://scripts/campaign_models.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
 const MOTION := 0.38
@@ -11,6 +12,10 @@ var viewport: SubViewport
 var world: Node3D
 var camera: Camera3D
 var impact_light: OmniLight3D
+var fill_light: OmniLight3D
+var rim_light: OmniLight3D
+var vault_environment: Environment
+var region_details: Node3D
 var torch_lights: Array[OmniLight3D] = []
 var flames: Array[MeshInstance3D] = []
 var hero: Node3D
@@ -121,6 +126,7 @@ func _build_environment() -> void:
 	atmosphere.fog_density = 0.048
 	var scenery := WorldEnvironment.new()
 	scenery.environment = atmosphere
+	vault_environment = atmosphere
 	world.add_child(scenery)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -33, 0)
@@ -129,8 +135,8 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 27
 	world.add_child(sun)
-	_lamp(Vector3(-4.8, 3.5, -1.4), Color("#72a8ff"), 2.3, 11)
-	_lamp(Vector3(4.6, 3.4, 0), Color("#ffab59"), 2.45, 10)
+	fill_light = _lamp(Vector3(-4.8, 3.5, -1.4), Color("#72a8ff"), 2.3, 11)
+	rim_light = _lamp(Vector3(4.6, 3.4, 0), Color("#ffab59"), 2.45, 10)
 	impact_light = _lamp(Vector3.ZERO, EMBER, 0.0, 5.0)
 
 	camera = Camera3D.new()
@@ -214,6 +220,36 @@ func _build_environment() -> void:
 	_lamp(Vector3(0, 3.5, -15), Color("#ca7d46"), 4.5, 11)
 	effects = Node3D.new()
 	world.add_child(effects)
+	region_details = Node3D.new()
+	world.add_child(region_details)
+
+func _show_region(encounter: String) -> void:
+	for detail in region_details.get_children():
+		region_details.remove_child(detail)
+		detail.queue_free()
+	fill_light.light_color = Color("#72a8ff")
+	rim_light.light_color = Color("#ffab59")
+	vault_environment.fog_light_color = Color("#2b253c")
+	if encounter.begins_with("kiln_") or encounter == "furnace_cantor":
+		fill_light.light_color = Color("#df714f")
+		rim_light.light_color = Color("#ffbc78")
+		vault_environment.fog_light_color = Color("#4a2b36")
+		var coal := _material(Color("#c95035"), 0.16, 0.93)
+		var iron := _material(Color("#3d2e38"), 0.42)
+		for side in [-1, 1]:
+			for depth in [-7.2, -4.0]:
+				var position := Vector3(side * 4.35, 0.05, depth)
+				_box(region_details, Vector3(0.86, 0.45, 2.88), position, iron)
+				_box(region_details, Vector3(0.65, 0.025, 2.64), position + Vector3.UP * 0.24, coal)
+	elif encounter.begins_with("hollow_"):
+		fill_light.light_color = Color("#70c6c5")
+		rim_light.light_color = Color("#ac9aff")
+		vault_environment.fog_light_color = Color("#282643")
+		var iron := _material(Color("#475166"), 0.44)
+		for side in [-1, 1]:
+			for link in range(12):
+				_ring(region_details, 0.14, 0.024, Vector3(side * 4.18, 2.1 + link * 0.21, -4.9),
+					iron, PI * (0.50 if link % 2 else 0.35))
 
 func _build_oculus(gild: Material, frame: Material) -> void:
 	var center := Vector3(0, 3.62, -16.91)
@@ -242,7 +278,7 @@ func _build_oculus(gild: Material, frame: Material) -> void:
 	_ring(world, 0.69, 0.033, center + Vector3.BACK * 0.035, frame, PI * 0.5)
 	_ring(world, 0.32, 0.07, center + Vector3.BACK * 0.08, gild, PI * 0.5)
 
-func set_encounter(encounter: String, enemies: Array) -> void:
+func set_encounter(encounter: String, enemies: Array, hero_alive := true) -> void:
 	presentation_revision += 1
 	impact_light.light_energy = 0.0
 	for effect in effects.get_children():
@@ -260,11 +296,16 @@ func set_encounter(encounter: String, enemies: Array) -> void:
 	for mark in target_marks:
 		mark.queue_free()
 	target_marks.clear()
+	_show_region(encounter)
 	hero = Models.bellkeeper()
 	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, 2.25)
 	for index in range(enemies.size()):
-		var is_boss := encounter == "carillon"
-		var unit: Node3D = Models.carillon() if is_boss else Models.lesser_enemy(enemies[index].name)
+		var name: String = enemies[index].name
+		var is_carillon := encounter in ["carillon", "carillon_trial"]
+		var is_boss := is_carillon or encounter in ["furnace_cantor", "hollow_crown"]
+		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
+		if unit == null:
+			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
 		var x := 2.47 if enemies.size() == 1 else 1.75 + index * 1.67
 		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, 3.13 if is_boss else 1.78)
@@ -273,6 +314,16 @@ func set_encounter(encounter: String, enemies: Array) -> void:
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
 		mark.hide()
 		target_marks.append(mark)
+	var motion_before := reduced_motion
+	reduced_motion = true
+	if not hero_alive:
+		home[hero].defeated = true
+		_play_pose(hero, "death")
+	for index in range(enemies.size()):
+		if enemies[index].hp <= 0:
+			home[opponents[index]].defeated = true
+			_play_pose(opponents[index], "death")
+	reduced_motion = motion_before
 
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):

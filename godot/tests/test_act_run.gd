@@ -3,6 +3,9 @@ extends SceneTree
 const Run = preload("res://scripts/act_run.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Content = preload("res://scripts/game_content.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Ledger = preload("res://scripts/campaign_ledger.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 
 var checks := 0
 var failures := 0
@@ -149,17 +152,20 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 	return combat["result"] != null
 
 func _run_visible_act(seed: int, deck: Array = [], market_first := false,
-		first_legal := false) -> Dictionary:
-	var run := Run.new(seed, deck)
+		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false) -> Dictionary:
+	var run := Run.new(seed, deck, act_count, difficulty)
 	var rules := Rules.new()
 	var combat_count := 0
 	var combat_turns := 0
 	var boss_entry_hp := -1
+	var boss_entries := []
 	var purchases := 0
+	var supplies := 0
 	var encounters := {}
+	var losses_by_encounter := {}
 	var replays_ok := true
 	var all_actions_ok := true
-	for _floor in range(run.state["map"].size()):
+	for _room in range(run.state["map"].size() * act_count):
 		var legal: Array = run.legal_rooms()
 		if legal.is_empty():
 			all_actions_ok = false
@@ -179,6 +185,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				var options: Dictionary = run.combat_options()
 				if run.state["roomKind"] == "boss":
 					boss_entry_hp = options["hp"]
+					boss_entries.append(boss_entry_hp)
 				encounters[options["encounter"]] = encounters.get(options["encounter"], 0) + 1
 				var combat: Dictionary = rules.start(options)
 				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal):
@@ -186,6 +193,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					break
 				combat_count += 1
 				combat_turns += int(combat["turn"])
+				var loss: Array = losses_by_encounter.get(options.encounter, [0, 0, 0])
+				loss[0] += 1
+				loss[1] += options.hp - combat.player.hp
+				loss[2] += int(combat.result == "defeat")
+				losses_by_encounter[options.encounter] = loss
 				if rules.replay(options, combat["commands"]) != combat:
 					replays_ok = false
 				if not run.finish_combat(combat)["ok"]:
@@ -217,6 +229,16 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"shop":
+				if buy_supplies:
+					var offers: Dictionary = run.state.offers
+					if null in run.state.potions and not offers.potions.is_empty() \
+							and run.state.gold >= offers.potions[0].price:
+						supplies += int(run.shop_action("buy_potion", 0).ok)
+					for card_index in offers.removable_indices:
+						var entry: Variant = run.state.deck[card_index]
+						if entry is String and entry == "bellHammer" and run.state.gold >= offers.remove_cost:
+							supplies += int(run.shop_action("remove", card_index).ok)
+							break
 				var shop_offers: Array = run.state["offers"]["cards"]
 				for offer_index in range(shop_offers.size()):
 					if shop_offers[offer_index] != null and run.state["gold"] >= shop_offers[offer_index]["price"]:
@@ -232,12 +254,19 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					break
 		if run.state["result"] != null:
 			break
+		if run.state.phase == "boss_reward":
+			var choice := "heal" if run.state.offers.heal >= 8 else "cache"
+			if not run.choose_boss_reward(choice).ok or not run.advance_act().ok:
+				all_actions_ok = false
+				break
+			continue
 		if run.state["phase"] != "room_done" or not run.continue_route()["ok"]:
 			all_actions_ok = false
 			break
 	return {"run": run, "actions_ok": all_actions_ok, "replays_ok": replays_ok,
 		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
-		"purchases": purchases, "encounters": encounters}
+		"boss_entries": boss_entries, "purchases": purchases, "supplies": supplies,
+		"encounters": encounters, "losses": losses_by_encounter}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -381,15 +410,44 @@ func _initialize() -> void:
 	_check("shop removal removes one duplicate", removal_shop.shop_action("remove", remove_index)["ok"]
 		and removal_shop.state["deck"].size() == remove_size - 1)
 
-	var boss := Run.new(42)
+	var boss := Run.new(42, [], 1)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
 	var boss_options: Dictionary = boss.combat_options()
-	_check("boss combat handoff", boss_options["encounter"] == "carillon")
+	_check("boss combat handoff", boss_options["encounter"] == "carillon_trial")
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
 		"result": "victory", "player": {"hp": 25, "maxHp": boss.state["maxHp"]},
 		"potions": boss.state["potions"].duplicate(true)}
 	_check("boss victory ends act", boss.finish_combat(boss_receipt)["ok"]
 		and boss.state["phase"] == "victory" and boss.state["result"] == "victory")
+	var passage := Run.new(42)
+	_check("campaign reaches first boss", _reach_kind(passage, "boss"))
+	var passage_before: Dictionary = passage.state.duplicate(true)
+	_check("passage requires boss and choice", not passage.advance_act().ok
+		and passage.state == passage_before)
+	_check("campaign boss clears current region", _finish_fast(passage)
+		and passage.state.phase == "boss_reward")
+	var previous_deck: Array = passage.state.deck.duplicate(true)
+	var previous_gold: int = passage.state.gold
+	_check("act transition preserves deck and gold", passage.choose_boss_reward("cache").ok
+		and passage.advance_act().ok and passage.state.act == 1
+		and passage.state.deck == previous_deck and passage.state.gold >= previous_gold
+		and passage.legal_rooms().size() == 3)
+	_check("second act uses a new seeded map", passage.state.map != passage_before.map)
+	var oath := Run.new(42, [], 3, 3)
+	_check("preset difficulty lowers starting gold", oath.state.gold == 75)
+	oath.enter(oath.legal_rooms()[0])
+	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1)
+	var bad_snapshot := Snapshot.take(oath)
+	bad_snapshot["combat"] = [{"type": "play", "uid": -1}]
+	_check("malformed or illegal combat commands cannot resume", not Snapshot.restore(bad_snapshot).ok)
+	var tally := Ledger.fresh()
+	var completed := {"result": "victory", "actCount": 3, "difficulty": 0, "act": 2,
+		"seed": 106, "roomsCleared": 24, "hp": 10, "gold": 99}
+	tally = Ledger.record(tally, "one", completed, "2026-12-03")
+	_check("a campaign win unlocks the next oath and records a result",
+		Ledger.valid(tally) and tally.highest_oath == 1 and tally.attempts == 1 and tally.victories == 1)
+	_check("a resumed completion does not duplicate run history",
+		Ledger.record(tally, "one", completed, "2026-12-03") == tally)
 	var death := Run.new(42)
 	death.enter(death.legal_rooms()[0])
 	var death_options: Dictionary = death.combat_options()
@@ -412,5 +470,91 @@ func _initialize() -> void:
 		_report_act_probe(false)
 		_report_act_probe(true)
 		_report_act_probe(false, true)
+	if "--campaign-probe" in OS.get_cmdline_user_args():
+		_report_campaign_probe()
+	if "--campaign-matrix" in OS.get_cmdline_user_args():
+		_report_campaign_matrix()
+	if "--kilnward-probe" in OS.get_cmdline_user_args():
+		_report_kilnward_probe()
+	if "--kilnward-holdout" in OS.get_cmdline_user_args():
+		_report_kilnward_probe(400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
+
+func _report_campaign_probe() -> void:
+	var wins := 0
+	var clean := true
+	for seed in [42, 100, 101, 102, 103, 104, 105, 106]:
+		var result := _run_visible_act(seed, [], true, false, 3)
+		var run = result.run
+		var restored := Snapshot.restore(Snapshot.take(run))
+		clean = clean and result.actions_ok and result.replays_ok and restored.ok \
+			and restored.run.state == run.state and run.state.result in ["victory", "defeat"]
+		wins += int(run.state.result == "victory")
+		print("Campaign ", seed, ": ", run.state.result, ", act ", run.state.act + 1, ", ",
+			run.state.roomsCleared, " rooms, ", run.state.hp, " HP")
+	_check("campaign decisions and state restore exactly", clean)
+	print("Campaign probe: ", wins, " wins from 8 starter-deck runs")
+
+func _report_campaign_matrix() -> void:
+	var seeds := range(200, 248)
+	for difficulty in range(Campaign.OATHS.size()):
+		for market_first in [false, true]:
+			var wins := 0
+			var boss_arrivals := [0, 0, 0]
+			var boss_entry_hp := [0, 0, 0]
+			var act_defeats := [0, 0, 0]
+			var clean := true
+			var route := "market route" if market_first else "fight route"
+			for seed in seeds:
+				var result := _run_visible_act(seed, [], market_first, false, 3, difficulty)
+				var run = result.run
+				var restored := Snapshot.restore(Snapshot.take(run))
+				if not result.actions_ok or not result.replays_ok or not restored.ok \
+						or restored.run.state != run.state or run.state.result not in ["victory", "defeat"]:
+					clean = false
+					push_error("Failed campaign validation on seed %d, oath %d, %s" % [seed, difficulty, route])
+					continue
+				if run.state.result == "victory":
+					wins += 1
+				else:
+					act_defeats[run.state.act] += 1
+				for region in range(result.boss_entries.size()):
+					boss_arrivals[region] += 1
+					boss_entry_hp[region] += result.boss_entries[region]
+			var mean_hp: Array[String] = []
+			for region in range(boss_arrivals.size()):
+				var arrivals: int = boss_arrivals[region]
+				mean_hp.append("%.1f" % (float(boss_entry_hp[region]) / arrivals) if arrivals > 0 else "—")
+			var label := "%s / %s" % [Campaign.oath(difficulty).name, route]
+			_check(label + " campaigns terminate legally and replay exactly", clean)
+			print("%s, seeds 200–247: %d/%d wins, defeats by act %s, boss arrivals %s, boss HP [%s]" % [
+				label, wins, seeds.size(), act_defeats, boss_arrivals, ", ".join(mean_hp)])
+
+func _report_kilnward_probe(first_seed := 200) -> void:
+	var region_encounters := ["kiln_sentries", "kiln_choir", "kiln_elite", "furnace_cantor"]
+	for buy_supplies in [false, true]:
+		var totals := {}
+		var wins := 0
+		var supplies := 0
+		var cards := 0
+		var clean := true
+		for seed in range(first_seed, first_seed + 48):
+			var result := _run_visible_act(seed, [], true, false, 3, 0, buy_supplies)
+			var terminal: Variant = result.run.state.result
+			clean = clean and result.actions_ok and result.replays_ok and terminal in ["victory", "defeat"]
+			wins += int(terminal == "victory")
+			supplies += result.supplies
+			cards += result.purchases
+			for encounter in region_encounters:
+				var loss: Array = result.losses.get(encounter, [0, 0, 0])
+				var total: Array = totals.get(encounter, [0, 0, 0])
+				totals[encounter] = [total[0] + loss[0], total[1] + loss[1], total[2] + loss[2]]
+		var policy := "supplies plus cards" if buy_supplies else "cards only"
+		_check("Kilnward %s policy terminates and replays" % policy, clean)
+		print("Kilnward / %s, seeds %d–%d: %d/48 campaign wins, %d card buys, %d potion buys or removals" % [
+			policy, first_seed, first_seed + 47, wins, cards, supplies])
+		for encounter in region_encounters:
+			var total: Array = totals[encounter]
+			print("  %s: %d fights, %.1f mean net HP lost, %d defeats" % [
+				encounter, total[0], float(total[1]) / maxi(1, total[0]), total[2]])

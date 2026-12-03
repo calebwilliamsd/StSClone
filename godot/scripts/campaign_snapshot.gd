@@ -1,0 +1,105 @@
+extends RefCounted
+
+const Run = preload("res://scripts/act_run.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+
+static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
+	return {
+		"version": Run.VERSION, "seed": run.state.seed, "act_count": run.state.actCount,
+		"difficulty": run.state.difficulty, "starting_deck": run.initial_deck.duplicate(true),
+		"decisions": run.journal.duplicate(true),
+		"combat": combat_commands.duplicate(true) if run.state.phase == "combat" else []
+	}
+
+static func restore(snapshot: Dictionary) -> Dictionary:
+	if snapshot.get("version") != Run.VERSION:
+		return _fail("This run uses a different campaign version.")
+	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
+			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
+			or not _range(snapshot.get("difficulty"), 0, Campaign.OATHS.size() - 1):
+		return _fail("Run settings are invalid.")
+	var deck: Variant = snapshot.get("starting_deck")
+	if not _valid_deck(deck):
+		return _fail("The saved starting deck is invalid.")
+	var entries: Variant = snapshot.get("decisions")
+	var pending: Variant = snapshot.get("combat")
+	if not entries is Array or not pending is Array:
+		return _fail("Saved decisions are missing.")
+
+	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty)
+	var rules := Rules.new()
+	for entry in entries:
+		var result := _apply(run, rules, entry)
+		if not result.ok:
+			return _fail("Saved decision %d could not be replayed. %s" % [run.journal.size() + 1, result.reason])
+	var battle := {}
+	if run.state.phase == "combat":
+		battle = _battle_replay(run, rules, pending)
+		if battle.is_empty():
+			return _fail("The active fight could not be restored.")
+	elif not pending.is_empty():
+		return _fail("There is no active fight for the saved combat commands.")
+	return {"ok": true, "run": run, "combat": battle}
+
+static func _fail(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason}
+
+static func _range(value: Variant, low: int, high: int) -> bool:
+	return value is int and value >= low and value <= high
+
+static func _valid_deck(deck: Variant) -> bool:
+	if not deck is Array or deck.is_empty():
+		return false
+	var cards := preload("res://scripts/game_content.gd").cards()
+	for entry in deck:
+		if entry is String and cards.has(entry):
+			continue
+		if entry is Dictionary and cards.has(entry.get("card")) \
+				and entry.get("upgraded", false) is bool \
+				and (not entry.get("upgraded", false) or cards[entry.card].has("upgrade")):
+			continue
+		return false
+	return true
+
+static func _battle_replay(run: RefCounted, rules: RefCounted, commands: Array) -> Dictionary:
+	if run.state.phase != "combat":
+		return {}
+	var state: Dictionary = rules.start(run.combat_options())
+	for command in commands:
+		if not command is Dictionary or not rules.dispatch(state, command).ok:
+			return {}
+	return state
+
+static func _apply(run: RefCounted, rules: RefCounted, entry: Variant) -> Dictionary:
+	if not entry is Dictionary or not entry.get("kind") is String or not entry.get("args") is Array:
+		return _fail("Malformed decision.")
+	var args: Array = entry.args
+	match entry.kind:
+		"enter", "reward", "event", "boss_reward":
+			if args.size() != 1 or not args[0] is String:
+				return _fail("Expected one choice.")
+			match entry.kind:
+				"enter": return run.enter(args[0])
+				"reward": return run.choose_reward(args[0])
+				"event": return run.choose_event(args[0])
+				"boss_reward": return run.choose_boss_reward(args[0])
+		"rest", "shop":
+			if args.size() != 2 or not args[0] is String or not args[1] is int:
+				return _fail("Expected a choice and an index.")
+			return run.choose_rest(args[0], args[1]) if entry.kind == "rest" else run.shop_action(args[0], args[1])
+		"finish_combat":
+			if args.size() != 1 or not args[0] is Array:
+				return _fail("Expected combat commands.")
+			var battle := _battle_replay(run, rules, args[0])
+			if battle.is_empty() or battle.result == null:
+				return _fail("The fight did not finish.")
+			return run.finish_combat(battle)
+		"treasure", "continue", "advance_act":
+			if not args.is_empty():
+				return _fail("Unexpected choice arguments.")
+			match entry.kind:
+				"treasure": return run.claim_treasure()
+				"continue": return run.continue_route()
+				"advance_act": return run.advance_act()
+	return _fail("Unknown saved decision.")

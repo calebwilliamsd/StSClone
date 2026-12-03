@@ -1,0 +1,51 @@
+extends RefCounted
+
+const Campaign = preload("res://scripts/campaign.gd")
+const DEFAULT_PATH := "user://bellwrought-ledger.dat"
+const RECORD_LIMIT := 20
+
+static func fresh() -> Dictionary:
+	return {"version": 1, "highest_oath": 0, "attempts": 0, "victories": 0, "history": []}
+
+static func restore(value: Dictionary) -> Dictionary:
+	return {"ok": true} if valid(value) else {"ok": false, "reason": "The saved run history is invalid."}
+
+static func valid(value: Variant) -> bool:
+	if not value is Dictionary or value.get("version") != 1 \
+			or not _count(value.get("attempts")) or not _count(value.get("victories")) \
+			or value.victories > value.attempts or not _count(value.get("highest_oath")) \
+			or value.highest_oath >= Campaign.OATHS.size() or not value.get("history") is Array \
+			or value.history.size() > RECORD_LIMIT:
+		return false
+	for entry in value.history:
+		if not entry is Dictionary or not entry.get("id") is String or not entry.get("date") is String \
+				or entry.get("result") not in ["victory", "defeat"]:
+			return false
+		for key in ["seed", "act", "difficulty", "rooms", "hp", "gold"]:
+			if not _count(entry.get(key)):
+				return false
+		if entry.act >= Campaign.ACTS.size() or entry.difficulty >= Campaign.OATHS.size():
+			return false
+	return true
+
+static func _count(value: Variant) -> bool:
+	return value is int and value >= 0
+
+static func record(ledger: Dictionary, attempt_id: String, run: Dictionary, date: String) -> Dictionary:
+	if attempt_id.is_empty() or run.result not in ["victory", "defeat"]:
+		return ledger
+	for entry in ledger.history:
+		if entry.id == attempt_id:
+			return ledger
+	var updated := ledger.duplicate(true)
+	updated.attempts += 1
+	if run.result == "victory" and run.actCount == Campaign.ACTS.size():
+		updated.victories += 1
+		updated.highest_oath = maxi(updated.highest_oath, mini(run.difficulty + 1, Campaign.OATHS.size() - 1))
+	updated.history.push_front({
+		"id": attempt_id, "date": date, "result": run.result, "seed": run.seed, "act": run.act,
+		"difficulty": run.difficulty, "rooms": run.roomsCleared, "hp": run.hp, "gold": run.gold
+	})
+	if updated.history.size() > RECORD_LIMIT:
+		updated.history.pop_back()
+	return updated

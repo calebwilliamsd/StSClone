@@ -2,6 +2,7 @@ class_name GameContent
 extends RefCounted
 
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
+const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 
 # Original Bellwrought development content. Return fresh containers so callers
 # cannot change the definitions used by another combat.
@@ -89,6 +90,14 @@ static func encounters() -> Dictionary:
 	}
 	# A later Tideworks fight pairs the Block of the Beadle with the Chime's Weak.
 	roster["bell_escort"] = [roster["corroded"][0], roster["rookery"][0]]
+	# The campaign version asks for more deliberate guarding and faster scaling.
+	# Keep the recorded demonstration's encounter and values available in the lab.
+	roster["carillon_trial"] = [{"name": "The Drowned Carillon", "hp": 108, "moves": [
+		{"kind": "brace", "amount": 14}, {"kind": "charged_attack", "amount": 17, "hits": 2},
+		{"kind": "attack", "amount": 13}, {"kind": "strength", "amount": 3},
+		{"kind": "attack", "amount": 7, "hits": 3}
+	]}]
+	roster.merge(CampaignEncounters.encounters())
 	return roster
 
 static func starting_deck() -> Array:

@@ -1,13 +1,16 @@
 extends Control
 
 signal fight_finished(state: Dictionary)
+signal command_accepted(commands: Array)
 
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
-const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort"]
-const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort"]
+const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
+	"carillon_trial", "furnace_cantor", "hollow_crown"]
+const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
+	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown"]
 const DECK_KEYS := ["starter", "pressure", "bulwark"]
 const DECK_NAMES := ["Starter", "Guard Break", "Iron Ward"]
 const DECK_RELICS := [["copperLatch"], ["copperLatch", "spareRatchet"], ["copperLatch", "kettlePlate"]]
@@ -36,6 +39,7 @@ var event_label: Label
 var end_button: Button
 var feedback_tween: Tween
 var run_encounter: Dictionary = {}
+var resumed_combat: Dictionary = {}
 var leave_battle: Button
 var stage
 var stage_pointer: Control
@@ -47,8 +51,9 @@ func _ready() -> void:
 	_build_interface()
 	_start_fight()
 
-func prepare_encounter(options: Dictionary) -> void:
+func prepare_encounter(options: Dictionary, restored: Dictionary = {}) -> void:
 	run_encounter = options.duplicate(true)
+	resumed_combat = restored.duplicate(true)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#131722"))
@@ -70,7 +75,7 @@ func _build_interface() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	if run_encounter.is_empty():
-		var run_button := _button("Play the Tideworks", Color("#594931"), Color("#d2af75"))
+		var run_button := _button("Play campaign", Color("#594931"), Color("#d2af75"))
 		run_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/act_screen.tscn"))
 		header.add_child(run_button)
 	reduced_motion = CheckButton.new()
@@ -106,7 +111,8 @@ func _build_interface() -> void:
 	if not run_encounter.is_empty():
 		for child in controls.get_children():
 			child.hide()
-		controls.add_child(_label("The Tideworks  /  Combat", 19, Color("#e2d9c8")))
+		controls.add_child(_label("%s  /  Combat" % run_encounter.get("regionName", "The Tideworks"),
+			19, Color("#e2d9c8")))
 	var filler := Control.new()
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(filler)
@@ -264,8 +270,8 @@ func _start_fight() -> void:
 	if busy:
 		return
 	if not run_encounter.is_empty():
-		combat = rules.start(run_encounter)
-		stage.set_encounter(combat.encounter, combat.enemies)
+		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
+		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0)
 		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
 		_render()
 		return
@@ -440,6 +446,10 @@ func _intent_text(intent: Variant) -> String:
 			return "Double Toll  ·  %d × %d damage. Break its Block to interrupt." % [intent.amount, intent.get("hits", 1)]
 		"recover":
 			return "Interrupted  ·  No attack this turn"
+		"sear":
+			return "Scorch %d  ·  Lose HP at turn start, then Scorch falls by 1." % intent.amount
+		"siphon":
+			return "Siphon  ·  Start next turn with %d less Energy." % mini(2, intent.amount)
 	var value := "%s  ·  %d" % [str(intent.kind).capitalize(), intent.amount]
 	if intent.has("hits"):
 		value += " × %d" % intent.hits
@@ -609,6 +619,7 @@ func _commit(command: Dictionary) -> void:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
 		stage.present(command, recent)
+		command_accepted.emit(combat.commands)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

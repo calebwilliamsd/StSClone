@@ -1,11 +1,15 @@
 extends Control
 
 const ActRun = preload("res://scripts/act_run.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Save = preload("res://scripts/run_save.gd")
+const Ledger = preload("res://scripts/campaign_ledger.gd")
 const BattleScene = preload("res://scenes/combat_lab.tscn")
 const BattleUI = preload("res://scripts/combat_lab.gd")
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
-	"event": "Event", "treasure": "Treasure", "boss": "Carillon"
+	"event": "Event", "treasure": "Treasure", "boss": "Boss"
 }
 const ROOM_COLORS := {
 	"fight": "#875144", "elite": "#a86d46", "rest": "#426e65", "shop": "#766544",
@@ -22,10 +26,20 @@ var phase_heading: Label
 var room_description: Label
 var room_message: Label
 var seed_input: LineEdit
+var title: Label
+var oath_picker: OptionButton
+var save_path: String = Save.DEFAULT_PATH
+var ledger_path: String = Ledger.DEFAULT_PATH
+var ledger: Dictionary
+var run_recovered := false
+var ledger_recovered := false
+var attempt_id := ""
 var new_run_button: Button
 var lab_button: Button
 var deck_dialog: AcceptDialog
 var deck_list: RichTextLabel
+var history_dialog: AcceptDialog
+var history_list: RichTextLabel
 var route_tiles: Dictionary = {}
 var battle: Control
 var cards: Dictionary
@@ -37,8 +51,20 @@ func _ready() -> void:
 	cards = GameContent.cards()
 	relics = GameContent.relics()
 	potions = GameContent.potions()
+	ledger = Ledger.fresh()
+	var history_error := ""
+	if not ledger_path.is_empty() and Save.exists(ledger_path):
+		var receipt := Save.read(ledger_path, Ledger.restore)
+		if receipt.ok:
+			ledger = receipt.snapshot
+			ledger_recovered = receipt.recovered
+		else:
+			history_error = "Could not load run history. " + str(receipt.reason)
 	_build_screen()
-	_new_run()
+	if not _resume_run():
+		_new_run()
+	if not history_error.is_empty():
+		room_message.text = (room_message.text + "\n" + history_error).strip_edges()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#171c29"))
@@ -56,7 +82,7 @@ func _build_screen() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	frame.add_child(header)
-	var title := _label("The Tideworks", 36, GOLD)
+	title = _label("The Tideworks", 36, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	header.add_child(_label("Seed", 16))
@@ -64,6 +90,14 @@ func _build_screen() -> void:
 	seed_input.text = "42"
 	seed_input.custom_minimum_size = Vector2(124, 40)
 	header.add_child(seed_input)
+	oath_picker = OptionButton.new()
+	oath_picker.custom_minimum_size = Vector2(155, 40)
+	for oath in Campaign.OATHS:
+		oath_picker.add_item(oath.name)
+	_refresh_oaths()
+	oath_picker.item_selected.connect(func(index: int): oath_picker.tooltip_text = Campaign.oath(index).text)
+	oath_picker.tooltip_text = Campaign.oath(0).text
+	header.add_child(oath_picker)
 	new_run_button = _button("New run")
 	new_run_button.custom_minimum_size.x = 100
 	new_run_button.pressed.connect(_new_run)
@@ -82,6 +116,10 @@ func _build_screen() -> void:
 	deck_button.custom_minimum_size.x = 111
 	deck_button.pressed.connect(_show_deck)
 	status.add_child(deck_button)
+	var history_button := _button("Run history")
+	history_button.custom_minimum_size.x = 116
+	history_button.pressed.connect(_show_history)
+	status.add_child(history_button)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -131,16 +169,64 @@ func _build_screen() -> void:
 	deck_list.custom_minimum_size = Vector2(460, 490)
 	deck_dialog.add_child(deck_list)
 	add_child(deck_dialog)
+	history_dialog = AcceptDialog.new()
+	history_dialog.title = "Run history"
+	history_list = RichTextLabel.new()
+	history_list.custom_minimum_size = Vector2(540, 460)
+	history_dialog.add_child(history_list)
+	add_child(history_dialog)
 	resized.connect(queue_redraw)
 
 func _new_run() -> void:
+	if run != null and not _record_finished_run():
+		return
 	var seed_text := seed_input.text.strip_edges()
 	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
 		room_message.text = "Enter a whole seed from 0 to 4294967295."
 		return
-	run = ActRun.new(int(seed_text))
+	var difficulty: int = mini(oath_picker.selected, ledger.highest_oath)
+	oath_picker.select(difficulty)
+	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty)
+	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+
+func _resume_run() -> bool:
+	if save_path.is_empty() or not Save.exists(save_path):
+		return false
+	var restored := Save.read(save_path, Snapshot.restore)
+	if not restored.ok:
+		_new_run()
+		room_message.text = restored.reason
+		return true
+	run = restored.run
+	run_recovered = restored.recovered
+	attempt_id = str(restored.snapshot.get("attempt_id", ""))
+	seed_input.text = str(run.state.seed)
+	oath_picker.select(run.state.difficulty)
+	oath_picker.tooltip_text = Campaign.oath(run.state.difficulty).text
+	if run.state.phase == "combat":
+		_open_battle(restored.combat)
+	else:
+		_render()
+		room_message.text = "Recovered the previous autosave." if run_recovered else "Run resumed."
+		_record_finished_run()
+	return true
+
+func _save_run(commands: Array = []) -> void:
+	if save_path.is_empty():
+		return
+	var snapshot := Snapshot.take(run, commands)
+	snapshot["attempt_id"] = attempt_id
+	var receipt := Save.write(snapshot, save_path, run_recovered)
+	if receipt.ok:
+		run_recovered = false
+	else:
+		var message := "Autosave failed. " + str(receipt.reason)
+		if is_instance_valid(battle):
+			battle.message_label.text = message
+		else:
+			room_message.text = message
 
 func _label(value: String, font_size: int, color := Color("#e5decb")) -> Label:
 	var label := Label.new()
@@ -177,10 +263,11 @@ func _clear(container: Node) -> void:
 
 func _render() -> void:
 	var state: Dictionary = run.state
+	title.text = Campaign.act(state.act).name
 	var held: int = state.potions.filter(func(slot): return slot != null).size()
-	resources.text = "%d / %d HP     %d gold     %d cards     %d relics     %d potions" % [
-		state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size(), held]
-	var can_reset: bool = state.visited.is_empty() or state.result != null
+	resources.text = "Act %d / %d    ·    %d/%d HP     %d gold     %d cards     %d relics     %d potions" % [
+		state.act + 1, state.actCount, state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size(), held]
+	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	var inventory: Array[String] = []
 	for id in state.relics:
 		inventory.append(relics[id].name)
@@ -190,6 +277,7 @@ func _render() -> void:
 	resources.tooltip_text = "Inventory\n" + "\n".join(inventory)
 	resources.mouse_filter = Control.MOUSE_FILTER_PASS
 	seed_input.editable = can_reset
+	oath_picker.disabled = not can_reset
 	new_run_button.visible = can_reset
 	lab_button.visible = can_reset
 	_render_route()
@@ -258,13 +346,20 @@ func _enter_room(room_id: String) -> void:
 		return
 	room_message.text = ""
 	if run.state.phase == "combat":
-		battle = BattleScene.instantiate()
-		battle.prepare_encounter(run.combat_options())
-		battle.fight_finished.connect(_finish_battle)
-		map_layout.hide()
-		add_child(battle)
+		_open_battle()
 	else:
 		_render()
+	_save_run()
+
+func _open_battle(restored: Dictionary = {}) -> void:
+	battle = BattleScene.instantiate()
+	var options: Dictionary = run.combat_options()
+	options["regionName"] = Campaign.act(run.state.act).name
+	battle.prepare_encounter(options, restored)
+	battle.fight_finished.connect(_finish_battle)
+	battle.command_accepted.connect(_save_run)
+	map_layout.hide()
+	add_child(battle)
 
 func _finish_battle(final_state: Dictionary) -> void:
 	var result: Dictionary = run.finish_combat(final_state)
@@ -276,6 +371,8 @@ func _finish_battle(final_state: Dictionary) -> void:
 	battle = null
 	map_layout.show()
 	_render()
+	_save_run()
+	_record_finished_run()
 
 func _action(value: String, callback: Callable, tooltip := "", available := true) -> void:
 	var button := _button(value)
@@ -289,6 +386,7 @@ func _choose(callback: Callable) -> void:
 	room_message.text = "" if result.ok else result.reason
 	if result.ok:
 		_render()
+		_save_run()
 
 func _show_deck() -> void:
 	var lines: Array[String] = []
@@ -296,6 +394,41 @@ func _show_deck() -> void:
 		lines.append(_card_name(entry))
 	deck_list.text = "\n".join(lines)
 	deck_dialog.popup_centered()
+
+func _refresh_oaths() -> void:
+	for index in range(Campaign.OATHS.size()):
+		var unlocked: bool = index <= ledger.highest_oath
+		oath_picker.set_item_disabled(index, not unlocked)
+		oath_picker.set_item_text(index, Campaign.oath(index).name + ("" if unlocked else " · Locked"))
+
+func _record_finished_run() -> bool:
+	if ledger_path.is_empty() or run.state.result == null:
+		return true
+	var updated := Ledger.record(ledger, attempt_id, run.state, Time.get_date_string_from_system())
+	if updated == ledger:
+		return true
+	var receipt := Save.write(updated, ledger_path, ledger_recovered)
+	if not receipt.ok:
+		room_message.text = "Run history could not be saved. " + str(receipt.reason)
+		return false
+	ledger_recovered = false
+	var new_oath: bool = updated.highest_oath > ledger.highest_oath
+	ledger = updated
+	_refresh_oaths()
+	if new_oath:
+		room_message.text = "Unlocked %s." % Campaign.oath(ledger.highest_oath).name
+	return true
+
+func _show_history() -> void:
+	var lines: Array[String] = ["%d completed runs  ·  %d victories\n" % [ledger.attempts, ledger.victories]]
+	for entry in ledger.history:
+		lines.append("%s  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP\n" % [
+			entry.date, entry.result.capitalize(), Campaign.act(entry.act).name,
+			Campaign.oath(entry.difficulty).name, entry.seed, entry.rooms, entry.hp])
+	if ledger.history.is_empty():
+		lines.append("Finish a campaign to record your first result.")
+	history_list.text = "\n".join(lines)
+	history_dialog.popup_centered()
 
 func _card_name(entry: Variant) -> String:
 	var id: String = entry if entry is String else entry.card
@@ -320,10 +453,11 @@ func _render_room() -> void:
 	_clear(room_actions)
 	var state: Dictionary = run.state
 	var offers: Dictionary = state.offers
+	var region := Campaign.act(state.act)
 	match state.phase:
 		"route":
 			phase_heading.text = "Choose your route"
-			room_description.text = "Start at the bottom. Follow the lit passages to reach the Carillon."
+			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % region.boss_name
 		"reward":
 			phase_heading.text = "Combat rewards"
 			room_description.text = "You found %d gold. Add one card to your deck, or skip." % offers.gold_gained
@@ -335,25 +469,29 @@ func _render_room() -> void:
 				room_actions.get_child(-1).custom_minimum_size.y = 110
 			_action("Skip card", func(): _choose(run.choose_reward.bind("skip")))
 		"rest":
-			phase_heading.text = "Lantern shelter"
+			phase_heading.text = region.rest
 			room_description.text = "Rest or upgrade one card."
 			_action("Rest · Recover %d HP" % offers.heal,
-				func(): _choose(run.choose_rest.bind("heal")))
+				func(): _choose(run.choose_rest.bind("heal")), "", offers.heal > 0)
 			for index in offers.upgradable:
 				var entry: Variant = state.deck[index]
 				var id: String = entry if entry is String else entry.card
 				_action("Upgrade %s" % _card_name(entry),
 					func(): _choose(run.choose_rest.bind("upgrade", index)), _describe_card(id, true))
 		"event":
-			phase_heading.text = "The ferryman's toll"
-			room_description.text = "A ferryman offers a purse for your help hauling a line. His brazier is warm, if you can pay."
+			phase_heading.text = region.event
+			room_description.text = [
+				"A ferryman offers a purse for your help hauling a line. His brazier is warm, if you can pay.",
+				"A worker offers gold to clear the vents. A quiet corner near the kiln is available for a fee.",
+				"The rope has snarled through the rafters. The keeper pays for help and sells a place by the fire."
+			][state.act]
 			_action("Haul the line · Lose %d HP, gain %d gold" % [offers.gold.hp_cost, offers.gold.gold_gain],
 				func(): _choose(run.choose_event.bind("gold")), "", offers.gold.available)
 			_action("Warm up · Pay %d gold, recover %d HP" % [offers.heal.gold_cost, offers.heal.hp_gain],
 				func(): _choose(run.choose_event.bind("heal")), "", offers.heal.available)
 			_action("Leave", func(): _choose(run.choose_event.bind("leave")))
 		"shop":
-			phase_heading.text = "The rivet stall"
+			phase_heading.text = region.merchant
 			room_description.text = "Buy supplies or remove a card from your deck."
 			for index in range(offers.cards.size()):
 				var offer: Variant = offers.cards[index]
@@ -384,9 +522,23 @@ func _render_room() -> void:
 			phase_heading.text = "Room cleared"
 			room_description.text = "Choose your next passage."
 			_action("Return to route", func(): _choose(run.continue_route))
+		"boss_reward":
+			phase_heading.text = "The passage opens"
+			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % region.boss_name
+			_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
+				"", offers.heal > 0)
+			var cache := "Take 35 gold" if offers.relic == null else "Take " + str(relics[offers.relic].name)
+			var tooltip := "" if offers.relic == null else str(relics[offers.relic].description)
+			_action(cache, func(): _choose(run.choose_boss_reward.bind("cache")), tooltip)
+		"act_break":
+			var next_name := str(Campaign.act(state.act + 1).name)
+			phase_heading.text = next_name
+			room_description.text = "Your HP, deck, gold, relics and potions carry forward."
+			_action("Enter " + next_name, func(): _choose(run.advance_act))
 		"victory":
-			phase_heading.text = "The Carillon falls"
-			room_description.text = "You cleared the Tideworks with %d HP and %d gold." % [state.hp, state.gold]
+			phase_heading.text = "The tower falls silent"
+			room_description.text = "You cleared %d acts and %d rooms with %d HP and %d gold." % [
+				state.actCount, state.roomsCleared, state.hp, state.gold]
 		"dead":
 			phase_heading.text = "The bell falls silent"
-			room_description.text = "Your journey ended after %d rooms. Start a new run to try a different route." % state.visited.size()
+			room_description.text = "Your run ended in %s after %d cleared rooms." % [region.name, state.roomsCleared]

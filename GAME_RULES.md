@@ -6,9 +6,17 @@ The first original item interactions use that same queue. Copper Latch grants 1 
 
 ## Drowned Carillon and Bellkeeper cards
 
-The Drowned Carillon cycles through Brace (12 Block), Double Toll (13 damage twice), a standard attack (11 damage), and a gain of 2 Strength. Depleting its guard changes Double Toll to recovery. At the enemy turn boundary, the engine checks the guard before clearing Block, ticks Poison, then executes the surviving intent. Poison bypasses Block and can kill the boss, but it cannot break the guard. Weak adjusts each hit. The visible attack amount accounts for player Vulnerable expiring before the enemy phase.
+The demonstration Carillon cycles through Brace (12 Block), Double Toll (13 damage twice), a standard attack (11 damage), and a gain of 2 Strength. The campaign version raises those values to 14 Block, 17 damage twice, 13 damage, and 3 Strength, then adds a three-hit attack for 7 base damage per hit. Depleting its guard changes Double Toll to recovery. At the enemy turn boundary, the engine checks the guard before clearing Block, ticks Poison, then executes the surviving intent. Poison bypasses Block and can kill the boss. Breaking its guard requires removing Block. Weak adjusts each hit. The visible attack amount accounts for player Vulnerable expiring before the enemy phase.
 
 Wedge Strike checks for Block when its attack resolves. Castoff Mantle counts cards already in Exhaust and adds Dexterity once. Verdigris Poultice caps healing at maximum HP. Spare Ratchet draws after the opening hand. Kettle Plate grants 8 Block after the first Power enters the powers pile and receives no Dexterity bonus.
+
+## Campaign progression
+
+The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates its own eight-floor map from the run seed. HP, gold, deck changes, relics, and held potions carry across both crossings. The first two bosses award 35 gold and a choice of up to 24 HP or a new relic. When the relic pool is exhausted, the cache offers 35 more gold. Defeating Hollow Crown ends the campaign in victory.
+
+Scorch removes HP through Block at turn start, then loses one stack. Furnace Cantor opens by applying four stacks and follows with an attack for 8 damage per hit across two hits. Hollow Crown opens with Siphon, which takes 2 Energy from the next turn only. If several enemies apply Siphon, the largest drain applies. Energy floors at zero.
+
+Pilgrim starts with 99 gold and can heal up to 14 HP at a rest site. The next three oaths are cumulative. Dry lantern reduces rest-site healing by 4 HP, Honed edges adds 1 base damage per enemy attack hit, and Empty purse reduces starting gold by 24. Completing the full campaign unlocks the next oath in local run history.
 
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 

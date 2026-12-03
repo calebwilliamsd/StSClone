@@ -1,46 +1,59 @@
 class_name ActRun
 extends RefCounted
 
-# One-act persistent run model. Map, combat and UI remain separate.
+# Campaign state and economy. The journal records only accepted decisions.
 # Room transitions: route -> room phase -> room_done -> route. Combat routes
 # through reward after victory; boss victory and combat defeat are terminal.
 const ActMap = preload("res://scripts/act_map.gd")
 const Content = preload("res://scripts/game_content.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+const VERSION := 4
 const UINT32_MASK := 0xffffffff
 const START_HP := 64
 const START_GOLD := 99
 const POTION_SLOTS := 3
 const REMOVE_COST := 45
-const OPENING_FIGHTS := ["corroded", "rookery"]
-const LATE_FIGHTS := ["corroded", "rookery", "bell_escort"]
 const ENCOUNTER_SALT := 0xc2b2ae35
 const SHUFFLE_SALT := 0x27d4eb2f
 
 var state: Dictionary
+var journal: Array[Dictionary] = []
+var initial_deck: Array
 var _rooms: Dictionary = {}
 var _cards: Dictionary
 var _relics: Dictionary
 var _potions: Dictionary
 
-func _init(seed: int, deck: Array = []) -> void:
+func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0) -> void:
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
-	var map: Array = ActMap.generate(seed)
+	initial_deck = (Content.starting_deck() if deck.is_empty() else deck).duplicate(true)
+	state = {
+		"version": VERSION, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
+		"act": 0, "actCount": act_count, "difficulty": difficulty,
+		"hp": START_HP, "maxHp": START_HP,
+		"deck": initial_deck.duplicate(true), "gold": START_GOLD - Campaign.oath(difficulty).gold_penalty,
+		"relics": [], "potions": [null, null, null], "offers": {},
+		"result": null, "roomsCleared": 0
+	}
+	_open_act()
+
+func _open_act() -> void:
+	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt)
+	_rooms.clear()
 	for floor in range(map.size()):
 		for room in map[floor]:
-			_rooms[room["id"]] = room.duplicate(true)
-			_rooms[room["id"]]["floor"] = floor
-	var starting_deck: Array = Content.starting_deck() if deck.is_empty() else deck
-	state = {
-		"version": 2, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
-		"map": map.duplicate(true), "current": "", "visited": [], "phase": "route",
-		"roomKind": "", "hp": START_HP, "maxHp": START_HP,
-		"deck": starting_deck.duplicate(true), "gold": START_GOLD,
-		"relics": [], "potions": [null, null, null], "offers": {},
-		"encounter": "", "combatSeed": 0, "result": null,
-		"roomsCleared": 0
-	}
+			_rooms[room.id] = room.duplicate(true)
+			_rooms[room.id]["floor"] = floor
+	state.merge({
+		"map": map, "current": "", "visited": [], "phase": "route", "roomKind": "",
+		"encounter": "", "combatSeed": 0, "offers": {}
+	}, true)
+
+func _record(kind: String, args: Array = []) -> Dictionary:
+	journal.append({"kind": kind, "args": args})
+	return _ok()
 
 func _ok() -> Dictionary:
 	return {"ok": true}
@@ -60,18 +73,20 @@ func _room_roll(room: Dictionary, salt: int) -> int:
 	# which reward offers were rolled along the path to it.
 	var floor_tag: int = (room["floor"] + 1) * 0x9e3779b9
 	var lane_tag: int = (room["lane"] + 1) * 0x85ebca77
-	var key := (int(state["seed"]) ^ floor_tag ^ lane_tag ^ salt) & UINT32_MASK
+	var act_salt: int = Campaign.act(state.act).map_salt
+	var key := (int(state["seed"]) ^ act_salt ^ floor_tag ^ lane_tag ^ salt) & UINT32_MASK
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	return key ^ (key >> 16)
 
 func _encounter(room: Dictionary) -> String:
+	var region := Campaign.act(state.act)
 	match room["kind"]:
 		"boss":
-			return "carillon"
+			return region.boss
 		"elite":
-			return "sexton"
-	var choices := LATE_FIGHTS if room["floor"] >= 5 else OPENING_FIGHTS
+			return region.elite
+	var choices: Array = region.late if room["floor"] >= 5 else region.opening
 	return choices[_room_roll(room, ENCOUNTER_SALT) % choices.size()]
 
 func _pick_distinct(pool: Array, count: int) -> Array:
@@ -162,7 +177,8 @@ func enter(room_id: String) -> Dictionary:
 				var entry: Variant = state["deck"][index]
 				if not _upgraded(entry) and _cards[_card_id(entry)].has("upgrade"):
 					upgradable.append(index)
-			state["offers"] = {"heal": mini(18, state["maxHp"] - state["hp"]),
+			var recovery: int = 14 - Campaign.oath(state.difficulty).rest_penalty
+			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
 		"event":
 			state["phase"] = "event"
@@ -185,7 +201,7 @@ func enter(room_id: String) -> Dictionary:
 			state["offers"] = {"relic": _relic_offer(), "gold_if_no_relic": 25}
 		_:
 			return _fail("Unsupported room kind.")
-	return _ok()
+	return _record("enter", [room_id])
 
 func combat_options() -> Dictionary:
 	if state["phase"] != "combat":
@@ -194,7 +210,8 @@ func combat_options() -> Dictionary:
 		"seed": state["combatSeed"], "encounter": state["encounter"],
 		"deck": state["deck"].duplicate(true), "hp": state["hp"],
 		"maxHp": state["maxHp"], "relics": state["relics"].duplicate(true),
-		"potions": state["potions"].duplicate(true)
+		"potions": state["potions"].duplicate(true),
+		"enemyAttackBonus": Campaign.oath(state.difficulty).attack_bonus
 	}
 
 func finish_combat(combat_state: Dictionary) -> Dictionary:
@@ -217,15 +234,21 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			return _fail("Combat potion slots are invalid.")
 	state["hp"] = combat_state["player"]["hp"]
 	state["potions"] = combat_state["potions"].duplicate(true)
+	var accepted := _record("finish_combat", [combat_state.get("commands", []).duplicate(true)])
 	if combat_state["result"] == "defeat" or state["hp"] == 0:
 		state["phase"] = "dead"
 		state["result"] = "defeat"
-		return _ok()
+		return accepted
 	state["roomsCleared"] += 1
 	if state["roomKind"] == "boss":
-		state["phase"] = "victory"
-		state["result"] = "victory"
-		return _ok()
+		if state.act + 1 == state.actCount:
+			state["phase"] = "victory"
+			state["result"] = "victory"
+		else:
+			state.gold += 35
+			state["offers"] = {"relic": _relic_offer(), "heal": mini(24, state.maxHp - state.hp)}
+			state["phase"] = "boss_reward"
+		return accepted
 	var gain: int = (25 + _random() % 11) if state["roomKind"] == "elite" else (12 + _random() % 7)
 	state["gold"] += gain
 	var relic: Variant = null
@@ -238,13 +261,38 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 		"gold_gained": gain, "relic_gained": relic
 	}
 	state["phase"] = "reward"
-	return _ok()
+	return accepted
 
-func _room_done() -> Dictionary:
+func choose_boss_reward(choice: String) -> Dictionary:
+	if state.phase != "boss_reward":
+		return _fail("No passage reward is open.")
+	match choice:
+		"heal":
+			if state.offers.heal == 0:
+				return _fail("Already at full health.")
+			state.hp += state.offers.heal
+		"cache":
+			if state.offers.relic == null:
+				state.gold += 35
+			else:
+				state.relics.append(state.offers.relic)
+		_:
+			return _fail("Unknown passage reward.")
+	state.offers = {}
+	state.phase = "act_break"
+	return _record("boss_reward", [choice])
+
+func advance_act() -> Dictionary:
+	if state.phase != "act_break" or state.act + 1 >= state.actCount:
+		return _fail("The next act is unavailable.")
+	state.act += 1
+	_open_act()
+	return _record("advance_act")
+
+func _room_done() -> void:
 	state["phase"] = "room_done"
 	state["offers"] = {}
 	state["roomsCleared"] += 1
-	return _ok()
 
 func choose_reward(card_id: String) -> Dictionary:
 	if state["phase"] != "reward":
@@ -256,7 +304,7 @@ func choose_reward(card_id: String) -> Dictionary:
 	# Combat rooms were counted at finish_combat.
 	state["phase"] = "room_done"
 	state["offers"] = {}
-	return _ok()
+	return _record("reward", [card_id])
 
 func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 	if state["phase"] != "rest":
@@ -273,7 +321,8 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 			state["deck"][card_index] = {"card": id, "upgraded": true}
 		_:
 			return _fail("Unknown rest choice.")
-	return _room_done()
+	_room_done()
+	return _record("rest", [action, card_index])
 
 func choose_event(action: String) -> Dictionary:
 	if state["phase"] != "event":
@@ -293,13 +342,15 @@ func choose_event(action: String) -> Dictionary:
 			pass
 		_:
 			return _fail("Unknown event choice.")
-	return _room_done()
+	_room_done()
+	return _record("event", [action])
 
 func shop_action(action: String, index: int = -1) -> Dictionary:
 	if state["phase"] != "shop":
 		return _fail("No shop is open.")
 	if action == "leave":
-		return _room_done()
+		_room_done()
+		return _record("shop", [action, index])
 	match action:
 		"buy_card":
 			var offers: Array = state["offers"]["cards"]
@@ -334,7 +385,7 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 			state["offers"]["removable_indices"] = _removable_indices()
 		_:
 			return _fail("Unknown shop action.")
-	return _ok()
+	return _record("shop", [action, index])
 
 func claim_treasure() -> Dictionary:
 	if state["phase"] != "treasure":
@@ -344,10 +395,11 @@ func claim_treasure() -> Dictionary:
 		state["gold"] += state["offers"]["gold_if_no_relic"]
 	else:
 		state["relics"].append(relic)
-	return _room_done()
+	_room_done()
+	return _record("treasure")
 
 func continue_route() -> Dictionary:
 	if state["phase"] != "room_done":
 		return _fail("Room is not complete.")
 	state["phase"] = "route"
-	return _ok()
+	return _record("continue")

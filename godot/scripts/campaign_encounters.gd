@@ -1,0 +1,47 @@
+extends RefCounted
+
+# Original encounter loops for the Kilnward and the Mute Belfry.
+static func encounters() -> Dictionary:
+	return {
+		"kiln_sentries": [
+			_enemy("Cinder Porter", 27, [_move("attack", 8), _move("weak", 1), _move("attack", 6)]),
+			_enemy("Kiln Warden", 33, [_move("block", 10), _move("attack", 9), _move("attack", 5, 2)])
+		],
+		"kiln_choir": [
+			_enemy("Vent Canticle", 31, [_move("sear", 2), _move("attack", 9), _move("block", 7)]),
+			_enemy("Ash Mendicant", 28, [_move("attack", 7), _move("strength", 1), _move("attack", 4, 2)])
+		],
+		"kiln_elite": [
+			_enemy("Crucible Deacon", 66, [_move("block", 14), _move("sear", 3),
+				_move("attack", 6, 3), _move("strength", 2)])
+		],
+		"furnace_cantor": [
+			_enemy("Furnace Cantor", 126, [_move("sear", 4), _move("attack", 8, 2),
+				_move("block", 14), _move("attack", 14)])
+		],
+		"hollow_watch": [
+			_enemy("Latch Wraith", 32, [_move("siphon", 1), _move("attack", 9), _move("block", 8)]),
+			_enemy("Bell-Clasp", 35, [_move("attack", 8), _move("vulnerable", 1), _move("attack", 5, 2)])
+		],
+		"hollow_procession": [
+			_enemy("Mute Pilgrim", 31, [_move("weak", 1), _move("attack", 9), _move("attack", 7)]),
+			_enemy("Knell Effigy", 38, [_move("block", 11), _move("strength", 2), _move("attack", 10)])
+		],
+		"hollow_elite": [
+			_enemy("Chain Regent", 74, [_move("siphon", 1), _move("attack", 10, 2),
+				_move("block", 15), _move("strength", 2)])
+		],
+		"hollow_crown": [
+			_enemy("Hollow Crown", 149, [_move("siphon", 2), _move("attack", 16),
+				_move("strength", 2), _move("attack", 6, 3)])
+		]
+	}
+
+static func _enemy(enemy_name: String, hp: int, moves: Array) -> Dictionary:
+	return {"name": enemy_name, "hp": hp, "moves": moves}
+
+static func _move(kind: String, amount: int, hits: int = 1) -> Dictionary:
+	var move := {"kind": kind, "amount": amount}
+	if hits != 1:
+		move["hits"] = hits
+	return move

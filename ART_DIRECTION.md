@@ -6,10 +6,14 @@ Native combat takes place in a modeled vault with a perspective camera, layered 
 
 The reviewed combat demonstration adds weathered bronze and pitted stone, a stained oculus behind the vault, and clearer cloth and armor silhouettes. The Bellkeeper has a pointed hood and a larger clapper. The Carillon's irregular shoulders and offset shield break up its silhouette. Head movement, weight shifts, bracing, and a stagger before the fall distinguish the animation poses. Centered card faces separate energy, type, name, effects, and keywords. Health bars and accent colors support explicit numbers and intent text.
 
+Kilnward uses ember-colored light, furnace troughs and heavy, pipe-backed machinery. Furnace Cantor has an illuminated grate and an organ-pipe silhouette. The Mute Belfry uses hanging chains, cold light and floating slate forms. Hollow Crown is a suspended mantle below a crown of broken spires. Both use the same native event-driven animation and targeting system as the Carillon.
+
 ## Asset provenance
 
 `godot/assets/drowned_carillon.png` was generated for Bellwrought using the built-in OpenAI ImageGen tool with no reference assets. The source is an original illustration of the project's walking belfry automaton.
 
 The playable encounter renders original 3D geometry modeled in `stage_models.gd` and `combat_stage.gd`. The concept illustration remains a design reference. The playable materials, rigs, vault, and effects are generated inside Godot and require no external asset packs.
+
+The Kilnward and Mute Belfry characters are original procedural meshes in `campaign_models.gd`. Region fixtures and lighting are native Godot geometry in `combat_stage.gd`.
 
 > Create one isolated, full-body original boss sprite for Bellwrought, a hand-painted dark fantasy Windows deckbuilder set inside abandoned belfries. The Drowned Carillon is a squat, asymmetrical walking belfry automaton assembled from weathered copper, heavy slate stone feet and cracked cast bronze. A bell-mouth rib cage lit with amber kiln light is braced by a single broad crescent guard on one shoulder; the opposite arm is a thin hinged clapper. Three-quarter pose facing left, centered with room around silhouette, no cropping. Bold coherent silhouette readable at 180 pixels tall, restrained copper patina and deep slate violet shadows, warm amber edge light, painterly shapes and tactile textures. Transparent alpha background, isolated subject, no floor, no lettering, no symbols, no interface, no reference to any existing IP.

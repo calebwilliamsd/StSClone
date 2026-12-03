@@ -26,6 +26,30 @@ func _initialize() -> void:
 	_check("content definitions valid", rules.validation_error.is_empty())
 	_check("starter deck and cards loaded", Content.starting_deck().size() == 10 and Content.cards().size() == 30)
 
+	var kiln_options := _options(["closeShutters"], "furnace_cantor")
+	var kiln := rules.start(kiln_options)
+	_play(rules, kiln, "closeShutters")
+	_check("Furnace Cantor announces Scorch", rules.view(kiln).enemies[0].intent.kind == "sear")
+	rules.dispatch(kiln, {"type": "end"})
+	var kiln_intent: Dictionary = rules.view(kiln).enemies[0].intent
+	_check("Scorch bypasses Block and loses a stack after burning",
+		kiln.player.hp == 60 and kiln.player.status.scorch == 3 and kiln.player.block == 0
+		and kiln_intent.amount == 8 and kiln_intent.hits == 2)
+	rules.dispatch(kiln, {"type": "end"})
+	_check("Scorch follows the next enemy hit and replays",
+		kiln.player.hp == 41 and kiln.player.status.scorch == 2
+		and rules.replay(kiln_options, kiln.commands) == kiln)
+	var crown_options := _options(["bellHammer"], "hollow_crown")
+	crown_options["enemyAttackBonus"] = 1
+	var crown := rules.start(crown_options)
+	_check("Hollow Crown announces a two-energy siphon", rules.view(crown).enemies[0].intent.amount == 2)
+	rules.dispatch(crown, {"type": "end"})
+	_check("Siphon applies to one turn and oath bonus is visible",
+		crown.energy == 1 and rules.view(crown).enemies[0].intent.amount == 17)
+	rules.dispatch(crown, {"type": "end"})
+	_check("Oath damage matches intent and normal energy returns",
+		crown.player.hp == 47 and crown.energy == 3 and rules.replay(crown_options, crown.commands) == crown)
+
 	var boss_options := _options(["wedgeStrike", "bellHammer", "bitterOil", "closeShutters"], "carillon")
 	var boss := rules.start(boss_options)
 	_check("Carillon telegraphs its brace on turn one", rules.view(boss).enemies[0].intent.kind == "brace")

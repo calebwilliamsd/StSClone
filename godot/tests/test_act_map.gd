@@ -85,7 +85,7 @@ func _initialize() -> void:
 	var valid_seeds := 0
 	var topologies := {}
 	var room_placements := {}
-	var test_seeds := range(1024)
+	var test_seeds := range(9999)
 	test_seeds.append(4294967295)
 	for sample_seed in test_seeds:
 		var floors := ActMap.generate(sample_seed)

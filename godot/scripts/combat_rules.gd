@@ -90,7 +90,7 @@ func validate_content() -> String:
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
-							"brace", "charged_attack"].has(move.get("kind")) \
+							"brace", "charged_attack", "sear", "siphon"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -117,7 +117,8 @@ func validate_content() -> String:
 func _actor(actor_name: String, hp: int) -> Dictionary:
 	return {
 		"name": actor_name, "hp": hp, "maxHp": hp, "block": 0, "move": 0,
-		"status": {"strength": 0, "dexterity": 0, "weak": 0, "vulnerable": 0, "poison": 0}
+		"status": {"strength": 0, "dexterity": 0, "weak": 0, "vulnerable": 0,
+			"poison": 0, "scorch": 0}
 	}
 
 # Mulberry32's 32-bit multiply without relying on signed 64-bit overflow.
@@ -231,11 +232,12 @@ func _give_status(state: Dictionary, target: Dictionary, key: String, amount: in
 	target["status"][key] += amount
 	_log(state, "status", {"actor": target["name"], "key": key, "amount": amount})
 
-func _tick_poison(state: Dictionary, target: Dictionary, target_index: int) -> void:
-	if target["status"]["poison"] == 0:
-		return
-	_damage(state, target, target["status"]["poison"], target_index, true)
-	target["status"]["poison"] -= 1
+func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index: int) -> void:
+	for key in ["poison", "scorch"]:
+		var amount: int = target["status"][key]
+		if amount > 0:
+			_damage(state, target, amount, target_index, true)
+			target["status"][key] -= 1
 
 func _tick_duration(target: Dictionary) -> void:
 	for key in DURATION_STATUSES:
@@ -245,11 +247,12 @@ func _tick_duration(target: Dictionary) -> void:
 func _start_player(state: Dictionary) -> void:
 	state["turn"] += 1
 	state["player"]["block"] = 0
-	_tick_poison(state, state["player"], -1)
+	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	if state["result"] != null:
 		return
-	state["energy"] = START_ENERGY
+	state["energy"] = START_ENERGY - state["drainedEnergy"]
+	state["drainedEnergy"] = 0
 	_draw(state, TURN_DRAW)
 	_log(state, "turn", {"turn": state["turn"]})
 
@@ -302,6 +305,11 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "recover", {"actor": enemy["name"]})
 		"strength":
 			_give_status(state, enemy, "strength", move["amount"])
+		"sear":
+			_give_status(state, state["player"], "scorch", move["amount"])
+		"siphon":
+			state["drainedEnergy"] = mini(2, maxi(state["drainedEnergy"], move["amount"]))
+			_log(state, "siphon", {"actor": enemy["name"], "amount": state["drainedEnergy"]})
 		_:
 			_give_status(state, state["player"], move["kind"], move["amount"])
 
@@ -388,6 +396,10 @@ func _enemy_move(state: Dictionary, index: int) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
+	if state["enemyAttackBonus"] > 0 and move["kind"] in ["attack", "charged_attack"]:
+		var adjusted := move.duplicate()
+		adjusted["amount"] += state["enemyAttackBonus"]
+		return adjusted
 	return move
 
 func _enemy_turn(state: Dictionary, index: int) -> void:
@@ -397,7 +409,7 @@ func _enemy_turn(state: Dictionary, index: int) -> void:
 	# Read the charged intent before the owner's Block expires.
 	var move := _enemy_move(state, index)
 	enemy["block"] = 0
-	_tick_poison(state, enemy, index)
+	_tick_damage_over_time(state, enemy, index)
 	_settle(state)
 	if state["result"] != null or enemy["hp"] == 0:
 		return
@@ -436,10 +448,13 @@ func setup_error(options: Dictionary) -> String:
 	var deck: Variant = options.get("deck")
 	var hp: Variant = options.get("hp", 64)
 	var maximum_hp: Variant = options.get("maxHp", hp)
+	var attack_bonus: Variant = options.get("enemyAttackBonus", 0)
 	if not _natural(seed) or seed > UINT32_MASK or not fights.has(encounter) \
 			or not _natural(hp) or hp == 0 or not _natural(maximum_hp) or maximum_hp < hp \
 			or typeof(deck) != TYPE_ARRAY or deck.is_empty():
 		return "Invalid combat setup"
+	if not _natural(attack_bonus) or attack_bonus > 12:
+		return "Invalid enemy attack bonus"
 	var owned_relics: Variant = options.get("relics", [])
 	var held_potions: Variant = options.get("potions", [])
 	if typeof(owned_relics) != TYPE_ARRAY or typeof(held_potions) != TYPE_ARRAY:
@@ -467,6 +482,7 @@ func start(options: Dictionary) -> Dictionary:
 	var held_potions: Array = options.get("potions", [])
 	var state := {
 		"version": 1, "seed": seed, "encounter": encounter,
+		"enemyAttackBonus": options.get("enemyAttackBonus", 0), "drainedEnergy": 0,
 		"player": _actor("The Bellkeeper", hp), "enemies": [],
 		"energy": 0, "turn": 0, "nextUid": 1, "result": null,
 		"piles": {"draw": [], "hand": [], "discard": [], "exhaust": [], "powers": []},
