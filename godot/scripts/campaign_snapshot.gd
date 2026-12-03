@@ -6,14 +6,15 @@ const Campaign = preload("res://scripts/campaign.gd")
 
 static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
 	return {
-		"version": Run.VERSION, "seed": run.state.seed, "act_count": run.state.actCount,
+		"version": run.state.version, "seed": run.state.seed, "act_count": run.state.actCount,
 		"difficulty": run.state.difficulty, "starting_deck": run.initial_deck.duplicate(true),
 		"decisions": run.journal.duplicate(true),
 		"combat": combat_commands.duplicate(true) if run.state.phase == "combat" else []
 	}
 
 static func restore(snapshot: Dictionary) -> Dictionary:
-	if snapshot.get("version") != Run.VERSION:
+	var version: Variant = snapshot.get("version")
+	if not version is int or version not in [Run.LEGACY_VERSION, Run.VERSION]:
 		return _fail("This run uses a different campaign version.")
 	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
 			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
@@ -27,7 +28,7 @@ static func restore(snapshot: Dictionary) -> Dictionary:
 	if not entries is Array or not pending is Array:
 		return _fail("Saved decisions are missing.")
 
-	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty)
+	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty, version)
 	var rules := Rules.new()
 	for entry in entries:
 		var result := _apply(run, rules, entry)
@@ -88,6 +89,10 @@ static func _apply(run: RefCounted, rules: RefCounted, entry: Variant) -> Dictio
 			if args.size() != 2 or not args[0] is String or not args[1] is int:
 				return _fail("Expected a choice and an index.")
 			return run.choose_rest(args[0], args[1]) if entry.kind == "rest" else run.shop_action(args[0], args[1])
+		"discard_potion":
+			if args.size() != 1 or not args[0] is int:
+				return _fail("Expected a potion slot.")
+			return run.discard_potion(args[0])
 		"finish_combat":
 			if args.size() != 1 or not args[0] is Array:
 				return _fail("Expected combat commands.")
@@ -95,11 +100,12 @@ static func _apply(run: RefCounted, rules: RefCounted, entry: Variant) -> Dictio
 			if battle.is_empty() or battle.result == null:
 				return _fail("The fight did not finish.")
 			return run.finish_combat(battle)
-		"treasure", "continue", "advance_act":
+		"treasure", "continue", "advance_act", "reward_potion":
 			if not args.is_empty():
 				return _fail("Unexpected choice arguments.")
 			match entry.kind:
 				"treasure": return run.claim_treasure()
 				"continue": return run.continue_route()
 				"advance_act": return run.advance_act()
+				"reward_potion": return run.claim_reward_potion()
 	return _fail("Unknown saved decision.")

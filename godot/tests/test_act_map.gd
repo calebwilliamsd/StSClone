@@ -11,13 +11,14 @@ func _structural_error(floors: Array) -> String:
 	for floor_index in range(floors.size()):
 		var floor_rooms: Array = floors[floor_index]
 		var is_boss_floor := floor_index == 7
-		if floor_rooms.size() != (1 if is_boss_floor else 3):
+		var shared_floor := floor_index >= 6
+		if floor_rooms.size() != (1 if shared_floor else 3):
 			return "Unexpected lane count on floor %d" % floor_index
 		for position in range(floor_rooms.size()):
 			var room: Dictionary = floor_rooms[position]
 			if not room.get("id") is String or room["id"].is_empty() or rooms_by_id.has(room["id"]):
 				return "Invalid or duplicate room ID on floor %d" % floor_index
-			if room.get("lane") != (1 if is_boss_floor else position) or not room.get("next") is Array:
+			if room.get("lane") != (1 if shared_floor else position) or not room.get("next") is Array:
 				return "Invalid room lane or routes at " + room["id"]
 			if room.get("kind") not in ROOM_KINDS:
 				return "Invalid room kind at " + room["id"]

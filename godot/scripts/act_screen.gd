@@ -40,6 +40,12 @@ var deck_dialog: AcceptDialog
 var deck_list: RichTextLabel
 var history_dialog: AcceptDialog
 var history_list: RichTextLabel
+var potion_button: Button
+var potion_dialog: AcceptDialog
+var potion_slots: VBoxContainer
+var removal_dialog: AcceptDialog
+var removal_list: ItemList
+var removal_choices: Array
 var route_tiles: Dictionary = {}
 var battle: Control
 var cards: Dictionary
@@ -112,6 +118,10 @@ func _build_screen() -> void:
 	resources = _label("", 20)
 	resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.add_child(resources)
+	potion_button = _button("Potions")
+	potion_button.custom_minimum_size.x = 112
+	potion_button.pressed.connect(_show_potions)
+	status.add_child(potion_button)
 	var deck_button := _button("View deck")
 	deck_button.custom_minimum_size.x = 111
 	deck_button.pressed.connect(_show_deck)
@@ -175,6 +185,24 @@ func _build_screen() -> void:
 	history_list.custom_minimum_size = Vector2(540, 460)
 	history_dialog.add_child(history_list)
 	add_child(history_dialog)
+	potion_dialog = AcceptDialog.new()
+	potion_dialog.title = "Potions"
+	potion_dialog.ok_button_text = "Done"
+	potion_slots = VBoxContainer.new()
+	potion_slots.custom_minimum_size.x = 410
+	potion_slots.add_theme_constant_override("separation", 10)
+	potion_dialog.add_child(potion_slots)
+	add_child(potion_dialog)
+	removal_dialog = AcceptDialog.new()
+	removal_dialog.ok_button_text = "Remove selected card"
+	removal_dialog.add_cancel_button("Cancel")
+	removal_dialog.confirmed.connect(_confirm_removal)
+	removal_list = ItemList.new()
+	removal_list.custom_minimum_size = Vector2(420, 330)
+	removal_list.add_theme_font_size_override("font_size", 19)
+	removal_list.item_selected.connect(func(_index): removal_dialog.get_ok_button().disabled = false)
+	removal_dialog.add_child(removal_list)
+	add_child(removal_dialog)
 	resized.connect(queue_redraw)
 
 func _new_run() -> void:
@@ -249,6 +277,7 @@ func _button(value: String) -> Button:
 	button.custom_minimum_size.y = 42
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_color_override("font_disabled_color", Color("#b5a99e"))
 	for style_entry in [["normal", "#383342"], ["hover", "#564757"], ["pressed", "#635059"]]:
 		var box := _style(style_entry[1], "#b09161", 1)
 		box.content_margin_left = 11
@@ -265,8 +294,9 @@ func _render() -> void:
 	var state: Dictionary = run.state
 	title.text = Campaign.act(state.act).name
 	var held: int = state.potions.filter(func(slot): return slot != null).size()
-	resources.text = "Act %d / %d    ·    %d/%d HP     %d gold     %d cards     %d relics     %d potions" % [
-		state.act + 1, state.actCount, state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size(), held]
+	resources.text = "Act %d / %d    ·    %d/%d HP     %d gold     %d cards     %d relics" % [
+		state.act + 1, state.actCount, state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size()]
+	potion_button.text = "Potions %d/%d" % [held, state.potions.size()]
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	var inventory: Array[String] = []
 	for id in state.relics:
@@ -395,6 +425,47 @@ func _show_deck() -> void:
 	deck_list.text = "\n".join(lines)
 	deck_dialog.popup_centered()
 
+func _show_potions() -> void:
+	_render_potion_slots()
+	potion_dialog.popup_centered()
+
+func _render_potion_slots() -> void:
+	_clear(potion_slots)
+	for slot in range(run.state.potions.size()):
+		var id: Variant = run.state.potions[slot]
+		if id == null:
+			potion_slots.add_child(_label("Empty slot", 17))
+			continue
+		var potion: Dictionary = potions[id]
+		potion_slots.add_child(_label(potion.name + " · " + potion.description, 17))
+		if run.state.version == ActRun.VERSION and run.state.result == null:
+			var discard := _button("Discard " + potion.name)
+			discard.pressed.connect(_discard_potion.bind(slot))
+			potion_slots.add_child(discard)
+
+func _discard_potion(slot: int) -> void:
+	_choose(run.discard_potion.bind(slot))
+	_render_potion_slots()
+
+func _show_removal() -> void:
+	var offers: Dictionary = run.state.offers
+	removal_choices = offers.removable_indices.duplicate()
+	removal_dialog.title = "Remove a card · %d gold" % offers.remove_cost
+	removal_list.clear()
+	for index in removal_choices:
+		var entry: Variant = run.state.deck[index]
+		var id: String = entry if entry is String else entry.card
+		removal_list.add_item(_card_name(entry))
+		removal_list.set_item_tooltip(removal_list.item_count - 1,
+			_describe_card(id, entry is Dictionary and entry.get("upgraded", false)))
+	removal_dialog.get_ok_button().disabled = true
+	removal_dialog.popup_centered()
+
+func _confirm_removal() -> void:
+	var selection := removal_list.get_selected_items()
+	if not selection.is_empty():
+		_choose(run.shop_action.bind("remove", removal_choices[selection[0]]))
+
 func _refresh_oaths() -> void:
 	for index in range(Campaign.OATHS.size()):
 		var unlocked: bool = index <= ledger.highest_oath
@@ -457,17 +528,30 @@ func _render_room() -> void:
 	match state.phase:
 		"route":
 			phase_heading.text = "Choose your route"
-			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % region.boss_name
+			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % region.boss_name \
+				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % region.boss_name
 		"reward":
 			phase_heading.text = "Combat rewards"
-			room_description.text = "You found %d gold. Add one card to your deck, or skip." % offers.gold_gained
+			room_description.text = "You found %d gold." % offers.gold_gained
 			if offers.relic_gained != null:
-				room_description.text += "\nRelic found: %s" % relics[offers.relic_gained].name
+				room_description.text += "\nYou found %s." % relics[offers.relic_gained].name
+			if not offers.cards.is_empty():
+				room_description.text += " You may add one card."
 			for id in offers.cards:
-				_action("%s\n%s" % [cards[id].name, _describe_card(id)],
+				_action("%s · %s\n%s" % [cards[id].name, cards[id].get("rarity", "common").capitalize(), _describe_card(id)],
 					func(): _choose(run.choose_reward.bind(id)), "", true)
-				room_actions.get_child(-1).custom_minimum_size.y = 110
-			_action("Skip card", func(): _choose(run.choose_reward.bind("skip")))
+				room_actions.get_child(-1).custom_minimum_size.y = 100
+			var potion_id: Variant = offers.get("potion")
+			if potion_id != null:
+				var potion: Dictionary = potions[potion_id]
+				var has_space: bool = null in state.potions
+				_action("Take %s\n%s" % [potion.name, potion.description],
+					func(): _choose(run.claim_reward_potion), "", has_space)
+				room_actions.get_child(-1).custom_minimum_size.y = 64
+				if not has_space:
+					_action("Free a potion slot", _show_potions)
+			var continue_label := "Return to route" if state.version == ActRun.VERSION else "Skip card"
+			_action(continue_label, func(): _choose(run.choose_reward.bind("skip")))
 		"rest":
 			phase_heading.text = region.rest
 			room_description.text = "Rest or upgrade one card."
@@ -502,14 +586,18 @@ func _render_room() -> void:
 			for index in range(offers.potions.size()):
 				var offer: Variant = offers.potions[index]
 				if offer != null:
-					_action("%s · %d gold" % [potions[offer.id].name, offer.price],
+					_action("Potion · %s · %d gold" % [potions[offer.id].name, offer.price],
 						func(): _choose(run.shop_action.bind("buy_potion", index)),
 						potions[offer.id].description, state.gold >= offer.price and null in state.potions)
+			var relic_offer: Variant = offers.get("relic")
+			if relic_offer != null:
+				var relic: Dictionary = relics[relic_offer.id]
+				_action("Relic · %s · %d gold" % [relic.name, relic_offer.price],
+					func(): _choose(run.shop_action.bind("buy_relic")), relic.description, state.gold >= relic_offer.price)
+			if not offers.removable_indices.is_empty():
+				_action("Remove a card · %d gold" % offers.remove_cost, _show_removal,
+					"", state.gold >= offers.remove_cost)
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")))
-			if state.gold >= offers.remove_cost:
-				for index in offers.removable_indices:
-					_action("Remove %s · %d gold" % [_card_name(state.deck[index]), offers.remove_cost],
-						func(): _choose(run.shop_action.bind("remove", index)))
 		"treasure":
 			phase_heading.text = "A sealed strongbox"
 			if offers.relic != null:

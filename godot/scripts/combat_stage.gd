@@ -396,6 +396,7 @@ func present(command: Dictionary, events: Array) -> void:
 	var revision := presentation_revision
 	var wards: Array[Node3D] = []
 	var packets: Array[Dictionary] = []
+	var restored_hp := 0
 	for event in events:
 		match event.kind:
 			"damage":
@@ -407,6 +408,9 @@ func present(command: Dictionary, events: Array) -> void:
 				var actor := _actor_named(event.actor)
 				if actor != null and not wards.has(actor):
 					wards.append(actor)
+			"heal":
+				if _actor_named(event.actor) == hero:
+					restored_hp += event.amount
 			"guard_break":
 				if not packets.is_empty():
 					packets[-1].broken = true
@@ -416,7 +420,7 @@ func present(command: Dictionary, events: Array) -> void:
 					home[actor].defeated = true
 					if not packets.is_empty():
 						packets[-1].death = true
-	if command.type == "potion" and not wards.has(hero):
+	if command.type == "potion" and restored_hp == 0 and not wards.has(hero):
 		wards.append(hero)
 	for actor in wards:
 		_play_pose(actor, "defend")
@@ -425,6 +429,8 @@ func present(command: Dictionary, events: Array) -> void:
 			if packet.death:
 				_play_pose(packet.target, "death")
 		return
+	if restored_hp > 0:
+		_show_healing(restored_hp)
 	for index in range(packets.size()):
 		var packet: Dictionary = packets[index]
 		var offset := index * HIT_SPACING
@@ -623,24 +629,44 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		var kick := Vector3(cos(angle) * 0.78, 0.13 + i * 0.052, sin(angle) * 0.78)
 		tween.tween_property(spark, "position", origin + kick, 0.29)
 		tween.tween_property(spark, "scale", Vector3.ZERO, 0.30)
-	var caption := Label3D.new()
-	caption.text = "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
+	var caption := "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
 	if result.broken:
-		caption.text = "GUARD BROKEN\n" + caption.text
+		caption = "GUARD BROKEN\n" + caption
+	_float_caption(effect, tween, caption, color, origin + Vector3(0, 0.45, 0.66))
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = actor.position + origin
+	impact_light.light_color = color
+	impact_light.light_energy = 4.2 if result.broken else 2.4
+
+func _show_healing(amount: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = hero.position
+	var green := Color("#91eab4")
+	var glow := _material(green, 0.0, 1.1)
+	var tween := effect.create_tween().set_parallel()
+	for height in [0.08, 0.45]:
+		var ring := _ring(effect, 0.66, 0.025, Vector3.UP * height, glow)
+		ring.scale = Vector3.ONE * 0.65
+		tween.tween_property(ring, "position:y", height + 0.85, 0.53)
+		tween.tween_property(ring, "scale", Vector3.ONE * 1.3, 0.50)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.48)
+	_float_caption(effect, tween, "+%d HP" % amount, green, Vector3(0, 1.61, 0.66))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, position: Vector3) -> void:
+	var caption := Label3D.new()
+	caption.text = value
 	caption.font_size = 58
 	caption.outline_size = 11
 	caption.pixel_size = 0.005
 	caption.modulate = color.lightened(0.27)
 	caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	caption.no_depth_test = true
-	caption.position = origin + Vector3(0, 0.45, 0.66)
+	caption.position = position
 	effect.add_child(caption)
 	tween.tween_property(caption, "position", caption.position + Vector3.UP * 0.55, 0.58)
 	tween.tween_property(caption, "modulate:a", 0.0, 0.51).set_delay(0.11)
-	tween.chain().tween_callback(effect.queue_free)
-	impact_light.position = actor.position + origin
-	impact_light.light_color = color
-	impact_light.light_energy = 4.2 if result.broken else 2.4
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(impact_light):

@@ -18,6 +18,12 @@ Scorch removes HP through Block at turn start, then loses one stack. Furnace Can
 
 Pilgrim starts with 99 gold and can heal up to 14 HP at a rest site. The next three oaths are cumulative. Dry lantern reduces rest-site healing by 4 HP, Honed edges adds 1 base damage per enemy attack hit, and Empty purse reduces starting gold by 24. Completing the full campaign unlocks the next oath in local run history.
 
+In campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. Every normal combat has a 35% chance of offering a potion and elites have 55%, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
+
+Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two potions priced at 35 or 40 gold, and an unowned relic for 110 gold if one is available. Removal costs 45 gold plus 10 per earlier removal in the same campaign. It works on a unique or duplicate card, once per merchant, while at least two cards remain. Wardglass grants 10 Block, Ember Tonic restores up to 8 HP, and Spark Vial grants 2 Energy and draws one card. The three-slot belt supports discarding potions between fights. Campaign version 4 uses the original reward tables, shop stock, removal and route map to keep old journals reproducible.
+
+The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

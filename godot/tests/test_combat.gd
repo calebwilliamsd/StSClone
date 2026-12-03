@@ -261,6 +261,31 @@ func _initialize() -> void:
 		and potion_state == after_potion)
 	_check("potion queue drains", potion_state["actionQueue"].is_empty() and not potion_state["resolving"])
 	_check("potion use replays", rules.replay(potion_options, potion_state["commands"]) == potion_state)
+	var new_potion_options := _options(["bellHammer"], "corroded", 42, 55)
+	new_potion_options["maxHp"] = 64
+	new_potion_options["potions"] = ["wardglass", "emberTonic"]
+	var new_potions := rules.start(new_potion_options)
+	_check("new targetless potion IDs validate", not new_potions.is_empty()
+		and rules.view(new_potions)["potions"][0]["id"] == "wardglass"
+		and rules.view(new_potions)["potions"][1]["id"] == "emberTonic")
+	_check("Wardglass grants fixed Block", rules.dispatch(new_potions, {"type": "potion", "slot": 0})["ok"]
+		and new_potions["player"]["block"] == 10
+		and new_potions["potions"] == [null, "emberTonic"])
+	var after_ward: Dictionary = new_potions.duplicate(true)
+	_check("Wardglass slot cannot be reused", not rules.dispatch(new_potions, {
+		"type": "potion", "slot": 0})["ok"] and new_potions == after_ward)
+	_check("Ember Tonic heals eight", rules.dispatch(new_potions, {"type": "potion", "slot": 1})["ok"]
+		and new_potions["player"]["hp"] == 63
+		and new_potions["potions"] == [null, null])
+	_check("new potion queues drain and replay", new_potions["actionQueue"].is_empty()
+		and not new_potions["resolving"]
+		and rules.replay(new_potion_options, new_potions["commands"]) == new_potions)
+	var capped_options := _options(["bellHammer"], "corroded", 42, 60)
+	capped_options["maxHp"] = 64
+	capped_options["potions"] = ["emberTonic"]
+	var capped := rules.start(capped_options)
+	_check("Ember Tonic caps at max HP", rules.dispatch(capped, {"type": "potion", "slot": 0})["ok"]
+		and capped["player"]["hp"] == 64 and capped["player"]["maxHp"] == 64)
 	var bad_relic_options := _options(["bellHammer"])
 	bad_relic_options["relics"] = ["fake"]
 	var bad_potion_options := _options(["bellHammer"])

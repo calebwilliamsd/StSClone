@@ -8,7 +8,7 @@ const MAP_STREAM := 0x41435431
 const FLEXIBLE_FLOORS := [1, 2, 3, 5]
 const ROOM_WEIGHTS := ["fight", "fight", "fight", "fight", "event", "event", "shop", "elite"]
 
-static func generate(seed: int) -> Array:
+static func generate(seed: int, shared_rest := true) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed ^ MAP_STREAM
 	var floors: Array = []
@@ -52,6 +52,12 @@ static func generate(seed: int) -> Array:
 				if kind not in ["shop", "elite"] or not _adjacent_kind(floors, floor_index, room, kind):
 					allowed.append(kind)
 			room["kind"] = allowed[rng.randi_range(0, allowed.size() - 1)]
+	if shared_rest:
+		# Every route reaches the same rest choice before the boss.
+		var rest: Dictionary = floors[REST_FLOOR][1]
+		floors[REST_FLOOR] = [rest]
+		for room in floors[REST_FLOOR - 1]:
+			room["next"].assign([rest.id])
 	return floors
 
 static func _id(floor_index: int, lane: int) -> String:

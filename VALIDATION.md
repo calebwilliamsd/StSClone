@@ -1,5 +1,19 @@
 # Validation
 
+## December 3, 2026 — campaign economy preview
+
+- Verified 180 combat checks, 43 card checks, 76 run checks with the economy probes, and 22 save checks. All 10,000 structural map checks passed after merging the three identical pre-boss rest nodes into one. The sample contains 8,623 distinct route layouts and 7,732 room layouts. The prior version-4 seed-106 victory reproduced at 17 HP, including an exact journal round-trip. The scene test resumed a partially claimed version-5 reward with the same inventory and offers. Independent review checked v4 compatibility, second-click blocking and restore paths.
+- At 900×700 in the native game, took the potion and then the card from the same reward and returned directly to the map. Discarding Spark Vial lowered the potion counter from one to zero. In the merchant, selecting Mark the Seam and canceling removal kept 114 gold and 10 cards. Buying the 110-gold Kettle Plate left 4 gold and one relic, and the offer disappeared. These were isolated graphical tests driven through the normal UI.
+- In a native Kilnward fight, Ember Tonic raised HP from 48 to 56 and Wardglass raised Block from 0 to 10. Each button disappeared after use. The standalone Windows package launched at 900×700. In its Carillon showcase, selecting Hanging Weight highlighted the animated model and forecast 15 HP. Clicking the model applied that damage, spent 2 Energy and showed the impact number.
+
+| Market policy and economy | Wins on seeds 200–247 | Wins on seeds 400–447 | Cards bought across both sets | Relics bought across both sets |
+|---|---:|---:|---:|---:|
+| Version 4, cards first | 7/48 | 9/48 | 137 | 0 |
+| Version 5, cards first | 10/48 | 14/48 | 152 | 0 |
+| Version 5, relics and supplies first | 16/48 | 17/48 | 20 | 71 |
+
+The economy probes use the ordinary Bellkeeper starter deck on Pilgrim and the same route and combat heuristics. Both v5 policies take offered potions when there is space. The third policy also prioritizes merchant relics, potions and removal. All campaigns terminated and restored exactly from their journals. From the 384-run version-5 matrix, scored market play won 10/48 on Pilgrim, 7/48 on Dry lantern, 1/48 on Honed edges and 2/48 on Empty purse. On the last two oaths, the version-4 market policy had won 5/48 and 4/48. These results motivate checking late-run pressure with more adaptive policies and human play. They do not measure player preferences.
+
 ## December 3, 2026 — three-act Windows preview
 
 - Exported a standalone x86-64 Windows executable with the game pack embedded and the Godot license notices alongside it. The export and packaged headless launch returned zero. Inspected the route map at 1440×900 and 900×700 and opened Run History at 900×700. In the packaged combat demo, Furnace Cantor's opening Scorch reduced HP from 64 to 60 and left three stacks. The next intent showed 8×2. Hollow Crown's Siphon left one Energy on turn two. Clicking Hollow Crown's model with Bell Hammer targeted dealt the forecast seven HP and spent one Energy. Both later bosses had distinct native models and region lighting. The Carillon recording remains `dist/Bellwrought-3D-Polish.mp4`.

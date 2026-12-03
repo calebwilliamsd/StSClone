@@ -43,7 +43,7 @@ func _valid_item_effects(effects: Variant) -> bool:
 		return false
 	for effect in effects:
 		if typeof(effect) != TYPE_DICTIONARY \
-				or not ["energy", "draw", "block"].has(effect.get("kind")) \
+				or not ["energy", "draw", "block", "heal"].has(effect.get("kind")) \
 				or not _natural(effect.get("amount")) or effect["amount"] == 0:
 			return false
 	return true
@@ -324,6 +324,8 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -
 			_log(state, "draw", {"source": source, "amount": state["piles"]["hand"].size() - before})
 		"block":
 			_gain_block(state, state["player"], effect["amount"])
+		"heal":
+			_card_effect(state, effect, -1)
 
 func _queue_item_effects(state: Dictionary, effects: Array, source: String) -> void:
 	for effect in effects:

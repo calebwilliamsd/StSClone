@@ -23,7 +23,7 @@ func _exercise_screen() -> void:
 	screen.ledger_path = ledger_path
 	root.add_child(screen)
 	await process_frame
-	var first: String = screen.run.legal_rooms()[0]
+	var first: String = screen.run.legal_rooms()[2]
 	var tile: Button = screen.route_tiles[first]
 	if tile.disabled:
 		_fail("The first room tile should be selectable.")
@@ -95,6 +95,17 @@ func _exercise_screen() -> void:
 	await process_frame
 	if screen.run.state.deck.size() != deck_before + 1 or screen.run.state.hp != combat_hp:
 		_fail("Taking a reward should keep the outcome HP and add exactly one card.")
+		return
+	var offered: Variant = screen.run.state.offers.get("potion")
+	if offered == null:
+		_fail("This opening room should offer a potion independently of its card reward.")
+		return
+	screen.room_actions.get_child(0).pressed.emit()
+	await process_frame
+	var saved_reward := Save.read(save_path, Snapshot.restore)
+	if screen.run.state.potions[0] != offered or not saved_reward.ok \
+			or saved_reward.run.state != screen.run.state:
+		_fail("Taking the potion should update the belt and preserve the reward screen on resumption.")
 		return
 	screen.room_actions.get_child(0).pressed.emit()
 	await process_frame

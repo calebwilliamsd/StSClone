@@ -75,9 +75,9 @@ func _reach_kind(run: RefCounted, kind: String) -> bool:
 			return false
 		if run.state["roomKind"] == kind:
 			return true
-		if not _finish_fast(run) or run.state["phase"] != "room_done":
+		if not _finish_fast(run):
 			return false
-		if not run.continue_route()["ok"]:
+		if run.state.phase != "route" and not run.continue_route()["ok"]:
 			return false
 	return false
 
@@ -135,9 +135,15 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 		if selected.is_empty():
 			var potion_slot := -1
 			for index in range(visible["potions"].size()):
-				if visible["potions"][index] != null:
-					potion_slot = index
-					break
+				var potion: Variant = visible.potions[index]
+				if potion == null:
+					continue
+				if potion.id == "wardglass" and incoming - visible.player.block < 7:
+					continue
+				if potion.id == "emberTonic" and visible.player.maxHp - visible.player.hp < 8:
+					continue
+				potion_slot = index
+				break
 			if potion_slot >= 0:
 				if not rules.dispatch(combat, {"type": "potion", "slot": potion_slot})["ok"]:
 					return false
@@ -152,8 +158,8 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 	return combat["result"] != null
 
 func _run_visible_act(seed: int, deck: Array = [], market_first := false,
-		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false) -> Dictionary:
-	var run := Run.new(seed, deck, act_count, difficulty)
+		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false, version := Run.VERSION) -> Dictionary:
+	var run := Run.new(seed, deck, act_count, difficulty, version)
 	var rules := Rules.new()
 	var combat_count := 0
 	var combat_turns := 0
@@ -161,6 +167,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var boss_entries := []
 	var purchases := 0
 	var supplies := 0
+	var potions_claimed := 0
+	var relics_bought := 0
 	var encounters := {}
 	var losses_by_encounter := {}
 	var replays_ok := true
@@ -216,6 +224,16 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					if not run.choose_reward(best_id)["ok"]:
 						all_actions_ok = false
 						break
+					if run.state.phase == "reward":
+						if run.state.offers.get("potion") != null and null in run.state.potions:
+							var claimed := run.claim_reward_potion()
+							if not claimed.ok:
+								all_actions_ok = false
+								break
+							potions_claimed += 1
+						if not run.choose_reward("skip").ok:
+							all_actions_ok = false
+							break
 			"rest":
 				var rest_ok := run.choose_rest("heal") if run.state["offers"]["heal"] > 0 else (
 					run.choose_rest("upgrade", run.state["offers"]["upgradable"][0]))
@@ -231,6 +249,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			"shop":
 				if buy_supplies:
 					var offers: Dictionary = run.state.offers
+					var relic: Variant = offers.get("relic")
+					if relic != null and run.state.gold >= relic.price:
+						relics_bought += int(run.shop_action("buy_relic").ok)
 					if null in run.state.potions and not offers.potions.is_empty() \
 							and run.state.gold >= offers.potions[0].price:
 						supplies += int(run.shop_action("buy_potion", 0).ok)
@@ -260,13 +281,14 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				all_actions_ok = false
 				break
 			continue
-		if run.state["phase"] != "room_done" or not run.continue_route()["ok"]:
+		if run.state.phase != "route" and not run.continue_route()["ok"]:
 			all_actions_ok = false
 			break
 	return {"run": run, "actions_ok": all_actions_ok, "replays_ok": replays_ok,
 		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
 		"boss_entries": boss_entries, "purchases": purchases, "supplies": supplies,
-		"encounters": encounters, "losses": losses_by_encounter}
+		"encounters": encounters, "losses": losses_by_encounter,
+		"potions_claimed": potions_claimed, "relics_bought": relics_bought}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -354,8 +376,9 @@ func _initialize() -> void:
 	_check("invalid reward has no effect", not run.choose_reward("fake")["ok"]
 		and run.state == snapshot)
 	_check("reward choice adds persistent card", run.choose_reward(reward_offer)["ok"]
-		and run.state["phase"] == "room_done" and run.state["deck"].has(reward_offer))
-	_check("route continuation restores legal choices", run.continue_route()["ok"]
+		and run.state.phase == "reward" and run.state.deck.has(reward_offer) and run.state.offers.cards.is_empty())
+	_check("same reward cannot be claimed twice", not run.choose_reward(reward_offer).ok)
+	_check("leaving rewards restores legal choices", run.choose_reward("skip").ok
 		and not run.legal_rooms().is_empty())
 
 	var rest := Run.new(42)
@@ -401,14 +424,62 @@ func _initialize() -> void:
 		and shop.state["phase"] == "room_done")
 	var potion_shop := Run.new(42)
 	_check("potion shop reachable", _reach_kind(potion_shop, "shop"))
+	var stocked_potion: String = potion_shop.state.offers.potions[0].id
 	_check("shop potion purchase fills first slot", potion_shop.shop_action("buy_potion", 0)["ok"]
-		and potion_shop.state["potions"][0] == "sparkVial")
+		and potion_shop.state.potions[0] == stocked_potion)
 	var removal_shop := Run.new(42)
 	_check("removal shop reachable", _reach_kind(removal_shop, "shop"))
-	var remove_index: int = removal_shop.state["offers"]["removable_indices"][0]
+	var remove_index: int = removal_shop.state.deck.find("markTheSeam")
 	var remove_size: int = removal_shop.state["deck"].size()
-	_check("shop removal removes one duplicate", removal_shop.shop_action("remove", remove_index)["ok"]
-		and removal_shop.state["deck"].size() == remove_size - 1)
+	_check("shop removal accepts a unique card", removal_shop.shop_action("remove", remove_index).ok
+		and removal_shop.state.deck.size() == remove_size - 1 and not removal_shop.state.deck.has("markTheSeam"))
+	var after_removal: Dictionary = removal_shop.state.duplicate(true)
+	_check("removal is once per visit and does not charge a second time",
+		not removal_shop.shop_action("remove", 0).ok and removal_shop.state == after_removal)
+	var trader := Run.new(42)
+	_check("relic shop reachable", _reach_kind(trader, "shop"))
+	var relic_offer: Dictionary = trader.state.offers.relic
+	trader.state.gold = relic_offer.price - 1
+	var too_poor: Dictionary = trader.state.duplicate(true)
+	_check("unaffordable relic leaves inventory and gold alone",
+		not trader.shop_action("buy_relic").ok and trader.state == too_poor)
+	trader.state.gold += 1
+	_check("merchant sells one new relic for its listed price", trader.shop_action("buy_relic").ok
+		and trader.state.gold == 0 and trader.state.relics == [relic_offer.id]
+		and not trader.shop_action("buy_relic").ok)
+
+	var loot := Run.new(44)
+	loot.enter(loot.legal_rooms()[0])
+	var loot_options := loot.combat_options()
+	var rules := Rules.new()
+	var loot_combat := rules.start(loot_options)
+	_check("potion reward fixture fight won", _play_visible_combat(rules, loot_combat)
+		and loot.finish_combat(loot_combat).ok and loot.state.phase == "reward")
+	_check("opening fight offers a potion and three distinct deck cards",
+		loot.state.offers.potion == "emberTonic" and loot.state.offers.cards.size() == 3
+		and loot.state.offers.cards[0] not in loot.state.offers.cards.slice(1)
+		and loot.state.offers.cards[1] != loot.state.offers.cards[2])
+	loot.state.potions = ["emberTonic", "sparkVial", "wardglass"]
+	var full_belt: Dictionary = loot.state.duplicate(true)
+	_check("a full belt cannot claim a potion or change its offer",
+		not loot.claim_reward_potion().ok and loot.state == full_belt)
+	loot.state.potions = [null, null, null]
+	var previous_card: String = loot.state.offers.cards[0]
+	_check("potion and card can independently be taken in the same room", loot.claim_reward_potion().ok
+		and loot.state.potions[0] == "emberTonic" and not loot.claim_reward_potion().ok
+		and loot.choose_reward(previous_card).ok and loot.state.phase == "reward")
+	var post_claim := Snapshot.restore(Snapshot.take(loot))
+	_check("partially claimed rewards restore exactly", post_claim.ok and post_claim.run.state == loot.state)
+	_check("discard clears only the selected occupied slot", loot.discard_potion(0).ok
+		and loot.state.potions == [null, null, null] and not loot.discard_potion(0).ok)
+	var replayed_discard := Snapshot.restore(Snapshot.take(loot))
+	_check("reward and discard choices replay", replayed_discard.ok and replayed_discard.run.state == loot.state)
+	var legacy := _run_visible_act(106, [], true, false, 3, 0, false, Run.LEGACY_VERSION)
+	var legacy_save := Snapshot.take(legacy.run)
+	var reopened := Snapshot.restore(legacy_save)
+	_check("the checkpoint seed-106 victory replays under its version 4 economy", legacy.actions_ok
+		and legacy.replays_ok and legacy.run.state.result == "victory" and legacy.run.state.hp == 17
+		and reopened.ok and reopened.run.state == legacy.run.state and Snapshot.take(reopened.run) == legacy_save)
 
 	var boss := Run.new(42, [], 1)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
@@ -478,6 +549,10 @@ func _initialize() -> void:
 		_report_kilnward_probe()
 	if "--kilnward-holdout" in OS.get_cmdline_user_args():
 		_report_kilnward_probe(400)
+	if "--economy-probe" in OS.get_cmdline_user_args():
+		_report_economy_probe()
+	if "--economy-holdout" in OS.get_cmdline_user_args():
+		_report_economy_probe(400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -558,3 +633,27 @@ func _report_kilnward_probe(first_seed := 200) -> void:
 			var total: Array = totals[encounter]
 			print("  %s: %d fights, %.1f mean net HP lost, %d defeats" % [
 				encounter, total[0], float(total[1]) / maxi(1, total[0]), total[2]])
+
+func _report_economy_probe(first_seed := 200) -> void:
+	for scenario in [[Run.LEGACY_VERSION, false], [Run.VERSION, false], [Run.VERSION, true]]:
+		var version: int = scenario[0]
+		var buy_supplies: bool = scenario[1]
+		var label := "v%d %s" % [version, "relics and supplies first" if buy_supplies else "cards first"]
+		var wins := 0
+		var drops := 0
+		var cards_bought := 0
+		var relics_bought := 0
+		var clean := true
+		for seed in range(first_seed, first_seed + 48):
+			var outcome := _run_visible_act(seed, [], true, false, 3, 0, buy_supplies, version)
+			var run = outcome.run
+			var restored := Snapshot.restore(Snapshot.take(run))
+			clean = clean and outcome.actions_ok and outcome.replays_ok and restored.ok \
+				and restored.run.state == run.state and run.state.result in ["victory", "defeat"]
+			wins += int(run.state.result == "victory")
+			drops += outcome.potions_claimed
+			cards_bought += outcome.purchases
+			relics_bought += outcome.relics_bought
+		_check("economy probe replays for " + label, clean)
+		print("%s on seeds %d–%d: %d/48 wins, %d potions claimed, %d cards bought, %d relics bought" % [
+			label, first_seed, first_seed + 47, wins, drops, cards_bought, relics_bought])

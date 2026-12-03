@@ -134,5 +134,15 @@ static func potions() -> Dictionary:
 			"name": "Spark Vial",
 			"description": "Gain 2 Energy. Draw 1 card.",
 			"effects": [{"kind": "energy", "amount": 2}, {"kind": "draw", "amount": 1}]
+		},
+		"wardglass": {
+			"name": "Wardglass",
+			"description": "Gain 10 Block.",
+			"effects": [{"kind": "block", "amount": 10}]
+		},
+		"emberTonic": {
+			"name": "Ember Tonic",
+			"description": "Heal 8 HP.",
+			"effects": [{"kind": "heal", "amount": 8}]
 		}
 	}

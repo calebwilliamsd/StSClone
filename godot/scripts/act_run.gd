@@ -7,14 +7,19 @@ extends RefCounted
 const ActMap = preload("res://scripts/act_map.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
-const VERSION := 4
+const LEGACY_VERSION := 4
+const VERSION := 5
 const UINT32_MASK := 0xffffffff
 const START_HP := 64
 const START_GOLD := 99
 const POTION_SLOTS := 3
 const REMOVE_COST := 45
+const REMOVE_COST_STEP := 10
+const SHOP_RELIC_COST := 110
 const ENCOUNTER_SALT := 0xc2b2ae35
 const SHUFFLE_SALT := 0x27d4eb2f
+const POTION_DROP_SALT := 0x5841da7b
+const POTION_TYPE_SALT := 0xb624fe79
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -24,23 +29,25 @@ var _cards: Dictionary
 var _relics: Dictionary
 var _potions: Dictionary
 
-func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0) -> void:
+func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0, version: int = VERSION) -> void:
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
 	initial_deck = (Content.starting_deck() if deck.is_empty() else deck).duplicate(true)
 	state = {
-		"version": VERSION, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
+		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
 		"hp": START_HP, "maxHp": START_HP,
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - Campaign.oath(difficulty).gold_penalty,
 		"relics": [], "potions": [null, null, null], "offers": {},
 		"result": null, "roomsCleared": 0
 	}
+	if version == VERSION:
+		state["removals"] = 0
 	_open_act()
 
 func _open_act() -> void:
-	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt)
+	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt, state.version == VERSION)
 	_rooms.clear()
 	for floor in range(map.size()):
 		for room in map[floor]:
@@ -108,6 +115,8 @@ func _reward_pool() -> Array:
 	for id in _cards:
 		var card: Dictionary = _cards[id]
 		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter":
+			if state.version == VERSION and id in ["bellHammer", "closeShutters"]:
+				continue
 			pool.append(id)
 	pool.sort()
 	return pool
@@ -119,6 +128,50 @@ func _available_relics() -> Array:
 			pool.append(id)
 	pool.sort()
 	return pool
+
+func _reward_cards(elite: bool) -> Array:
+	var available := _reward_pool()
+	if state.version == LEGACY_VERSION:
+		return _pick_distinct(available, 3)
+	var offers := []
+	var rare_cutoff := 15 if elite else 7
+	var uncommon_cutoff := 50 if elite else 37
+	for _index in range(mini(3, available.size())):
+		var roll := (_random() >> 8) % 100
+		var rarity := "rare" if roll < rare_cutoff else ("uncommon" if roll < uncommon_cutoff else "common")
+		var matching := available.filter(func(id): return _cards[id].get("rarity", "common") == rarity)
+		var pool := matching if not matching.is_empty() else available
+		var id: String = pool[(_random() >> 8) % pool.size()]
+		offers.append(id)
+		available.erase(id)
+	return offers
+
+func _potion_drop(room: Dictionary) -> Variant:
+	var chance := 55 if room.kind == "elite" else 35
+	if _room_roll(room, POTION_DROP_SALT) % 100 >= chance:
+		return null
+	var potions := _potions.keys()
+	potions.sort()
+	return potions[_room_roll(room, POTION_TYPE_SALT) % potions.size()]
+
+func _shop_offers(room: Dictionary) -> Dictionary:
+	var offers := {"cards": _shop_cards(), "removable_indices": _removable_indices()}
+	if state.version == LEGACY_VERSION:
+		offers["potions"] = [{"id": "sparkVial", "price": 40}]
+		offers["remove_cost"] = REMOVE_COST
+		return offers
+	var pool := _potions.keys()
+	pool.sort()
+	var offset := _room_roll(room, POTION_TYPE_SALT) % pool.size()
+	var stock := []
+	for index in range(mini(2, pool.size())):
+		var id: String = pool[(offset + index) % pool.size()]
+		stock.append({"id": id, "price": 40 if id == "sparkVial" else 35})
+	var relic: Variant = _relic_offer()
+	offers["relic"] = {"id": relic, "price": SHOP_RELIC_COST} if relic != null else null
+	offers["potions"] = stock
+	offers["remove_cost"] = REMOVE_COST + state.removals * REMOVE_COST_STEP
+	return offers
 
 func _relic_offer() -> Variant:
 	var pool := _available_relics()
@@ -135,6 +188,8 @@ func _shop_cards() -> Array:
 	return offers
 
 func _removable_indices() -> Array:
+	if state.version == VERSION:
+		return range(state.deck.size()) if state.deck.size() > 1 else []
 	var counts := {}
 	for entry in state["deck"]:
 		var id := _card_id(entry)
@@ -190,12 +245,7 @@ func enter(room_id: String) -> Dictionary:
 			}
 		"shop":
 			state["phase"] = "shop"
-			state["offers"] = {
-				"cards": _shop_cards(),
-				"potions": [{"id": "sparkVial", "price": 40}],
-				"remove_cost": REMOVE_COST,
-				"removable_indices": _removable_indices()
-			}
+			state["offers"] = _shop_offers(room)
 		"treasure":
 			state["phase"] = "treasure"
 			state["offers"] = {"relic": _relic_offer(), "gold_if_no_relic": 25}
@@ -249,17 +299,20 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			state["offers"] = {"relic": _relic_offer(), "heal": mini(24, state.maxHp - state.hp)}
 			state["phase"] = "boss_reward"
 		return accepted
-	var gain: int = (25 + _random() % 11) if state["roomKind"] == "elite" else (12 + _random() % 7)
+	var elite: bool = state.roomKind == "elite"
+	var gain: int = (25 + _random() % 11) if elite else (12 + _random() % 7)
 	state["gold"] += gain
 	var relic: Variant = null
-	if state["roomKind"] == "elite":
+	if elite:
 		relic = _relic_offer()
 		if relic != null:
 			state["relics"].append(relic)
 	state["offers"] = {
-		"cards": _pick_distinct(_reward_pool(), 3),
+		"cards": _reward_cards(elite),
 		"gold_gained": gain, "relic_gained": relic
 	}
+	if state.version == VERSION:
+		state.offers["potion"] = _potion_drop(_rooms[state.current])
 	state["phase"] = "reward"
 	return accepted
 
@@ -301,10 +354,30 @@ func choose_reward(card_id: String) -> Dictionary:
 		return _fail("Card is not in this reward.")
 	if card_id != "skip":
 		state["deck"].append(card_id)
+		if state.version == VERSION:
+			state.offers.cards.clear()
+			return _record("reward", [card_id])
 	# Combat rooms were counted at finish_combat.
-	state["phase"] = "room_done"
+	state["phase"] = "route" if state.version == VERSION else "room_done"
 	state["offers"] = {}
 	return _record("reward", [card_id])
+
+func claim_reward_potion() -> Dictionary:
+	if state.phase != "reward" or state.offers.get("potion") == null:
+		return _fail("No potion is available here.")
+	var slot: int = state.potions.find(null)
+	if slot < 0:
+		return _fail("Potion slots are full.")
+	state.potions[slot] = state.offers.potion
+	state.offers.potion = null
+	return _record("reward_potion")
+
+func discard_potion(slot: int) -> Dictionary:
+	if state.version != VERSION or state.phase == "combat" or state.result != null \
+			or slot < 0 or slot >= state.potions.size() or state.potions[slot] == null:
+		return _fail("No potion can be discarded from that slot now.")
+	state.potions[slot] = null
+	return _record("discard_potion", [slot])
 
 func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 	if state["phase"] != "rest":
@@ -375,14 +448,27 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 			state["gold"] -= offer["price"]
 			state["potions"][slot] = offer["id"]
 			offers[index] = null
+		"buy_relic":
+			var offer: Variant = state.offers.get("relic")
+			if offer == null or state.relics.has(offer.id):
+				return _fail("Relic is unavailable.")
+			if state.gold < offer.price:
+				return _fail("Not enough gold.")
+			state.gold -= offer.price
+			state.relics.append(offer.id)
+			state.offers.relic = null
 		"remove":
 			if not state["offers"]["removable_indices"].has(index):
-				return _fail("Card has no removable duplicate.")
+				return _fail("Card removal is unavailable for that card.")
 			if state["gold"] < state["offers"]["remove_cost"]:
 				return _fail("Not enough gold.")
 			state["gold"] -= state["offers"]["remove_cost"]
 			state["deck"].remove_at(index)
-			state["offers"]["removable_indices"] = _removable_indices()
+			if state.version == VERSION:
+				state.removals += 1
+				state.offers.removable_indices.clear()
+			else:
+				state.offers.removable_indices = _removable_indices()
 		_:
 			return _fail("Unknown shop action.")
 	return _record("shop", [action, index])
