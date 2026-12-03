@@ -1,8 +1,10 @@
 extends Control
 
+signal fight_finished(state: Dictionary)
+
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
-const BOSS_TEXTURE = preload("res://assets/drowned_carillon.png")
+const Stage = preload("res://scripts/combat_stage.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon"]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon"]
 const DECK_KEYS := ["starter", "pressure", "bulwark"]
@@ -30,6 +32,10 @@ var hand_row: HBoxContainer
 var event_label: Label
 var end_button: Button
 var feedback_tween: Tween
+var run_encounter: Dictionary = {}
+var leave_battle: Button
+var stage
+var stage_pointer: Control
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
@@ -38,23 +44,11 @@ func _ready() -> void:
 	_build_interface()
 	_start_fight()
 
+func prepare_encounter(options: Dictionary) -> void:
+	run_encounter = options.duplicate(true)
+
 func _draw() -> void:
-	var width := size.x
-	var height := size.y
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#111724"))
-	draw_rect(Rect2(0, 0, width, height * 0.57), Color("#24283b"))
-	draw_rect(Rect2(0, height * 0.57, width, height * 0.43), Color("#181c2a"))
-	var glow := Color("#6e513c", 0.28)
-	draw_circle(Vector2(width * 0.73, height * 0.26), minf(width, height) * 0.23, glow)
-	for i in range(6):
-		var x := width * (float(i) + 0.25) / 5.5
-		var tower_width := maxf(64.0, width * 0.095)
-		var top := height * (0.19 if i % 2 == 0 else 0.31)
-		draw_rect(Rect2(x, top, tower_width, height * 0.4), Color("#171c2b"))
-		draw_circle(Vector2(x + tower_width * 0.5, top), tower_width * 0.5, Color("#171c2b"))
-		draw_rect(Rect2(x + tower_width * 0.28, top + tower_width * 0.2,
-			tower_width * 0.44, tower_width * 0.9), Color("#a8693e", 0.24))
-	draw_line(Vector2(0, height * 0.57), Vector2(width, height * 0.57), Color("#a77c55", 0.28), 3)
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#131722"))
 
 func _build_interface() -> void:
 	var outer := MarginContainer.new()
@@ -63,7 +57,7 @@ func _build_interface() -> void:
 		outer.add_theme_constant_override("margin_" + side, 22)
 	add_child(outer)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 13)
+	column.add_theme_constant_override("separation", 9)
 	outer.add_child(column)
 
 	var header := HBoxContainer.new()
@@ -72,6 +66,10 @@ func _build_interface() -> void:
 	var title := _label("BELLWROUGHT", 29, Color("#edcf9b"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	if run_encounter.is_empty():
+		var run_button := _button("Play the Tideworks", Color("#594931"), Color("#d2af75"))
+		run_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/act_screen.tscn"))
+		header.add_child(run_button)
 	reduced_motion = CheckButton.new()
 	reduced_motion.text = "Reduce motion"
 	header.add_child(reduced_motion)
@@ -97,16 +95,25 @@ func _build_interface() -> void:
 	deck_picker.custom_minimum_size = Vector2(140, 42)
 	for name in DECK_NAMES:
 		deck_picker.add_item(name)
+	deck_picker.select(2)
 	controls.add_child(deck_picker)
 	var restart := _button("Restart fight", Color("#4a5167"), Color("#bcaa88"))
 	restart.pressed.connect(_start_fight)
 	controls.add_child(restart)
+	if not run_encounter.is_empty():
+		for child in controls.get_children():
+			child.hide()
+		controls.add_child(_label("The Tideworks  /  Combat", 19, Color("#e2d9c8")))
 	var filler := Control.new()
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(filler)
 	end_button = _button("End turn  [Space]", Color("#89503c"), Color("#e6ad78"))
 	end_button.pressed.connect(_end_turn)
 	controls.add_child(end_button)
+	leave_battle = _button("Continue", Color("#6d5b37"), Color("#ebc782"))
+	leave_battle.pressed.connect(func(): fight_finished.emit(combat))
+	leave_battle.hide()
+	controls.add_child(leave_battle)
 
 	var arena := HBoxContainer.new()
 	arena.add_theme_constant_override("separation", 18)
@@ -133,10 +140,29 @@ func _build_interface() -> void:
 	potion_row.add_theme_constant_override("separation", 8)
 	hero_stack.add_child(potion_row)
 
+	var battlefield := VBoxContainer.new()
+	battlefield.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battlefield.add_theme_constant_override("separation", 5)
+	arena.add_child(battlefield)
+	var stage_frame := Control.new()
+	stage_frame.custom_minimum_size = Vector2(480, 320)
+	stage_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	battlefield.add_child(stage_frame)
+	stage = Stage.new()
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_frame.add_child(stage)
+	stage_pointer = Control.new()
+	stage_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage_pointer.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	stage_pointer.gui_input.connect(_stage_input)
+	stage_pointer.set_drag_forwarding(Callable(), _can_drop_on_stage, _drop_on_stage)
+	stage_frame.add_child(stage_pointer)
+	reduced_motion.toggled.connect(stage.set_reduced_motion)
 	enemy_row = HBoxContainer.new()
+	enemy_row.custom_minimum_size.y = 112
 	enemy_row.add_theme_constant_override("separation", 14)
-	enemy_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	arena.add_child(enemy_row)
+	battlefield.add_child(enemy_row)
 
 	var status_panel := PanelContainer.new()
 	status_panel.add_theme_stylebox_override("panel", _panel(Color("#191f30", 0.95), Color("#667084"), 1))
@@ -155,7 +181,6 @@ func _build_interface() -> void:
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_column.add_child(message_label)
 
-	column.add_child(_label("HAND", 16, Color("#e0c18f")))
 	var hand_scroll := ScrollContainer.new()
 	hand_scroll.custom_minimum_size = Vector2(0, 158)
 	hand_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -204,6 +229,12 @@ func _button(value: String, background: Color, border: Color) -> Button:
 func _start_fight() -> void:
 	if busy:
 		return
+	if not run_encounter.is_empty():
+		combat = rules.start(run_encounter)
+		stage.set_encounter(combat.encounter, combat.enemies)
+		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+		_render()
+		return
 	var seed_text := seed_input.text.strip_edges()
 	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
 		message_label.text = "Enter a whole seed between 0 and 4294967295."
@@ -218,6 +249,7 @@ func _start_fight() -> void:
 		"relics": DECK_RELICS[deck_picker.selected],
 		"potions": ["sparkVial"]
 	})
+	stage.set_encounter(combat.encounter, combat.enemies)
 	selected_uid = -1
 	hero_panel.modulate = Color.WHITE
 	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
@@ -230,6 +262,7 @@ func _clear(container: Node) -> void:
 
 func _render() -> void:
 	var current: Dictionary = rules.view(combat)
+	stage.set_targeting(selected_uid >= 0)
 	var player: Dictionary = current.player
 	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d%s" % [
 		player.hp, player.maxHp, player.block, current.energy, current.turn, _status_text(player.status)
@@ -278,18 +311,18 @@ func _render() -> void:
 		if predicted_damage > 0 or predicted_block > 0:
 			intent_text += "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
-				intent_text += "\nBreaks the guard"
+				intent_text += "  ·  Breaks the guard"
 		var statuses := _status_text(enemy.status)
-		var detail := "%s\nHP  %d / %d    BLOCK  %d\n%s%s" % [
+		var detail := "%s   ·   %d / %d HP   ·   %d Block\n%s%s" % [
 			enemy.name, enemy.hp, enemy.maxHp, enemy.block, intent_text, statuses]
 		var enemy_button := _button(detail, Color("#35334a", 0.96), Color("#a56d55"))
-		enemy_button.custom_minimum_size = Vector2(225, 170)
+		enemy_button.custom_minimum_size = Vector2(185, 112)
+		enemy_button.add_theme_font_size_override("font_size", 14)
+		enemy_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		enemy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		enemy_button.disabled = enemy.hp <= 0
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
-		if combat.encounter == "carillon":
-			_add_boss_display(enemy_button, enemy, intent_text, statuses)
 	_clear(hand_row)
 	for item in current.hand:
 		var card: Dictionary = item
@@ -322,8 +355,10 @@ func _render() -> void:
 		else:
 			card_button.tooltip_text = _card_tooltip(card)
 		card_button.pressed.connect(_on_card_pressed.bind(card.uid))
+		card_button.set_drag_forwarding(_drag_card.bind(card_button, card), Callable(), Callable())
 		hand_row.add_child(card_button)
 	end_button.disabled = current.result != null
+	leave_battle.visible = not run_encounter.is_empty() and current.result != null
 	if current.result != null:
 		message_label.text = "VICTORY — the belfry is quiet." if current.result == "victory" else "DEFEAT — the bell has fallen."
 	var lines: Array[String] = []
@@ -359,50 +394,6 @@ func _intent_text(intent: Variant) -> String:
 	if intent.has("hits"):
 		value += " × %d" % intent.hits
 	return value
-
-func _add_boss_display(button: Button, enemy: Dictionary, intent_text: String, statuses: String) -> void:
-	button.accessibility_name = "%s, %s" % [enemy.name, intent_text]
-	button.text = ""
-	var layout := HBoxContainer.new()
-	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layout.offset_left = 20
-	layout.offset_right = -20
-	layout.offset_top = 18
-	layout.offset_bottom = -18
-	layout.add_theme_constant_override("separation", 20)
-	button.add_child(layout)
-	var portrait := TextureRect.new()
-	portrait.texture = BOSS_TEXTURE
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	portrait.size_flags_stretch_ratio = 1.4
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.modulate = Color(0.55, 0.53, 0.61) if enemy.hp == 0 else Color.WHITE
-	layout.add_child(portrait)
-	var details := VBoxContainer.new()
-	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details.alignment = BoxContainer.ALIGNMENT_CENTER
-	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	details.add_theme_constant_override("separation", 10)
-	layout.add_child(details)
-	details.add_child(_label(enemy.name, 27, Color("#f6d7a0")))
-	details.add_child(_label("%d / %d HP   ·   %d Block%s" % [
-		enemy.hp, enemy.maxHp, enemy.block, statuses], 18, Color("#e6ddcf")))
-	var health := ProgressBar.new()
-	health.show_percentage = false
-	health.max_value = enemy.maxHp
-	health.value = enemy.hp
-	health.custom_minimum_size.y = 10
-	health.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	health.add_theme_stylebox_override("background", _panel(Color("#211f2c"), Color("#211f2c"), 0))
-	health.add_theme_stylebox_override("fill", _panel(Color("#a75943"), Color("#a75943"), 0))
-	details.add_child(health)
-	var warning: bool = enemy.intent != null and enemy.intent.kind == "charged_attack"
-	var description := _label(intent_text, 19, Color("#ffc88d") if warning else Color("#d0d6e3"))
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	details.add_child(description)
 
 func _animate_feedback(events: Array) -> void:
 	if feedback_tween != null and feedback_tween.is_valid():
@@ -441,6 +432,9 @@ func _status_text(statuses: Dictionary) -> String:
 	return "\n" + ", ".join(parts) if not parts.is_empty() else ""
 
 func _effect_text(effects: Array) -> String:
+	return effect_text(effects, card_definitions)
+
+static func effect_text(effects: Array, definitions: Dictionary) -> String:
 	var parts: Array[String] = []
 	for effect in effects:
 		var kind: String = effect.kind
@@ -464,7 +458,7 @@ func _effect_text(effects: Array) -> String:
 			"status":
 				parts.append("%s %d %s" % [str(effect.status).capitalize(), amount, effect.target])
 			"create":
-				var created: Dictionary = card_definitions.get(effect.card, {})
+				var created: Dictionary = definitions.get(effect.card, {})
 				parts.append("Create %d %s" % [amount, created.get("name", effect.card)])
 			"selfLoss":
 				parts.append("Lose %d HP" % amount)
@@ -505,6 +499,38 @@ func _on_enemy_pressed(index: int) -> void:
 		return
 	_commit({"type": "play", "uid": selected_uid, "target": index})
 
+func _stage_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var target: int = stage.pick_enemy(event.position)
+		if target >= 0 and selected_uid >= 0:
+			_on_enemy_pressed(target)
+			stage_pointer.accept_event()
+
+func _drag_card(_point: Vector2, button: Button, card: Dictionary) -> Variant:
+	if busy or button.disabled:
+		return null
+	var preview := PanelContainer.new()
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.add_theme_stylebox_override("panel", _panel(Color("#383750"), Color("#efcf90"), 2))
+	preview.add_child(_label(card.name, 16, Color("#fff1d9")))
+	button.set_drag_preview(preview)
+	stage.set_targeting(card.target)
+	return {"uid": card.uid, "needs_target": card.target}
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END and is_instance_valid(stage):
+		stage.set_targeting(selected_uid >= 0)
+
+func _can_drop_on_stage(point: Vector2, data: Variant) -> bool:
+	if busy or not data is Dictionary or not data.has("uid") or not data.has("needs_target"):
+		return false
+	var target: int = stage.pick_enemy(point)
+	return rules.rejection(combat, {"type": "play", "uid": data.uid, "target": target}) == null
+
+func _drop_on_stage(point: Vector2, data: Variant) -> void:
+	if _can_drop_on_stage(point, data):
+		_commit({"type": "play", "uid": data.uid, "target": stage.pick_enemy(point)})
+
 func _end_turn() -> void:
 	if busy or combat.is_empty():
 		return
@@ -529,7 +555,9 @@ func _commit(command: Dictionary) -> void:
 		message_label.text = result.reason
 	_render()
 	if result.ok:
-		_animate_feedback(combat.events.slice(event_start))
+		var recent: Array = combat.events.slice(event_start)
+		_animate_feedback(recent)
+		stage.present(command, recent)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

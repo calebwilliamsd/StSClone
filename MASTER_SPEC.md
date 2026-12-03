@@ -124,6 +124,16 @@ Investigate dominant strategies, ignored cards/relics, insufficient resources, u
 
 ## 5\. Visual direction, interface, animation and audio
 
+### Mandatory 3D combat architecture
+
+The final Windows game must stage combat in a genuine 3D environment. Render stylized fantasy geometry with a perspective camera, animated 3D models for the player and enemies, dynamic lights, cast shadows and visible depth across foreground, arena and background. Combat needs authored or procedural animation with clear poses and timing, plus responsive effects for attacks, defense, impacts and defeat. Card art, the HUD, menus and the branching map may remain 2D. The overall presentation must meet the standard of a native fantasy game and must not resemble a browser-based Flash game.
+
+Separate the 3D scene, cameras, animation, lighting and effects from the deterministic combat model. Accepted actions and combat events drive presentation. Animation timing, effects and visual randomness must never alter gameplay outcomes or prevent valid input. Keep static images and temporary geometry to early gameplay development. Final combat requires coherent production models, materials and animation.
+
+### Required 3D combat demonstration before content expansion
+
+Before substantially expanding cards, encounters, rooms or acts, demonstrate one visually polished, playable native 3D encounter with an animated player and enemy. Show idle motion, a clearly staged attack, a defensive animation, a readable damage reaction and a death animation. Demonstrate smooth card selection and play, target indication and cancellation, and visible, synchronized impacts. Inspect the real build at representative sizes, exercise the complete fight and capture validation for animation, lighting, depth, shadows and responsiveness. The gate requires art direction and polish together with working code. A graybox, a 2D sprite demo, or a headless test alone does not satisfy it.
+
 Create a cohesive original illustrated fantasy aesthetic with the craftsmanship and readability of the presentation reference. Use hand-painted atmospheric environments, stylized proportions, expressive characters, distinctive monster silhouettes, rich lighting/color, strong contrast, fantasy interface details, illustrated cards and consistent iconography. Give each act, character, elite and boss a recognizable visual identity.
 
 Establish a concise visual style guide (palette, linework, lighting, proportions, composition, typography, icons, animation). Make representative combat, map and card mockups early. Validate a small asset set together before producing hundreds of assets; maintain consistent character designs across sprites, portraits, card art and animations. Use available authorized creation tools or licensed assets; track provenance. Development placeholders are permitted, release placeholders are not. No generic emoji, programmer rectangles, inconsistent stock images or unauthorized proprietary art/audio. If adequate asset tools are unavailable, report the limitation instead of declaring production art complete.
@@ -152,10 +162,11 @@ Work on the highest-priority incomplete milestone. Maintain a continuously playa
 |-|-|
 |1. Foundation|Deterministic combat engine, RNG, action queue, basic enemies/cards; numerical scenario tests and invariants pass.|
 |2. Combat slice|One character, \~30 polished cards, several enemies/relics and a boss; graphical combat with targeting, tooltips and feedback; demonstrate multiple strategies in playtests.|
-|3. First act|Complete branching act with all room types, rewards, shop, economy, elites, rest sites and boss; valid maps and full-act playtests, reference pacing comparison.|
+|2V. Mandatory 3D demonstration|One visually polished native 3D encounter with animated player and enemy, idle/attack/defense/hit/death motion, dynamic lighting and shadows, depth, impactful effects, and smooth card play. All other gameplay systems remain functional. This gate blocks substantial content expansion.|
+|3. First act|Complete branching act with all room types, rewards, shop, economy, elites, rest sites and boss; valid maps and full-act playtests, reference pacing comparison. Resume expansion after Phase 2V.|
 |4. Three acts|Complete runs with first character, additional bosses, saves, progression and difficulty framework; no critical run-blocking defects.|
 |5. Content expansion|Four characters and all final content counts, difficulty levels and optional endgame; distinct mechanics, multiple viable strategies and verified interactions.|
-|6. Production polish|Cohesive finished art, animation, sound, settings, accessibility and Windows packaging; no release placeholders, usability/performance checks.|
+|6. Production polish|Cohesive finished 3D environments, animated 3D character and enemy models, lighting/shadows, polished combat effects, audio, settings, accessibility and Windows packaging. Verify usability and performance and finish all placeholder assets.|
 |7. Release validation|Broad tests, simulations, playtests, independent review, regression fixes and verified packaged build; report evidence and outstanding gaps.|
 
 At each gate demonstrate the build, preserve a stable checkpoint and record evidence/gaps. Do not advance merely because code compiles. Subjective enjoyment requires actual playtesting and ideally human feedback; if unavailable, mark subjective acceptance provisional rather than fabricate it. Continue useful authorized technical work without waiting for routine approval; identify genuine blockers.
@@ -224,6 +235,7 @@ Release readiness requires evidence. A polished prototype is an intermediate mil
 * At least 10,000 generated maps validated structurally, with no unexplained invalid maps; at least 10,000 complete automated runs across representative configurations when computationally feasible, with actual sample sizes and limitations reported.
 * No unexplained deterministic replay divergences in tested scenarios; save/load regression tests across major run phases; successful complete runs demonstrated with every character and functionality verified at every difficulty.
 * Cohesive original/licensed production art, animation and audio; no unfinished release placeholders; readable, responsive UI at representative resolutions; measured performance.
+* All final combat encounters use genuine perspective 3D environments, animated 3D player and enemy models, dynamic lighting and cast shadows, visible environmental depth and polished effects. Verify the Phase 2V demonstration in a native Windows build and inspect representative release encounters at target resolutions.
 * Reference pacing and economy, meaningful choices, strategic diversity and rare powerful builds evaluated through simulations and actual playtests; human enjoyment clearly distinguished from automated correctness.
 
 ### Quality evaluation

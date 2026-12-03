@@ -1,0 +1,392 @@
+extends Control
+
+const ActRun = preload("res://scripts/act_run.gd")
+const BattleScene = preload("res://scenes/combat_lab.tscn")
+const BattleUI = preload("res://scripts/combat_lab.gd")
+const ROOM_LABELS := {
+	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
+	"event": "Event", "treasure": "Treasure", "boss": "Carillon"
+}
+const ROOM_COLORS := {
+	"fight": "#875144", "elite": "#a86d46", "rest": "#426e65", "shop": "#766544",
+	"event": "#6e597e", "treasure": "#856940", "boss": "#a45049"
+}
+const GOLD := Color("#edcf9b")
+
+var run
+var map_layout: MarginContainer
+var route_board: Control
+var room_actions: VBoxContainer
+var resources: Label
+var phase_heading: Label
+var room_description: Label
+var room_message: Label
+var seed_input: LineEdit
+var new_run_button: Button
+var lab_button: Button
+var deck_dialog: AcceptDialog
+var deck_list: RichTextLabel
+var route_tiles: Dictionary = {}
+var battle: Control
+var cards: Dictionary
+var relics: Dictionary
+var potions: Dictionary
+
+func _ready() -> void:
+	get_window().min_size = Vector2i(900, 700)
+	cards = GameContent.cards()
+	relics = GameContent.relics()
+	potions = GameContent.potions()
+	_build_screen()
+	_new_run()
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#171c29"))
+
+func _build_screen() -> void:
+	map_layout = MarginContainer.new()
+	map_layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["top", "left", "bottom", "right"]:
+		map_layout.add_theme_constant_override("margin_" + side, 26)
+	add_child(map_layout)
+
+	var frame := VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 14)
+	map_layout.add_child(frame)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	frame.add_child(header)
+	var title := _label("The Tideworks", 36, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	header.add_child(_label("Seed", 16))
+	seed_input = LineEdit.new()
+	seed_input.text = "42"
+	seed_input.custom_minimum_size = Vector2(124, 40)
+	header.add_child(seed_input)
+	new_run_button = _button("New run")
+	new_run_button.custom_minimum_size.x = 100
+	new_run_button.pressed.connect(_new_run)
+	header.add_child(new_run_button)
+	lab_button = _button("3D combat demo")
+	lab_button.custom_minimum_size.x = 154
+	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))
+	header.add_child(lab_button)
+
+	var status := HBoxContainer.new()
+	frame.add_child(status)
+	resources = _label("", 20)
+	resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.add_child(resources)
+	var deck_button := _button("View deck")
+	deck_button.custom_minimum_size.x = 111
+	deck_button.pressed.connect(_show_deck)
+	status.add_child(deck_button)
+
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 18)
+	frame.add_child(body)
+
+	var board_panel := PanelContainer.new()
+	board_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board_panel.add_theme_stylebox_override("panel", _style("#202536", "#4c4750", 1))
+	body.add_child(board_panel)
+	route_board = Control.new()
+	route_board.custom_minimum_size = Vector2(455, 540)
+	route_board.resized.connect(_layout_tiles)
+	route_board.draw.connect(_draw_routes)
+	board_panel.add_child(route_board)
+
+	var detail := PanelContainer.new()
+	detail.custom_minimum_size = Vector2(425, 0)
+	detail.add_theme_stylebox_override("panel", _style("#252a3a", "#695849", 1))
+	body.add_child(detail)
+	var margin := MarginContainer.new()
+	for side in ["top", "left", "bottom", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 15)
+	detail.add_child(margin)
+	var room_panel := VBoxContainer.new()
+	room_panel.add_theme_constant_override("separation", 10)
+	margin.add_child(room_panel)
+	phase_heading = _label("", 26, GOLD)
+	room_panel.add_child(phase_heading)
+	room_description = _label("", 17)
+	room_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_panel.add_child(room_description)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room_panel.add_child(scroll)
+	room_actions = VBoxContainer.new()
+	room_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room_actions.add_theme_constant_override("separation", 9)
+	scroll.add_child(room_actions)
+	room_message = _label("", 16, GOLD)
+	room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_panel.add_child(room_message)
+	deck_dialog = AcceptDialog.new()
+	deck_dialog.title = "Bellkeeper deck"
+	deck_list = RichTextLabel.new()
+	deck_list.custom_minimum_size = Vector2(460, 490)
+	deck_dialog.add_child(deck_list)
+	add_child(deck_dialog)
+	resized.connect(queue_redraw)
+
+func _new_run() -> void:
+	var seed_text := seed_input.text.strip_edges()
+	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
+		room_message.text = "Enter a whole seed from 0 to 4294967295."
+		return
+	run = ActRun.new(int(seed_text))
+	room_message.text = ""
+	_render()
+
+func _label(value: String, font_size: int, color := Color("#e5decb")) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _style(background: String, border: String, border_width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(background)
+	style.border_color = Color(border)
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(8)
+	return style
+
+func _button(value: String) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size.y = 42
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_size_override("font_size", 16)
+	for style_entry in [["normal", "#383342"], ["hover", "#564757"], ["pressed", "#635059"]]:
+		var box := _style(style_entry[1], "#b09161", 1)
+		box.content_margin_left = 11
+		box.content_margin_right = 11
+		button.add_theme_stylebox_override(style_entry[0], box)
+	return button
+
+func _clear(container: Node) -> void:
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+func _render() -> void:
+	var state: Dictionary = run.state
+	var held: int = state.potions.filter(func(slot): return slot != null).size()
+	resources.text = "%d / %d HP     %d gold     %d cards     %d relics     %d potions" % [
+		state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size(), held]
+	var can_reset: bool = state.visited.is_empty() or state.result != null
+	var inventory: Array[String] = []
+	for id in state.relics:
+		inventory.append(relics[id].name)
+	for id in state.potions:
+		if id != null:
+			inventory.append(potions[id].name)
+	resources.tooltip_text = "Inventory\n" + "\n".join(inventory)
+	resources.mouse_filter = Control.MOUSE_FILTER_PASS
+	seed_input.editable = can_reset
+	new_run_button.visible = can_reset
+	lab_button.visible = can_reset
+	_render_route()
+	_render_room()
+
+func _render_route() -> void:
+	_clear(route_board)
+	route_tiles.clear()
+	var state: Dictionary = run.state
+	var legal: Array = run.legal_rooms()
+	for floor in state.map:
+		for room in floor:
+			var title: String = ROOM_LABELS[room.kind]
+			var selected: bool = room.id == state.current
+			var available: bool = room.id in legal
+			var visited: bool = room.id in state.visited
+			var button := _button(title + ("  ✓" if visited else ""))
+			var border := "#ffd995" if selected or available else "#6a5960"
+			button.add_theme_stylebox_override("normal", _style(ROOM_COLORS[room.kind], border, 2))
+			button.add_theme_stylebox_override("disabled", _style(
+				"#514653" if not selected else "#6d503c", border, 2))
+			button.add_theme_color_override("font_disabled_color", Color("#d2c4b0"))
+			button.disabled = not available
+			button.pressed.connect(_enter_room.bind(room.id))
+			route_board.add_child(button)
+			route_tiles[room.id] = button
+	_layout_tiles()
+
+func _layout_tiles() -> void:
+	if run == null:
+		return
+	var dimensions := route_board.size
+	var floors: Array = run.state.map
+	var row_height := (dimensions.y - 24.0) / floors.size()
+	for index in range(floors.size()):
+		for room in floors[index]:
+			var button: Button = route_tiles.get(room.id)
+			if button == null:
+				continue
+			var center := Vector2(dimensions.x * (room.lane + 0.5) / 3.0,
+				12.0 + row_height * (floors.size() - index - 0.5))
+			button.size = Vector2(minf(162, dimensions.x / 3.0 - 22.0), 44)
+			button.position = center - button.size * 0.5
+			button.tooltip_text = "Floor %d · %s" % [index + 1, ROOM_LABELS[room.kind]]
+	route_board.queue_redraw()
+
+func _draw_routes() -> void:
+	if run == null:
+		return
+	for floor in run.state.map:
+		for room in floor:
+			if not route_tiles.has(room.id):
+				continue
+			var start: Vector2 = route_tiles[room.id].get_rect().get_center()
+			for target in room.next:
+				if not route_tiles.has(target):
+					continue
+				var finish: Vector2 = route_tiles[target].get_rect().get_center()
+				var active: bool = room.id == run.state.current
+				route_board.draw_line(start, finish, GOLD if active else Color("#777184"), 2.0, true)
+
+func _enter_room(room_id: String) -> void:
+	var result: Dictionary = run.enter(room_id)
+	if not result.ok:
+		room_message.text = result.reason
+		return
+	room_message.text = ""
+	if run.state.phase == "combat":
+		battle = BattleScene.instantiate()
+		battle.prepare_encounter(run.combat_options())
+		battle.fight_finished.connect(_finish_battle)
+		map_layout.hide()
+		add_child(battle)
+	else:
+		_render()
+
+func _finish_battle(final_state: Dictionary) -> void:
+	var result: Dictionary = run.finish_combat(final_state)
+	if not result.ok:
+		push_error(result.reason)
+		return
+	battle.hide()
+	battle.queue_free()
+	battle = null
+	map_layout.show()
+	_render()
+
+func _action(value: String, callback: Callable, tooltip := "", available := true) -> void:
+	var button := _button(value)
+	button.pressed.connect(callback)
+	button.tooltip_text = tooltip
+	button.disabled = not available
+	room_actions.add_child(button)
+
+func _choose(callback: Callable) -> void:
+	var result: Dictionary = callback.call()
+	room_message.text = "" if result.ok else result.reason
+	if result.ok:
+		_render()
+
+func _show_deck() -> void:
+	var lines: Array[String] = []
+	for entry in run.state.deck:
+		lines.append(_card_name(entry))
+	deck_list.text = "\n".join(lines)
+	deck_dialog.popup_centered()
+
+func _card_name(entry: Variant) -> String:
+	var id: String = entry if entry is String else entry.card
+	var upgraded: bool = entry is Dictionary and entry.get("upgraded", false)
+	var definition: Dictionary = cards[id]
+	return definition.name + ("+" if upgraded else "")
+
+func _describe_card(id: String, upgraded := false) -> String:
+	var card: Dictionary = cards[id]
+	var version: Dictionary = card.upgrade if upgraded else card
+	var tags: Array[String] = []
+	for keyword in ["exhaust", "retain", "ethereal"]:
+		if card.get(keyword, false):
+			tags.append(keyword.capitalize())
+	var details := "%d Energy · %s\n%s" % [
+		version.get("cost", card.cost), card.type.capitalize(), BattleUI.effect_text(version.effects, cards)]
+	if not tags.is_empty():
+		details += "\n" + " · ".join(tags)
+	return details
+
+func _render_room() -> void:
+	_clear(room_actions)
+	var state: Dictionary = run.state
+	var offers: Dictionary = state.offers
+	match state.phase:
+		"route":
+			phase_heading.text = "Choose your route"
+			room_description.text = "Start at the bottom. Follow the lit passages to reach the Carillon."
+		"reward":
+			phase_heading.text = "Combat rewards"
+			room_description.text = "You found %d gold. Add one card to your deck, or skip." % offers.gold_gained
+			if offers.relic_gained != null:
+				room_description.text += "\nRelic found: %s" % relics[offers.relic_gained].name
+			for id in offers.cards:
+				_action("%s\n%s" % [cards[id].name, _describe_card(id)],
+					func(): _choose(run.choose_reward.bind(id)), "", true)
+				room_actions.get_child(-1).custom_minimum_size.y = 110
+			_action("Skip card", func(): _choose(run.choose_reward.bind("skip")))
+		"rest":
+			phase_heading.text = "Lantern shelter"
+			room_description.text = "Rest or upgrade one card."
+			_action("Rest · Recover %d HP" % offers.heal,
+				func(): _choose(run.choose_rest.bind("heal")))
+			for index in offers.upgradable:
+				var entry: Variant = state.deck[index]
+				var id: String = entry if entry is String else entry.card
+				_action("Upgrade %s" % _card_name(entry),
+					func(): _choose(run.choose_rest.bind("upgrade", index)), _describe_card(id, true))
+		"event":
+			phase_heading.text = "The ferryman's toll"
+			room_description.text = "A ferryman offers a purse for your help hauling a line. His brazier is warm, if you can pay."
+			_action("Haul the line · Lose %d HP, gain %d gold" % [offers.gold.hp_cost, offers.gold.gold_gain],
+				func(): _choose(run.choose_event.bind("gold")), "", offers.gold.available)
+			_action("Warm up · Pay %d gold, recover %d HP" % [offers.heal.gold_cost, offers.heal.hp_gain],
+				func(): _choose(run.choose_event.bind("heal")), "", offers.heal.available)
+			_action("Leave", func(): _choose(run.choose_event.bind("leave")))
+		"shop":
+			phase_heading.text = "The rivet stall"
+			room_description.text = "Buy supplies or remove a card from your deck."
+			for index in range(offers.cards.size()):
+				var offer: Variant = offers.cards[index]
+				if offer != null:
+					_action("%s · %d gold" % [cards[offer.id].name, offer.price],
+						func(): _choose(run.shop_action.bind("buy_card", index)),
+						_describe_card(offer.id), state.gold >= offer.price)
+			for index in range(offers.potions.size()):
+				var offer: Variant = offers.potions[index]
+				if offer != null:
+					_action("%s · %d gold" % [potions[offer.id].name, offer.price],
+						func(): _choose(run.shop_action.bind("buy_potion", index)),
+						potions[offer.id].description, state.gold >= offer.price and null in state.potions)
+			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")))
+			if state.gold >= offers.remove_cost:
+				for index in offers.removable_indices:
+					_action("Remove %s · %d gold" % [_card_name(state.deck[index]), offers.remove_cost],
+						func(): _choose(run.shop_action.bind("remove", index)))
+		"treasure":
+			phase_heading.text = "A sealed strongbox"
+			if offers.relic != null:
+				var relic: Dictionary = relics[offers.relic]
+				room_description.text = "%s\n%s" % [relic.name, relic.description]
+			else:
+				room_description.text = "%d gold" % offers.gold_if_no_relic
+			_action("Take treasure", func(): _choose(run.claim_treasure))
+		"room_done":
+			phase_heading.text = "Room cleared"
+			room_description.text = "Choose your next passage."
+			_action("Return to route", func(): _choose(run.continue_route))
+		"victory":
+			phase_heading.text = "The Carillon falls"
+			room_description.text = "You cleared the Tideworks with %d HP and %d gold." % [state.hp, state.gold]
+		"dead":
+			phase_heading.text = "The bell falls silent"
+			room_description.text = "Your journey ended after %d rooms. Start a new run to try a different route." % state.visited.size()

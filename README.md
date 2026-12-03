@@ -1,8 +1,8 @@
 # Bellwrought
 
-Bellwrought is an original roguelike deckbuilder in development. The current playable slice is a native Godot combat laboratory with seeded fights, card targeting, enemy intentions, damage forecasts and deterministic replay. [MASTER_SPEC.md](MASTER_SPEC.md) is the authoritative game specification; [PROGRESS.md](PROGRESS.md) lists unfinished work. This is not a packaged release.
+Bellwrought is an original Windows roguelike deckbuilder in development. The Tideworks is its first playable act. A native 3D combat demo features the Drowned Carillon in a lit vault with animated models and combat effects. The source project requires Godot 4.7.2. See the [master spec](MASTER_SPEC.md) and [roadmap](PROGRESS.md).
 
-## Play the native combat lab
+## Play
 
 On this Windows machine, double-click `Run Bellwrought.cmd`. It launches the Godot project with the portable Godot 4.7.2 executable installed at `C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe`. If that path changes, edit the launcher or run the project from an [official Godot download](https://godotengine.org/download/windows/):
 
@@ -10,9 +10,9 @@ On this Windows machine, double-click `Run Bellwrought.cmd`. It launches the God
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
 
-The lab opens on the Drowned Carillon. Select Starter, Guard Break, or Iron Ward in the deck picker, then choose Restart Fight to apply the seed, encounter, and deck. Guard Break uses efficient burst damage to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. All presets start with one Spark Vial potion.
+The launcher opens the Tideworks route map. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select Starter, Guard Break, or Iron Ward and choose **Restart fight** to apply the selected encounter, seed and deck. Guard Break can remove the boss's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it.
 
-Click a card to play it and choose a living enemy for targeted effects. Escape cancels targeting and Space ends the turn. Hover over a card to see keyword definitions and its upgrade. Reduce motion turns off impact flashes. The window supports sizes down to 900×700.
+Click a card, then click the enemy model or its intent panel. You can also drag a card onto the stage and drop it on the enemy model. Escape cancels targeting and Space ends the turn. Hover over a card for its upgrade and keywords. **Reduce motion** suppresses combat animation and flashes while keeping feedback text. The window supports sizes down to 900×700.
 
 ## Verify
 
@@ -21,8 +21,17 @@ Run from this folder:
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_combat.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_bellkeeper_cards.gd -- --boss-probe
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_map.gd
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_screen.gd
 node lab.mjs test
 node lab.mjs build
 ```
 
-The Godot simulation is the authoritative engine for new native work. The JavaScript engine and browser lab are the restored reference checkpoint; `node lab.mjs build` writes `dist/bellwrought-lab.html`. Both contain development encounters, not a complete run. The executable Godot editor is a local dependency and is not committed to the repository.
+To watch the full native boss sequence play automatically, run:
+
+```powershell
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot --script res://tests/showcase_3d.gd
+```
+
+The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

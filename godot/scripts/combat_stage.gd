@@ -1,0 +1,507 @@
+extends SubViewportContainer
+
+const Models = preload("res://scripts/stage_models.gd")
+const EMBER := Color("#ffaf47")
+const MOTION := 0.38
+const IMPACT_TIME := 0.20
+const HIT_SPACING := 0.25
+
+var viewport: SubViewport
+var world: Node3D
+var camera: Camera3D
+var impact_light: OmniLight3D
+var torch_lights: Array[OmniLight3D] = []
+var hero: Node3D
+var opponents: Array[Node3D] = []
+var actor_motion: Dictionary = {}
+var home: Dictionary = {}
+var target_marks: Array[MeshInstance3D] = []
+var effects: Node3D
+var reduced_motion := false
+var elapsed := 0.0
+var presentation_revision := 0
+
+func _ready() -> void:
+	stretch = true
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var grading := ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec3 scene = texture(TEXTURE, UV).rgb;
+	vec2 axis = (UV - vec2(0.5, 0.51)) * vec2(2.0, 1.6);
+	float vignette = 1.0 - smoothstep(0.52, 1.23, length(axis)) * 0.34;
+	COLOR = vec4(scene * vignette, 1.0);
+}
+"""
+	grading.shader = shader
+	material = grading
+	viewport = SubViewport.new()
+	viewport.size = Vector2i(1120, 440)
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_2X
+	add_child(viewport)
+	world = Node3D.new()
+	viewport.add_child(world)
+	_build_environment()
+
+func _material(color: Color, metallic := 0.0, light := 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic
+	material.roughness = 0.76 - metallic * 0.24
+	if light > 0.0:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = light
+	return material
+
+func _place(parent: Node3D, mesh: Mesh, material: Material, location: Vector3,
+		orientation := Vector3.ZERO) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = location
+	instance.rotation = orientation
+	parent.add_child(instance)
+	return instance
+
+func _box(parent: Node3D, dimensions: Vector3, point: Vector3, material: Material,
+		orientation := Vector3.ZERO) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	return _place(parent, mesh, material, point, orientation)
+
+func _column(parent: Node3D, base: float, top: float, height: float, point: Vector3,
+		material: Material, sides := 10) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = base
+	mesh.top_radius = top
+	mesh.height = height
+	mesh.radial_segments = sides
+	return _place(parent, mesh, material, point)
+
+func _ring(parent: Node3D, radius: float, thickness: float, point: Vector3,
+		material: Material, tilt := 0.0) -> MeshInstance3D:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = radius - thickness
+	mesh.outer_radius = radius + thickness
+	mesh.rings = 36
+	mesh.ring_segments = 8
+	return _place(parent, mesh, material, point, Vector3(tilt, 0, 0))
+
+func _lamp(point: Vector3, color: Color, energy: float, radius: float) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.position = point
+	lamp.light_color = color
+	lamp.light_energy = energy
+	lamp.omni_range = radius
+	world.add_child(lamp)
+	return lamp
+
+func _build_environment() -> void:
+	var atmosphere := Environment.new()
+	atmosphere.background_mode = Environment.BG_COLOR
+	atmosphere.background_color = Color("#171524")
+	atmosphere.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	atmosphere.ambient_light_color = Color("#9d9ccd")
+	atmosphere.ambient_light_energy = 0.39
+	atmosphere.fog_enabled = true
+	atmosphere.fog_light_color = Color("#2b253c")
+	atmosphere.fog_density = 0.048
+	var scenery := WorldEnvironment.new()
+	scenery.environment = atmosphere
+	world.add_child(scenery)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -33, 0)
+	sun.light_color = Color("#ffdaaa")
+	sun.light_energy = 1.21
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 27
+	world.add_child(sun)
+	_lamp(Vector3(-4.8, 3.5, -1.4), Color("#72a8ff"), 2.3, 11)
+	_lamp(Vector3(4.6, 3.4, 0), Color("#ffab59"), 2.45, 10)
+	impact_light = _lamp(Vector3.ZERO, EMBER, 0.0, 5.0)
+
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 3.35, 8.9)
+	camera.fov = 34.0
+	camera.far = 46.0
+	world.add_child(camera)
+	camera.look_at(Vector3(0, 1.58, -0.25))
+	camera.make_current()
+
+	var slate := _material(Color("#333749"))
+	var deep_stone := _material(Color("#242839"))
+	var gild := _material(Color("#ae8456"), 0.47)
+	var floor_palette := [
+		_material(Color("#424456")), _material(Color("#363a4a")), _material(Color("#4a4959")),
+		_material(Color("#39394a")), _material(Color("#45404a"))]
+	var patina := _material(Color("#34505c"), 0.45)
+	var ash := _material(Color("#222334"))
+	var coal := _material(Color("#ff783a"), 0.0, 1.5)
+	var wick := _material(EMBER, 0.0, 1.15)
+	_box(world, Vector3(50, 0.24, 44), Vector3(0, -0.31, -8), deep_stone)
+	for row in range(-8, 4):
+		for col in range(-8, 9):
+			var p := Vector3(float(col) * 1.22 + (0.61 if row % 2 else 0.0), -0.12, row * 1.25)
+			var tile_color: Material = floor_palette[posmod(col * 7 + row * 11, floor_palette.size())]
+			_box(world, Vector3(1.20, 0.19, 1.22), p, tile_color)
+	_column(world, 4.74, 4.58, 0.29, Vector3(0, -0.16, 0), deep_stone, 16)
+	_column(world, 4.59, 4.48, 0.10, Vector3(0, -0.048, 0), slate, 16)
+	_ring(world, 4.22, 0.024, Vector3(0, 0.018, 0), gild)
+	_ring(world, 3.95, 0.012, Vector3(0, 0.018, 0), gild)
+	_ring(world, 1.12, 0.018, Vector3(0, 0.014, 0), patina)
+	for index in range(24):
+		var angle := TAU * index / 24.0
+		var point := Vector3(cos(angle) * 4.09, 0.02, sin(angle) * 4.09)
+		_box(world, Vector3(0.26, 0.014, 0.045), point, gild, Vector3(0, -angle, 0))
+
+	for side in [-1, 1]:
+		_box(world, Vector3(0.88, 9.0, 27.0), Vector3(side * 8.7, 3.72, -6.5), ash)
+		for row in range(5):
+			var point := Vector3(side * (5.7 + row * 0.44), 0, -1.8 - row * 3.25)
+			var shaft := deep_stone if row > 1 else slate
+			_box(world, Vector3(1.55, 0.35, 1.5), point + Vector3.UP * 0.16, deep_stone)
+			_column(world, 0.60, 0.44, 5.45, point + Vector3.UP * 2.9, shaft, 8)
+			for height in [0.57, 1.03, 4.8, 5.35]:
+				_column(world, 0.66, 0.66, 0.13, point + Vector3.UP * height, patina, 8)
+			_box(world, Vector3(1.45, 0.3, 1.4), point + Vector3.UP * 5.6, deep_stone)
+			if row < 3:
+				var wall_x: float = side * 8.16
+				_box(world, Vector3(0.18, 3.6, 2.4), Vector3(wall_x, 3.7, point.z - 1.5), deep_stone)
+				_box(world, Vector3(0.22, 0.06, 2.45), Vector3(wall_x, 5.48, point.z - 1.5), gild)
+				_box(world, Vector3(0.22, 0.08, 2.45), Vector3(wall_x, 1.91, point.z - 1.5), gild)
+		var torch := Vector3(side * 5.05, 0, -0.28)
+		_column(world, 0.42, 0.21, 1.01, torch + Vector3.UP * 0.48, patina, 8)
+		_column(world, 0.17, 0.45, 0.28, torch + Vector3.UP * 1.02, gild, 10)
+		_column(world, 0.31, 0.12, 0.18, torch + Vector3.UP * 1.19, coal, 9)
+		for i in range(3):
+			var flame := _column(world, 0.12, 0.01, 0.35 + i * 0.08,
+				torch + Vector3((i - 1) * 0.13, 1.35 + i * 0.06, 0), wick, 5)
+			flame.rotation.z = 0.20 - i * 0.18
+		torch_lights.append(_lamp(torch + Vector3.UP * 1.55, EMBER, 1.8, 6.5))
+
+	# Repeated vaulted frames and a lit apse separate the middle and far planes.
+	for depth in [-6.4, -10.4, -14.4]:
+		for side in [-1, 1]:
+			_box(world, Vector3(0.58, 3.4, 0.72), Vector3(side * 3.55, 1.65, depth), ash)
+		for index in range(13):
+			var angle := PI * (index + 0.5) / 13.0
+			var stone := slate if index % 2 == 0 else deep_stone
+			_box(world, Vector3(0.58, 0.96, 0.73),
+				Vector3(cos(angle) * 3.55, 3.23 + sin(angle) * 3.10, depth),
+				stone, Vector3(0, 0, angle))
+	_box(world, Vector3(16.0, 8.0, 0.72), Vector3(0, 3.3, -17.5), ash)
+	_ring(world, 2.0, 0.08, Vector3(0, 3.62, -16.96), gild, PI * 0.5)
+	_ring(world, 1.8, 0.028, Vector3(0, 3.62, -16.93), wick, PI * 0.5)
+	for idx in range(-3, 4):
+		_box(world, Vector3(0.07, 3.2, 0.16), Vector3(idx * 0.38, 3.62, -16.94), patina)
+	_lamp(Vector3(0, 3.5, -15), Color("#ca7d46"), 4.5, 11)
+	effects = Node3D.new()
+	world.add_child(effects)
+
+func set_encounter(encounter: String, enemies: Array) -> void:
+	presentation_revision += 1
+	impact_light.light_energy = 0.0
+	for effect in effects.get_children():
+		effect.queue_free()
+	for tween in actor_motion.values():
+		if tween.is_valid():
+			tween.kill()
+	actor_motion.clear()
+	home.clear()
+	if is_instance_valid(hero):
+		hero.queue_free()
+	for actor in opponents:
+		actor.queue_free()
+	opponents.clear()
+	for mark in target_marks:
+		mark.queue_free()
+	target_marks.clear()
+	hero = Models.bellkeeper()
+	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, 2.25)
+	for index in range(enemies.size()):
+		var is_boss := encounter == "carillon"
+		var unit: Node3D = Models.carillon() if is_boss else Models.lesser_enemy(enemies[index].name)
+		unit.set_meta("combat_name", enemies[index].name)
+		var x := 2.47 if enemies.size() == 1 else 1.75 + index * 1.67
+		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, 3.13 if is_boss else 1.78)
+		opponents.append(unit)
+		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
+			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
+		mark.hide()
+		target_marks.append(mark)
+
+func set_targeting(active: bool) -> void:
+	for index in range(target_marks.size()):
+		target_marks[index].visible = active and not home[opponents[index]].defeated
+
+func set_reduced_motion(enabled: bool) -> void:
+	reduced_motion = enabled
+	if not enabled:
+		return
+	presentation_revision += 1
+	impact_light.light_energy = 0.0
+	for effect in effects.get_children():
+		effect.hide()
+		effect.queue_free()
+	for actor in home:
+		if actor_motion.has(actor) and actor_motion[actor].is_valid():
+			actor_motion[actor].kill()
+		var baseline: Dictionary = home[actor]
+		var body := actor.get_node("Body") as Node3D
+		body.position = baseline.body
+		body.rotation = baseline.body_rotation
+		(body.get_node("LeftArm") as Node3D).rotation = baseline.left
+		(body.get_node("RightArm") as Node3D).rotation = baseline.right
+		actor.position = baseline.position
+		baseline.dead = false
+		if baseline.defeated:
+			_play_pose(actor, "death")
+
+func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -> void:
+	actor.position = point
+	actor.rotation.y = facing
+	world.add_child(actor)
+	var torso := actor.get_node("Body") as Node3D
+	var left := torso.get_node("LeftArm") as Node3D
+	var right := torso.get_node("RightArm") as Node3D
+	home[actor] = {
+		"position": point, "height": height, "body": torso.position, "body_rotation": torso.rotation,
+		"left": left.rotation, "right": right.rotation, "dead": false, "defeated": false}
+
+func pick_enemy(point: Vector2) -> int:
+	var nearest := -1
+	var distance := INF
+	for index in range(opponents.size()):
+		var actor := opponents[index]
+		if home[actor].defeated:
+			continue
+		var center := camera.unproject_position(actor.position + Vector3.UP * home[actor].height * 0.56)
+		var bottom := camera.unproject_position(actor.position)
+		var radius := maxf(30.0, center.distance_to(bottom) * 0.84)
+		var gap := point.distance_to(center)
+		if gap < radius and gap < distance:
+			nearest = index
+			distance = gap
+	return nearest
+
+func present(command: Dictionary, events: Array) -> void:
+	if not is_instance_valid(hero):
+		return
+	# Show consecutive hits in order without delaying the next legal input. A new
+	# input can skip pending flourish frames, while already defeated rigs settle.
+	presentation_revision += 1
+	for actor in home:
+		if home[actor].defeated and not home[actor].dead:
+			_play_pose(actor, "death")
+	var revision := presentation_revision
+	var wards: Array[Node3D] = []
+	var packets: Array[Dictionary] = []
+	for event in events:
+		match event.kind:
+			"damage":
+				var target: Node3D = hero if event.target == -1 else opponents[event.target]
+				var source := _actor_named(event.get("source", ""))
+				packets.append({"target": target, "source": source, "damage": event.amount,
+					"absorbed": event.absorbed, "broken": false, "death": false})
+			"block":
+				var actor := _actor_named(event.actor)
+				if actor != null and not wards.has(actor):
+					wards.append(actor)
+			"guard_break":
+				if not packets.is_empty():
+					packets[-1].broken = true
+			"death":
+				var actor := _actor_named(event.actor)
+				if actor != null:
+					home[actor].defeated = true
+					if not packets.is_empty():
+						packets[-1].death = true
+	if command.type == "potion" and not wards.has(hero):
+		wards.append(hero)
+	for actor in wards:
+		_play_pose(actor, "defend")
+	if reduced_motion:
+		for packet in packets:
+			if packet.death:
+				_play_pose(packet.target, "death")
+		return
+	for index in range(packets.size()):
+		var packet: Dictionary = packets[index]
+		var offset := index * HIT_SPACING
+		if packet.source != null and packet.source != packet.target:
+			_schedule_visual(offset, revision, _begin_strike.bind(packet))
+		_schedule_visual(offset + IMPACT_TIME, revision, _finish_strike.bind(packet))
+
+func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
+	if delay <= 0.0:
+		callback.call()
+	else:
+		get_tree().create_timer(delay).timeout.connect(func():
+			if is_instance_valid(self) and revision == presentation_revision:
+				callback.call())
+
+func _begin_strike(packet: Dictionary) -> void:
+	_play_pose(packet.source, "attack")
+	_swing(packet.source, packet.target)
+
+func _finish_strike(packet: Dictionary) -> void:
+	var pose := "death" if packet.death else ("hit" if packet.damage > 0 else "defend")
+	_play_pose(packet.target, pose)
+	_impact(packet.target, packet)
+
+func _actor_named(actor_name: String) -> Node3D:
+	if actor_name == "The Bellkeeper":
+		return hero
+	for actor in opponents:
+		if actor.get_meta("combat_name", "") == actor_name:
+			return actor
+	return null
+
+func _play_pose(actor: Node3D, action: String) -> void:
+	var rest: Dictionary = home[actor]
+	if rest.dead:
+		return
+	if actor_motion.has(actor) and actor_motion[actor].is_valid():
+		actor_motion[actor].kill()
+	var torso := actor.get_node("Body") as Node3D
+	var left := torso.get_node("LeftArm") as Node3D
+	var right := torso.get_node("RightArm") as Node3D
+	var toward := 1.0 if actor == hero else -1.0
+	var body_pose: Vector3 = rest.body_rotation
+	var left_pose: Vector3 = rest.left
+	var right_pose: Vector3 = rest.right
+	var position_delta := Vector3.ZERO
+	var duration := MOTION
+	match action:
+		"attack":
+			body_pose.z = toward * -0.22
+			right_pose.x -= 1.37
+			right_pose.z += toward * 0.37
+			left_pose.x -= 0.51
+			position_delta.x = toward * 0.82
+		"defend":
+			left_pose.x -= 0.87
+			right_pose.x -= 0.61
+			position_delta.y = -0.12
+			if not reduced_motion:
+				_ward(actor)
+		"hit":
+			body_pose.z = toward * 0.27
+			position_delta.x = toward * -0.28
+			right_pose.x += 0.51
+		"death":
+			rest.dead = true
+			body_pose.z = toward * 1.26
+			right_pose.z += toward * 0.75
+			left_pose.x -= 0.8
+			position_delta = Vector3(-toward * 0.37, -0.81, -0.22)
+			duration = 0.68
+	if reduced_motion:
+		if action == "death":
+			actor.position = rest.position + position_delta
+			torso.rotation = body_pose
+			left.rotation = left_pose
+			right.rotation = right_pose
+		return
+	var tween := create_tween()
+	actor_motion[actor] = tween
+	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if action == "attack":
+		tween.tween_property(right, "rotation", rest.right + Vector3(0.59, 0.0, 0.09), 0.085)
+	var out_time := duration if action == "death" else duration * 0.34
+	tween.tween_property(torso, "rotation", body_pose, out_time)
+	tween.parallel().tween_property(left, "rotation", left_pose, out_time)
+	tween.parallel().tween_property(right, "rotation", right_pose, out_time)
+	tween.parallel().tween_property(actor, "position", rest.position + position_delta, out_time)
+	if action != "death":
+		tween.tween_property(torso, "rotation", rest.body_rotation, duration - out_time)
+		tween.parallel().tween_property(left, "rotation", rest.left, duration - out_time)
+		tween.parallel().tween_property(right, "rotation", rest.right, duration - out_time)
+		tween.parallel().tween_property(actor, "position", rest.position, duration - out_time)
+
+func _swing(source: Node3D, target: Node3D) -> void:
+	var pulse := Node3D.new()
+	effects.add_child(pulse)
+	var start := source.position + Vector3(0, 1.15, 0.18)
+	var finish := target.position + Vector3(0, 1.18, 0.2)
+	pulse.position = start
+	var glow := _material(Color("#ffcd72") if source == hero else Color("#fb9d55"), 0.05, 1.25)
+	var arc := _ring(pulse, 0.56, 0.035, Vector3.ZERO, glow, PI * 0.5)
+	arc.scale = Vector3(0.22, 1.0, 0.56)
+	arc.rotation.y = -PI * 0.34 if source == hero else PI * 0.34
+	var tween := pulse.create_tween()
+	tween.tween_interval(0.072)
+	tween.tween_property(pulse, "position", finish, 0.135)
+	tween.parallel().tween_property(arc, "scale", Vector3(0.38, 1.1, 0.93), 0.14)
+	tween.tween_property(arc, "scale", Vector3.ZERO, 0.12)
+	tween.tween_callback(pulse.queue_free)
+
+func _ward(actor: Node3D) -> void:
+	var ward := Node3D.new()
+	effects.add_child(ward)
+	ward.position = actor.position + Vector3(0, 1.0, 0.53)
+	var glow := _material(Color("#80cddd"), 0.0, 1.0)
+	var halo := _ring(ward, 0.83, 0.036, Vector3.ZERO, glow, PI * 0.5)
+	halo.scale = Vector3.ONE * 0.55
+	var tween := ward.create_tween().set_parallel()
+	tween.tween_property(halo, "scale", Vector3.ONE * 1.13, 0.31)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.30)
+	tween.chain().tween_callback(ward.queue_free)
+
+func _impact(actor: Node3D, result: Dictionary) -> void:
+	if reduced_motion:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = actor.position
+	var color := Color("#88dafa") if result.damage == 0 and not result.broken else EMBER
+	var material := _material(color, 0.0, 1.2)
+	var wave := _ring(effect, 0.9, 0.045, Vector3.UP * 0.15, material)
+	wave.scale = Vector3.ONE * 0.38
+	var tween := effect.create_tween().set_parallel()
+	tween.tween_property(wave, "scale", Vector3.ONE * (2.05 if result.broken else 1.43), 0.29)
+	tween.tween_property(material, "emission_energy_multiplier", 0.05, 0.28)
+	var origin := Vector3.UP * (float(home[actor].height) * 0.54)
+	for i in range(11 if result.broken else 7):
+		var angle := i * 2.39996
+		var spark := _box(effect, Vector3(0.068, 0.18, 0.065), origin, material, Vector3(0, 0, angle))
+		var kick := Vector3(cos(angle) * 0.78, 0.13 + i * 0.052, sin(angle) * 0.78)
+		tween.tween_property(spark, "position", origin + kick, 0.29)
+		tween.tween_property(spark, "scale", Vector3.ZERO, 0.30)
+	var caption := Label3D.new()
+	caption.text = "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
+	if result.broken:
+		caption.text = "GUARD BROKEN\n" + caption.text
+	caption.font_size = 58
+	caption.outline_size = 11
+	caption.pixel_size = 0.005
+	caption.modulate = color.lightened(0.27)
+	caption.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	caption.no_depth_test = true
+	caption.position = origin + Vector3(0, 0.45, 0.66)
+	effect.add_child(caption)
+	tween.tween_property(caption, "position", caption.position + Vector3.UP * 0.55, 0.58)
+	tween.tween_property(caption, "modulate:a", 0.0, 0.51).set_delay(0.11)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = actor.position + origin
+	impact_light.light_color = color
+	impact_light.light_energy = 4.2 if result.broken else 2.4
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(impact_light):
+		return
+	impact_light.light_energy = move_toward(impact_light.light_energy, 0.0, delta * 19.0)
+	elapsed += delta
+	for index in range(torch_lights.size()):
+		torch_lights[index].light_energy = 1.8 if reduced_motion else 1.8 + sin(elapsed * 8.0 + index) * 0.2
+	for actor in home:
+		var baseline: Dictionary = home[actor]
+		if baseline.dead or (actor_motion.has(actor) and actor_motion[actor].is_running()):
+			continue
+		var torso := actor.get_node("Body") as Node3D
+		var drift := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x) * 0.037
+		torso.position = baseline.body + Vector3.UP * drift

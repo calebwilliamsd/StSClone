@@ -185,14 +185,17 @@ func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
 	event.merge(detail)
 	state["events"].append(event)
 
-func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index: int, bypass_block: bool = false) -> void:
+func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index: int,
+		bypass_block := false, source := "") -> void:
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
 	var absorbed: int = 0 if bypass_block else mini(int(defender["block"]), amount)
 	var loss: int = mini(int(defender["hp"]), amount - absorbed)
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
-	_log(state, "damage", {"actor": defender["name"], "target": target_index, "amount": loss, "absorbed": absorbed})
+	_log(state, "damage", {
+		"actor": defender["name"], "target": target_index, "amount": loss,
+		"absorbed": absorbed, "source": source})
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 
@@ -214,7 +217,7 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 			if target["hp"] > 0:
 				var had_guard: bool = index >= 0 and target["block"] > 0 \
 					and _enemy_move(state, index)["kind"] == "charged_attack"
-				_damage(state, target, _attack_value(amount, source, target), index)
+				_damage(state, target, _attack_value(amount, source, target), index, false, source["name"])
 				if had_guard and target["block"] == 0 and target["hp"] > 0:
 					_log(state, "guard_break", {"actor": target["name"], "target": index})
 
@@ -432,8 +435,10 @@ func setup_error(options: Dictionary) -> String:
 	var encounter: Variant = options.get("encounter")
 	var deck: Variant = options.get("deck")
 	var hp: Variant = options.get("hp", 64)
+	var maximum_hp: Variant = options.get("maxHp", hp)
 	if not _natural(seed) or seed > UINT32_MASK or not fights.has(encounter) \
-			or not _natural(hp) or hp == 0 or typeof(deck) != TYPE_ARRAY or deck.is_empty():
+			or not _natural(hp) or hp == 0 or not _natural(maximum_hp) or maximum_hp < hp \
+			or typeof(deck) != TYPE_ARRAY or deck.is_empty():
 		return "Invalid combat setup"
 	var owned_relics: Variant = options.get("relics", [])
 	var held_potions: Variant = options.get("potions", [])
@@ -470,6 +475,7 @@ func start(options: Dictionary) -> Dictionary:
 		"relics": owned_relics.duplicate(true), "relicUsed": {},
 		"potions": held_potions.duplicate(true)
 	}
+	state["player"]["maxHp"] = options.get("maxHp", hp)
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 	for enemy in fights[encounter]:

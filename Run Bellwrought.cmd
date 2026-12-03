@@ -9,8 +9,6 @@ if not exist "%GODOT_EXE%" (
 )
 if not exist "%~dp0godot\.godot\global_script_class_cache.cfg" call :import_project
 if errorlevel 1 exit /b 1
-if not exist "%~dp0godot\.godot\imported\drowned_carillon.png-*.ctex" call :import_project
-if errorlevel 1 exit /b 1
 start "" "%GODOT_EXE%" --path "%~dp0godot" %*
 exit /b 0
 

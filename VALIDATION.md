@@ -1,5 +1,14 @@
 # Validation
 
+## Mandatory 3D demonstration and preserved first act
+
+- Audited the prior combat lab. Its play surface consisted of 2D controls, a painted boss image, drawn scenery and color tints. The replacement is a separate Godot 3D world with a perspective camera, generated meshes and animation pivots, directional cast shadows, colored lights and layered vault geometry. The renderer consumes accepted combat events. Animation timers and geometry stay outside deterministic rules and RNG.
+- Ran the native Carillon showcase to victory on turn 7 with 64 HP. Tested idle, attack, defend, damage and death presentation through the whole fight. In Windows at 1440×900, clicking the model and dragging Hanging Weight onto it each committed one play for 15 HP and 2 Energy from fresh fights. At 900×700, selecting the card highlighted the enemy, then Escape removed the highlight without changing HP or energy.
+- Independent review found that damage was initially combined by actor. The renderer now stages hits in order, including both swings of Double Toll. New input can skip pending flourish frames. Defeat poses still settle, and the rules never wait for animation.
+- Recorded and inspected the full 25.1-second Windows demonstration at 1440×900. The 60 FPS video shows separate ward impacts during Double Toll and the Carillon dropping to the floor at defeat. The recording is `dist/Bellwrought-3D-Demo.mp4`. This is the video's frame rate, not a measured interactive performance result.
+- After the rendering change, 168 combat checks, 43 card checks, 33 act checks and the route-to-combat-to-reward scene check passed. The map suite verified 1,025 seeds, with 1,024 distinct layouts and no unreachable rooms. A visible-information policy starting with the ordinary deck won the eight-room Tideworks on seed 42, ending with 43 HP and 115 gold. This is one act sample. The map and reward loop draw on general route and deckbuilding conventions documented by [Mega Crit](https://store.steampowered.com/app/646570/Slay_the_Spire/). The Tideworks room layout and economy are original development values.
+- Production art refinement, an independent visual acceptance decision, active play frame timing, final audio and a packaged Windows build remain pending.
+
 ## Phase 2 combat slice
 
 - Godot 4.7.2 passed 168 combat checks and 43 Bellkeeper card checks. The combat suite includes 48 earlier fights, 833 accepted decisions and exact replay. Boss tests cover partial and full guard removal, Block expiry, Poison and Weak, triggered relics, and the attack forecast when player Vulnerable expires.
