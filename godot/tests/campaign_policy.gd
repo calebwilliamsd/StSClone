@@ -1,0 +1,120 @@
+extends RefCounted
+
+const Content = preload("res://scripts/game_content.gd")
+
+var cards := Content.cards()
+
+func route(visible: Dictionary, legal: Array) -> String:
+	var scores := {}
+	for floor_index in range(visible.map.size() - 1, -1, -1):
+		for room in visible.map[floor_index]:
+			var score := _room_value(room.kind, visible)
+			if not room.next.is_empty():
+				var onward := -INF
+				for destination in room.next:
+					onward = maxf(onward, scores[destination])
+				score += onward * 0.68
+			scores[room.id] = score
+	var best: String = legal[0]
+	for id in legal:
+		if scores[id] > scores[best]:
+			best = id
+	return best
+
+func _room_value(kind: String, visible: Dictionary) -> float:
+	var health: int = visible.hp
+	match kind:
+		"fight":
+			return (6.0 if visible.deck.size() < 15 else 2.0) - (5.0 if health <= 32 else 0.0) - visible.act
+		"elite":
+			return 9.0 if health >= 54 and visible.relics.size() < 3 and visible.deck.size() >= 12 else -12.0
+		"event":
+			return 5.0 if visible.gold >= 15 and visible.maxHp - health >= 6 else 1.5
+		"shop":
+			if visible.gold >= 110 and visible.relics.size() < 3:
+				return 9.0
+			return 4.0 if visible.gold >= 45 else -2.0
+	return 0.0
+
+func _value(card: Dictionary, effects: Array, visible: Dictionary) -> float:
+	var defensive := 0.69 if visible.hp <= 40 else 0.53
+	var score := 0.6 if card.get("retain", false) else 0.0
+	for effect in effects:
+		var amount: int = effect.amount
+		match effect.kind:
+			"attack": score += amount * effect.get("hits", 1) * 0.56
+			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
+			"area": score += amount * 1.0
+			"block": score += amount * defensive
+			"block_exhaust": score += (amount + 3) * defensive
+			"heal": score += amount * 0.9
+			"create": score += amount * 1.72
+			"energy": score += amount * 2.8
+			"draw": score += amount * 1.05
+			"selfLoss": score -= amount * 0.85
+			"status":
+				var multiplier: float = {"poison": 1.55, "weak": 1.6, "vulnerable": 1.2,
+					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
+				score += amount * multiplier
+	return score - card.cost * 1.9
+
+func card_value(id: String, visible: Dictionary) -> float:
+	var card: Dictionary = cards[id]
+	var copies := 0
+	for entry in visible.deck:
+		var entry_id: String = entry if entry is String else entry.card
+		copies += int(entry_id == id)
+	return _value(card, card.effects, visible) - maxf(0, copies - 1) * 1.0
+
+func reward(visible: Dictionary, offers: Array) -> String:
+	var best := "skip"
+	var threshold: float = 2.1 + maxf(0, visible.deck.size() - 13) * 0.14
+	for id in offers:
+		var score := card_value(id, visible)
+		if score > threshold:
+			best = id
+			threshold = score
+	return best
+
+func upgrade(visible: Dictionary, indices: Array) -> int:
+	var best_index := -1
+	var best_value := -INF
+	for index in indices:
+		var entry: Variant = visible.deck[index]
+		var id: String = entry if entry is String else entry.card
+		var card: Dictionary = cards[id]
+		var upgraded := card.duplicate()
+		upgraded.merge(card.upgrade, true)
+		var gain := _value(upgraded, upgraded.effects, visible) - _value(card, card.effects, visible)
+		if gain > best_value:
+			best_index = index
+			best_value = gain
+	return best_index
+
+func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
+	var relic: Variant = offers.get("relic")
+	if relic != null and visible.gold >= relic.price:
+		return {"action": "buy_relic", "index": -1}
+	if visible.hp <= 36 and null in visible.potions:
+		for index in range(offers.potions.size()):
+			var potion: Variant = offers.potions[index]
+			if potion != null and potion.id != "sparkVial" and visible.gold >= potion.price:
+				return {"action": "buy_potion", "index": index}
+	var best_index := -1
+	var best_value := 3.5
+	for index in range(offers.cards.size()):
+		var offer: Variant = offers.cards[index]
+		if offer == null or visible.gold < offer.price:
+			continue
+		var value: float = card_value(offer.id, visible) - (offer.price - 45) * 0.025
+		if value > best_value:
+			best_index = index
+			best_value = value
+	if best_index >= 0:
+		return {"action": "buy_card", "index": best_index}
+	if visible.deck.size() >= 12 and visible.gold >= offers.remove_cost:
+		for index in offers.removable_indices:
+			var entry: Variant = visible.deck[index]
+			if entry is String and entry == "bellHammer":
+				return {"action": "remove", "index": index}
+	return {}

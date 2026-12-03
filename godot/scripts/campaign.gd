@@ -1,5 +1,10 @@
 extends RefCounted
 
+const TRIAL_REGION := "The Underworks"
+const TRIAL_ENCOUNTER := "still_engine"
+const TRIAL_BOSS := "The Still Engine"
+const TRIAL_RECOVERY := 18
+
 const ACTS := [
 	{
 		"name": "The Tideworks", "boss": "carillon_trial", "boss_name": "The Drowned Carillon",

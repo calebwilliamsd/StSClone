@@ -2,6 +2,8 @@ extends SubViewportContainer
 
 const Models = preload("res://scripts/stage_models.gd")
 const CampaignModels = preload("res://scripts/campaign_models.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+const EndgameModel = preload("res://scripts/endgame_model.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
 const MOTION := 0.38
@@ -250,6 +252,33 @@ func _show_region(encounter: String) -> void:
 			for link in range(12):
 				_ring(region_details, 0.14, 0.024, Vector3(side * 4.18, 2.1 + link * 0.21, -4.9),
 					iron, PI * (0.50 if link % 2 else 0.35))
+	elif encounter == Campaign.TRIAL_ENCOUNTER:
+		_show_underworks()
+
+func _show_underworks() -> void:
+	fill_light.light_color = Color("#89c9a2")
+	rim_light.light_color = Color("#e0bf7d")
+	vault_environment.fog_light_color = Color("#24352f")
+	var casing := _material(Color("#242d33"), 0.63)
+	var gold := _material(Color("#bfa173"), 0.57)
+	var seams := _material(Color("#7edaad"), 0.19, 0.87)
+	for side in [-1, 1]:
+		var x: float = side * 4.4
+		_box(region_details, Vector3(0.67, 0.20, 10.6), Vector3(x, 0.02, -4.4), casing)
+		_box(region_details, Vector3(0.085, 0.026, 10.3), Vector3(x, 0.13, -4.4), seams)
+		for depth in [-6.0, -10.3]:
+			_box(region_details, Vector3(0.74, 3.12, 0.76), Vector3(x, 1.55, depth), casing)
+			_box(region_details, Vector3(0.86, 0.17, 0.87), Vector3(x, 3.14, depth), gold)
+			_box(region_details, Vector3(0.095, 1.02, 0.04), Vector3(x, 2.08, depth + 0.39), seams)
+		_box(region_details, Vector3(0.26, 0.32, 6.0), Vector3(x, 3.1, -8.0), gold)
+	var gate := Vector3(0.0, 2.87, -12.6)
+	_ring(region_details, 1.58, 0.095, gate, gold, PI * 0.5)
+	_ring(region_details, 1.44, 0.034, gate + Vector3.BACK * 0.10, seams, PI * 0.5)
+	for spoke in range(8):
+		var angle := spoke * TAU / 8.0
+		var direction := Vector3(cos(angle), sin(angle), 0)
+		_box(region_details, Vector3(1.09, 0.082, 0.15), gate + direction * 0.84,
+			casing, Vector3(0, 0, angle))
 
 func _build_oculus(gild: Material, frame: Material) -> void:
 	var center := Vector3(0, 3.62, -16.91)
@@ -302,13 +331,17 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true) -> voi
 	for index in range(enemies.size()):
 		var name: String = enemies[index].name
 		var is_carillon := encounter in ["carillon", "carillon_trial"]
-		var is_boss := is_carillon or encounter in ["furnace_cantor", "hollow_crown"]
+		var is_engine := encounter == Campaign.TRIAL_ENCOUNTER
+		var is_boss := is_carillon or is_engine or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
-		if unit == null:
+		if is_engine:
+			unit = EndgameModel.still_engine()
+		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
 		var x := 2.47 if enemies.size() == 1 else 1.75 + index * 1.67
-		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, 3.13 if is_boss else 1.78)
+		var height := 3.70 if is_engine else (3.13 if is_boss else 1.78)
+		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, height)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -366,7 +399,8 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 	home[actor] = {
 		"position": point, "height": height, "body": torso.position, "body_rotation": torso.rotation,
 		"left": left.rotation, "right": right.rotation,
-		"head": head.rotation if head != null else Vector3.ZERO, "dead": false, "defeated": false}
+		"head": head.rotation if head != null else Vector3.ZERO,
+		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false}
 
 func pick_enemy(point: Vector2) -> int:
 	var nearest := -1
@@ -397,13 +431,19 @@ func present(command: Dictionary, events: Array) -> void:
 	var wards: Array[Node3D] = []
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
+	var recoil_target := -2
 	for event in events:
 		match event.kind:
 			"damage":
 				var target: Node3D = hero if event.target == -1 else opponents[event.target]
 				var source := _actor_named(event.get("source", ""))
 				packets.append({"target": target, "source": source, "damage": event.amount,
-					"absorbed": event.absorbed, "broken": false, "death": false})
+					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target})
+				recoil_target = -2
+			"recoil":
+				recoil_target = event.target
+				if not wards.has(hero):
+					wards.append(hero)
 			"block":
 				var actor := _actor_named(event.actor)
 				if actor != null and not wards.has(actor):
@@ -434,7 +474,9 @@ func present(command: Dictionary, events: Array) -> void:
 	for index in range(packets.size()):
 		var packet: Dictionary = packets[index]
 		var offset := index * HIT_SPACING
-		if packet.source != null and packet.source != packet.target:
+		if packet.recoil:
+			_schedule_visual(offset, revision, _swing.bind(hero, packet.target))
+		elif packet.source != null and packet.source != packet.target:
 			_schedule_visual(offset, revision, _begin_strike.bind(packet))
 		_schedule_visual(offset + IMPACT_TIME, revision, _finish_strike.bind(packet))
 
@@ -680,6 +722,9 @@ func _process(delta: float) -> void:
 		flames[index].scale.y = 1.0 + flicker
 	for actor in home:
 		var baseline: Dictionary = home[actor]
+		var flywheel: Node3D = baseline.flywheel
+		if flywheel != null and not reduced_motion and not baseline.defeated:
+			flywheel.rotate_z(delta * 0.72)
 		if baseline.dead or (actor_motion.has(actor) and actor_motion[actor].is_running()):
 			continue
 		var torso := actor.get_node("Body") as Node3D

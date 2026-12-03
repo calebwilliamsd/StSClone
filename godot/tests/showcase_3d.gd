@@ -2,6 +2,8 @@ extends SceneTree
 
 const Scene = preload("res://scenes/combat_lab.tscn")
 const Content = preload("res://scripts/game_content.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+const TacticalPolicy = preload("res://tests/tactical_policy.gd")
 # This is a reproducible sequence of player commands from the Iron Ward boss trial.
 const TURNS := [
 	["Backwash", "Tear the Clapper", "Hook and Brace", "Copper Splinter", "Copper Splinter", "Copper Splinter"],
@@ -16,21 +18,28 @@ const TURNS := [
 
 var screen
 var instant := false
+var underworks := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
 
 func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
+	underworks = "--underworks" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
 
 func _play_showcase() -> void:
 	screen = Scene.instantiate()
-	screen.prepare_encounter({
+	var options := {
 		"seed": 42, "encounter": "carillon", "deck": Content.deck_presets().bulwark,
 		"relics": ["copperLatch", "kettlePlate"], "potions": ["sparkVial"]
-	})
+	}
+	if underworks:
+		options["encounter"] = Campaign.TRIAL_ENCOUNTER
+		options["regionName"] = Campaign.TRIAL_REGION
+		options["potions"] = ["wardglass", "sparkVial", "emberTonic"]
+	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
 	if screen.stage == null:
@@ -40,27 +49,55 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	for turn in TURNS:
-		for card_name in turn:
-			if not await _play_named(card_name):
-				push_error("Showcase command unavailable: " + card_name)
-				quit(1)
-				return
-			await _beat(0.46)
-		if screen.combat.result != null:
-			break
-		screen._end_turn()
-		await _beat(0.72)
+	if underworks:
+		if not await _play_underworks():
+			push_error("Underworks showcase did not exercise Return Stroke.")
+			quit(1)
+			return
+	else:
+		for turn in TURNS:
+			for card_name in turn:
+				if not await _play_named(card_name):
+					push_error("Showcase command unavailable: " + card_name)
+					quit(1)
+					return
+				await _beat(0.46)
+			if screen.combat.result != null:
+				break
+			screen._end_turn()
+			await _beat(0.72)
 	# Wait for the last presentation beat even when player commands run instantly.
 	await create_timer(0.45 if instant else 1.5).timeout
 	if screen.combat.result != "victory" or not screen.stage.home[screen.stage.opponents[0]].dead:
-		push_error("Showcase did not reach the Carillon's defeat animation.")
+		push_error("Showcase did not reach the boss's defeat animation.")
 		quit(1)
 		return
 	print("3D showcase ended in victory on turn ", screen.combat.turn, " with ", screen.combat.player.hp, " HP.")
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_underworks() -> bool:
+	for _step in range(90):
+		var visible: Dictionary = screen.rules.view(screen.combat)
+		if visible.result != null:
+			return screen.combat.events.any(func(event): return event.kind == "recoil")
+		var action := TacticalPolicy.choose(visible)
+		var before: int = screen.combat.commands.size()
+		match action.type:
+			"play":
+				screen._on_card_pressed(action.uid)
+				if action.has("target"):
+					await _beat(0.15)
+					screen._on_enemy_pressed(action.target)
+			"potion":
+				screen._on_potion_pressed(action.slot)
+			"end":
+				screen._end_turn()
+		if screen.combat.commands.size() != before + 1:
+			return false
+		await _beat(0.92 if action.type == "end" else 0.36)
+	return false
 
 func _record_frame() -> void:
 	var tick := Time.get_ticks_usec()

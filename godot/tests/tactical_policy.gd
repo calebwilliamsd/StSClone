@@ -1,0 +1,169 @@
+extends RefCounted
+
+# A one-action policy for combat probes. It reads only CombatRules.view output.
+# CombatRules.preview requires the full state (including hidden draw order and
+# RNG), so this policy estimates card effects from visible card definitions.
+static func choose(visible: Dictionary) -> Dictionary:
+	if visible.get("result") != null:
+		return {}
+	var enemies: Array = visible.get("enemies", [])
+	var living: Array[int] = []
+	for index in range(enemies.size()):
+		if enemies[index].hp > 0:
+			living.append(index)
+	if living.is_empty():
+		return {}
+
+	var best := -1000000.0
+	var action := {}
+	for card in visible.get("hand", []):
+		if card.get("unplayable", false) or card.cost > visible.energy:
+			continue
+		var targets: Array = living if card.get("target", false) else [-1]
+		for target in targets:
+			var score := _card_score(card, target, visible)
+			if score > best:
+				best = score
+				action = {"type": "play", "uid": card.uid}
+				if target >= 0:
+					action["target"] = target
+	if best > 0.4:
+		return action
+
+	var incoming := _incoming(enemies, int(visible.player.block))
+	var player: Dictionary = visible.player
+	var gap := maxi(0, incoming - int(player.block))
+	for slot in range(visible.get("potions", []).size()):
+		var potion: Variant = visible.potions[slot]
+		if potion == null:
+			continue
+		match potion.id:
+			"wardglass":
+				if gap >= 7 or (gap > 0 and gap >= player.hp) \
+						or _recoil(enemies, player.block + 10) > _recoil(enemies, player.block):
+					return {"type": "potion", "slot": slot}
+			"emberTonic":
+				var missing: int = player.maxHp - player.hp
+				if missing >= 8 and (player.hp <= player.maxHp - 14 or null not in visible.potions):
+					return {"type": "potion", "slot": slot}
+			"sparkVial":
+				var cards_waiting := false
+				for card in visible.hand:
+					if not card.get("unplayable", false) and card.cost > visible.energy:
+						cards_waiting = true
+				if cards_waiting or (visible.energy <= 1 and visible.hand.size() < 10
+						and visible.counts.draw + visible.counts.discard > 0):
+					return {"type": "potion", "slot": slot}
+	return {"type": "end"}
+
+static func _incoming(enemies: Array, current_block: int) -> int:
+	var total := 0
+	var remaining_block := current_block
+	for enemy in enemies:
+		if enemy.hp <= 0 or enemy.intent == null:
+			continue
+		if enemy.intent.kind in ["attack", "charged_attack"]:
+			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
+			total += amount
+			remaining_block = maxi(0, remaining_block - amount)
+		elif enemy.intent.kind == "return_stroke" and remaining_block < int(enemy.intent.threshold):
+			var amount := int(enemy.intent.amount)
+			total += amount
+			remaining_block = maxi(0, remaining_block - amount)
+	return total
+
+static func _recoil(enemies: Array, current_block: int) -> int:
+	var total := 0
+	var remaining_block := current_block
+	for enemy in enemies:
+		if enemy.hp <= 0 or enemy.intent == null:
+			continue
+		if enemy.intent.kind in ["attack", "charged_attack"]:
+			remaining_block = maxi(0, remaining_block
+				- int(enemy.intent.amount) * int(enemy.intent.get("hits", 1)))
+		elif enemy.intent.kind == "return_stroke":
+			if remaining_block >= int(enemy.intent.threshold):
+				total += mini(int(enemy.hp), int(enemy.intent.recoil))
+			else:
+				remaining_block = maxi(0, remaining_block - int(enemy.intent.amount))
+	return total
+
+static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> float:
+	var enemies: Array = visible.enemies.duplicate(true)
+	var player: Dictionary = visible.player
+	var initial_incoming := _incoming(enemies, int(player.block))
+	var initial_recoil := _recoil(enemies, int(player.block))
+	var score := 0.0
+	var block_gain := 0
+	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
+	for effect in card.effects:
+		var amount: int = effect.amount
+		match effect.kind:
+			"attack", "attack_guard", "area":
+				var targets: Array = range(enemies.size()) if effect.kind == "area" else [target]
+				for hit in range(effect.get("hits", 1)):
+					for index in targets:
+						var enemy: Dictionary = enemies[index]
+						if enemy.hp <= 0:
+							continue
+						var had_guard: bool = enemy.block > 0 and enemy.intent != null \
+							and enemy.intent.kind == "charged_attack"
+						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
+						var damage := _attack_damage(amount + bonus, player.status, enemy.status)
+						var absorbed := mini(enemy.block, damage)
+						var dealt := mini(enemy.hp, damage - absorbed)
+						enemy.block -= absorbed
+						enemy.hp -= dealt
+						score += dealt + absorbed * 0.12
+						if enemy.hp == 0:
+							score += 5.0
+						elif had_guard and enemy.block == 0:
+							enemy.intent = {"kind": "recover", "amount": 0}
+			"block", "block_exhaust":
+				block_gain += maxi(0, amount + int(player.status.dexterity)
+					+ (int(visible.counts.exhaust) if effect.kind == "block_exhaust" else 0))
+			"heal":
+				score += mini(amount, player.maxHp - player.hp) * 1.15
+			"selfLoss":
+				if player.hp <= amount:
+					return -1000000.0
+				score -= amount * 1.5
+			"energy":
+				score += amount * (3.0 if visible.energy <= card.cost else 1.8)
+			"draw":
+				score += mini(amount, mini(hand_space,
+					int(visible.counts.draw) + int(visible.counts.discard))) * 2.0
+			"create":
+				score += mini(amount, hand_space) * 2.5
+			"status":
+				if effect.target == "self":
+					match effect.status:
+						"strength": score += amount * 3.3
+						"dexterity": score += amount * 2.8
+				else:
+					var enemy: Dictionary = enemies[target]
+					if enemy.hp <= 0:
+						continue
+					match effect.status:
+						"poison": score += mini(enemy.hp, amount * 2) * 0.75
+						"weak":
+							if enemy.status.weak == 0 and enemy.intent != null \
+								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke"]:
+								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
+							score += amount * 1.5
+						"vulnerable": score += amount * 2.1
+					enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
+	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
+	score += maxi(0, initial_incoming - after_incoming) * 1.2
+	score += maxi(0, after_recoil - initial_recoil) * 0.8
+	score += mini(block_gain, maxi(0, after_incoming - int(player.block))) * 1.25
+	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
+	score -= card.cost * 1.6
+	return score
+
+static func _attack_damage(amount: int, attacker_status: Dictionary, defender_status: Dictionary) -> int:
+	var base := maxi(0, amount + int(attacker_status.strength))
+	var weak := 3 if attacker_status.weak > 0 else 4
+	var vulnerable := 3 if defender_status.vulnerable > 0 else 2
+	return (base * weak * vulnerable) / 8

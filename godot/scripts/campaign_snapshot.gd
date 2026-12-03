@@ -14,7 +14,7 @@ static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
 
 static func restore(snapshot: Dictionary) -> Dictionary:
 	var version: Variant = snapshot.get("version")
-	if not version is int or version not in [Run.LEGACY_VERSION, Run.VERSION]:
+	if not version is int or version not in [Run.LEGACY_VERSION, Run.ECONOMY_VERSION, Run.VERSION]:
 		return _fail("This run uses a different campaign version.")
 	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
 			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
@@ -93,6 +93,10 @@ static func _apply(run: RefCounted, rules: RefCounted, entry: Variant) -> Dictio
 			if args.size() != 1 or not args[0] is int:
 				return _fail("Expected a potion slot.")
 			return run.discard_potion(args[0])
+		"trial":
+			if args.size() != 1 or not args[0] is bool:
+				return _fail("Expected the Underworks choice.")
+			return run.choose_trial(args[0])
 		"finish_combat":
 			if args.size() != 1 or not args[0] is Array:
 				return _fail("Expected combat commands.")

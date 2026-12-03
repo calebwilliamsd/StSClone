@@ -3,12 +3,13 @@ extends RefCounted
 
 # Campaign state and economy. The journal records only accepted decisions.
 # Room transitions: route -> room phase -> room_done -> route. Combat routes
-# through reward after victory; boss victory and combat defeat are terminal.
+# through reward after victory, with an optional trial after the third boss.
 const ActMap = preload("res://scripts/act_map.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const LEGACY_VERSION := 4
-const VERSION := 5
+const ECONOMY_VERSION := 5
+const VERSION := 6
 const UINT32_MASK := 0xffffffff
 const START_HP := 64
 const START_GOLD := 99
@@ -20,6 +21,7 @@ const ENCOUNTER_SALT := 0xc2b2ae35
 const SHUFFLE_SALT := 0x27d4eb2f
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
+const TRIAL_SHUFFLE_SALT := 0xe88961cb
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -42,12 +44,14 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		"relics": [], "potions": [null, null, null], "offers": {},
 		"result": null, "roomsCleared": 0
 	}
-	if version == VERSION:
+	if version >= ECONOMY_VERSION:
 		state["removals"] = 0
+	if version == VERSION:
+		state["trial_result"] = null
 	_open_act()
 
 func _open_act() -> void:
-	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt, state.version == VERSION)
+	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt, state.version >= ECONOMY_VERSION)
 	_rooms.clear()
 	for floor in range(map.size()):
 		for room in map[floor]:
@@ -115,7 +119,7 @@ func _reward_pool() -> Array:
 	for id in _cards:
 		var card: Dictionary = _cards[id]
 		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter":
-			if state.version == VERSION and id in ["bellHammer", "closeShutters"]:
+			if state.version >= ECONOMY_VERSION and id in ["bellHammer", "closeShutters"]:
 				continue
 			pool.append(id)
 	pool.sort()
@@ -188,7 +192,7 @@ func _shop_cards() -> Array:
 	return offers
 
 func _removable_indices() -> Array:
-	if state.version == VERSION:
+	if state.version >= ECONOMY_VERSION:
 		return range(state.deck.size()) if state.deck.size() > 1 else []
 	var counts := {}
 	for entry in state["deck"]:
@@ -285,6 +289,11 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 	state["hp"] = combat_state["player"]["hp"]
 	state["potions"] = combat_state["potions"].duplicate(true)
 	var accepted := _record("finish_combat", [combat_state.get("commands", []).duplicate(true)])
+	if state.roomKind == "trial":
+		state.trial_result = "victory" if combat_state.result == "victory" and state.hp > 0 else "defeat"
+		state.roomsCleared += int(state.trial_result == "victory")
+		_win_campaign()
+		return accepted
 	if combat_state["result"] == "defeat" or state["hp"] == 0:
 		state["phase"] = "dead"
 		state["result"] = "defeat"
@@ -292,8 +301,11 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 	state["roomsCleared"] += 1
 	if state["roomKind"] == "boss":
 		if state.act + 1 == state.actCount:
-			state["phase"] = "victory"
-			state["result"] = "victory"
+			if state.version == VERSION and state.actCount == Campaign.ACTS.size():
+				state.phase = "trial_gate"
+				state.offers = {"heal": mini(Campaign.TRIAL_RECOVERY, state.maxHp - state.hp)}
+			else:
+				_win_campaign()
 		else:
 			state.gold += 35
 			state["offers"] = {"relic": _relic_offer(), "heal": mini(24, state.maxHp - state.hp)}
@@ -311,10 +323,29 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 		"cards": _reward_cards(elite),
 		"gold_gained": gain, "relic_gained": relic
 	}
-	if state.version == VERSION:
+	if state.version >= ECONOMY_VERSION:
 		state.offers["potion"] = _potion_drop(_rooms[state.current])
 	state["phase"] = "reward"
 	return accepted
+
+func _win_campaign() -> void:
+	state.phase = "victory"
+	state.result = "victory"
+	state.offers = {}
+
+func choose_trial(enter: bool) -> Dictionary:
+	if state.phase != "trial_gate":
+		return _fail("The Underworks are unavailable.")
+	if enter:
+		state.hp += state.offers.heal
+		state.combatSeed = _room_roll(_rooms[state.current], TRIAL_SHUFFLE_SALT)
+		state.roomKind = "trial"
+		state.encounter = Campaign.TRIAL_ENCOUNTER
+		state.phase = "combat"
+		state.offers = {}
+	else:
+		_win_campaign()
+	return _record("trial", [enter])
 
 func choose_boss_reward(choice: String) -> Dictionary:
 	if state.phase != "boss_reward":
@@ -354,11 +385,11 @@ func choose_reward(card_id: String) -> Dictionary:
 		return _fail("Card is not in this reward.")
 	if card_id != "skip":
 		state["deck"].append(card_id)
-		if state.version == VERSION:
+		if state.version >= ECONOMY_VERSION:
 			state.offers.cards.clear()
 			return _record("reward", [card_id])
 	# Combat rooms were counted at finish_combat.
-	state["phase"] = "route" if state.version == VERSION else "room_done"
+	state["phase"] = "route" if state.version >= ECONOMY_VERSION else "room_done"
 	state["offers"] = {}
 	return _record("reward", [card_id])
 
@@ -373,7 +404,7 @@ func claim_reward_potion() -> Dictionary:
 	return _record("reward_potion")
 
 func discard_potion(slot: int) -> Dictionary:
-	if state.version != VERSION or state.phase == "combat" or state.result != null \
+	if state.version < ECONOMY_VERSION or state.phase == "combat" or state.result != null \
 			or slot < 0 or slot >= state.potions.size() or state.potions[slot] == null:
 		return _fail("No potion can be discarded from that slot now.")
 	state.potions[slot] = null
@@ -464,7 +495,7 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 				return _fail("Not enough gold.")
 			state["gold"] -= state["offers"]["remove_cost"]
 			state["deck"].remove_at(index)
-			if state.version == VERSION:
+			if state.version >= ECONOMY_VERSION:
 				state.removals += 1
 				state.offers.removable_indices.clear()
 			else:

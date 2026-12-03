@@ -49,6 +49,24 @@ func _initialize() -> void:
 	rules.dispatch(crown, {"type": "end"})
 	_check("Oath damage matches intent and normal energy returns",
 		crown.player.hp == 47 and crown.energy == 3 and rules.replay(crown_options, crown.commands) == crown)
+	var engine_options := _options(["closeShutters", "closeShutters", "bellHammer"], "still_engine")
+	engine_options["enemyAttackBonus"] = 1
+	var engine := rules.start(engine_options)
+	var return_intent: Dictionary = rules.view(engine).enemies[0].intent
+	_check("Return Stroke advertises oath-adjusted damage, Block threshold and recoil",
+		return_intent.kind == "return_stroke" and return_intent.amount == 25 and return_intent.threshold == 12
+		and return_intent.recoil == 14 and not return_intent.braced)
+	_play(rules, engine, "closeShutters")
+	var half_braced := engine.duplicate(true)
+	rules.dispatch(half_braced, {"type": "end"})
+	_check("insufficient Block absorbs part of Return Stroke normally", half_braced.player.hp == 45
+		and half_braced.enemies[0].hp == 136 and half_braced.turn == 2)
+	_play(rules, engine, "closeShutters")
+	_check("the intent confirms exactly 12 Block changes the outcome", rules.view(engine).enemies[0].intent.braced)
+	rules.dispatch(engine, {"type": "end"})
+	_check("bracing turns an entire Return Stroke back on the Engine", engine.player.hp == 64
+		and engine.enemies[0].hp == 122 and engine.events.any(func(event): return event.kind == "recoil")
+		and rules.replay(engine_options, engine.commands) == engine)
 
 	var boss_options := _options(["wedgeStrike", "bellHammer", "bitterOil", "closeShutters"], "carillon")
 	var boss := rules.start(boss_options)

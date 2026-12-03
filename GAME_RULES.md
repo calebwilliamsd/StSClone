@@ -24,6 +24,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Underworks trial
+
+Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.
+
+The Still Engine starts at 136 HP. Its four-turn cycle is Return Stroke, two 9-damage hits, 17 Block, and 2 Strength. Return Stroke deals 24 base damage before modifiers. With at least 12 Block when the move resolves, the player takes no damage and the Engine loses up to 14 HP through Block. Below the threshold, Block reduces damage as usual. The live intent confirms when the player has braced. Mega Crit's announced final act is the structural reference for an extra challenge after the main climb. [Slay the Spire 1.0 release notes](https://steamcommunity.com/games/646570/announcements/detail/1714084208003916507)
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

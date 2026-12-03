@@ -26,6 +26,8 @@ static func valid(value: Variant) -> bool:
 				return false
 		if entry.act >= Campaign.ACTS.size() or entry.difficulty >= Campaign.OATHS.size():
 			return false
+		if entry.has("trial") and (entry.result != "victory" or entry.trial not in ["victory", "defeat"]):
+			return false
 	return true
 
 static func _count(value: Variant) -> bool:
@@ -46,6 +48,8 @@ static func record(ledger: Dictionary, attempt_id: String, run: Dictionary, date
 		"id": attempt_id, "date": date, "result": run.result, "seed": run.seed, "act": run.act,
 		"difficulty": run.difficulty, "rooms": run.roomsCleared, "hp": run.hp, "gold": run.gold
 	})
+	if run.get("trial_result") != null:
+		updated.history[0]["trial"] = run.trial_result
 	if updated.history.size() > RECORD_LIMIT:
 		updated.history.pop_back()
 	return updated

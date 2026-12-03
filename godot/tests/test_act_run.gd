@@ -6,6 +6,8 @@ const Content = preload("res://scripts/game_content.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const CampaignPolicy = preload("res://tests/campaign_policy.gd")
+const TacticalPolicy = preload("res://tests/tactical_policy.gd")
 
 var checks := 0
 var failures := 0
@@ -103,11 +105,15 @@ func _card_score(card: Dictionary, incoming: int, player_block: int, target_bloc
 				score -= effect["amount"]
 	return score
 
-func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := false) -> bool:
+func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := false, tactical := false) -> bool:
 	for _step in range(320):
 		if combat["result"] != null:
 			return true
 		var visible: Dictionary = rules.view(combat)
+		if tactical:
+			if not rules.dispatch(combat, TacticalPolicy.choose(visible)).ok:
+				return false
+			continue
 		var targets := []
 		var incoming := 0
 		for index in range(visible["enemies"].size()):
@@ -157,10 +163,18 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 				return false
 	return combat["result"] != null
 
+func _observe_campaign(run: RefCounted) -> Dictionary:
+	var visible := {}
+	for key in ["map", "act", "hp", "maxHp", "gold", "deck", "relics", "potions"]:
+		visible[key] = run.state[key]
+	return visible
+
 func _run_visible_act(seed: int, deck: Array = [], market_first := false,
-		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false, version := Run.VERSION) -> Dictionary:
+		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false,
+		version := Run.VERSION, config := {}) -> Dictionary:
 	var run := Run.new(seed, deck, act_count, difficulty, version)
 	var rules := Rules.new()
+	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	var combat_count := 0
 	var combat_turns := 0
 	var boss_entry_hp := -1
@@ -184,8 +198,13 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		if market_first:
 			priority["shop"] = -2 if run.state["gold"] >= 45 else 4
 			priority["event"] = -1
-		legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
-		if not run.enter(legal[0])["ok"]:
+		var room_id: String
+		if planner == null:
+			legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
+			room_id = legal[0]
+		else:
+			room_id = planner.route(_observe_campaign(run), legal)
+		if not run.enter(room_id)["ok"]:
 			all_actions_ok = false
 			break
 		match run.state["phase"]:
@@ -196,7 +215,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					boss_entries.append(boss_entry_hp)
 				encounters[options["encounter"]] = encounters.get(options["encounter"], 0) + 1
 				var combat: Dictionary = rules.start(options)
-				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal):
+				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal, config.get("tactical", false)):
 					all_actions_ok = false
 					break
 				combat_count += 1
@@ -215,12 +234,15 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					var offers: Array = run.state["offers"]["cards"]
 					var best_id := "skip"
 					var best_score := -1
-					for id in offers:
-						var card: Dictionary = Content.cards()[id]
-						var score: int = 10 if card["type"] == "attack" else 5
-						if score > best_score:
-							best_score = score
-							best_id = id
+					if planner == null:
+						for id in offers:
+							var card: Dictionary = Content.cards()[id]
+							var score: int = 10 if card["type"] == "attack" else 5
+							if score > best_score:
+								best_score = score
+								best_id = id
+					else:
+						best_id = planner.reward(_observe_campaign(run), offers)
 					if not run.choose_reward(best_id)["ok"]:
 						all_actions_ok = false
 						break
@@ -235,18 +257,33 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 							all_actions_ok = false
 							break
 			"rest":
-				var rest_ok := run.choose_rest("heal") if run.state["offers"]["heal"] > 0 else (
-					run.choose_rest("upgrade", run.state["offers"]["upgradable"][0]))
-				if not rest_ok["ok"]:
+				var rest_offer: Dictionary = run.state.offers
+				var recovery: int = rest_offer.heal
+				var upgrade_index: int = -1
+				if not rest_offer.upgradable.is_empty():
+					upgrade_index = rest_offer.upgradable[0] if planner == null else \
+						planner.upgrade(_observe_campaign(run), rest_offer.upgradable)
+				var heal := recovery > 0 and (planner == null or recovery >= 7 or upgrade_index == -1)
+				if not run.choose_rest("heal" if heal else "upgrade", upgrade_index if not heal else -1).ok:
 					all_actions_ok = false
 					break
 			"event":
 				var event_choice := "heal" if run.state["offers"]["heal"]["available"] else (
 					"gold" if run.state["hp"] > 20 else "leave")
+				if planner != null and run.state.maxHp - run.state.hp < 5:
+					event_choice = "gold" if run.state.hp >= 54 and run.state.gold < 115 else "leave"
 				if not run.choose_event(event_choice)["ok"]:
 					all_actions_ok = false
 					break
 			"shop":
+				if planner != null:
+					var purchase := planner.shop(_observe_campaign(run), run.state.offers)
+					if not purchase.is_empty() and not run.shop_action(purchase.action, purchase.index).ok:
+						all_actions_ok = false
+						break
+					purchases += int(purchase.get("action") == "buy_card")
+					relics_bought += int(purchase.get("action") == "buy_relic")
+					supplies += int(purchase.get("action") in ["buy_potion", "remove"])
 				if buy_supplies:
 					var offers: Dictionary = run.state.offers
 					var relic: Variant = offers.get("relic")
@@ -260,12 +297,13 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						if entry is String and entry == "bellHammer" and run.state.gold >= offers.remove_cost:
 							supplies += int(run.shop_action("remove", card_index).ok)
 							break
-				var shop_offers: Array = run.state["offers"]["cards"]
-				for offer_index in range(shop_offers.size()):
-					if shop_offers[offer_index] != null and run.state["gold"] >= shop_offers[offer_index]["price"]:
-						if run.shop_action("buy_card", offer_index)["ok"]:
-							purchases += 1
-						break
+				if planner == null:
+					var shop_offers: Array = run.state["offers"]["cards"]
+					for offer_index in range(shop_offers.size()):
+						if shop_offers[offer_index] != null and run.state["gold"] >= shop_offers[offer_index]["price"]:
+							if run.shop_action("buy_card", offer_index)["ok"]:
+								purchases += 1
+							break
 				if not run.shop_action("leave")["ok"]:
 					all_actions_ok = false
 					break
@@ -273,6 +311,10 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if not run.claim_treasure()["ok"]:
 					all_actions_ok = false
 					break
+		if run.state.phase == "trial_gate":
+			if not config.get("stop_at_trial", false):
+				all_actions_ok = run.choose_trial(false).ok
+			break
 		if run.state["result"] != null:
 			break
 		if run.state.phase == "boss_reward":
@@ -480,6 +522,7 @@ func _initialize() -> void:
 	_check("the checkpoint seed-106 victory replays under its version 4 economy", legacy.actions_ok
 		and legacy.replays_ok and legacy.run.state.result == "victory" and legacy.run.state.hp == 17
 		and reopened.ok and reopened.run.state == legacy.run.state and Snapshot.take(reopened.run) == legacy_save)
+	_verify_trial()
 
 	var boss := Run.new(42, [], 1)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
@@ -553,8 +596,64 @@ func _initialize() -> void:
 		_report_economy_probe()
 	if "--economy-holdout" in OS.get_cmdline_user_args():
 		_report_economy_probe(400)
+	if "--hard-oaths" in OS.get_cmdline_user_args():
+		_report_hard_oaths(200)
+	if "--hard-oaths-holdout" in OS.get_cmdline_user_args():
+		_report_hard_oaths(400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
+
+func _verify_trial() -> void:
+	var old_economy := _run_visible_act(106, [], true, false, 3, 0, false, Run.ECONOMY_VERSION)
+	var old_save := Snapshot.restore(Snapshot.take(old_economy.run))
+	_check("version 5 reaches its original ending and round-trips", old_save.ok and old_economy.run.state.hp == 32
+		and old_economy.run.state.phase == "victory" and old_save.run.state == old_economy.run.state)
+	var reached := _run_visible_act(106, [], true, false, 3, 0, false, Run.VERSION, {"stop_at_trial": true})
+	var run = reached.run
+	_check("the third boss opens the optional trial gate", reached.actions_ok and run.state.phase == "trial_gate"
+		and run.state.result == null and run.state.roomsCleared == 24)
+	if run.state.phase != "trial_gate":
+		return
+	var before: Dictionary = run.state.duplicate(true)
+	var gate_save := Snapshot.restore(Snapshot.take(run))
+	_check("the gate recovers with its exact offers and inventory", gate_save.ok and gate_save.run.state == before)
+	_check("leaving at the gate records the ordinary three-act victory", gate_save.ok
+		and gate_save.run.choose_trial(false).ok and gate_save.run.state.result == "victory"
+		and gate_save.run.state.hp == before.hp and gate_save.run.state.trial_result == null)
+	_check("entering the Underworks carries the deck and healed HP into a seeded new fight", run.choose_trial(true).ok
+		and run.state.phase == "combat" and run.state.roomKind == "trial"
+		and run.state.encounter == Campaign.TRIAL_ENCOUNTER and run.state.deck == before.deck
+		and run.state.relics == before.relics and run.state.potions == before.potions
+		and run.state.hp == mini(before.maxHp, before.hp + Campaign.TRIAL_RECOVERY)
+		and run.state.combatSeed != before.combatSeed and not run.choose_trial(true).ok)
+	var rules := Rules.new()
+	var options: Dictionary = run.combat_options()
+	var battle := rules.start(options)
+	rules.dispatch(battle, {"type": "end"})
+	var active := Snapshot.restore(Snapshot.take(run, battle.commands))
+	_check("an active Underworks fight resumes exactly", active.ok and active.run.state == run.state and active.combat == battle)
+	if not active.ok:
+		return
+	for _step in range(60):
+		if battle.result != null:
+			break
+		rules.dispatch(battle, {"type": "end"})
+	_check("losing the trial keeps a three-act campaign victory", battle.result == "defeat"
+		and run.finish_combat(battle).ok and run.state.result == "victory" and run.state.trial_result == "defeat"
+		and run.state.roomsCleared == 24)
+	var tally := Ledger.record(Ledger.fresh(), "engine", run.state, "2026-12-03")
+	_check("the ledger records the campaign and trial results separately", Ledger.valid(tally)
+		and tally.victories == 1 and tally.history[0].trial == "defeat")
+	var completed := Snapshot.restore(Snapshot.take(run))
+	_check("the completed trial defeat replays exactly", completed.ok and completed.run.state == run.state)
+	var replay: RefCounted = active.run
+	var full_health := rules.start(options)
+	_check("a real trial victory records the 25th room", _play_visible_combat(rules, full_health, false, true)
+		and full_health.result == "victory" and replay.finish_combat(full_health).ok
+		and replay.state.trial_result == "victory" and replay.state.roomsCleared == 25)
+	var won := Snapshot.restore(Snapshot.take(replay))
+	_check("the completed trial victory replays exactly", won.ok and won.run.state == replay.state)
+	print("Underworks seed 106: %s at %d HP" % [full_health.result, full_health.player.hp])
 
 func _report_campaign_probe() -> void:
 	var wins := 0
@@ -657,3 +756,34 @@ func _report_economy_probe(first_seed := 200) -> void:
 		_check("economy probe replays for " + label, clean)
 		print("%s on seeds %d–%d: %d/48 wins, %d potions claimed, %d cards bought, %d relics bought" % [
 			label, first_seed, first_seed + 47, wins, drops, cards_bought, relics_bought])
+
+func _report_hard_oaths(first_seed: int) -> void:
+	var policies := {
+		"market baseline": {},
+		"market with tactical combat": {"tactical": true},
+		"adaptive route, deck and combat": {"tactical": true, "adaptive": true}
+	}
+	for difficulty in [2, 3]:
+		for label in policies:
+			var wins := 0
+			var deaths := [0, 0, 0]
+			var boss_arrivals := [0, 0, 0]
+			var loss_encounters := {}
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var played := _run_visible_act(seed, [], true, false, 3, difficulty, false, Run.VERSION, policies[label])
+				var run = played.run
+				var saved := Snapshot.restore(Snapshot.take(run))
+				clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+					and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+				wins += int(run.state.result == "victory")
+				if run.state.result == "defeat":
+					deaths[run.state.act] += 1
+					loss_encounters[run.state.encounter] = loss_encounters.get(run.state.encounter, 0) + 1
+				for act in range(played.boss_entries.size()):
+					boss_arrivals[act] += 1
+			_check("visible policy terminates and replays exactly at oath %d, seed set %d, %s" % [
+				difficulty, first_seed, label], clean)
+			print("%s / %s, seeds %d–%d: %d/48 wins, deaths %s, boss arrivals %s" % [
+				Campaign.oath(difficulty).name, label, first_seed, first_seed + 47, wins, deaths, boss_arrivals])
+			print("  defeats by encounter: ", loss_encounters)

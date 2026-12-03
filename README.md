@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Economy-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Economy-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Underworks-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Underworks-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -13,6 +13,8 @@ Open `dist/Bellwrought-Economy-Windows/Bellwrought.exe` on this machine or extra
 The game opens the route map or resumes your last autosave. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select an encounter and deck, then choose **Restart fight**. Guard Break can remove the Carillon's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. Campaign victories unlock the next oath. Use **Run history** to browse completed runs. On Windows, run and history files are stored under `%APPDATA%\Godot\app_userdata\Bellwrought` with backup copies.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
+
+After clearing the third act in a new run, choose **Finish campaign** or descend into **The Underworks**. The Still Engine also appears in the **3D combat demo** encounter picker. On Return Stroke turns, reach 12 Block to send the attack back. The full native recording is `dist/Bellwrought-Underworks.mp4`.
 
 Click a card, then click the enemy model or its intent panel. You can also drag a card onto the stage and drop it on the enemy model. Escape cancels targeting and Space ends the turn. Hover over a card for its upgrade and keywords. **Reduce motion** suppresses combat animation and flashes while keeping feedback text. The window supports sizes down to 900×700.
 
@@ -27,6 +29,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_bellkeeper_cards.gd -- --boss-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_map.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --act-probe --campaign-probe --campaign-matrix --economy-probe --economy-holdout
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --hard-oaths --hard-oaths-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_screen.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_run_save.gd
 node lab.mjs test
@@ -40,14 +43,15 @@ To watch the full native boss sequence play automatically, run:
 ```
 
 Pass `--max-fps 60 --resolution 1920x1080` before `--script` and `-- --frame-timing` after the script path to measure the live replay's frame intervals on your machine.
+Pass `-- --underworks` to watch the Still Engine sequence.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Economy-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Economy-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Underworks-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Underworks-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

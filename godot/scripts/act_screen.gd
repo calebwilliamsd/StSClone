@@ -384,7 +384,7 @@ func _enter_room(room_id: String) -> void:
 func _open_battle(restored: Dictionary = {}) -> void:
 	battle = BattleScene.instantiate()
 	var options: Dictionary = run.combat_options()
-	options["regionName"] = Campaign.act(run.state.act).name
+	options["regionName"] = Campaign.TRIAL_REGION if run.state.roomKind == "trial" else Campaign.act(run.state.act).name
 	battle.prepare_encounter(options, restored)
 	battle.fight_finished.connect(_finish_battle)
 	battle.command_accepted.connect(_save_run)
@@ -415,8 +415,12 @@ func _choose(callback: Callable) -> void:
 	var result: Dictionary = callback.call()
 	room_message.text = "" if result.ok else result.reason
 	if result.ok:
-		_render()
+		if run.state.phase == "combat":
+			_open_battle()
+		else:
+			_render()
 		_save_run()
+		_record_finished_run()
 
 func _show_deck() -> void:
 	var lines: Array[String] = []
@@ -438,7 +442,7 @@ func _render_potion_slots() -> void:
 			continue
 		var potion: Dictionary = potions[id]
 		potion_slots.add_child(_label(potion.name + " · " + potion.description, 17))
-		if run.state.version == ActRun.VERSION and run.state.result == null:
+		if run.state.version >= ActRun.ECONOMY_VERSION and run.state.result == null:
 			var discard := _button("Discard " + potion.name)
 			discard.pressed.connect(_discard_potion.bind(slot))
 			potion_slots.add_child(discard)
@@ -493,9 +497,12 @@ func _record_finished_run() -> bool:
 func _show_history() -> void:
 	var lines: Array[String] = ["%d completed runs  ·  %d victories\n" % [ledger.attempts, ledger.victories]]
 	for entry in ledger.history:
-		lines.append("%s  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP\n" % [
+		var summary := "%s  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP" % [
 			entry.date, entry.result.capitalize(), Campaign.act(entry.act).name,
-			Campaign.oath(entry.difficulty).name, entry.seed, entry.rooms, entry.hp])
+			Campaign.oath(entry.difficulty).name, entry.seed, entry.rooms, entry.hp]
+		if entry.has("trial"):
+			summary += "\nThe Underworks · " + ("Engine stopped" if entry.trial == "victory" else "Engine held")
+		lines.append(summary + "\n")
 	if ledger.history.is_empty():
 		lines.append("Finish a campaign to record your first result.")
 	history_list.text = "\n".join(lines)
@@ -550,7 +557,7 @@ func _render_room() -> void:
 				room_actions.get_child(-1).custom_minimum_size.y = 64
 				if not has_space:
 					_action("Free a potion slot", _show_potions)
-			var continue_label := "Return to route" if state.version == ActRun.VERSION else "Skip card"
+			var continue_label := "Return to route" if state.version >= ActRun.ECONOMY_VERSION else "Skip card"
 			_action(continue_label, func(): _choose(run.choose_reward.bind("skip")))
 		"rest":
 			phase_heading.text = region.rest
@@ -623,10 +630,24 @@ func _render_room() -> void:
 			phase_heading.text = next_name
 			room_description.text = "Your HP, deck, gold, relics and potions carry forward."
 			_action("Enter " + next_name, func(): _choose(run.advance_act))
+		"trial_gate":
+			phase_heading.text = Campaign.TRIAL_REGION
+			room_description.text = "All three acts are clear. Descend to face %s in an optional final fight, or end your run here." % Campaign.TRIAL_BOSS
+			var entry := "Descend · Recover %d HP" % offers.heal if offers.heal > 0 else "Descend"
+			_action(entry, func(): _choose(run.choose_trial.bind(true)),
+				"Your deck, relics and remaining potions carry into the encounter.")
+			_action("Finish campaign", func(): _choose(run.choose_trial.bind(false)))
 		"victory":
 			phase_heading.text = "The tower falls silent"
 			room_description.text = "You cleared %d acts and %d rooms with %d HP and %d gold." % [
 				state.actCount, state.roomsCleared, state.hp, state.gold]
+			match state.get("trial_result"):
+				"victory":
+					phase_heading.text = "The Engine is still"
+					room_description.text += "\nYou also cleared the Underworks trial."
+				"defeat":
+					phase_heading.text = "Campaign victory"
+					room_description.text += "\nThe Still Engine held the Underworks."
 		"dead":
 			phase_heading.text = "The bell falls silent"
 			room_description.text = "Your run ended in %s after %d cleared rooms." % [region.name, state.roomsCleared]

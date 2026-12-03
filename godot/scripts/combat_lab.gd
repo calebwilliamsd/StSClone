@@ -7,10 +7,11 @@ signal command_accepted(commands: Array)
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
-	"carillon_trial", "furnace_cantor", "hollow_crown"]
+	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
-	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown"]
+	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS]
 const DECK_KEYS := ["starter", "pressure", "bulwark"]
 const DECK_NAMES := ["Starter", "Guard Break", "Iron Ward"]
 const DECK_RELICS := [["copperLatch"], ["copperLatch", "spareRatchet"], ["copperLatch", "kettlePlate"]]
@@ -380,10 +381,13 @@ func _render() -> void:
 			lines.append("Guard shattered. Double Toll interrupted.")
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
+		elif event.kind == "recoil":
+			lines.append("Return Stroke turned back for %d HP" % event.amount)
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
 
 func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
-	var imminent: bool = enemy.intent != null and enemy.intent.kind in ["attack", "charged_attack"]
+	var imminent: bool = enemy.intent != null and enemy.intent.kind in CombatRules.ATTACK_MOVES \
+		and not enemy.intent.get("braced", false)
 	var accent := Color("#dd9a71") if imminent else Color("#aab9cc")
 	var border := accent.darkened(0.40)
 	var panel := _button("", Color("#232836"), border)
@@ -444,6 +448,11 @@ func _intent_text(intent: Variant) -> String:
 			return "Brace  ·  Gain %d Block. Double Toll follows next turn." % intent.amount
 		"charged_attack":
 			return "Double Toll  ·  %d × %d damage. Break its Block to interrupt." % [intent.amount, intent.get("hits", 1)]
+		"return_stroke":
+			if intent.braced:
+				return "Return Stroke  ·  Braced. Engine recoils for %d HP." % intent.recoil
+			return "Return Stroke  ·  %d damage. Reach %d Block to send %d damage back." % [
+				intent.amount, intent.threshold, intent.recoil]
 		"recover":
 			return "Interrupted  ·  No attack this turn"
 		"sear":

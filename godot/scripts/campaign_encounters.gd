@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Original encounter loops for the Kilnward and the Mute Belfry.
+# Original encounter loops for the later regions and the Underworks.
 static func encounters() -> Dictionary:
 	return {
 		"kiln_sentries": [
@@ -34,6 +34,11 @@ static func encounters() -> Dictionary:
 		"hollow_crown": [
 			_enemy("Hollow Crown", 149, [_move("siphon", 2), _move("attack", 16),
 				_move("strength", 2), _move("attack", 6, 3)])
+		],
+		"still_engine": [
+			_enemy("The Still Engine", 136, [
+				{"kind": "return_stroke", "amount": 24, "threshold": 12, "recoil": 14},
+				_move("attack", 9, 2), _move("block", 17), _move("strength", 2)])
 		]
 	}
 

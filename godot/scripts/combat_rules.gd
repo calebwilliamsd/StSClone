@@ -20,6 +20,7 @@ const START_ENERGY := 3
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
 
 var definitions: Dictionary
 var fights: Dictionary
@@ -90,7 +91,7 @@ func validate_content() -> String:
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
-							"brace", "charged_attack", "sear", "siphon"].has(move.get("kind")) \
+							"brace", "charged_attack", "sear", "siphon", "return_stroke"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -99,6 +100,9 @@ func validate_content() -> String:
 					return "Brace must lead into a charged attack: " + str(id)
 				if move["kind"] == "charged_attack" and (index == 0 or moves[index - 1]["kind"] != "brace"):
 					return "Charged attack requires a brace: " + str(id)
+				if move["kind"] == "return_stroke" and (not _natural(move.get("threshold"))
+						or move.threshold == 0 or not _natural(move.get("recoil")) or move.recoil == 0):
+					return "Return Stroke requires positive bracing and recoil: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -299,6 +303,12 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	match move["kind"]:
 		"attack", "charged_attack":
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
+		"return_stroke":
+			if state.player.block >= move.threshold:
+				_log(state, "recoil", {"actor": enemy.name, "target": index, "amount": mini(enemy.hp, move.recoil)})
+				_damage(state, enemy, move.recoil, index, true, enemy.name)
+			else:
+				_strike(state, enemy, [-1], move.amount)
 		"block", "brace":
 			_gain_block(state, enemy, move["amount"])
 		"recover":
@@ -398,7 +408,7 @@ func _enemy_move(state: Dictionary, index: int) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if state["enemyAttackBonus"] > 0 and move["kind"] in ["attack", "charged_attack"]:
+	if state["enemyAttackBonus"] > 0 and move["kind"] in ATTACK_MOVES:
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
 		return adjusted
@@ -626,8 +636,10 @@ func view(state: Dictionary) -> Dictionary:
 		if enemy["hp"] > 0:
 			var move := _enemy_move(state, index)
 			intent = move.duplicate(true)
-			if move["kind"] in ["attack", "charged_attack"]:
+			if move["kind"] in ATTACK_MOVES:
 				intent["amount"] = _attack_value(move["amount"], enemy, player_at_enemy_phase)
+			if move.kind == "return_stroke":
+				intent["braced"] = player_at_enemy_phase.block >= move.threshold
 		enemies.append({
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent
