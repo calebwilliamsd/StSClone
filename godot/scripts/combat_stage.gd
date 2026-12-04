@@ -4,8 +4,11 @@ const Models = preload("res://scripts/stage_models.gd")
 const CampaignModels = preload("res://scripts/campaign_models.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const EndgameModel = preload("res://scripts/endgame_model.gd")
+const GlasswrightModel = preload("res://scripts/glasswright_model.gd")
+const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
+const GLASS_LIGHT := Color("#71e6e2")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -21,6 +24,8 @@ var region_details: Node3D
 var torch_lights: Array[OmniLight3D] = []
 var flames: Array[MeshInstance3D] = []
 var hero: Node3D
+var hero_character := Characters.BELLKEEPER
+var crucible_light: OmniLight3D
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -307,7 +312,8 @@ func _build_oculus(gild: Material, frame: Material) -> void:
 	_ring(world, 0.69, 0.033, center + Vector3.BACK * 0.035, frame, PI * 0.5)
 	_ring(world, 0.32, 0.07, center + Vector3.BACK * 0.08, gild, PI * 0.5)
 
-func set_encounter(encounter: String, enemies: Array, hero_alive := true) -> void:
+func set_encounter(encounter: String, enemies: Array, hero_alive := true,
+		character := Characters.BELLKEEPER) -> void:
 	presentation_revision += 1
 	impact_light.light_energy = 0.0
 	for effect in effects.get_children():
@@ -326,8 +332,18 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true) -> voi
 		mark.queue_free()
 	target_marks.clear()
 	_show_region(encounter)
-	hero = Models.bellkeeper()
-	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, 2.25)
+	hero_character = character
+	var glasswright := character == Characters.GLASSWRIGHT
+	hero = GlasswrightModel.glasswright() if glasswright else Models.bellkeeper()
+	hero.set_meta("combat_name", Characters.profile(character).name)
+	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, 2.35 if glasswright else 2.25)
+	crucible_light = null
+	if glasswright:
+		crucible_light = OmniLight3D.new()
+		crucible_light.light_color = GLASS_LIGHT
+		crucible_light.light_energy = 0.0
+		crucible_light.omni_range = 2.2
+		hero.get_node("Body/Crucible").add_child(crucible_light)
 	for index in range(enemies.size()):
 		var name: String = enemies[index].name
 		var is_carillon := encounter in ["carillon", "carillon_trial"]
@@ -357,6 +373,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true) -> voi
 			home[opponents[index]].defeated = true
 			_play_pose(opponents[index], "death")
 	reduced_motion = motion_before
+
+func set_hero_heat(heat: int) -> void:
+	if is_instance_valid(crucible_light):
+		crucible_light.light_energy = 0.13 * clampi(heat, 0, Characters.HEAT_LIMIT)
 
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
@@ -431,6 +451,7 @@ func present(command: Dictionary, events: Array) -> void:
 	var wards: Array[Node3D] = []
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
+	var tempered := false
 	var recoil_target := -2
 	for event in events:
 		match event.kind:
@@ -451,6 +472,8 @@ func present(command: Dictionary, events: Array) -> void:
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
+			"temper":
+				tempered = true
 			"guard_break":
 				if not packets.is_empty():
 					packets[-1].broken = true
@@ -471,6 +494,8 @@ func present(command: Dictionary, events: Array) -> void:
 		return
 	if restored_hp > 0:
 		_show_healing(restored_hp)
+	if tempered:
+		_show_temper()
 	for index in range(packets.size()):
 		var packet: Dictionary = packets[index]
 		var offset := index * HIT_SPACING
@@ -499,7 +524,7 @@ func _finish_strike(packet: Dictionary) -> void:
 	_impact(packet.target, packet)
 
 func _actor_named(actor_name: String) -> Node3D:
-	if actor_name == "The Bellkeeper":
+	if actor_name == hero.get_meta("combat_name", ""):
 		return hero
 	for actor in opponents:
 		if actor.get_meta("combat_name", "") == actor_name:
@@ -517,6 +542,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var right := torso.get_node("RightArm") as Node3D
 	var head := torso.get_node_or_null("Head") as Node3D
 	var toward := 1.0 if actor == hero else -1.0
+	var glasswright := actor == hero and hero_character == Characters.GLASSWRIGHT
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -533,6 +559,10 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			left_pose.x -= 0.43
 			head_pose.x -= 0.08
 			position_delta = Vector3(toward * reach, 0.0, -0.13)
+			if glasswright:
+				body_pose.x += 0.17
+				right_pose.y -= 0.36
+				left_pose.x += 0.22
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -540,6 +570,9 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			body_pose.x += 0.12
 			head_pose.x -= 0.17
 			position_delta.y = -0.15
+			if glasswright:
+				body_pose.y -= 0.14
+				left_pose.z -= 0.37
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -601,7 +634,10 @@ func _swing(source: Node3D, target: Node3D) -> void:
 	var start := source.position + Vector3(0, 1.15, 0.18)
 	var finish := target.position + Vector3(0, 1.18, 0.2)
 	pulse.position = start
-	var glow := _material(Color("#ffcd72") if source == hero else Color("#fb9d55"), 0.05, 1.25)
+	var color := Color("#ffcd72") if source == hero else Color("#fb9d55")
+	if source == hero and hero_character == Characters.GLASSWRIGHT:
+		color = GLASS_LIGHT
+	var glow := _material(color, 0.05, 1.25)
 	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var direction := 1.0 if source == hero else -1.0
 	var slash := _resonance_arc(pulse, glow, direction)
@@ -694,6 +730,21 @@ func _show_healing(amount: int) -> void:
 		tween.tween_property(ring, "scale", Vector3.ONE * 1.3, 0.50)
 	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.48)
 	_float_caption(effect, tween, "+%d HP" % amount, green, Vector3(0, 1.61, 0.66))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _show_temper() -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = hero.position
+	var glow := _material(GLASS_LIGHT, 0.08, 1.5)
+	var tween := effect.create_tween().set_parallel()
+	for height in [0.09, 0.32]:
+		var ring := _ring(effect, 0.68, 0.033, Vector3.UP * height, glow)
+		ring.scale = Vector3.ONE * 0.35
+		tween.tween_property(ring, "scale", Vector3.ONE * 1.68, 0.29)
+		tween.tween_property(ring, "position:y", height + 0.62, 0.29)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.34)
+	_float_caption(effect, tween, "TEMPER", GLASS_LIGHT, Vector3(0, 1.7, 0.62))
 	tween.chain().tween_callback(effect.queue_free)
 
 func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, position: Vector3) -> void:

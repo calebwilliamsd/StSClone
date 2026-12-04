@@ -3,32 +3,39 @@ extends RefCounted
 const Run = preload("res://scripts/act_run.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 
 static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
-	return {
+	var snapshot := {
 		"version": run.state.version, "seed": run.state.seed, "act_count": run.state.actCount,
 		"difficulty": run.state.difficulty, "starting_deck": run.initial_deck.duplicate(true),
 		"decisions": run.journal.duplicate(true),
 		"combat": combat_commands.duplicate(true) if run.state.phase == "combat" else []
 	}
+	if run.state.has("character"):
+		snapshot["character"] = run.state.character
+	return snapshot
 
 static func restore(snapshot: Dictionary) -> Dictionary:
 	var version: Variant = snapshot.get("version")
-	if not version is int or version not in [Run.LEGACY_VERSION, Run.ECONOMY_VERSION, Run.VERSION]:
+	if not version is int or version not in [Run.LEGACY_VERSION, Run.ECONOMY_VERSION, Run.TRIAL_VERSION, Run.VERSION]:
 		return _fail("This run uses a different campaign version.")
 	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
 			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
 			or not _range(snapshot.get("difficulty"), 0, Campaign.OATHS.size() - 1):
 		return _fail("Run settings are invalid.")
 	var deck: Variant = snapshot.get("starting_deck")
-	if not _valid_deck(deck):
+	var character: Variant = snapshot.get("character") if version >= Run.VERSION else Characters.BELLKEEPER
+	if not Characters.valid(character):
+		return _fail("The saved character is invalid.")
+	if not _valid_deck(deck, character):
 		return _fail("The saved starting deck is invalid.")
 	var entries: Variant = snapshot.get("decisions")
 	var pending: Variant = snapshot.get("combat")
 	if not entries is Array or not pending is Array:
 		return _fail("Saved decisions are missing.")
 
-	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty, version)
+	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty, version, character)
 	var rules := Rules.new()
 	for entry in entries:
 		var result := _apply(run, rules, entry)
@@ -49,18 +56,17 @@ static func _fail(reason: String) -> Dictionary:
 static func _range(value: Variant, low: int, high: int) -> bool:
 	return value is int and value >= low and value <= high
 
-static func _valid_deck(deck: Variant) -> bool:
+static func _valid_deck(deck: Variant, character: String) -> bool:
 	if not deck is Array or deck.is_empty():
 		return false
 	var cards := preload("res://scripts/game_content.gd").cards()
 	for entry in deck:
-		if entry is String and cards.has(entry):
-			continue
-		if entry is Dictionary and cards.has(entry.get("card")) \
-				and entry.get("upgraded", false) is bool \
-				and (not entry.get("upgraded", false) or cards[entry.card].has("upgrade")):
-			continue
-		return false
+		var id: Variant = entry if entry is String else entry.get("card") if entry is Dictionary else null
+		if not cards.has(id) or cards[id].get("character", Characters.BELLKEEPER) != character:
+			return false
+		if entry is Dictionary and (not entry.get("upgraded", false) is bool \
+				or (entry.get("upgraded", false) and not cards[id].has("upgrade"))):
+			return false
 	return true
 
 static func _battle_replay(run: RefCounted, rules: RefCounted, commands: Array) -> Dictionary:

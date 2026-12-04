@@ -8,13 +8,22 @@ signal command_accepted(commands: Array)
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS]
-const DECK_KEYS := ["starter", "pressure", "bulwark"]
-const DECK_NAMES := ["Starter", "Guard Break", "Iron Ward"]
-const DECK_RELICS := [["copperLatch"], ["copperLatch", "spareRatchet"], ["copperLatch", "kettlePlate"]]
+const LAB_DECKS := [
+	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
+	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
+	{"key": "bulwark", "label": "Iron Ward", "relics": ["copperLatch", "kettlePlate"]},
+	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
+	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible", "kettlePlate"]},
+	{"key": "flashforge", "label": "Glasswright · Flashforge", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible", "spareRatchet"]}
+]
 
 var rules
 var combat: Dictionary = {}
@@ -29,6 +38,8 @@ var reduced_motion: CheckButton
 var hero_label: Label
 var hero_panel: PanelContainer
 var hero_hp: ProgressBar
+var hero_name: Label
+var heat_label: Label
 var relic_label: Label
 var potion_row: VBoxContainer
 var pile_label: Label
@@ -102,8 +113,8 @@ func _build_interface() -> void:
 	controls.add_child(_label("Deck", 16, Color("#e2d9c8")))
 	deck_picker = OptionButton.new()
 	deck_picker.custom_minimum_size = Vector2(140, 42)
-	for name in DECK_NAMES:
-		deck_picker.add_item(name)
+	for preset in LAB_DECKS:
+		deck_picker.add_item(preset.label)
 	deck_picker.select(2)
 	controls.add_child(deck_picker)
 	var restart := _button("Restart fight", Color("#4a5167"), Color("#bcaa88"))
@@ -140,11 +151,16 @@ func _build_interface() -> void:
 	var hero_stack := VBoxContainer.new()
 	hero_stack.add_theme_constant_override("separation", 10)
 	hero_margin.add_child(hero_stack)
-	hero_stack.add_child(_label("THE BELLKEEPER", 18, Color("#f2cf94")))
+	hero_name = _label("", 18, Color("#f2cf94"))
+	hero_stack.add_child(hero_name)
 	hero_hp = _health_bar(Color("#c76f5f"))
 	hero_stack.add_child(hero_hp)
 	hero_label = _label("", 24, Color("#f4e7d0"))
 	hero_stack.add_child(hero_label)
+	heat_label = _label("", 21, Color("#91eadf"))
+	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost."
+	heat_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hero_stack.add_child(heat_label)
 	relic_label = _label("", 16, Color("#d0b98c"))
 	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_stack.add_child(relic_label)
@@ -272,7 +288,8 @@ func _start_fight() -> void:
 		return
 	if not run_encounter.is_empty():
 		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
-		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0)
+		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0,
+			combat.get("character", Characters.BELLKEEPER))
 		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
 		_render()
 		return
@@ -281,16 +298,18 @@ func _start_fight() -> void:
 		message_label.text = "Enter a whole seed between 0 and 4294967295."
 		return
 	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
-	var deck_key: String = DECK_KEYS[deck_picker.selected]
-	var deck: Array = GameContent.starting_deck() if deck_key == "starter" else GameContent.deck_presets()[deck_key]
+	var preset: Dictionary = LAB_DECKS[deck_picker.selected]
+	var character: String = preset.get("character", Characters.BELLKEEPER)
+	var deck: Array = GameContent.starting_deck(character) if preset.key == "starter" else GameContent.deck_presets()[preset.key]
 	combat = rules.start({
 		"seed": int(seed_text),
 		"encounter": encounter_id,
+		"character": character,
 		"deck": deck,
-		"relics": DECK_RELICS[deck_picker.selected],
+		"relics": preset.relics,
 		"potions": ["sparkVial"]
 	})
-	stage.set_encounter(combat.encounter, combat.enemies)
+	stage.set_encounter(combat.encounter, combat.enemies, true, character)
 	selected_uid = -1
 	hero_panel.modulate = Color.WHITE
 	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
@@ -305,11 +324,16 @@ func _render() -> void:
 	var current: Dictionary = rules.view(combat)
 	stage.set_targeting(selected_uid >= 0)
 	var player: Dictionary = current.player
+	hero_name.text = player.name.to_upper()
 	hero_hp.max_value = player.maxHp
 	hero_hp.value = player.hp
 	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d%s" % [
 		player.hp, player.maxHp, player.block, current.energy, current.turn, _status_text(player.status)
 	]
+	heat_label.visible = player.has("heat")
+	if heat_label.visible:
+		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
+		stage.set_hero_heat(player.heat)
 	var relic_lines: Array[String] = []
 	for relic in current.get("relics", []):
 		relic_lines.append("RELIC  %s%s" % [relic.name, " (spent)" if relic.used else ""])
@@ -383,6 +407,10 @@ func _render() -> void:
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
 			lines.append("Return Stroke turned back for %d HP" % event.amount)
+		elif event.kind == "heat":
+			lines.append("Gained %d Heat" % event.amount)
+		elif event.kind == "temper":
+			lines.append("Tempered with %d Heat" % event.amount)
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
 
 func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
@@ -425,10 +453,14 @@ func _render_hand(current: Dictionary) -> void:
 	for card in current.hand:
 		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
 		var button := CombatCard.new()
-		button.configure(card, _effect_text(card.effects), playable, card.uid == selected_uid,
-			reduced_motion.button_pressed)
+		var charged := _temper_ready(card.effects, current.player.get("heat", 0))
+		var has_temper: bool = card.effects.any(func(effect): return effect.kind == "temper")
+		button.configure(card, effect_text(card.effects, card_definitions, has_temper), playable, card.uid == selected_uid,
+			reduced_motion.button_pressed, charged)
 		button.set_meta("card_uid", card.uid)
 		button.tooltip_text = _card_tooltip(card)
+		if charged:
+			button.tooltip_text = "Temper ready\n" + button.tooltip_text
 		if card.get("unplayable", false):
 			button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
 		elif card.cost > current.energy:
@@ -439,6 +471,14 @@ func _render_hand(current: Dictionary) -> void:
 		if card.uid == focused_uid and playable:
 			button.grab_focus()
 	hand_scroll.set_deferred("scroll_horizontal", horizontal_offset)
+
+func _temper_ready(effects: Array, heat: int) -> bool:
+	for effect in effects:
+		if effect.kind == "heat":
+			heat = mini(Characters.HEAT_LIMIT, heat + int(effect.amount))
+		elif effect.kind == "temper" and heat >= effect.amount:
+			return true
+	return false
 
 func _intent_text(intent: Variant) -> String:
 	if intent == null:
@@ -503,7 +543,7 @@ func _status_text(statuses: Dictionary) -> String:
 func _effect_text(effects: Array) -> String:
 	return effect_text(effects, card_definitions)
 
-static func effect_text(effects: Array, definitions: Dictionary) -> String:
+static func effect_text(effects: Array, definitions: Dictionary, compact := false) -> String:
 	var parts: Array[String] = []
 	for effect in effects:
 		var kind: String = effect.kind
@@ -526,7 +566,8 @@ static func effect_text(effects: Array, definitions: Dictionary) -> String:
 				parts.append("Gain %d Energy" % amount)
 			"status":
 				var verb := "Gain" if effect.target == "self" else "Apply"
-				parts.append("%s %d %s" % [verb, amount, str(effect.status).capitalize()])
+				var status := "%d %s" % [amount, str(effect.status).capitalize()]
+				parts.append(status if compact and effect.target == "enemy" else "%s %s" % [verb, status])
 			"create":
 				var created: Dictionary = definitions.get(effect.card, {})
 				parts.append("Create %d %s" % [amount, created.get("name", effect.card)])
@@ -534,6 +575,14 @@ static func effect_text(effects: Array, definitions: Dictionary) -> String:
 				parts.append("Lose %d HP" % amount)
 			"heal":
 				parts.append("Recover %d HP" % amount)
+			"heat":
+				parts.append("Gain %d Heat" % amount)
+			"temper":
+				var bonus := effect_text(effect.effects, definitions, compact)
+				if compact and effect.effects.size() > 1:
+					parts.append("Temper %d\n%s" % [amount, bonus])
+				else:
+					parts.append("Temper %d · %s" % [amount, bonus.replace("\n", ", ")])
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:

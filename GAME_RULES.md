@@ -30,6 +30,14 @@ Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the ga
 
 The Still Engine starts at 136 HP. Its four-turn cycle is Return Stroke, two 9-damage hits, 17 Block, and 2 Strength. Return Stroke deals 24 base damage before modifiers. With at least 12 Block when the move resolves, the player takes no damage and the Engine loses up to 14 HP through Block. Below the threshold, Block reduces damage as usual. The live intent confirms when the player has braced. Mega Crit's announced final act is the structural reference for an extra challenge after the main climb. [Slay the Spire 1.0 release notes](https://steamcommunity.com/games/646570/announcements/detail/1714084208003916507)
 
+## The Glasswright
+
+The Glasswright starts at 60 HP with four Score the Pane, four Silica Apron, one Kiln Tap, one Baffle Plate and the Banked Crucible. The Crucible starts every fight with 2 Heat. Heat stores up to 6 across turns. It resets at the next fight. Heat and Energy are separate resources.
+
+Temper resolves in printed order. It spends the listed Heat if the full amount is available, then resolves its bonus effects in order. Otherwise the bonuses are skipped. Base effects still resolve. For example, Anneal the Edge gains 1 Heat before its Temper 3 check. Bright Seam applies Vulnerable before the second hit. Target forecasts use the same resolution path as real plays.
+
+Heatshield banks Heat for retained Block and Dexterity. Flashforge spends it on clustered damage, vulnerable setups and Strength. Both use the same Heat generators and can take cards from either approach during a run. Campaign version 7 records the character in saves and history. The Glasswright receives their own card pool, and Banked Crucible is their starting relic. Older journals restore under their Bellkeeper rules.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

@@ -6,6 +6,7 @@ const Content = preload("res://scripts/game_content.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const CampaignPolicy = preload("res://tests/campaign_policy.gd")
 const TacticalPolicy = preload("res://tests/tactical_policy.gd")
 
@@ -164,7 +165,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 	return combat["result"] != null
 
 func _observe_campaign(run: RefCounted) -> Dictionary:
-	var visible := {}
+	var visible := {"character": run.character_id()}
 	for key in ["map", "act", "hp", "maxHp", "gold", "deck", "relics", "potions"]:
 		visible[key] = run.state[key]
 	return visible
@@ -172,7 +173,7 @@ func _observe_campaign(run: RefCounted) -> Dictionary:
 func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false,
 		version := Run.VERSION, config := {}) -> Dictionary:
-	var run := Run.new(seed, deck, act_count, difficulty, version)
+	var run := Run.new(seed, deck, act_count, difficulty, version, config.get("character", Characters.BELLKEEPER))
 	var rules := Rules.new()
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	var combat_count := 0
@@ -294,7 +295,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						supplies += int(run.shop_action("buy_potion", 0).ok)
 					for card_index in offers.removable_indices:
 						var entry: Variant = run.state.deck[card_index]
-						if entry is String and entry == "bellHammer" and run.state.gold >= offers.remove_cost:
+						var basic_attack: String = Characters.profile(run.character_id()).starter_basics[0]
+						if entry is String and entry == basic_attack and run.state.gold >= offers.remove_cost:
 							supplies += int(run.shop_action("remove", card_index).ok)
 							break
 				if planner == null:
@@ -600,6 +602,10 @@ func _initialize() -> void:
 		_report_hard_oaths(200)
 	if "--hard-oaths-holdout" in OS.get_cmdline_user_args():
 		_report_hard_oaths(400)
+	if "--glasswright-probe" in OS.get_cmdline_user_args():
+		_report_glasswright(200)
+	if "--glasswright-holdout" in OS.get_cmdline_user_args():
+		_report_glasswright(400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -787,3 +793,56 @@ func _report_hard_oaths(first_seed: int) -> void:
 			print("%s / %s, seeds %d–%d: %d/48 wins, deaths %s, boss arrivals %s" % [
 				Campaign.oath(difficulty).name, label, first_seed, first_seed + 47, wins, deaths, boss_arrivals])
 			print("  defeats by encounter: ", loss_encounters)
+
+func _report_glasswright(first_seed: int) -> void:
+	for difficulty in [0, 2]:
+		var config := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true}
+		var wins := 0
+		var deaths := [0, 0, 0]
+		var clean := true
+		var winning_seed := -1
+		var winning_hp := 0
+		for seed in range(first_seed, first_seed + 48):
+			var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, Run.VERSION, config)
+			var run = played.run
+			var saved := Snapshot.restore(Snapshot.take(run))
+			clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+				and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+			if run.state.result == "victory":
+				wins += 1
+				if winning_seed == -1:
+					winning_seed = seed
+					winning_hp = run.state.hp
+			else:
+				deaths[run.state.act] += 1
+		_check("Glasswright campaigns terminate and replay on " + Campaign.oath(difficulty).name, clean)
+		print("Glasswright / %s, seeds %d–%d: %d/48 wins, deaths %s, first win seed %d at %d HP" % [
+			Campaign.oath(difficulty).name, first_seed, first_seed + 47, wins, deaths, winning_seed, winning_hp])
+	var rules := Rules.new()
+	if first_seed == 400:
+		var selected := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true,
+			"stop_at_trial": true}
+		var completed := _run_visible_act(400, [], false, false, 3, 0, false, Run.VERSION, selected)
+		var run: RefCounted = completed.run
+		var entered: bool = completed.actions_ok and run.choose_trial(true).ok
+		_check("Glasswright enters the Underworks with its class intact", entered)
+		if entered:
+			var options: Dictionary = run.combat_options()
+			var trial := rules.start(options)
+			var finished: bool = _play_visible_combat(rules, trial, false, true) and run.finish_combat(trial).ok
+			var restored := Snapshot.restore(Snapshot.take(run))
+			_check("Glasswright completes and restores its Underworks outcome", finished and restored.ok
+				and restored.run.state == run.state and run.state.result == "victory" and run.state.trial_result != null)
+			print("Glasswright Underworks seed 400: %s at %d HP" % [run.state.trial_result, run.state.hp])
+		return
+	for key in ["heatshield", "flashforge"]:
+		var wins := 0
+		var clean := true
+		for seed in range(42, 50):
+			var options := {"seed": seed, "encounter": "carillon_trial", "character": Characters.GLASSWRIGHT,
+				"deck": Content.deck_presets()[key], "relics": ["bankedCrucible"], "potions": ["sparkVial"]}
+			var combat := rules.start(options)
+			clean = clean and _play_visible_combat(rules, combat, false, true) and rules.replay(options, combat.commands) == combat
+			wins += int(combat.result == "victory")
+		_check("the Glasswright %s preset terminates and replays" % key, clean)
+		print("Glasswright %s versus campaign Carillon, seeds 42–49: %d/8 wins" % [key, wins])

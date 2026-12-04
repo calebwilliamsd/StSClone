@@ -1,7 +1,9 @@
 extends Button
 
+const Characters = preload("res://scripts/characters.gd")
 const CARD_WIDTH := 148
 const CARD_HEIGHT := 164
+const GLASSWRIGHT_CARD_HEIGHT := 174
 const PALETTE := {
 	"attack": Color("#e69d7c"),
 	"skill": Color("#88cebd"),
@@ -13,23 +15,29 @@ const PALETTE := {
 var card: Dictionary
 var effect_lines: String
 var highlighted := false
+var temper_ready := false
 var reduce_motion := false
 var ink: Color
 var face: Control
 var glide: Tween
 
-func configure(definition: Dictionary, effect_text: String, available: bool, selected: bool, still: bool) -> void:
+func configure(definition: Dictionary, effect_text: String, available: bool, selected: bool, still: bool,
+		charged := false) -> void:
 	card = definition
 	effect_lines = effect_text
 	disabled = not available
 	highlighted = selected
+	temper_ready = charged and available
 	reduce_motion = still
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
+	var height := GLASSWRIGHT_CARD_HEIGHT if card.get("character") == Characters.GLASSWRIGHT else CARD_HEIGHT
+	custom_minimum_size = Vector2(CARD_WIDTH, height)
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not disabled else Control.CURSOR_ARROW
 	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
+	if temper_ready:
+		accessibility_name += ". Temper ready"
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	ink = PALETTE[card.type]
@@ -64,11 +72,12 @@ func _build_labels() -> void:
 	category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(category)
 	var heading := _line(card.name, 18, Color("#fff0d6") if not disabled else Color("#c8c0ba"))
-	heading.custom_minimum_size.y = 36
+	heading.custom_minimum_size.y = 30 if card.get("character") == Characters.GLASSWRIGHT else 36
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.max_lines_visible = 2
 	layout.add_child(heading)
-	var body := _line(effect_lines, 16, Color("#f6e9d9") if not disabled else Color("#c5c1c6"))
+	var body_font := 15 if effect_lines.count("\n") >= 3 else 16
+	var body := _line(effect_lines, body_font, Color("#f6e9d9") if not disabled else Color("#c5c1c6"))
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(body)
 	var tags: Array[String] = []
@@ -108,6 +117,8 @@ func _draw_face() -> void:
 	var frame := StyleBoxFlat.new()
 	frame.bg_color = Color("#20242f").lerp(accent, 0.14 if over else 0.055)
 	frame.border_color = Color("#fff0bc") if highlighted else accent.darkened(0.27)
+	if temper_ready and not highlighted:
+		frame.border_color = Color("#7de5d8")
 	frame.set_border_width_all(2 if highlighted or over else 1)
 	frame.set_corner_radius_all(8)
 	face.draw_style_box(frame, Rect2(Vector2.ZERO, face.size))

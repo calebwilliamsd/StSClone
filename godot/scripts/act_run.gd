@@ -7,11 +7,12 @@ extends RefCounted
 const ActMap = preload("res://scripts/act_map.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
-const VERSION := 6
+const TRIAL_VERSION := 6
+const VERSION := 7
 const UINT32_MASK := 0xffffffff
-const START_HP := 64
 const START_GOLD := 99
 const POTION_SLOTS := 3
 const REMOVE_COST := 45
@@ -31,24 +32,33 @@ var _cards: Dictionary
 var _relics: Dictionary
 var _potions: Dictionary
 
-func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0, version: int = VERSION) -> void:
+func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
+		version: int = VERSION, character: String = Characters.BELLKEEPER) -> void:
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
-	initial_deck = (Content.starting_deck() if deck.is_empty() else deck).duplicate(true)
+	if version < VERSION:
+		character = Characters.BELLKEEPER
+	var profile := Characters.profile(character)
+	initial_deck = (Content.starting_deck(character) if deck.is_empty() else deck).duplicate(true)
 	state = {
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
-		"hp": START_HP, "maxHp": START_HP,
+		"hp": profile.max_hp, "maxHp": profile.max_hp,
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - Campaign.oath(difficulty).gold_penalty,
-		"relics": [], "potions": [null, null, null], "offers": {},
+		"relics": profile.relics.duplicate(), "potions": [null, null, null], "offers": {},
 		"result": null, "roomsCleared": 0
 	}
 	if version >= ECONOMY_VERSION:
 		state["removals"] = 0
-	if version == VERSION:
+	if version >= TRIAL_VERSION:
 		state["trial_result"] = null
+	if version == VERSION:
+		state["character"] = character
 	_open_act()
+
+func character_id() -> String:
+	return state.get("character", Characters.BELLKEEPER)
 
 func _open_act() -> void:
 	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt, state.version >= ECONOMY_VERSION)
@@ -116,10 +126,13 @@ func _upgraded(entry: Variant) -> bool:
 
 func _reward_pool() -> Array:
 	var pool := []
+	var character := character_id()
+	var basics: Array = Characters.profile(character).starter_basics
 	for id in _cards:
 		var card: Dictionary = _cards[id]
-		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter":
-			if state.version >= ECONOMY_VERSION and id in ["bellHammer", "closeShutters"]:
+		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" \
+				and card.get("character", Characters.BELLKEEPER) == character:
+			if state.version >= ECONOMY_VERSION and id in basics:
 				continue
 			pool.append(id)
 	pool.sort()
@@ -127,8 +140,10 @@ func _reward_pool() -> Array:
 
 func _available_relics() -> Array:
 	var pool := []
+	var character := character_id()
 	for id in _relics:
-		if not state["relics"].has(id):
+		if not state["relics"].has(id) and not _relics[id].get("starter_only", false) \
+				and _relics[id].get("character", character) == character:
 			pool.append(id)
 	pool.sort()
 	return pool
@@ -260,19 +275,23 @@ func enter(room_id: String) -> Dictionary:
 func combat_options() -> Dictionary:
 	if state["phase"] != "combat":
 		return {}
-	return {
+	var options := {
 		"seed": state["combatSeed"], "encounter": state["encounter"],
 		"deck": state["deck"].duplicate(true), "hp": state["hp"],
 		"maxHp": state["maxHp"], "relics": state["relics"].duplicate(true),
 		"potions": state["potions"].duplicate(true),
 		"enemyAttackBonus": Campaign.oath(state.difficulty).attack_bonus
 	}
+	if character_id() != Characters.BELLKEEPER:
+		options["character"] = character_id()
+	return options
 
 func finish_combat(combat_state: Dictionary) -> Dictionary:
 	if state["phase"] != "combat":
 		return _fail("No active combat.")
 	if combat_state.get("seed") != state["combatSeed"] \
 			or combat_state.get("encounter") != state["encounter"] \
+			or combat_state.get("character", Characters.BELLKEEPER) != character_id() \
 			or not ["victory", "defeat"].has(combat_state.get("result")) \
 			or typeof(combat_state.get("player")) != TYPE_DICTIONARY \
 			or not _natural(combat_state["player"].get("hp")) \
@@ -301,7 +320,7 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 	state["roomsCleared"] += 1
 	if state["roomKind"] == "boss":
 		if state.act + 1 == state.actCount:
-			if state.version == VERSION and state.actCount == Campaign.ACTS.size():
+			if state.version >= TRIAL_VERSION and state.actCount == Campaign.ACTS.size():
 				state.phase = "trial_gate"
 				state.offers = {"heal": mini(Campaign.TRIAL_RECOVERY, state.maxHp - state.hp)}
 			else:

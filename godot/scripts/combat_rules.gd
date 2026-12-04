@@ -15,12 +15,15 @@ extends RefCounted
 #   effects in order. Both finish before another command can be accepted.
 # No arbitrary action cap is imposed on separate player-controlled commands.
 const Content = preload("res://scripts/game_content.gd")
+const Characters = preload("res://scripts/characters.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
+const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust",
+	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper"]
 
 var definitions: Dictionary
 var fights: Dictionary
@@ -44,21 +47,43 @@ func _valid_item_effects(effects: Variant) -> bool:
 		return false
 	for effect in effects:
 		if typeof(effect) != TYPE_DICTIONARY \
-				or not ["energy", "draw", "block", "heal"].has(effect.get("kind")) \
+				or not ["energy", "draw", "block", "heal", "heat"].has(effect.get("kind")) \
 				or not _natural(effect.get("amount")) or effect["amount"] == 0:
 			return false
 	return true
 
+func _valid_card_effect(effect: Variant, status_names: Array, allow_temper := true) -> bool:
+	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
+			or not _natural(effect.get("amount")) \
+			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
+		return false
+	match effect.kind:
+		"status":
+			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
+		"create":
+			return definitions.has(effect.get("card"))
+		"attack_guard":
+			return _natural(effect.get("bonus"))
+		"heat":
+			return effect.amount > 0
+		"temper":
+			if not allow_temper or effect.amount == 0 or effect.amount > Characters.HEAT_LIMIT \
+					or not effect.get("effects") is Array or effect.effects.is_empty():
+				return false
+			for bonus in effect.effects:
+				if not _valid_card_effect(bonus, status_names, false):
+					return false
+	return true
+
 func validate_content() -> String:
 	var status_names: Array = _actor("", 1)["status"].keys()
-	var kinds := ["attack", "attack_guard", "area", "block", "block_exhaust",
-		"draw", "energy", "selfLoss", "heal", "status", "create"]
 	for id in definitions:
 		var card: Variant = definitions[id]
 		if typeof(card) != TYPE_DICTIONARY or str(card.get("name", "")).is_empty() \
 				or not _natural(card.get("cost")) \
 				or not ["attack", "skill", "power", "status", "curse"].has(card.get("type")) \
-				or typeof(card.get("effects")) != TYPE_ARRAY:
+				or typeof(card.get("effects")) != TYPE_ARRAY \
+				or (card.has("character") and not Characters.valid(card.character)):
 			return "Invalid card: " + str(id)
 		if card.has("upgrade"):
 			if typeof(card["upgrade"]) != TYPE_DICTIONARY \
@@ -69,13 +94,7 @@ func validate_content() -> String:
 		if card.has("upgrade"):
 			effects.append_array(card["upgrade"]["effects"])
 		for effect in effects:
-			if typeof(effect) != TYPE_DICTIONARY or not kinds.has(effect.get("kind")) \
-					or not _natural(effect.get("amount")) \
-					or (effect.has("hits") and (not _natural(effect["hits"]) or effect["hits"] == 0)) \
-					or (effect.get("kind") == "status" and (not status_names.has(effect.get("status")) \
-						or not ["self", "enemy"].has(effect.get("target")))) \
-					or (effect.get("kind") == "create" and not definitions.has(effect.get("card"))) \
-					or (effect.get("kind") == "attack_guard" and not _natural(effect.get("bonus"))):
+			if not _valid_card_effect(effect, status_names):
 				return "Invalid card effect: " + str(id)
 	for id in fights:
 		var enemies: Variant = fights[id]
@@ -108,6 +127,7 @@ func validate_content() -> String:
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
 				or not ["first_played_exhaust", "first_played_power", "combat_start"].has(relic.get("trigger")) \
+				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or not _valid_item_effects(relic.get("effects")):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:
@@ -159,9 +179,11 @@ func _card_of(instance: Dictionary) -> Dictionary:
 	card["name"] = str(base["name"]) + "+"
 	return card
 
-func _needs_target(card: Dictionary) -> bool:
-	for effect in card["effects"]:
+func _needs_target(effects: Array) -> bool:
+	for effect in effects:
 		if effect["kind"] in ["attack", "attack_guard"] or effect.get("target") == "enemy":
+			return true
+		if effect.kind == "temper" and _needs_target(effect.effects):
 			return true
 	return false
 
@@ -290,6 +312,20 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			player["hp"] += restored
 			if restored > 0:
 				_log(state, "heal", {"actor": player["name"], "amount": restored})
+		"heat":
+			if player.has("heat"):
+				var gained := mini(amount, Characters.HEAT_LIMIT - int(player.heat))
+				if gained > 0:
+					player.heat += gained
+					_log(state, "heat", {"actor": player.name, "amount": gained})
+		"temper":
+			if player.get("heat", 0) >= amount:
+				player.heat -= amount
+				_log(state, "temper", {"actor": player.name, "amount": amount})
+				for bonus in effect.effects:
+					if player.hp == 0:
+						break
+					_card_effect(state, bonus, enemy_index)
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)
@@ -334,7 +370,7 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -
 			_log(state, "draw", {"source": source, "amount": state["piles"]["hand"].size() - before})
 		"block":
 			_gain_block(state, state["player"], effect["amount"])
-		"heal":
+		"heal", "heat":
 			_card_effect(state, effect, -1)
 
 func _queue_item_effects(state: Dictionary, effects: Array, source: String) -> void:
@@ -458,7 +494,10 @@ func setup_error(options: Dictionary) -> String:
 	var seed: Variant = options.get("seed")
 	var encounter: Variant = options.get("encounter")
 	var deck: Variant = options.get("deck")
-	var hp: Variant = options.get("hp", 64)
+	var character: Variant = options.get("character", Characters.BELLKEEPER)
+	if not Characters.valid(character):
+		return "Unknown combat character"
+	var hp: Variant = options.get("hp", Characters.profile(character).max_hp)
 	var maximum_hp: Variant = options.get("maxHp", hp)
 	var attack_bonus: Variant = options.get("enemyAttackBonus", 0)
 	if not _natural(seed) or seed > UINT32_MASK or not fights.has(encounter) \
@@ -467,6 +506,13 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid combat setup"
 	if not _natural(attack_bonus) or attack_bonus > 12:
 		return "Invalid enemy attack bonus"
+	for entry in deck:
+		var item: Variant = {"card": entry} if entry is String else entry
+		if not item is Dictionary or not definitions.has(item.get("card")) \
+				or definitions[item.card].get("character", Characters.BELLKEEPER) != character \
+				or not item.get("upgraded", false) is bool \
+				or (item.get("upgraded", false) and not definitions[item.card].has("upgrade")):
+			return "Invalid card for this character's deck"
 	var owned_relics: Variant = options.get("relics", [])
 	var held_potions: Variant = options.get("potions", [])
 	if typeof(owned_relics) != TYPE_ARRAY or typeof(held_potions) != TYPE_ARRAY:
@@ -475,6 +521,8 @@ func setup_error(options: Dictionary) -> String:
 	for id in owned_relics:
 		if typeof(id) != TYPE_STRING or not relic_definitions.has(id) or seen.has(id):
 			return "Invalid combat relic"
+		if relic_definitions[id].get("character", character) != character:
+			return "Relic belongs to a different character"
 		seen[id] = true
 	for id in held_potions:
 		if id != null and (typeof(id) != TYPE_STRING or not potion_definitions.has(id)):
@@ -489,13 +537,15 @@ func start(options: Dictionary) -> Dictionary:
 	var seed: int = options["seed"]
 	var encounter: String = options["encounter"]
 	var deck: Array = options["deck"]
-	var hp: int = options.get("hp", 64)
+	var character: String = options.get("character", Characters.BELLKEEPER)
+	var profile := Characters.profile(character)
+	var hp: int = options.get("hp", profile.max_hp)
 	var owned_relics: Array = options.get("relics", [])
 	var held_potions: Array = options.get("potions", [])
 	var state := {
 		"version": 1, "seed": seed, "encounter": encounter,
 		"enemyAttackBonus": options.get("enemyAttackBonus", 0), "drainedEnergy": 0,
-		"player": _actor("The Bellkeeper", hp), "enemies": [],
+		"player": _actor(profile.name, hp), "enemies": [],
 		"energy": 0, "turn": 0, "nextUid": 1, "result": null,
 		"piles": {"draw": [], "hand": [], "discard": [], "exhaust": [], "powers": []},
 		"rng": {"shuffle": (seed ^ 0x61797473) & UINT32_MASK},
@@ -504,16 +554,15 @@ func start(options: Dictionary) -> Dictionary:
 		"potions": held_potions.duplicate(true)
 	}
 	state["player"]["maxHp"] = options.get("maxHp", hp)
+	if character == Characters.GLASSWRIGHT:
+		state["character"] = character
+		state.player["heat"] = 0
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 	for enemy in fights[encounter]:
 		state["enemies"].append(_actor(enemy["name"], enemy["hp"]))
 	for entry in deck:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
-		if typeof(item) != TYPE_DICTIONARY or not definitions.has(item.get("card")) \
-				or (item.get("upgraded", false) and not definitions[item["card"]].has("upgrade")):
-			push_error("Invalid deck card")
-			return {}
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
 	_shuffle(state["piles"]["draw"], state["rng"])
 	_start_player(state)
@@ -546,7 +595,7 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		return "Unplayable."
 	if state["energy"] < card["cost"]:
 		return "Insufficient energy."
-	if _needs_target(card):
+	if _needs_target(card.effects):
 		var target: Variant = command.get("target")
 		if not _natural(target) or target >= state["enemies"].size() or state["enemies"][target]["hp"] <= 0:
 			return "Select a living enemy."
@@ -587,7 +636,7 @@ func replay(options: Dictionary, commands: Array) -> Dictionary:
 	return state
 
 func preview(state: Dictionary, instance: Dictionary, target_index: int = -1) -> Array:
-	if _needs_target(_card_of(instance)) and (target_index < 0 or target_index >= state["enemies"].size() \
+	if _needs_target(_card_of(instance).effects) and (target_index < 0 or target_index >= state["enemies"].size() \
 			or state["enemies"][target_index]["hp"] <= 0):
 		return []
 	var copy: Dictionary = state.duplicate(true)
@@ -606,7 +655,7 @@ func view(state: Dictionary) -> Dictionary:
 	for instance in state["piles"]["hand"]:
 		var card := _card_of(instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
-		card["target"] = _needs_target(card)
+		card["target"] = _needs_target(card.effects)
 		hand.append(card)
 	var counts := {}
 	for pile_name in state["piles"]:

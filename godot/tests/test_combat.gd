@@ -24,7 +24,9 @@ func _play(rules: RefCounted, state: Dictionary, card_id: String, target: int = 
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
-	_check("starter deck and cards loaded", Content.starting_deck().size() == 10 and Content.cards().size() == 30)
+	var definitions := Content.cards()
+	var bell_cards := definitions.keys().filter(func(id): return not definitions[id].has("character"))
+	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 30)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

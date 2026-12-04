@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Characters = preload("res://scripts/characters.gd")
+
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
 # RNG), so this policy estimates card effects from visible card definitions.
@@ -96,9 +98,24 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var score := 0.0
 	var block_gain := 0
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
-	for effect in card.effects:
+	var steps: Array = card.effects.duplicate()
+	var cursor := 0
+	var heat: int = player.get("heat", 0)
+	while cursor < steps.size():
+		var effect: Dictionary = steps[cursor]
+		cursor += 1
 		var amount: int = effect.amount
 		match effect.kind:
+			"heat":
+				var gain := mini(amount, Characters.HEAT_LIMIT - heat)
+				heat += gain
+				score += gain * 1.35
+			"temper":
+				if heat >= amount:
+					heat -= amount
+					score -= amount * 0.7
+					for index in range(effect.effects.size()):
+						steps.insert(cursor + index, effect.effects[index])
 			"attack", "attack_guard", "area":
 				var targets: Array = range(enemies.size()) if effect.kind == "area" else [target]
 				for hit in range(effect.get("hits", 1)):

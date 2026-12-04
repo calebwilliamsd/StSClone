@@ -2,6 +2,8 @@ class_name GameContent
 extends RefCounted
 
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
+const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
+const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -60,10 +62,16 @@ static func cards() -> Dictionary:
 				_status("self", "strength", 3)]}}
 	}
 	starter.merge(BellkeeperCards.cards())
+	var glasswright := GlasswrightCards.cards()
+	for id in glasswright:
+		glasswright[id]["character"] = Characters.GLASSWRIGHT
+	starter.merge(glasswright)
 	return starter
 
 static func deck_presets() -> Dictionary:
-	return BellkeeperCards.deck_presets()
+	var presets := BellkeeperCards.deck_presets()
+	presets.merge(GlasswrightCards.deck_presets())
+	return presets
 
 static func encounters() -> Dictionary:
 	var roster := {
@@ -100,7 +108,9 @@ static func encounters() -> Dictionary:
 	roster.merge(CampaignEncounters.encounters())
 	return roster
 
-static func starting_deck() -> Array:
+static func starting_deck(character := Characters.BELLKEEPER) -> Array:
+	if character == Characters.GLASSWRIGHT:
+		return GlasswrightCards.starting_deck()
 	return [
 		"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters",
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
@@ -108,6 +118,12 @@ static func starting_deck() -> Array:
 
 static func relics() -> Dictionary:
 	return {
+		"bankedCrucible": {
+			"name": "Banked Crucible",
+			"description": "Start each fight with 2 Heat.",
+			"character": Characters.GLASSWRIGHT, "starter_only": true,
+			"trigger": "combat_start", "effects": [{"kind": "heat", "amount": 2}]
+		},
 		"copperLatch": {
 			"name": "Copper Latch",
 			"description": "The first card you play that Exhausts each combat grants 1 Energy.",

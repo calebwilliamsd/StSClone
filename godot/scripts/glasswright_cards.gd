@@ -1,0 +1,134 @@
+extends RefCounted
+
+# Heat can be saved across turns. Temper effects trade that shared stockpile
+# for immediate advantages, so drawing two spenders creates a real choice.
+static func _effect(kind: String, amount: int) -> Dictionary:
+	return {"kind": kind, "amount": amount}
+
+static func _hit(amount: int, hits: int = 1) -> Dictionary:
+	var effect := _effect("attack", amount)
+	if hits > 1:
+		effect["hits"] = hits
+	return effect
+
+static func _status(target: String, status: String, amount: int) -> Dictionary:
+	return {"kind": "status", "target": target, "status": status, "amount": amount}
+
+static func _temper(heat: int, effects: Array) -> Dictionary:
+	return {"kind": "temper", "amount": heat, "effects": effects}
+
+static func cards() -> Dictionary:
+	return {
+		"glassScore": {
+			"name": "Score the Pane", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_hit(6), _effect("heat", 1)],
+			"upgrade": {"effects": [_hit(9), _effect("heat", 1)]}
+		},
+		"glassApron": {
+			"name": "Silica Apron", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("block", 5), _effect("heat", 1)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("heat", 1)]}
+		},
+		"glassKilnTap": {
+			"name": "Kiln Tap", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_hit(5), _temper(2, [_hit(5)])],
+			"upgrade": {"effects": [_hit(6), _temper(2, [_hit(7)])]}
+		},
+		"glassBafflePlate": {
+			"name": "Baffle Plate", "type": "skill", "rarity": "common", "cost": 1,
+			"retain": true, "effects": [_effect("block", 4), _temper(2, [_effect("block", 6)])],
+			"upgrade": {"effects": [_effect("block", 6), _temper(2, [_effect("block", 6)])]}
+		},
+		"glassStokeSleeve": {
+			"name": "Stoke Sleeve", "type": "skill", "rarity": "common", "cost": 0,
+			"exhaust": true, "effects": [_effect("heat", 2), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("heat", 3), _effect("draw", 1)]}
+		},
+		"glassFurnaceJet": {
+			"name": "Furnace Jet", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"effects": [_effect("area", 4), _temper(3, [_effect("area", 6)])],
+			"upgrade": {"effects": [_effect("area", 5), _temper(3, [_effect("area", 8)])]}
+		},
+		"glassBrightSeam": {
+			"name": "Bright Seam", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"effects": [_hit(4), _temper(2, [_status("enemy", "vulnerable", 2), _hit(3)])],
+			"upgrade": {"effects": [_hit(6), _temper(2, [_status("enemy", "vulnerable", 3), _hit(3)])]}
+		},
+		"glassQuenchSeal": {
+			"name": "Quench Seal", "type": "skill", "rarity": "common", "cost": 1,
+			"exhaust": true, "effects": [_effect("block", 8), _effect("heat", 2)],
+			"upgrade": {"effects": [_effect("block", 11), _effect("heat", 2)]}
+		},
+		"glassColdSpare": {
+			"name": "Cold Spare", "type": "skill", "rarity": "uncommon", "cost": 0,
+			"retain": true, "effects": [_effect("block", 2), _temper(2, [_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 3), _temper(2, [_effect("draw", 2)])]}
+		},
+		"glassAnneal": {
+			"name": "Anneal the Edge", "type": "power", "rarity": "uncommon", "cost": 1,
+			"effects": [_effect("heat", 1), _temper(3, [_status("self", "strength", 3)])],
+			"upgrade": {"effects": [_effect("heat", 2), _temper(3, [_status("self", "strength", 3)])]}
+		},
+		"glassPolish": {
+			"name": "Polish the Bevel", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("draw", 2), _effect("heat", 1)],
+			"upgrade": {"effects": [_effect("draw", 3), _effect("heat", 1)]}
+		},
+		"glassRefractory": {
+			"name": "Refractory Shell", "type": "power", "rarity": "rare", "cost": 2,
+			"effects": [_effect("block", 11), _temper(4, [_status("self", "dexterity", 3)])],
+			"upgrade": {"effects": [_effect("block", 13), _temper(3, [_status("self", "dexterity", 3)])]}
+		},
+		"glassKilnFan": {
+			"name": "Kiln Fan", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_hit(2, 2), _effect("heat", 2)],
+			"upgrade": {"effects": [_hit(3, 2), _effect("heat", 2)]}
+		},
+		"glassSlagbloom": {
+			"name": "Slagbloom", "type": "attack", "rarity": "rare", "cost": 2,
+			"effects": [_hit(5, 2), _temper(4, [_hit(7, 2)])],
+			"upgrade": {"effects": [_hit(6, 2), _temper(4, [_hit(9, 2)])]}
+		},
+		"glassQuickGlaze": {
+			"name": "Quick Glaze", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"effects": [_status("enemy", "weak", 1), _effect("block", 6), _temper(2, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_status("enemy", "weak", 2), _effect("block", 8),
+				_temper(2, [_effect("draw", 1)])]}
+		},
+		"glassThermalBond": {
+			"name": "Thermal Bond", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("selfLoss", 3), _effect("heat", 3), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("selfLoss", 2), _effect("heat", 3), _effect("draw", 1)]}
+		},
+		"glassTemperedRim": {
+			"name": "Cut the Rim", "type": "attack", "rarity": "uncommon", "cost": 0,
+			"exhaust": true, "effects": [_hit(3), _temper(3, [_effect("energy", 1), _effect("draw", 1)])],
+			"upgrade": {"effects": [_hit(5), _temper(2, [_effect("energy", 1), _effect("draw", 1)])]}
+		},
+		"glassDeadlight": {
+			"name": "Deadlight Lens", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"effects": [_hit(7), _temper(2, [_status("enemy", "poison", 4)])],
+			"upgrade": {"effects": [_hit(8), _temper(2, [_status("enemy", "poison", 5)])]}
+		}
+	}
+
+static func starting_deck() -> Array:
+	return [
+		"glassScore", "glassScore", "glassScore", "glassScore",
+		"glassApron", "glassApron", "glassApron", "glassApron",
+		"glassKilnTap", "glassBafflePlate"
+	]
+
+static func deck_presets() -> Dictionary:
+	return {
+		"heatshield": [
+			"glassScore", "glassScore", "glassApron", "glassApron", "glassBafflePlate",
+			"glassColdSpare", "glassQuickGlaze", "glassPolish", "glassQuenchSeal",
+			"glassRefractory", "glassDeadlight", "glassKilnTap", "glassThermalBond"
+		],
+		"flashforge": [
+			"glassScore", "glassScore", "glassApron", "glassApron", "glassKilnTap",
+			"glassStokeSleeve", "glassFurnaceJet", "glassBrightSeam", "glassKilnFan",
+			"glassSlagbloom", "glassAnneal", "glassTemperedRim", "glassQuenchSeal"
+		]
+	}

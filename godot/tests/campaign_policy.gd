@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Content = preload("res://scripts/game_content.gd")
+const Characters = preload("res://scripts/characters.gd")
 
 var cards := Content.cards()
 
@@ -37,8 +38,12 @@ func _room_value(kind: String, visible: Dictionary) -> float:
 	return 0.0
 
 func _value(card: Dictionary, effects: Array, visible: Dictionary) -> float:
+	var retention := 0.6 if card.get("retain", false) else 0.0
+	return _effect_value(effects, visible) + retention - card.cost * 1.9
+
+func _effect_value(effects: Array, visible: Dictionary) -> float:
 	var defensive := 0.69 if visible.hp <= 40 else 0.53
-	var score := 0.6 if card.get("retain", false) else 0.0
+	var score := 0.0
 	for effect in effects:
 		var amount: int = effect.amount
 		match effect.kind:
@@ -51,12 +56,14 @@ func _value(card: Dictionary, effects: Array, visible: Dictionary) -> float:
 			"create": score += amount * 1.72
 			"energy": score += amount * 2.8
 			"draw": score += amount * 1.05
+			"heat": score += amount * 1.1
+			"temper": score += _effect_value(effect.effects, visible) * 0.72 - amount * 0.6
 			"selfLoss": score -= amount * 0.85
 			"status":
 				var multiplier: float = {"poison": 1.55, "weak": 1.6, "vulnerable": 1.2,
 					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
 				score += amount * multiplier
-	return score - card.cost * 1.9
+	return score
 
 func card_value(id: String, visible: Dictionary) -> float:
 	var card: Dictionary = cards[id]
@@ -113,8 +120,9 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 	if best_index >= 0:
 		return {"action": "buy_card", "index": best_index}
 	if visible.deck.size() >= 12 and visible.gold >= offers.remove_cost:
+		var basic_attack: String = Characters.profile(visible.character).starter_basics[0]
 		for index in offers.removable_indices:
 			var entry: Variant = visible.deck[index]
-			if entry is String and entry == "bellHammer":
+			if entry is String and entry == basic_attack:
 				return {"action": "remove", "index": index}
 	return {}

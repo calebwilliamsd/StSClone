@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const DEFAULT_PATH := "user://bellwrought-ledger.dat"
 const RECORD_LIMIT := 20
 
@@ -28,6 +29,8 @@ static func valid(value: Variant) -> bool:
 			return false
 		if entry.has("trial") and (entry.result != "victory" or entry.trial not in ["victory", "defeat"]):
 			return false
+		if entry.has("character") and not Characters.valid(entry.character):
+			return false
 	return true
 
 static func _count(value: Variant) -> bool:
@@ -50,6 +53,8 @@ static func record(ledger: Dictionary, attempt_id: String, run: Dictionary, date
 	})
 	if run.get("trial_result") != null:
 		updated.history[0]["trial"] = run.trial_result
+	if run.has("character"):
+		updated.history[0]["character"] = run.character
 	if updated.history.size() > RECORD_LIMIT:
 		updated.history.pop_back()
 	return updated

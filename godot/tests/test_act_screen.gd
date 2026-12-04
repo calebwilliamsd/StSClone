@@ -4,6 +4,7 @@ const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
+const Characters = preload("res://scripts/characters.gd")
 
 func _initialize() -> void:
 	call_deferred("_exercise_screen")
@@ -118,8 +119,63 @@ func _exercise_screen() -> void:
 	await process_frame
 	if not await _exercise_history_retry(save_path):
 		return
+	if not await _exercise_glasswright(save_path):
+		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
 	quit()
+
+func _exercise_glasswright(save_path: String) -> bool:
+	var screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	var character_index: int = Characters.IDS.find(Characters.GLASSWRIGHT)
+	screen.character_picker.select(character_index)
+	screen.character_picker.item_selected.emit(character_index)
+	if screen.run.character_id() != Characters.GLASSWRIGHT or screen.run.state.hp != 60:
+		_fail("Selecting the Glasswright at the map should prepare the character and the starter HP.")
+		return false
+	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
+	await process_frame
+	var battle = screen.battle
+	if battle == null or battle.stage.hero.name != "Glasswright" or not battle.heat_label.visible \
+			or battle.heat_label.text != "HEAT  2 / 6":
+		_fail("The selected character should use its 3D rig and display the opening Heat.")
+		return false
+	for card in battle.rules.view(battle.combat).hand:
+		if card.card == "glassScore":
+			battle._on_card_pressed(card.uid)
+			battle._on_enemy_pressed(0)
+			break
+	if battle.heat_label.text != "HEAT  3 / 6":
+		_fail("An accepted Glasswright attack should refresh the Heat HUD.")
+		return false
+	var expected: Dictionary = battle.combat.duplicate(true)
+	screen.queue_free()
+	await process_frame
+	screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	battle = screen.battle
+	if battle == null or battle.combat != expected or battle.stage.hero.name != "Glasswright" \
+			or battle.heat_label.text != "HEAT  3 / 6" or screen.character_picker.selected != character_index:
+		_fail("Resume should recover the Glasswright's current Heat, 3D rig and selected profile.")
+		return false
+	for _turn in range(18):
+		if battle.combat.result != null:
+			break
+		battle._end_turn()
+	await create_timer(0.70).timeout
+	if battle.combat.result != "defeat" or not battle.stage.home[battle.stage.hero].dead:
+		_fail("The Glasswright's defeat must reach the selected model's death pose.")
+		return false
+	Save.remove(save_path)
+	print("Act screen: Glasswright selection, 3D defeat, Heat display, and exact active recovery passed.")
+	screen.queue_free()
+	return true
 
 func _exercise_history_retry(save_path: String) -> bool:
 	var screen = ActScene.instantiate()

@@ -2,6 +2,7 @@ extends Control
 
 const ActRun = preload("res://scripts/act_run.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Save = preload("res://scripts/run_save.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
@@ -28,6 +29,7 @@ var room_message: Label
 var seed_input: LineEdit
 var title: Label
 var oath_picker: OptionButton
+var character_picker: OptionButton
 var save_path: String = Save.DEFAULT_PATH
 var ledger_path: String = Ledger.DEFAULT_PATH
 var ledger: Dictionary
@@ -118,6 +120,13 @@ func _build_screen() -> void:
 	resources = _label("", 20)
 	resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.add_child(resources)
+	character_picker = OptionButton.new()
+	character_picker.custom_minimum_size = Vector2(158, 40)
+	character_picker.accessibility_name = "Playable character"
+	for id in Characters.IDS:
+		character_picker.add_item(Characters.profile(id).label)
+	character_picker.item_selected.connect(_character_selected)
+	status.add_child(character_picker)
 	potion_button = _button("Potions")
 	potion_button.custom_minimum_size.x = 112
 	potion_button.pressed.connect(_show_potions)
@@ -174,7 +183,7 @@ func _build_screen() -> void:
 	room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_panel.add_child(room_message)
 	deck_dialog = AcceptDialog.new()
-	deck_dialog.title = "Bellkeeper deck"
+	deck_dialog.title = "Deck"
 	deck_list = RichTextLabel.new()
 	deck_list.custom_minimum_size = Vector2(460, 490)
 	deck_dialog.add_child(deck_list)
@@ -211,13 +220,22 @@ func _new_run() -> void:
 	var seed_text := seed_input.text.strip_edges()
 	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
 		room_message.text = "Enter a whole seed from 0 to 4294967295."
+		if run != null:
+			character_picker.select(Characters.IDS.find(run.character_id()))
+			character_picker.tooltip_text = Characters.profile(run.character_id()).description
 		return
 	var difficulty: int = mini(oath_picker.selected, ledger.highest_oath)
 	oath_picker.select(difficulty)
-	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty)
+	var character: String = Characters.IDS[character_picker.selected]
+	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty, ActRun.VERSION, character)
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+
+func _character_selected(index: int) -> void:
+	character_picker.tooltip_text = Characters.profile(Characters.IDS[index]).description
+	if run != null and run.state.result == null and run.state.act == 0 and run.state.visited.is_empty():
+		_new_run()
 
 func _resume_run() -> bool:
 	if save_path.is_empty() or not Save.exists(save_path):
@@ -231,6 +249,7 @@ func _resume_run() -> bool:
 	run_recovered = restored.recovered
 	attempt_id = str(restored.snapshot.get("attempt_id", ""))
 	seed_input.text = str(run.state.seed)
+	character_picker.select(Characters.IDS.find(run.character_id()))
 	oath_picker.select(run.state.difficulty)
 	oath_picker.tooltip_text = Campaign.oath(run.state.difficulty).text
 	if run.state.phase == "combat":
@@ -292,12 +311,17 @@ func _clear(container: Node) -> void:
 
 func _render() -> void:
 	var state: Dictionary = run.state
+	var profile := Characters.profile(run.character_id())
 	title.text = Campaign.act(state.act).name
 	var held: int = state.potions.filter(func(slot): return slot != null).size()
 	resources.text = "Act %d / %d    ·    %d/%d HP     %d gold     %d cards     %d relics" % [
 		state.act + 1, state.actCount, state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size()]
 	potion_button.text = "Potions %d/%d" % [held, state.potions.size()]
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
+	character_picker.visible = can_reset
+	character_picker.tooltip_text = Characters.profile(Characters.IDS[character_picker.selected]).description
+	if not can_reset:
+		resources.text = profile.label + "    ·    " + resources.text
 	var inventory: Array[String] = []
 	for id in state.relics:
 		inventory.append(relics[id].name)
@@ -423,6 +447,7 @@ func _choose(callback: Callable) -> void:
 		_record_finished_run()
 
 func _show_deck() -> void:
+	deck_dialog.title = Characters.profile(run.character_id()).label + " deck"
 	var lines: Array[String] = []
 	for entry in run.state.deck:
 		lines.append(_card_name(entry))
@@ -497,8 +522,9 @@ func _record_finished_run() -> bool:
 func _show_history() -> void:
 	var lines: Array[String] = ["%d completed runs  ·  %d victories\n" % [ledger.attempts, ledger.victories]]
 	for entry in ledger.history:
-		var summary := "%s  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP" % [
-			entry.date, entry.result.capitalize(), Campaign.act(entry.act).name,
+		var profile := Characters.profile(entry.get("character", Characters.BELLKEEPER))
+		var summary := "%s  %s  ·  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP" % [
+			entry.date, entry.result.capitalize(), profile.label, Campaign.act(entry.act).name,
 			Campaign.oath(entry.difficulty).name, entry.seed, entry.rooms, entry.hp]
 		if entry.has("trial"):
 			summary += "\nThe Underworks · " + ("Engine stopped" if entry.trial == "victory" else "Engine held")
@@ -537,6 +563,8 @@ func _render_room() -> void:
 			phase_heading.text = "Choose your route"
 			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % region.boss_name \
 				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % region.boss_name
+			if state.act == 0 and state.visited.is_empty():
+				room_description.text += "\n\n" + Characters.profile(run.character_id()).description
 		"reward":
 			phase_heading.text = "Combat rewards"
 			room_description.text = "You found %d gold." % offers.gold_gained
