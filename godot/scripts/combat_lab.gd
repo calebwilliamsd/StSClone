@@ -30,7 +30,13 @@ const LAB_DECKS := [
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "nightspore", "label": "Mothbinder · Nightspore", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]}
+		"relics": ["spindleCharm"]},
+	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
+	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
+	{"key": "stillwater", "label": "Starreader · Stillwater", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]}
 ]
 
 var rules
@@ -49,6 +55,7 @@ var hero_hp: ProgressBar
 var hero_name: Label
 var heat_label: Label
 var follow_label: Label
+var omen_label: Label
 var relic_label: Label
 var potion_row: VBoxContainer
 var pile_label: Label
@@ -174,6 +181,10 @@ func _build_interface() -> void:
 	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
 	follow_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(follow_label)
+	omen_label = _label("", 19, Color("#c5b8ff"))
+	omen_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	omen_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hero_stack.add_child(omen_label)
 	relic_label = _label("", 16, Color("#d0b98c"))
 	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_stack.add_child(relic_label)
@@ -352,6 +363,7 @@ func _render() -> void:
 	if follow_label.visible:
 		var previous_type: String = current.last_card_type
 		follow_label.text = "FOLLOW  %s" % ("—" if previous_type.is_empty() else previous_type.capitalize())
+	_render_omens(current)
 	var relic_lines: Array[String] = []
 	for relic in current.get("relics", []):
 		relic_lines.append("RELIC  %s%s" % [relic.name, " (spent)" if relic.used else ""])
@@ -438,9 +450,31 @@ func _render() -> void:
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
 			lines.append("Follow after %s" % str(event.after).capitalize())
+		elif event.kind == "omen_set":
+			lines.append("Omen set for next turn")
+		elif event.kind == "omen_resolve":
+			lines.append("Omen unsealed" if event.unsealed else "Omen released")
 		elif event.kind == "status" and event.key == "poison" and event.amount > 0:
 			lines.append("Applied %d Poison to %s" % [event.amount, event.actor])
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
+
+func _render_omens(current: Dictionary) -> void:
+	omen_label.visible = current.has("omens")
+	if not omen_label.visible:
+		return
+	var entries: Array[String] = []
+	for omen in current.omens:
+		var text := effect_text(omen.effects, card_definitions, true).replace("\n", " · ")
+		if omen.target >= 0:
+			var enemy: Dictionary = current.enemies[omen.target]
+			text += " · %s%s" % [enemy.name, " (defeated)" if enemy.hp <= 0 else ""]
+		entries.append(text)
+	omen_label.text = "OMENS  —" if entries.is_empty() else "OMENS  %d\n%s" % [entries.size(), entries[0]]
+	omen_label.tooltip_text = "Omens resolve in order at the start of your next turn."
+	if not entries.is_empty():
+		omen_label.tooltip_text += "\n\n" + "\n".join(entries)
+	omen_label.accessibility_name = omen_label.tooltip_text
+	stage.set_hero_omens(entries.size())
 
 func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	var imminent: bool = enemy.intent != null and enemy.intent.kind in CombatRules.ATTACK_MOVES \
@@ -488,7 +522,9 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Temper"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and effect.after == previous_type):
 			ready = "Follow"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow"])
+		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "unseal"):
+			ready = "Unseal"
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen"])
 		button.configure(card, effect_text(card.effects, card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -630,12 +666,21 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				if compact and effect.effects.size() > 1:
 					bonus = bonus.replace("Gain ", "+").replace("\n", " · ")
 				parts.append("Follow %s\n%s" % [str(effect.after).capitalize(), bonus])
+			"omen":
+				var bonus := effect_text(effect.effects, definitions, compact)
+				parts.append("Omen\n%s" % (bonus.replace("\n", " · ") if compact else bonus))
+			"unseal":
+				parts.append("Unseal oldest Omen")
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
 	if card.effects.any(func(effect): return effect.kind == "follow"):
 		detail += "\nFollow: The previous card you played this turn must be the listed type."
+	if card.effects.any(func(effect): return effect.kind == "omen"):
+		detail += "\nAn Omen resolves at the start of your next turn. Its targeted effects require the chosen enemy to survive."
+	if card.effects.any(func(effect): return effect.kind == "unseal"):
+		detail += "\nUnseal resolves your oldest pending Omen now."
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			detail += "\n" + {
@@ -657,6 +702,12 @@ func _on_card_pressed(uid: int) -> void:
 			if item.target:
 				selected_uid = uid
 				message_label.text = "Choose a living enemy for %s. Escape cancels." % item.name
+				if item.effects.any(func(effect): return effect.kind == "omen"):
+					message_label.text += " Omen effects resolve next turn."
+				if not current.get("omens", []).is_empty() and item.effects.any(func(effect): return effect.kind == "unseal"):
+					var omen_target: int = current.omens[0].target
+					if omen_target >= 0 and current.enemies[omen_target].hp > 0:
+						message_label.text += " Unseal keeps the Omen on %s." % current.enemies[omen_target].name
 				_render()
 			else:
 				_commit({"type": "play", "uid": uid})

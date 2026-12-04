@@ -112,11 +112,15 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var score := 0.0
 	var block_gain := 0
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
-	var steps: Array = card.effects.duplicate()
+	var steps: Array = card.effects.map(func(effect): return {"effect": effect, "target": target})
+	var omens: Array = visible.get("omens", []).duplicate()
+	var compass: bool = visible.relics.any(func(relic): return relic.id == "dawnCompass" and not relic.used)
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
 	while cursor < steps.size():
-		var effect: Dictionary = steps[cursor]
+		var step: Dictionary = steps[cursor]
+		var effect: Dictionary = step.effect
+		var effect_target: int = step.target
 		cursor += 1
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
@@ -124,8 +128,18 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if visible.get("last_card_type", "") == effect.after:
 					if visible.relics.any(func(relic): return relic.id == "spindleCharm" and not relic.used):
 						score += 2.8
-					for index in range(effect.effects.size()):
-						steps.insert(cursor + index, effect.effects[index])
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"omen":
+				score += _omen_value(effect.effects, effect_target, enemies, player)
+				if compass:
+					score += 2.8
+					compass = false
+				omens.append({"effects": effect.effects, "target": effect_target})
+			"unseal":
+				if not omens.is_empty():
+					var oldest: Dictionary = omens.pop_front()
+					score -= _omen_value(oldest.effects, oldest.target, enemies, player) * 0.72
+					_insert_effects(steps, cursor, oldest.effects, oldest.target)
 			"heat":
 				var gain := mini(amount, Characters.HEAT_LIMIT - heat)
 				heat += gain
@@ -134,10 +148,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if heat >= amount:
 					heat -= amount
 					score -= amount * 0.7
-					for index in range(effect.effects.size()):
-						steps.insert(cursor + index, effect.effects[index])
+					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"strip_block":
-				var enemy: Dictionary = enemies[target]
+				var enemy: Dictionary = enemies[effect_target]
 				if enemy.hp <= 0:
 					continue
 				var removed := mini(amount, int(enemy.block))
@@ -147,7 +160,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
 			"attack", "attack_guard", "area":
-				var targets: Array = range(enemies.size()) if effect.kind == "area" else [target]
+				var targets: Array = range(enemies.size()) if effect.kind == "area" else [effect_target]
 				for hit in range(effect.get("hits", 1)):
 					for index in targets:
 						var enemy: Dictionary = enemies[index]
@@ -188,7 +201,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						"strength": score += amount * 3.3
 						"dexterity": score += amount * 2.8
 				else:
-					var enemy: Dictionary = enemies[target]
+					var enemy: Dictionary = enemies[effect_target]
 					if enemy.hp <= 0:
 						continue
 					match effect.status:
@@ -207,6 +220,44 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	score += mini(block_gain, maxi(0, after_incoming - int(player.block))) * 1.25
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
+	return score
+
+static func _insert_effects(steps: Array, start: int, effects: Array, target: int) -> void:
+	for index in range(effects.size()):
+		steps.insert(start + index, {"effect": effects[index], "target": target})
+
+static func _omen_value(effects: Array, target: int, enemies: Array, player: Dictionary) -> float:
+	var score := 0.0
+	var enemy: Dictionary = enemies[target] if target >= 0 else {}
+	var living := not enemy.is_empty() and int(enemy.hp) > 0
+	var brace: bool = living and enemy.intent != null and enemy.intent.kind == "brace"
+	for effect in effects:
+		var amount: int = effect.amount
+		match effect.kind:
+			"attack", "attack_guard", "strip_block":
+				if not living:
+					continue
+				var guarding: bool = enemy.intent != null and enemy.intent.kind in ["brace", "block"]
+				var guard: int = enemy.intent.amount if guarding else 0
+				var raw: int = amount + (effect.get("bonus", 0) if guard > 0 else 0)
+				var impact := _attack_damage(raw, player.status, enemy.status) * int(effect.get("hits", 1))
+				if effect.kind == "strip_block":
+					impact = mini(guard, amount)
+				score += mini(int(enemy.hp), maxi(0, impact - guard)) * 0.78 + mini(guard, impact) * 0.48
+				if brace and impact >= guard:
+					score += 9.0
+			"area":
+				for unit in enemies:
+					if unit.hp > 0:
+						score += mini(int(unit.hp), _attack_damage(amount, player.status, unit.status)) * 0.72
+			"block": score += (amount + int(player.status.dexterity)) * 0.68
+			"heal": score += mini(amount, player.maxHp - player.hp) * 0.9
+			"draw": score += amount * 1.4
+			"energy": score += amount * 2.6
+			"status":
+				if effect.target == "self" or living:
+					score += amount * float({"strength": 3.1, "dexterity": 2.7, "weak": 2.4 if brace else 1.5,
+						"vulnerable": 2.2, "poison": 1.4}.get(effect.status, 0.0))
 	return score
 
 static func _attack_damage(amount: int, attacker_status: Dictionary, defender_status: Dictionary) -> int:

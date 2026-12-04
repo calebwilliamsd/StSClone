@@ -48,6 +48,8 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
 			"follow": score += _effect_value(effect.effects, visible) * 0.64
+			"omen": score += _effect_value(effect.effects, visible) * 0.78
+			"unseal": score += 1.85
 			"attack": score += amount * effect.get("hits", 1) * 0.56
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
 			"area": score += amount * 1.0

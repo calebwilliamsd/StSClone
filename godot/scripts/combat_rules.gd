@@ -24,7 +24,8 @@ const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
 const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
-	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow"]
+	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal"]
+const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
 var fights: Dictionary
@@ -57,7 +58,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow"]:
+	if effect.kind in ["temper", "follow", "omen"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
@@ -65,6 +66,9 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return false
 		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill"]:
 			return false
+		if effect.kind == "omen":
+			return effect.effects.all(func(bonus):
+				return _valid_card_effect(bonus, status_names, false) and bonus.kind in OMEN_EFFECTS)
 		return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
 	if not _natural(effect.get("amount")):
 		return false
@@ -77,6 +81,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return _natural(effect.get("bonus"))
 		"heat", "strip_block":
 			return effect.amount > 0
+		"unseal":
+			return allow_conditional and effect.amount == 1
 	return true
 
 func validate_content() -> String:
@@ -131,7 +137,8 @@ func validate_content() -> String:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
-				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start", "first_follow"] \
+				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
+					"first_follow", "first_omen"] \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or not _valid_item_effects(relic.get("effects")):
 			return "Invalid relic: " + str(id)
@@ -188,7 +195,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
 		if effect["kind"] in ["attack", "attack_guard", "strip_block"] or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind == "temper" or (effect.kind == "follow" and effect.after == previous_type)
+		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -304,6 +311,10 @@ func _start_player(state: Dictionary) -> void:
 	state["drainedEnergy"] = 0
 	_draw(state, TURN_DRAW)
 	_log(state, "turn", {"turn": state["turn"]})
+	if not state.get("omens", []).is_empty():
+		for _omen in state.omens:
+			state.actionQueue.append({"type": "resolve_omen"})
+		_drain_action_queue(state)
 
 func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
 	var player: Dictionary = state["player"]
@@ -352,6 +363,13 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			if state.get("lastCardType", "") == effect.after:
 				_log(state, "follow", {"actor": player.name, "after": effect.after})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"omen":
+			if state.has("omens"):
+				var target := enemy_index if _needs_target(effect.effects, "") else -1
+				state.omens.append({"target": target, "effects": effect.effects.duplicate(true)})
+				_log(state, "omen_set", {"actor": player.name, "target": target})
+		"unseal":
+			_resolve_omen(state, true)
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)
@@ -365,6 +383,13 @@ func _apply_card_bonuses(state: Dictionary, effects: Array, target: int) -> void
 		if state.player.hp == 0:
 			break
 		_card_effect(state, bonus, target)
+
+func _resolve_omen(state: Dictionary, unsealed := false) -> void:
+	if state.get("omens", []).is_empty():
+		return
+	var pending: Dictionary = state.omens.pop_front()
+	_log(state, "omen_resolve", {"actor": state.player.name, "target": pending.target, "unsealed": unsealed})
+	_apply_card_bonuses(state, pending.effects, pending.target)
 
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
@@ -434,6 +459,10 @@ func _drain_action_queue(state: Dictionary) -> void:
 					_apply_enemy_move(state, action["index"], action["move"])
 			"item_effect":
 				_apply_item_effect(state, action["effect"], action["source"])
+			"resolve_omen":
+				if state.result == null:
+					_resolve_omen(state)
+					_settle(state)
 	state["resolving"] = false
 
 func _trigger_relics(state: Dictionary, trigger: String) -> void:
@@ -479,11 +508,16 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_relics(state, "first_played_power")
 	if state.has("lastCardType"):
 		state["lastCardType"] = card.type
-		for event_index in range(first_effect, state.events.size()):
-			if state.events[event_index].kind == "follow":
-				_trigger_relics(state, "first_follow")
-				break
+		_trigger_play_relic(state, first_effect, "follow", "first_follow")
+	elif state.has("omens"):
+		_trigger_play_relic(state, first_effect, "omen_set", "first_omen")
 	_settle(state)
+
+func _trigger_play_relic(state: Dictionary, first_effect: int, event_kind: String, trigger: String) -> void:
+	for event_index in range(first_effect, state.events.size()):
+		if state.events[event_index].kind == event_kind:
+			_trigger_relics(state, trigger)
+			return
 
 func _enemy_move(state: Dictionary, index: int) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
@@ -609,6 +643,8 @@ func start(options: Dictionary) -> Dictionary:
 		state.player["heat"] = 0
 	elif character == Characters.MOTHBINDER:
 		state["lastCardType"] = ""
+	elif character == Characters.STARREADER:
+		state["omens"] = []
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 	for enemy in fights[encounter]:
@@ -755,4 +791,6 @@ func view(state: Dictionary) -> Dictionary:
 	}
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
+	if state.has("omens"):
+		visible["omens"] = state.omens.duplicate(true)
 	return visible

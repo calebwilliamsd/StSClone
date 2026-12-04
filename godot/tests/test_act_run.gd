@@ -629,6 +629,11 @@ func _initialize() -> void:
 		_report_mothbinder_starters(200, [2, 3])
 		_report_mothbinder_starters(400, [2, 3])
 		_report_mothbinder_starters(600, [0, 2, 3])
+	if "--starreader-probe" in OS.get_cmdline_user_args():
+		_report_starreader_decks()
+		_report_starreader_campaign(200)
+		_report_starreader_campaign(400)
+		_verify_starreader_trial()
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1062,3 +1067,67 @@ func _report_mothbinder_opening() -> void:
 			_check("Mothbinder opening probe %s, revised %s replays each fight" % [encounter, revised], clean)
 			print("Mothbinder %s revised %s, 600–647: %d/48 wins, %.1f mean exit HP, %d Follow activations." % [
 				encounter, revised, wins, float(remaining_hp) / 48.0, follows])
+
+func _report_starreader_decks() -> void:
+	var rules := Rules.new()
+	for key in ["daybreak", "stillwater"]:
+		var wins := 0
+		var breaks := 0
+		var unsealed := 0
+		var block := 0
+		var clean := true
+		for seed in range(42, 50):
+			var options := {"seed": seed, "encounter": "carillon_trial", "character": Characters.STARREADER,
+				"deck": Content.deck_presets()[key], "relics": ["dawnCompass"], "potions": ["sparkVial"]}
+			var combat := rules.start(options)
+			clean = clean and _play_visible_combat(rules, combat, false, true) and rules.replay(options, combat.commands) == combat
+			wins += int(combat.result == "victory")
+			for event in combat.events:
+				breaks += int(event.kind == "guard_break")
+				unsealed += int(event.kind == "omen_resolve" and event.unsealed)
+				if event.kind == "block" and event.actor == combat.player.name:
+					block += event.amount
+		_check("Starreader %s defeats the Carillon and replays exactly" % key, clean and wins > 0)
+		print("Starreader %s, 42–49: %d/8 wins, %d guard breaks, %d early releases, %d total Block." % [
+			key, wins, breaks, unsealed, block])
+
+func _report_starreader_campaign(first_seed: int) -> void:
+	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true}
+	for difficulty in [0, 2]:
+		var wins := 0
+		var defeats := [0, 0, 0]
+		var first_win := -1
+		var clean := true
+		for seed in range(first_seed, first_seed + 24):
+			var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, Characters.STARREADER_VERSION, config)
+			var run = played.run
+			var saved := Snapshot.restore(Snapshot.take(run))
+			clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+				and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+			if run.state.result == "victory":
+				wins += 1
+				if first_win < 0:
+					first_win = seed
+			elif run.state.result == "defeat":
+				defeats[run.state.act] += 1
+		var label := "%s, %d–%d" % [Campaign.oath(difficulty).name, first_seed, first_seed + 23]
+		_check("Starreader %s runs end legally and restore exactly" % label, clean)
+		print("Starreader %s: %d/24 wins, defeats by act %s, first winning seed %d." % [
+			label, wins, defeats, first_win])
+
+func _verify_starreader_trial() -> void:
+	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}
+	var played := _run_visible_act(400, [], false, false, 3, 0, false, Characters.STARREADER_VERSION, config)
+	var run = played.run
+	var entered: bool = played.actions_ok and played.replays_ok and run.choose_trial(true).ok
+	_check("a standard Starreader campaign reaches the optional trial", entered and run.character_id() == Characters.STARREADER)
+	if entered:
+		var rules := Rules.new()
+		var options: Dictionary = run.combat_options()
+		var combat := rules.start(options)
+		var finished: bool = _play_visible_combat(rules, combat, false, true) and run.finish_combat(combat).ok
+		var restored := Snapshot.restore(Snapshot.take(run))
+		_check("Starreader wins and restores Underworks field for field", finished
+			and rules.replay(options, combat.commands) == combat and restored.ok
+			and restored.run.state == run.state and run.state.trial_result == "victory")
+		print("Starreader Underworks seed 400: %s at %d HP." % [run.state.trial_result, run.state.hp])

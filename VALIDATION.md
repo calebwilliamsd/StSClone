@@ -1,5 +1,23 @@
 # Validation
 
+## December 4, 2026 — playable Starreader preview
+
+- The fourth character has 18 cards with upgrades, a ten-card starter, Dawn Compass, and an original shadow-casting 3D rig. Passed 21 Starreader, 189 combat, 43 Bellkeeper, 33 Glasswright, 28 Mothbinder, 22 save and 77 act-run checks, plus native scene recovery and 10,000 seeded maps. Starreader checks cover first-Omen refund, exact previews, oldest-first release after the turn reset, Unseal's saved target, fallen targets, the Siphon interaction, active autosave recovery, and the defeat pose.
+- In the standalone Windows build at 900×700, Eclipse Hook dealt the forecast 2 HP and queued an Omen. Dawn Compass refunded the Energy. Shelter Star queued Block behind it. On turn two, the first Omen removed 14 Block and interrupted Double Toll, then the second granted 6 Block. Later, Shatter Dawn forecast and dealt 11 HP by Unsealing Dawn Needle. Reviewed all 36 base and upgraded card faces and a ten-card Stillwater hand at 900×700. Independent review also restored a genuine v11 active Mothbinder save from `d85055b` field for field after Follow with Spindle Charm spent.
+- The native 1440×900 recordings are `dist/Bellwrought-Starreader-Daybreak.mp4` and `dist/Bellwrought-Starreader-Stillwater.mp4`. Daybreak interrupts the turn-two charge and wins at 31 HP on turn 6 of seed 42. Stillwater faces the charge with Weak and Block and wins at 60 HP on turn 9 of seed 46. Both show the animated armillary, Omen effects, targeting and the Carillon's defeat. Earlier showcase sequences still finish in victory.
+
+| Prepared Carillon deck on seeds 42–49 | Wins | Double Toll interruptions | Omens unsealed | Total Block |
+|---|---:|---:|---:|---:|
+| Daybreak | 8/8 | 8 | 12 | 120 |
+| Stillwater | 8/8 | 8 | 15 | 733 |
+
+| Campaign from the standard starter | Wins on seeds 200–223 | Wins on seeds 400–423 |
+|---|---:|---:|
+| Pilgrim | 10/24 | 16/24 |
+| Honed Edges | 2/24 | 6/24 |
+
+All 16 boss fights and 96 three-act campaigns replayed exactly. The Starreader defeated the optional Still Engine on seeds 400, 401 and 410. Seed 400 finished at 21 HP and restored exactly. The prior 672-run Mothbinder comparison reproduced all published results. Across the two Starreader Honed Edges groups, 16 defeats occurred in the Tideworks, ten in Kilnward and 14 in the Mute Belfry. Draft and hard-oath balance remain open, along with human playtests.
+
 ## December 4, 2026 — Mothbinder Tideworks starter
 
 - All 192 hard-oath baseline runs on seeds 200–247 and 400–447 reached the Carillon. Seventy lost to it. Uninterrupted Double Toll turns accounted for 4,429 of 8,435 HP damage at the boss. Silk Screen was available at some point in only 116 of those 310 uninterrupted charge turns.

@@ -4,6 +4,7 @@ extends RefCounted
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
+const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 
@@ -71,12 +72,17 @@ static func cards() -> Dictionary:
 	for id in mothbinder:
 		mothbinder[id]["character"] = Characters.MOTHBINDER
 	starter.merge(mothbinder)
+	var starreader := StarreaderCards.cards()
+	for id in starreader:
+		starreader[id]["character"] = Characters.STARREADER
+	starter.merge(starreader)
 	return starter
 
 static func deck_presets() -> Dictionary:
 	var presets := BellkeeperCards.deck_presets()
 	presets.merge(GlasswrightCards.deck_presets())
 	presets.merge(MothbinderCards.deck_presets())
+	presets.merge(StarreaderCards.deck_presets())
 	return presets
 
 static func encounters() -> Dictionary:
@@ -119,6 +125,8 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 		return GlasswrightCards.starting_deck()
 	if character == Characters.MOTHBINDER:
 		return MothbinderCards.starting_deck(tideworks_starter)
+	if character == Characters.STARREADER:
+		return StarreaderCards.starting_deck()
 	return [
 		"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters",
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
@@ -137,6 +145,12 @@ static func relics() -> Dictionary:
 			"description": "Gain 1 Energy after your first successful Follow each fight.",
 			"character": Characters.MOTHBINDER, "starter_only": true,
 			"trigger": "first_follow", "effects": [{"kind": "energy", "amount": 1}]
+		},
+		"dawnCompass": {
+			"name": "Dawn Compass",
+			"description": "Gain 1 Energy after setting your first Omen each fight.",
+			"character": Characters.STARREADER, "starter_only": true,
+			"trigger": "first_omen", "effects": [{"kind": "energy", "amount": 1}]
 		},
 		"copperLatch": {
 			"name": "Copper Latch",

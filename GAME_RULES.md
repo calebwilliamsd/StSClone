@@ -46,6 +46,12 @@ The Mothbinder starts at 62 HP with three Nick, three Fold the Wings, Pinwheel, 
 
 Spindle Charm grants 1 Energy after the first matched Follow each fight, once the card moves out of play. Silksteel chains attacks and breaks guards. Nightspore uses Poison through Block and Weak and Block to survive while the Poison ticks. The character and its reward pool are available from campaign version 10.
 
+## The Starreader
+
+The Starreader starts at 61 HP with four Star Cut, four Quiet Ward, Dawn Needle, Shelter Star and Dawn Compass. An Omen stores its effects and any chosen target. Pending Omens resolve oldest first after the next turn's Block reset, damage over time, Energy reset and normal draw. Targeted effects skip a fallen enemy. Self and area effects still resolve. Unseal resolves the oldest pending Omen during the current card play and removes it from the queue.
+
+Dawn Compass grants 1 Energy after the first card that sets an Omen moves out of play each fight. Eclipse Hook can strike the Carillon's newly raised guard before the player acts on turn two. Starlit Levee can bank Block for that turn. Daybreak emphasizes timed attacks and Stillwater emphasizes wards and Weak. The character and its rewards enter the campaign in version 12.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

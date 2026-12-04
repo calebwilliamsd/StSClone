@@ -26,6 +26,8 @@ var crown := false
 var mothbinder := false
 var nightspore := false
 var tideworks := false
+var starreader := false
+var stillwater := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -37,6 +39,8 @@ func _initialize() -> void:
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	tideworks = "--tideworks" in OS.get_cmdline_user_args()
+	stillwater = "--stillwater" in OS.get_cmdline_user_args()
+	starreader = stillwater or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
@@ -77,6 +81,13 @@ func _play_showcase() -> void:
 		options["encounter"] = "bell_escort"
 		options["deck"] = Content.starting_deck(Characters.MOTHBINDER)
 		options["enemyAttackBonus"] = 1
+	if starreader:
+		options["seed"] = 46 if stillwater else 42
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["character"] = Characters.STARREADER
+		options["deck"] = Content.deck_presets().stillwater if stillwater else Content.deck_presets().daybreak
+		options["relics"] = ["dawnCompass"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -87,7 +98,13 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if tideworks:
+	if starreader:
+		var required := ["omen_set", "omen_resolve", "block"] if stillwater else ["omen_set", "omen_resolve", "guard_break"]
+		if not await _play_tactical_showcase(required):
+			push_error("Starreader showcase missed the Omen sequence.")
+			quit(1)
+			return
+	elif tideworks:
 		if not await _play_tactical_showcase(["follow"]) or not screen.combat.events.any(func(event):
 				return event.kind == "play" and event.card == "Pinwheel"):
 			push_error("Tideworks showcase missed the starter's Follow and Pinwheel.")
@@ -140,7 +157,7 @@ func _play_showcase() -> void:
 			screen._end_turn()
 			await _beat(0.72)
 	# Wait for the last presentation beat even when player commands run instantly.
-	await create_timer(0.45 if instant else 1.5).timeout
+	await create_timer(1.5).timeout
 	if screen.combat.result != "victory" or not screen.stage.opponents.all(func(actor): return screen.stage.home[actor].dead):
 		push_error("Showcase did not reach the boss's defeat animation.")
 		quit(1)

@@ -122,7 +122,8 @@ func _draw_face() -> void:
 	frame.bg_color = Color("#20242f").lerp(accent, 0.14 if over else 0.055)
 	frame.border_color = Color("#fff0bc") if highlighted else accent.darkened(0.27)
 	if not ready_keyword.is_empty() and not highlighted:
-		frame.border_color = Color("#eec180") if ready_keyword == "Follow" else Color("#7de5d8")
+		frame.border_color = {"Follow": Color("#eec180"), "Temper": Color("#7de5d8"),
+			"Unseal": Color("#c5b8ff")}.get(ready_keyword, accent)
 	frame.set_border_width_all(2 if highlighted or over else 1)
 	frame.set_corner_radius_all(8)
 	face.draw_style_box(frame, Rect2(Vector2.ZERO, face.size))

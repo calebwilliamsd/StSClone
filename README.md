@@ -1,10 +1,10 @@
 # Bellwrought
 
-Bellwrought is an original Windows roguelike deckbuilder in development. Guide the Bellkeeper, Glasswright or Mothbinder through the Tideworks, Kilnward and the Mute Belfry. A native 3D combat demo features the Drowned Carillon in a lit vault with animated models and combat effects. The source project requires Godot 4.7.2. See the [master spec](MASTER_SPEC.md) and [roadmap](PROGRESS.md).
+Bellwrought is an original Windows roguelike deckbuilder in development. Guide the Bellkeeper, Glasswright, Mothbinder or Starreader through the Tideworks, Kilnward and the Mute Belfry. A native 3D combat demo features the Drowned Carillon in a lit vault with animated models and combat effects. The source project requires Godot 4.7.2. See the [master spec](MASTER_SPEC.md) and [roadmap](PROGRESS.md).
 
 ## Play
 
-Open `dist/Bellwrought-Tideworks-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Tideworks-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Starreader-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Starreader-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -17,6 +17,8 @@ Select **Glasswright** before entering the first room of a new run. Start fights
 In a new campaign or the **Hollow Crown** combat demo, end a Siphon turn with at least 1 unspent Energy to start the next turn with 2 Energy. Spending your last Energy drops that forecast to 1. The intent updates as you play, and the battle log shows the drain when it lands. The full encounter is recorded in `dist/Bellwrought-Hollow-Crown.mp4`.
 
 Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. **View deck** groups cards by type and shows their current effects and copy counts. In the combat demo, choose **Bell Escort** with **Mothbinder · Starter** to try the new opening deck, or **Carillon · Campaign** with **Mothbinder · Silksteel** for guard break or **Mothbinder · Nightspore** for Poison and defense.
+
+Select **Starreader** to set Omens that resolve on the next turn. Hover the Omen HUD to see the queue in order. Unseal releases the oldest Omen early. To try a timed guard break, choose **Carillon · Campaign**, **Starreader · Daybreak** and seed 42. Play Eclipse Hook on the opening turn and end the turn to strike the guard as it rises. Try **Starreader · Stillwater** to prepare a defense instead.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
 
@@ -41,6 +43,8 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-probe
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_starreader.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_mothbinder.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_glasswright.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_screen.gd
@@ -62,14 +66,15 @@ Pass `-- --forgework` to watch Undercut interrupt Double Toll and see Forgework 
 Pass `-- --crown` to watch Flashforge play both Siphon outcomes in a full Hollow Crown fight.
 Pass `-- --mothbinder` or `-- --nightspore` to play the two Carillon demonstrations automatically.
 Pass `-- --tideworks` to play the revised Mothbinder starter against Bell Escort.
+Pass `-- --starreader` or `-- --stillwater` to play the two Starreader demonstrations.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Tideworks-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Tideworks-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Starreader-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Starreader-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

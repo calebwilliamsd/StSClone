@@ -3,8 +3,10 @@ extends RefCounted
 const BELLKEEPER := "bellkeeper"
 const GLASSWRIGHT := "glasswright"
 const MOTHBINDER := "mothbinder"
+const STARREADER := "starreader"
 const MOTHBINDER_VERSION := 10
-const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER]
+const STARREADER_VERSION := 12
+const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
 const HEAT_LIMIT := 6
 const PROFILES := {
 	BELLKEEPER: {
@@ -21,6 +23,11 @@ const PROFILES := {
 		"name": "The Mothbinder", "label": "Mothbinder", "max_hp": 62, "relics": ["spindleCharm"],
 		"starter_basics": ["mothNick", "mothGuard"], "introduced_in": MOTHBINDER_VERSION,
 		"description": "Sequence attacks and skills. Follow effects reward the immediately preceding card this turn."
+	},
+	STARREADER: {
+		"name": "The Starreader", "label": "Starreader", "max_hp": 61, "relics": ["dawnCompass"],
+		"starter_basics": ["starStrike", "starWard"], "introduced_in": STARREADER_VERSION,
+		"description": "Set Omens for the next turn, then Unseal them early when the fight changes."
 	}
 }
 

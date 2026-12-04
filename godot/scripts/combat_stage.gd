@@ -6,6 +6,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const EndgameModel = preload("res://scripts/endgame_model.gd")
 const GlasswrightModel = preload("res://scripts/glasswright_model.gd")
 const MothbinderModel = preload("res://scripts/mothbinder_model.gd")
+const StarreaderModel = preload("res://scripts/starreader_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -13,6 +14,7 @@ const GLASS_LIGHT := Color("#71e6e2")
 const SILK_LIGHT := Color("#f2c485")
 const SIPHON_LIGHT := Color("#cf9bff")
 const POISON_LIGHT := Color("#b1d978")
+const OMEN_LIGHT := Color("#bba6ff")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -30,6 +32,8 @@ var flames: Array[MeshInstance3D] = []
 var hero: Node3D
 var hero_character := Characters.BELLKEEPER
 var crucible_light: OmniLight3D
+var omen_light: OmniLight3D
+var omen_count := 0
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -346,17 +350,28 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		Characters.MOTHBINDER:
 			hero = MothbinderModel.mothbinder()
 			hero_height = 2.50
+		Characters.STARREADER:
+			hero = StarreaderModel.starreader()
+			hero_height = 2.50
 		_:
 			hero = Models.bellkeeper()
 	hero.set_meta("combat_name", Characters.profile(character).name)
 	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, hero_height)
 	crucible_light = null
+	omen_light = null
+	omen_count = 0
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
 		crucible_light.light_energy = 0.0
 		crucible_light.omni_range = 2.2
 		hero.get_node("Body/Crucible").add_child(crucible_light)
+	elif character == Characters.STARREADER:
+		omen_light = OmniLight3D.new()
+		omen_light.light_color = OMEN_LIGHT
+		omen_light.light_energy = 0.10
+		omen_light.omni_range = 2.1
+		hero.get_node("Body/Astrolabe").add_child(omen_light)
 	for index in range(enemies.size()):
 		var name: String = enemies[index].name
 		var is_carillon := encounter in ["carillon", "carillon_trial"]
@@ -391,6 +406,11 @@ func set_hero_heat(heat: int) -> void:
 	if is_instance_valid(crucible_light):
 		crucible_light.light_energy = 0.13 * clampi(heat, 0, Characters.HEAT_LIMIT)
 
+func set_hero_omens(count: int) -> void:
+	omen_count = count
+	if is_instance_valid(omen_light):
+		omen_light.light_energy = 0.10 + 0.27 * mini(3, count)
+
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
 		target_marks[index].visible = active and not home[opponents[index]].defeated
@@ -419,6 +439,9 @@ func set_reduced_motion(enabled: bool) -> void:
 		var mantle: Node3D = baseline.mantle
 		if mantle != null:
 			mantle.rotation.z = 0.0
+		var astrolabe: Node3D = baseline.astrolabe
+		if astrolabe != null:
+			astrolabe.rotation.y = 0.0
 		actor.position = baseline.position
 		baseline.dead = false
 		if baseline.defeated:
@@ -437,6 +460,7 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 		"left": left.rotation, "right": right.rotation,
 		"head": head.rotation if head != null else Vector3.ZERO,
 		"mantle": torso.get_node_or_null("Mantle"),
+		"astrolabe": torso.get_node_or_null("Astrolabe"),
 		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false}
 
 func pick_enemy(point: Vector2) -> int:
@@ -470,6 +494,10 @@ func present(command: Dictionary, events: Array) -> void:
 	var restored_hp := 0
 	var tempered := false
 	var followed := false
+	var omen_set := false
+	var omen_releases: Array[int] = []
+	var turn_started := false
+	var dawn_ward_at := -1
 	var recoil_target := -2
 	var siphon := {}
 	for event in events:
@@ -490,7 +518,9 @@ func present(command: Dictionary, events: Array) -> void:
 					wards.append(hero)
 			"block":
 				var actor := _actor_named(event.actor)
-				if actor != null and not wards.has(actor):
+				if actor == hero and turn_started:
+					dawn_ward_at = packets.size()
+				elif actor != null and not wards.has(actor):
 					wards.append(actor)
 			"heal":
 				if _actor_named(event.actor) == hero:
@@ -499,6 +529,13 @@ func present(command: Dictionary, events: Array) -> void:
 				tempered = true
 			"follow":
 				followed = true
+			"turn":
+				turn_started = true
+			"omen_set":
+				omen_set = true
+			"omen_resolve":
+				if not omen_releases.has(packets.size()):
+					omen_releases.append(packets.size())
 			"siphon":
 				if event.amount > siphon.get("amount", 0):
 					siphon = event
@@ -526,6 +563,12 @@ func present(command: Dictionary, events: Array) -> void:
 		_show_temper()
 	if followed:
 		_show_follow()
+	if omen_set:
+		_show_omen(false)
+	for packet_index in omen_releases:
+		_schedule_visual(packet_index * HIT_SPACING, revision, _show_omen.bind(true))
+	if dawn_ward_at >= 0:
+		_schedule_visual(dawn_ward_at * HIT_SPACING, revision, _play_pose.bind(hero, "defend"))
 	if not siphon.is_empty():
 		var caster := _actor_named(siphon.actor)
 		if caster != null:
@@ -578,6 +621,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var toward := 1.0 if actor == hero else -1.0
 	var glasswright := actor == hero and hero_character == Characters.GLASSWRIGHT
 	var mothbinder := actor == hero and hero_character == Characters.MOTHBINDER
+	var starreader := actor == hero and hero_character == Characters.STARREADER
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -605,6 +649,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose.y -= 0.52
 				position_delta.z = -0.24
 				duration = 0.33
+			elif starreader:
+				body_pose.z = toward * -0.12
+				body_pose.y += toward * 0.40
+				right_pose.z += toward * 0.65
+				left_pose.x -= 0.50
+				position_delta.x *= 0.52
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -620,6 +670,10 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.z += 0.46
 				head_pose.x -= 0.12
 				position_delta.y -= 0.10
+			elif starreader:
+				left_pose.x -= 0.38
+				right_pose.x -= 0.55
+				body_pose.z -= toward * 0.09
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -694,6 +748,8 @@ func _swing(source: Node3D, target: Node3D) -> void:
 		color = GLASS_LIGHT
 	elif source == hero and hero_character == Characters.MOTHBINDER:
 		color = SILK_LIGHT
+	elif source == hero and hero_character == Characters.STARREADER:
+		color = OMEN_LIGHT
 	var glow := _material(color, 0.05, 1.25)
 	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var direction := 1.0 if source == hero else -1.0
@@ -827,6 +883,26 @@ func _show_follow() -> void:
 	_float_caption(effect, tween, "FOLLOW", SILK_LIGHT, Vector3(0, 1.82, 0.66))
 	tween.chain().tween_callback(effect.queue_free)
 
+func _show_omen(released: bool) -> void:
+	if home[hero].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = hero.position
+	var glow := _material(OMEN_LIGHT, 0.05, 1.7)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD)
+	for index in range(3):
+		var height := 0.18 + index * 0.14
+		var ring := _ring(effect, 0.61 + index * 0.09, 0.024, Vector3.UP * height, glow, index * 0.22)
+		ring.rotation.z = index * -0.20
+		ring.scale = Vector3.ONE * (0.48 if released else 1.20)
+		tween.tween_property(ring, "scale", Vector3.ONE * (1.58 if released else 0.53), 0.48)
+		tween.tween_property(ring, "position:y", height + 0.92, 0.48)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.37).set_delay(0.16)
+	var caption := "OMEN RELEASED" if released else "OMEN SET"
+	_float_caption(effect, tween, caption, OMEN_LIGHT, Vector3(0, 1.81, 0.63))
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_siphon(caster: Node3D, amount: int) -> void:
 	_play_pose(caster, "siphon")
 	var effect := Node3D.new()
@@ -883,6 +959,9 @@ func _process(delta: float) -> void:
 		var flywheel: Node3D = baseline.flywheel
 		if flywheel != null and not reduced_motion and not baseline.defeated:
 			flywheel.rotate_z(delta * 0.72)
+		var astrolabe: Node3D = baseline.astrolabe
+		if astrolabe != null and not reduced_motion and not baseline.defeated:
+			astrolabe.rotate_y(delta * (0.66 + 0.31 * mini(3, omen_count)))
 		if baseline.dead or (actor_motion.has(actor) and actor_motion[actor].is_running()):
 			continue
 		var torso := actor.get_node("Body") as Node3D
