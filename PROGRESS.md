@@ -15,12 +15,12 @@ Bellwrought is a provisional internal title. Work in `C:\Games\StSClone`. The au
 
 ## Next task
 
-Investigate the Glasswright's Hollow Crown fight on the two highest oaths. The six new rewards increased Carillon interruptions across all six tested groups. On the Empty Purse holdout, 25 runs reached Hollow Crown in each version and defeats there rose from three to nine despite higher average entry HP. Compare drafts and defensive payoff on Siphon turns before changing late-game balance. Keep both character showcases and the adaptive policy as regression baselines when starting the third character. Human pacing and balance testing remain open.
+Build the first playable slice of the third character. Give it an original 3D rig, starter deck and relic, a distinct mechanic and two viable approaches to the Carillon before expanding its pool. Keep both current characters and the campaign showcases as regression baselines. The Hollow Crown reserve improved Glasswright results on both hard oaths and needs human balance feedback alongside the pacing checks.
 
 ## Known limits
 
 - The two native engine and JavaScript reference implementations are separate; parity is checked for selected mechanics and one exact shuffle, not every seed and interaction.
 - The earlier 2D boss illustration is concept art. The original procedural models, materials and motions run in a dedicated Godot 3D scene. Production art refinement and audio remain open.
-- New runs use campaign save version 8. Version 7 keeps the saved character and original offers. Versions 4 through 6 replay with their Bellkeeper rules. Rule or content changes that alter replay outcomes require versioned rules or an explicit migration.
+- New runs use campaign save version 9. Version 8 saves keep the original Hollow Crown Siphon. Version 7 also keeps its original Glasswright offers. Versions 4 through 6 replay with their Bellkeeper rules. Rule or content changes that alter replay outcomes require versioned rules or an explicit migration.
 - The adaptive probes use the visible map, inventory, offers, hand and enemy intents. The turn policy estimates effects one action at a time. Human enjoyment, route preferences and deck diversity require player evidence.
 - Direct observation of the pinned reference game's same-turn status and trigger exceptions remains outstanding; [GAME_RULES.md](GAME_RULES.md) records assumptions.

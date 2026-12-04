@@ -18,6 +18,7 @@ const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
+const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
@@ -372,10 +373,16 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 		"sear":
 			_give_status(state, state["player"], "scorch", move["amount"])
 		"siphon":
-			state["drainedEnergy"] = mini(2, maxi(state["drainedEnergy"], move["amount"]))
+			state["drainedEnergy"] = maxi(state["drainedEnergy"], _siphon_amount(state, move))
 			_log(state, "siphon", {"actor": enemy["name"], "amount": state["drainedEnergy"]})
 		_:
 			_give_status(state, state["player"], move["kind"], move["amount"])
+
+func _siphon_amount(state: Dictionary, move: Dictionary) -> int:
+	var amount := mini(MAX_SIPHON, move.amount)
+	if state.get("reserveSiphonEnergy", false) and state.energy > 0:
+		return maxi(0, amount - 1)
+	return amount
 
 func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -> void:
 	match effect["kind"]:
@@ -524,6 +531,8 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid combat setup"
 	if not _natural(attack_bonus) or attack_bonus > 12:
 		return "Invalid enemy attack bonus"
+	if not options.get("reserveSiphonEnergy", false) is bool:
+		return "Invalid Siphon reserve rule"
 	for entry in deck:
 		var item: Variant = {"card": entry} if entry is String else entry
 		if not item is Dictionary or not definitions.has(item.get("card")) \
@@ -572,6 +581,8 @@ func start(options: Dictionary) -> Dictionary:
 		"potions": held_potions.duplicate(true)
 	}
 	state["player"]["maxHp"] = options.get("maxHp", hp)
+	if options.get("reserveSiphonEnergy", false):
+		state["reserveSiphonEnergy"] = true
 	if character == Characters.GLASSWRIGHT:
 		state["character"] = character
 		state.player["heat"] = 0
@@ -709,6 +720,9 @@ func view(state: Dictionary) -> Dictionary:
 				intent["amount"] = _attack_value(move["amount"], enemy, player_at_enemy_phase)
 			if move.kind == "return_stroke":
 				intent["braced"] = player_at_enemy_phase.block >= move.threshold
+			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
+				intent["reserve"] = 1
+				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)
 		enemies.append({
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent

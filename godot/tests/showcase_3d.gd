@@ -22,6 +22,7 @@ var instant := false
 var underworks := false
 var glasswright := false
 var forgework := false
+var crown := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -30,7 +31,8 @@ func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
-	glasswright = forgework or "--glasswright" in OS.get_cmdline_user_args()
+	crown = "--crown" in OS.get_cmdline_user_args()
+	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
 
@@ -52,6 +54,13 @@ func _play_showcase() -> void:
 		if not underworks:
 			options["encounter"] = "carillon_trial"
 			options["regionName"] = "The Tideworks"
+	if crown:
+		options["encounter"] = "hollow_crown"
+		options["regionName"] = "Mute Belfry"
+		options["enemyAttackBonus"] = 1
+		options["reserveSiphonEnergy"] = true
+		options["relics"] = ["bankedCrucible", "spareRatchet", "kettlePlate"]
+		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -62,7 +71,13 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if forgework:
+	if crown:
+		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
+				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
+			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")
+			quit(1)
+			return
+	elif forgework:
 		screen._end_turn()
 		await _beat(1.2)
 		if not await _play_named("Undercut") \

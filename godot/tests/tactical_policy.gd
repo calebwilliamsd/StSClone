@@ -18,12 +18,15 @@ static func choose(visible: Dictionary) -> Dictionary:
 
 	var best := -1000000.0
 	var action := {}
+	var can_reserve := enemies.any(func(enemy): return enemy.intent != null and enemy.intent.has("reserve"))
 	for card in visible.get("hand", []):
 		if card.get("unplayable", false) or card.cost > visible.energy:
 			continue
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible)
+			if can_reserve and visible.energy > 0 and card.cost == visible.energy:
+				score -= 7.0
 			if score > best:
 				best = score
 				action = {"type": "play", "uid": card.uid}
@@ -49,6 +52,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 				if missing >= 8 and (player.hp <= player.maxHp - 14 or null not in visible.potions):
 					return {"type": "potion", "slot": slot}
 			"sparkVial":
+				if can_reserve and visible.energy > 0:
+					continue
 				var cards_waiting := false
 				for card in visible.hand:
 					if not card.get("unplayable", false) and card.cost > visible.energy:

@@ -130,7 +130,7 @@ func _initialize() -> void:
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
-		and campaign._reward_pool().filter(func(id): return cards[id].get("introduced_in", 0) < Run.VERSION)
+		and campaign._reward_pool().filter(func(id): return cards[id].get("introduced_in", 0) < Run.FORGEWORK_VERSION)
 			== older._reward_pool())
 	var older_snapshot := Snapshot.take(older)
 	older_snapshot.starting_deck.append("glassUndercut")

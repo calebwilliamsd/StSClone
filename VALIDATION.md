@@ -1,5 +1,24 @@
 # Validation
 
+## December 4, 2026 — Hollow Crown reserve
+
+- Replayed the hard-oath Forgework holdout. The 18 Crown defeats took 541 of 1,126 HP damage on turns that started with 1 Energy. Those turns made up 55 of 190 played turns. Siphon and Heat resolved as specified. The Crown still escalates from 9 × 3 to 11 × 3 and 13 × 3 on the two hardest oaths.
+- Campaign version 9 gives players a choice on Crown Siphon turns. Holding one Energy starts the next turn at 2. Spending it starts the next turn at 1. The preview uses the combat rule to show the outcome before ending the turn. The staged 3D cast and log show how much Energy was drained. Passed 189 combat, 33 Glasswright, 43 Bellkeeper, 22 save and 81 act-run checks, plus 10,000 seeded maps and native scene recovery. Independent review restored a version 8 Hollow Crown save from `8340d05` after the opening Siphon, with turn 2 at 1 Energy and the active fight and campaign matching field for field.
+- In the shipped Windows executable at 900×700, played a 2-Energy Slagbloom and held the last Energy. The forecast and turn-two HUD both showed 2 Energy. On restarting, Quench Seal and tempered Slagbloom spent all three Energy to deal the forecast 24 HP. The intent updated to 1 Energy, and the next turn began at 1. The event log reported the actual drain for both outcomes. The 1440×900 native recording exercises both outcomes and shows Flashforge defeating the Crown on turn 7 at 27 HP. See `dist/Bellwrought-Hollow-Crown.mp4`.
+
+The matched v8 and v9 comparison ran 576 campaigns through the same visible-information route, draft and combat policy. The policy considers saving the last Energy when the intent offers a reserve. All campaigns ended legally and replayed exactly. Boss arrival HP matched per seed. Each group had 48 runs per version, with seeds 600–647 held out from the Forgework probe.
+
+| Character, oath and seeds | Crown defeats / arrivals v8 → v9 | Campaign wins v8 → v9 |
+|---|---:|---:|
+| Glasswright, Honed Edges, 400–447 | 9/26 → 5/26 | 17 → 21 |
+| Glasswright, Empty Purse, 400–447 | 9/25 → 4/25 | 16 → 21 |
+| Glasswright, Honed Edges, 600–647 | 8/32 → 3/32 | 24 → 29 |
+| Glasswright, Empty Purse, 600–647 | 7/31 → 3/31 | 24 → 28 |
+| Bellkeeper, Honed Edges, 400–447 | 2/34 → 3/34 | 32 → 31 |
+| Bellkeeper, Empty Purse, 400–447 | 2/36 → 3/36 | 34 → 33 |
+
+The option improved the Glasswright results on both samples. The Bellkeeper lost one additional run per oath. Human assessments of the spend-versus-reserve choice and late-game difficulty remain open.
+
 ## December 4, 2026 — Forgework preview
 
 - Added six Glasswright rewards for 24 total cards. Passed 33 Glasswright, 184 combat, 43 Bellkeeper, 22 save and 81 act-run checks, plus 10,000 structural map checks and native scene recovery. The new tests verify exact Block removal and forecasts, Double Toll with partial and full guard removal, and the new cards' Heat and HP effects. Independent review restored a version 7 Glasswright save from `e52a0e0` after a reward and three active combat commands. Both the run and active fight state matched field for field.

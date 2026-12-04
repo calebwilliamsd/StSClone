@@ -615,6 +615,10 @@ func _initialize() -> void:
 	if "--glasswright-expansion" in OS.get_cmdline_user_args():
 		_report_glasswright_expansion(200)
 		_report_glasswright_expansion(400)
+	if "--crown-reserve" in OS.get_cmdline_user_args():
+		_report_crown_reserve(Characters.GLASSWRIGHT, 400)
+		_report_crown_reserve(Characters.GLASSWRIGHT, 600)
+		_report_crown_reserve(Characters.BELLKEEPER, 400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -860,7 +864,7 @@ func _report_glasswright_expansion(first_seed: int) -> void:
 	var config := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true}
 	var definitions := Content.cards()
 	for difficulty in [0, 2, 3]:
-		for version in [Run.CHARACTER_VERSION, Run.VERSION]:
+		for version in [Run.CHARACTER_VERSION, Run.FORGEWORK_VERSION]:
 			var campaign_wins := 0
 			var carillon_entries := 0
 			var entry_hp := 0
@@ -892,7 +896,7 @@ func _report_glasswright_expansion(first_seed: int) -> void:
 					crown_deaths += int(run.state.encounter == "hollow_crown")
 				for entry in played.carillon_deck:
 					var id: String = entry if entry is String else entry.card
-					if definitions[id].get("introduced_in", 0) == Run.VERSION:
+					if definitions[id].get("introduced_in", 0) == Run.FORGEWORK_VERSION:
 						expansion_cards[id] = expansion_cards.get(id, 0) + 1
 			var label := "%s v%d, %d–%d" % [Campaign.oath(difficulty).name, version, first_seed, first_seed + 47]
 			_check("matched Glasswright %s runs end legally and replay exactly" % label, clean)
@@ -903,3 +907,34 @@ func _report_glasswright_expansion(first_seed: int) -> void:
 				" | Expansion cards in Carillon decks: ", expansion_cards)
 			print("  Hollow Crown: %d defeats in %d arrivals, entry %.1f HP" % [crown_deaths,
 				crown_entries, float(crown_entry_hp) / maxi(1, crown_entries)])
+
+func _report_crown_reserve(character: String, first_seed: int) -> void:
+	var config := {"character": character, "tactical": true, "adaptive": true}
+	for difficulty in [2, 3]:
+		var baseline_entries := {}
+		for version in [Run.FORGEWORK_VERSION, Run.SIPHON_RESERVE_VERSION]:
+			var wins := 0
+			var arrivals := 0
+			var crown_defeats := 0
+			var entry_hp := 0
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+				var run = played.run
+				var saved := Snapshot.restore(Snapshot.take(run))
+				clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+					and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+				if version == Run.FORGEWORK_VERSION:
+					baseline_entries[seed] = played.boss_entries
+				else:
+					clean = clean and baseline_entries[seed] == played.boss_entries
+				wins += int(run.state.result == "victory")
+				crown_defeats += int(run.state.encounter == "hollow_crown" and run.state.result == "defeat")
+				if played.boss_entries.size() == Campaign.ACTS.size():
+					arrivals += 1
+					entry_hp += played.boss_entries[-1]
+			var label := "%s / %s v%d, %d–%d" % [Characters.profile(character).name,
+				Campaign.oath(difficulty).name, version, first_seed, first_seed + 47]
+			_check("Crown reserve: %s completes legal runs with exact replays and matching boss entries" % label, clean)
+			print("%s: %d/48 campaign wins. Crown defeated %d of %d arrivals at %.1f mean entry HP." % [
+				label, wins, crown_defeats, arrivals, float(entry_hp) / maxi(1, arrivals)])

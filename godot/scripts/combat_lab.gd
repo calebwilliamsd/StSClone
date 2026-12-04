@@ -309,6 +309,7 @@ func _start_fight() -> void:
 		"character": character,
 		"deck": deck,
 		"relics": preset.relics,
+		"reserveSiphonEnergy": encounter_id == "hollow_crown",
 		"potions": ["sparkVial"]
 	})
 	stage.set_encounter(combat.encounter, combat.enemies, true, character)
@@ -410,6 +411,8 @@ func _render() -> void:
 			lines.append("Guard shattered. Double Toll interrupted.")
 		elif event.kind == "strip_block":
 			lines.append("%s lost %d Block" % [event.actor, event.amount])
+		elif event.kind == "siphon" and event.amount > 0:
+			lines.append("%s drained %d Energy" % [event.actor, event.amount])
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -505,7 +508,9 @@ func _intent_text(intent: Variant) -> String:
 		"sear":
 			return "Scorch %d  ·  Lose HP at turn start, then Scorch falls by 1." % intent.amount
 		"siphon":
-			return "Siphon  ·  Start next turn with %d less Energy." % mini(2, intent.amount)
+			if intent.has("reserve"):
+				return "Siphon  ·  Start next turn with %d Energy. Keep 1 unspent to reduce the drain." % intent.next_energy
+			return "Siphon  ·  Start next turn with %d less Energy." % mini(CombatRules.MAX_SIPHON, intent.amount)
 	var value := "%s  ·  %d" % [str(intent.kind).capitalize(), intent.amount]
 	if intent.has("hits"):
 		value += " × %d" % intent.hits
@@ -529,6 +534,9 @@ func _animate_feedback(events: Array) -> void:
 			panel = enemy_row.get_child(event.target)
 			tint = Color("#ffffff") * 1.25
 			tint.a = 1.0
+		elif event.kind == "siphon" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#d9aeff")
 		else:
 			continue
 		tints[panel] = tint

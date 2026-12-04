@@ -51,6 +51,30 @@ func _initialize() -> void:
 	rules.dispatch(crown, {"type": "end"})
 	_check("Oath damage matches intent and normal energy returns",
 		crown.player.hp == 47 and crown.energy == 3 and rules.replay(crown_options, crown.commands) == crown)
+	var reserve_options := _options(["bellHammer", "bellHammer", "bellHammer"], "hollow_crown")
+	reserve_options["reserveSiphonEnergy"] = true
+	var reserve := rules.start(reserve_options)
+	_play(rules, reserve, "bellHammer")
+	_play(rules, reserve, "bellHammer")
+	var reserve_intent: Dictionary = rules.view(reserve).enemies[0].intent
+	_check("one unused Energy forecasts two on the next turn", reserve.energy == 1
+		and reserve_intent.amount == 2 and reserve_intent.reserve == 1 and reserve_intent.next_energy == 2)
+	var spent := reserve.duplicate(true)
+	_play(rules, spent, "bellHammer")
+	_check("spending the last Energy updates the forecast", spent.energy == 0
+		and rules.view(spent).enemies[0].intent.next_energy == 1)
+	rules.dispatch(reserve, {"type": "end"})
+	rules.dispatch(spent, {"type": "end"})
+	_check("reservation shifts one Energy forward and records the actual drain", reserve.energy == 2
+		and spent.energy == 1 and reserve.events[-2].kind == "siphon" and reserve.events[-2].amount == 1
+		and spent.events[-2].kind == "siphon" and spent.events[-2].amount == 2)
+	rules.dispatch(reserve, {"type": "end"})
+	_check("reservation lasts one turn and both decisions replay", reserve.energy == 3
+		and rules.replay(reserve_options, reserve.commands) == reserve
+		and rules.replay(reserve_options, spent.commands) == spent)
+	var excess := rules.start(reserve_options)
+	rules.dispatch(excess, {"type": "end"})
+	_check("reserving more than one Energy has no additional benefit", excess.energy == 2)
 	var engine_options := _options(["closeShutters", "closeShutters", "bellHammer"], "still_engine")
 	engine_options["enemyAttackBonus"] = 1
 	var engine := rules.start(engine_options)

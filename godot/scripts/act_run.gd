@@ -12,7 +12,9 @@ const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
 const TRIAL_VERSION := 6
 const CHARACTER_VERSION := 7
-const VERSION := 8
+const FORGEWORK_VERSION := 8
+const SIPHON_RESERVE_VERSION := 9
+const VERSION := SIPHON_RESERVE_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -286,6 +288,8 @@ func combat_options() -> Dictionary:
 	}
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
+	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":
+		options["reserveSiphonEnergy"] = true
 	return options
 
 func finish_combat(combat_state: Dictionary) -> Dictionary:

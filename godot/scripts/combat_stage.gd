@@ -9,6 +9,7 @@ const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
 const GLASS_LIGHT := Color("#71e6e2")
+const SIPHON_LIGHT := Color("#cf9bff")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -453,6 +454,7 @@ func present(command: Dictionary, events: Array) -> void:
 	var restored_hp := 0
 	var tempered := false
 	var recoil_target := -2
+	var siphon := {}
 	for event in events:
 		match event.kind:
 			"damage":
@@ -477,6 +479,9 @@ func present(command: Dictionary, events: Array) -> void:
 					restored_hp += event.amount
 			"temper":
 				tempered = true
+			"siphon":
+				if event.amount > siphon.get("amount", 0):
+					siphon = event
 			"guard_break":
 				if not packets.is_empty():
 					packets[-1].broken = true
@@ -499,6 +504,10 @@ func present(command: Dictionary, events: Array) -> void:
 		_show_healing(restored_hp)
 	if tempered:
 		_show_temper()
+	if not siphon.is_empty():
+		var caster := _actor_named(siphon.actor)
+		if caster != null:
+			_show_siphon(caster, siphon.amount)
 	for index in range(packets.size()):
 		var packet: Dictionary = packets[index]
 		var offset := index * HIT_SPACING
@@ -584,6 +593,14 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x -= 0.29
 			position_delta.x = toward * -0.28
 			right_pose.x += 0.51
+		"siphon":
+			body_pose.y += toward * 0.26
+			body_pose.z = toward * -0.13
+			left_pose += Vector3(-1.48, 0.0, 0.35)
+			right_pose += Vector3(-1.48, 0.0, -0.35)
+			head_pose.x -= 0.16
+			position_delta.y = 0.19
+			duration = 0.57
 		"death":
 			rest.dead = true
 			body_pose.z = toward * 1.49
@@ -751,6 +768,33 @@ func _show_temper() -> void:
 	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.34)
 	_float_caption(effect, tween, "TEMPER", GLASS_LIGHT, Vector3(0, 1.7, 0.62))
 	tween.chain().tween_callback(effect.queue_free)
+
+func _show_siphon(caster: Node3D, amount: int) -> void:
+	_play_pose(caster, "siphon")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := hero.position + Vector3.UP * (float(home[hero].height) * 0.56) + Vector3.BACK * 0.32
+	var destination := caster.position + Vector3.UP * (float(home[caster].height) * 0.65) + Vector3.BACK * 0.40
+	var glow := _material(SIPHON_LIGHT, 0.10, 2.0)
+	var ring := _ring(effect, 0.72, 0.036, origin, glow, PI * 0.5)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(ring, "scale", Vector3.ONE * 0.26, 0.36)
+	tween.tween_property(ring, "rotation:y", -0.65, 0.36)
+	for index in range(amount):
+		var mote := _box(effect, Vector3(0.21, 0.21, 0.13), origin, glow, Vector3(0.15, 0.0, PI * 0.25))
+		var delay := index * 0.10
+		tween.tween_method(func(progress: float):
+			mote.position = origin.lerp(destination, progress)
+			mote.position.y += sin(progress * PI) * (0.68 - index * 0.52)
+			mote.rotation.z = PI * (0.25 + progress)
+			mote.scale = Vector3.ONE * lerpf(1.0, 0.30, progress),
+			0.0, 1.0, 0.47).set_delay(delay)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.06, 0.18).set_delay(0.45)
+	_float_caption(effect, tween, "−%d ENERGY" % amount, SIPHON_LIGHT, origin + Vector3.UP * 0.49)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = origin
+	impact_light.light_color = SIPHON_LIGHT
+	impact_light.light_energy = 2.8
 
 func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, position: Vector3) -> void:
 	var caption := Label3D.new()

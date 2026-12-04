@@ -8,6 +8,8 @@ The reviewed combat demonstration adds weathered bronze and pitted stone, a stai
 
 Kilnward uses ember-colored light, furnace troughs and heavy, pipe-backed machinery. Furnace Cantor has an illuminated grate and an organ-pipe silhouette. The Mute Belfry uses hanging chains, cold light and floating slate forms. Hollow Crown is a suspended mantle below a crown of broken spires. Both use the same native event-driven animation and targeting system as the Carillon.
 
+Siphon uses a two-arm cast pose and a violet pull from the player to the caster. The ring contracts as one or two glowing motes travel across the arena. The caption and combat log report the actual Energy drained.
+
 ## Asset provenance
 
 `godot/assets/drowned_carillon.png` was generated for Bellwrought using the built-in OpenAI ImageGen tool with no reference assets. The source is an original illustration of the project's walking belfry automaton.
