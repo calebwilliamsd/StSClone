@@ -22,7 +22,7 @@ const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
-const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust",
+const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper"]
 
 var definitions: Dictionary
@@ -64,7 +64,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_temper := tr
 			return definitions.has(effect.get("card"))
 		"attack_guard":
 			return _natural(effect.get("bonus"))
-		"heat":
+		"heat", "strip_block":
 			return effect.amount > 0
 		"temper":
 			if not allow_temper or effect.amount == 0 or effect.amount > Characters.HEAT_LIMIT \
@@ -83,7 +83,8 @@ func validate_content() -> String:
 				or not _natural(card.get("cost")) \
 				or not ["attack", "skill", "power", "status", "curse"].has(card.get("type")) \
 				or typeof(card.get("effects")) != TYPE_ARRAY \
-				or (card.has("character") and not Characters.valid(card.character)):
+				or (card.has("character") and not Characters.valid(card.character)) \
+				or not _natural(card.get("introduced_in", 0)):
 			return "Invalid card: " + str(id)
 		if card.has("upgrade"):
 			if typeof(card["upgrade"]) != TYPE_DICTIONARY \
@@ -181,7 +182,7 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array) -> bool:
 	for effect in effects:
-		if effect["kind"] in ["attack", "attack_guard"] or effect.get("target") == "enemy":
+		if effect["kind"] in ["attack", "attack_guard", "strip_block"] or effect.get("target") == "enemy":
 			return true
 		if effect.kind == "temper" and _needs_target(effect.effects):
 			return true
@@ -245,8 +246,23 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				var had_guard: bool = index >= 0 and target["block"] > 0 \
 					and _enemy_move(state, index)["kind"] == "charged_attack"
 				_damage(state, target, _attack_value(amount, source, target), index, false, source["name"])
-				if had_guard and target["block"] == 0 and target["hp"] > 0:
-					_log(state, "guard_break", {"actor": target["name"], "target": index})
+				if had_guard:
+					_resolve_guard_break(state, index, target)
+
+func _resolve_guard_break(state: Dictionary, index: int, enemy: Dictionary) -> void:
+	if enemy.block == 0 and enemy.hp > 0:
+		_log(state, "guard_break", {"actor": enemy.name, "target": index})
+
+func _strip_block(state: Dictionary, index: int, amount: int) -> void:
+	var enemy: Dictionary = state.enemies[index]
+	if enemy.hp <= 0 or enemy.block == 0:
+		return
+	var had_guard: bool = _enemy_move(state, index).kind == "charged_attack"
+	var removed := mini(amount, int(enemy.block))
+	enemy.block -= removed
+	_log(state, "strip_block", {"actor": enemy.name, "target": index, "amount": removed})
+	if had_guard:
+		_resolve_guard_break(state, index, enemy)
 
 func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
 	target["block"] += amount
@@ -301,6 +317,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 		"block_exhaust":
 			var exhausted: int = state["piles"]["exhaust"].size()
 			_gain_block(state, player, maxi(0, amount + exhausted + int(player["status"]["dexterity"])))
+		"strip_block":
+			_strip_block(state, enemy_index, amount)
 		"draw":
 			_draw(state, amount)
 		"energy":
@@ -648,6 +666,8 @@ func preview(state: Dictionary, instance: Dictionary, target_index: int = -1) ->
 	for event in copy["events"]:
 		if event["kind"] == "damage" and event["target"] >= 0:
 			hits.append(event)
+		elif event.kind == "strip_block":
+			hits.append({"kind": "strip_block", "target": event.target, "amount": 0, "absorbed": event.amount})
 	return hits
 
 func view(state: Dictionary) -> Dictionary:

@@ -22,7 +22,9 @@ const LAB_DECKS := [
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible", "kettlePlate"]},
 	{"key": "flashforge", "label": "Glasswright · Flashforge", "character": Characters.GLASSWRIGHT,
-		"relics": ["bankedCrucible", "spareRatchet"]}
+		"relics": ["bankedCrucible", "spareRatchet"]},
+	{"key": "forgework", "label": "Glasswright · Forgework", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]}
 ]
 
 var rules
@@ -370,14 +372,17 @@ func _render() -> void:
 		var intent_text := _intent_text(enemy.intent)
 		var predicted_damage := 0
 		var predicted_block := 0
+		var strips_block := false
 		if not selected_instance.is_empty() and enemy.hp > 0:
 			var forecast: Array = rules.preview(combat, selected_instance, index)
 			for hit in forecast:
 				if hit["target"] == index:
 					predicted_damage += int(hit["amount"])
 					predicted_block += int(hit["absorbed"])
+					strips_block = strips_block or hit.kind == "strip_block"
 		if predicted_damage > 0 or predicted_block > 0:
-			intent_text += "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
+			intent_text += "\nRemove %d Block" % predicted_block if strips_block and predicted_damage == 0 \
+				else "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
 				intent_text += "  ·  Breaks the guard"
 		var enemy_button := _intent_panel(enemy, intent_text)
@@ -403,6 +408,8 @@ func _render() -> void:
 			lines.append("Used %s" % rules.potion_definitions[event.id].name)
 		elif event.kind == "guard_break":
 			lines.append("Guard shattered. Double Toll interrupted.")
+		elif event.kind == "strip_block":
+			lines.append("%s lost %d Block" % [event.actor, event.amount])
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -560,6 +567,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Gain %d Block" % amount)
 			"block_exhaust":
 				parts.append("%d Block +1 per Exhaust" % amount)
+			"strip_block":
+				parts.append("Remove %d Block" % amount)
 			"draw":
 				parts.append("Draw %d" % amount)
 			"energy":

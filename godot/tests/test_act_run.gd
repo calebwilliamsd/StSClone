@@ -180,6 +180,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var combat_turns := 0
 	var boss_entry_hp := -1
 	var boss_entries := []
+	var carillon_deck := []
+	var carillon_interruptions := 0
 	var purchases := 0
 	var supplies := 0
 	var potions_claimed := 0
@@ -219,6 +221,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal, config.get("tactical", false)):
 					all_actions_ok = false
 					break
+				if options.encounter == "carillon_trial":
+					carillon_deck = options.deck
+					carillon_interruptions = combat.events.filter(func(event): return event.kind == "guard_break").size()
 				combat_count += 1
 				combat_turns += int(combat["turn"])
 				var loss: Array = losses_by_encounter.get(options.encounter, [0, 0, 0])
@@ -330,6 +335,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			break
 	return {"run": run, "actions_ok": all_actions_ok, "replays_ok": replays_ok,
 		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
+		"carillon_deck": carillon_deck, "carillon_interruptions": carillon_interruptions,
 		"boss_entries": boss_entries, "purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought}
@@ -606,6 +612,9 @@ func _initialize() -> void:
 		_report_glasswright(200)
 	if "--glasswright-holdout" in OS.get_cmdline_user_args():
 		_report_glasswright(400)
+	if "--glasswright-expansion" in OS.get_cmdline_user_args():
+		_report_glasswright_expansion(200)
+		_report_glasswright_expansion(400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -846,3 +855,51 @@ func _report_glasswright(first_seed: int) -> void:
 			wins += int(combat.result == "victory")
 		_check("the Glasswright %s preset terminates and replays" % key, clean)
 		print("Glasswright %s versus campaign Carillon, seeds 42–49: %d/8 wins" % [key, wins])
+
+func _report_glasswright_expansion(first_seed: int) -> void:
+	var config := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true}
+	var definitions := Content.cards()
+	for difficulty in [0, 2, 3]:
+		for version in [Run.CHARACTER_VERSION, Run.VERSION]:
+			var campaign_wins := 0
+			var carillon_entries := 0
+			var entry_hp := 0
+			var interruptions := 0
+			var defeats_by_act := [0, 0, 0]
+			var carillon_deaths := 0
+			var crown_entries := 0
+			var crown_entry_hp := 0
+			var crown_deaths := 0
+			var expansion_cards := {}
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+				var run = played.run
+				var saved := Snapshot.restore(Snapshot.take(run))
+				clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+					and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+				campaign_wins += int(run.state.result == "victory")
+				if not played.boss_entries.is_empty():
+					carillon_entries += 1
+					entry_hp += played.boss_entries[0]
+					interruptions += played.carillon_interruptions
+				if played.boss_entries.size() == Campaign.ACTS.size():
+					crown_entries += 1
+					crown_entry_hp += played.boss_entries[-1]
+				if run.state.result == "defeat":
+					defeats_by_act[run.state.act] += 1
+					carillon_deaths += int(run.state.encounter == "carillon_trial")
+					crown_deaths += int(run.state.encounter == "hollow_crown")
+				for entry in played.carillon_deck:
+					var id: String = entry if entry is String else entry.card
+					if definitions[id].get("introduced_in", 0) == Run.VERSION:
+						expansion_cards[id] = expansion_cards.get(id, 0) + 1
+			var label := "%s v%d, %d–%d" % [Campaign.oath(difficulty).name, version, first_seed, first_seed + 47]
+			_check("matched Glasswright %s runs end legally and replay exactly" % label, clean)
+			print("Glasswright %s: %d/48 campaign wins, Carillon %d/%d wins, entry %.1f HP, %d pre-boss defeats" % [
+				label, campaign_wins, carillon_entries - carillon_deaths, carillon_entries,
+				float(entry_hp) / maxi(1, carillon_entries), 48 - carillon_entries])
+			print("  Carillon interruptions: ", interruptions, " | Defeats by act: ", defeats_by_act,
+				" | Expansion cards in Carillon decks: ", expansion_cards)
+			print("  Hollow Crown: %d defeats in %d arrivals, entry %.1f HP" % [crown_deaths,
+				crown_entries, float(crown_entry_hp) / maxi(1, crown_entries)])

@@ -1,5 +1,23 @@
 # Validation
 
+## December 4, 2026 — Forgework preview
+
+- Added six Glasswright rewards for 24 total cards. Passed 33 Glasswright, 184 combat, 43 Bellkeeper, 22 save and 81 act-run checks, plus 10,000 structural map checks and native scene recovery. The new tests verify exact Block removal and forecasts, Double Toll with partial and full guard removal, and the new cards' Heat and HP effects. Independent review restored a version 7 Glasswright save from `e52a0e0` after a reward and three active combat commands. Both the run and active fight state matched field for field.
+- Launched the standalone Windows executable. At 1440×900, selected Undercut in the seed-42 Forgework demo and clicked the native Carillon model. The forecast matched the 14 Block removed, the boss stayed at 108 HP and its intent changed to Interrupted. The next turn began at 60 Glasswright HP. Inspected the 1440×900, 60 FPS `dist/Bellwrought-Forgework.mp4` recording through the Carillon's falling animation and victory on turn 6 with 49 HP. Previous Carillon, Flashforge and Underworks showcase replays still reach victory.
+
+The matched v7 and v8 probes used the same visible-information route, reward and combat policy. All 576 campaigns terminated and replayed exactly. Each group below had 48 runs per version, all of which reached the Carillon. The probes compare the full reward pools on matching seeds. A larger pool can change which older cards appear among the offers.
+
+| Oath and seeds | Carillon wins v7 → v8 | Double Toll interruptions v7 → v8 | Campaign wins v7 → v8 |
+|---|---:|---:|---:|
+| Pilgrim, 200–247 | 33 → 42 | 12 → 27 | 28 → 33 |
+| Pilgrim, 400–447 | 38 → 40 | 14 → 21 | 31 → 36 |
+| Honed Edges, 200–247 | 22 → 34 | 13 → 27 | 10 → 21 |
+| Honed Edges, 400–447 | 26 → 30 | 11 → 21 | 18 → 17 |
+| Empty Purse, 200–247 | 20 → 35 | 12 → 24 | 9 → 22 |
+| Empty Purse, 400–447 | 29 → 28 | 14 → 18 | 22 → 16 |
+
+Across the six groups, 39 copies of Undercut reached the Carillon. The counts include rewards and merchant purchases made before the boss. The holdout sets include two late-run regressions. On seeds 400–447, all runners who entered the Mute Belfry reached Hollow Crown on both oaths. On Honed Edges, it defeated 3 of 21 v7 arrivals and 9 of 26 v8 arrivals. On Empty Purse it defeated 3 of 25 v7 arrivals and 9 of 25 v8 arrivals. Mean Hollow Crown entry HP on Empty Purse rose from 55.0 to 57.4. These runs identify where the outcomes diverged. Draft decisions, low-energy turns and human balance still need testing.
+
 ## December 3, 2026 — playable Glasswright preview
 
 - Passed 21 Glasswright checks, 184 combat checks, 43 Bellkeeper card checks, 22 save checks, 10,000 map checks and the native scene regressions. The new checks cover the Heat cap, turn and encounter transitions, exact Temper timing, insufficient Heat, target forecasts, upgraded cards, card and relic ownership, and save recovery. An independent review checked the rules and saved-character paths. The version-6 snapshot captured from commit `4be3c3f` restored its active Underworks fight field for field. The version-4 and version-5 campaign regressions still pass.

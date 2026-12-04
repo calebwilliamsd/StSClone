@@ -50,6 +50,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"attack": score += amount * effect.get("hits", 1) * 0.56
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
 			"area": score += amount * 1.0
+			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
 			"heal": score += amount * 0.9

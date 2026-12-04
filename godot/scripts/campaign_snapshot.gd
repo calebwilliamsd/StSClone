@@ -18,17 +18,17 @@ static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
 
 static func restore(snapshot: Dictionary) -> Dictionary:
 	var version: Variant = snapshot.get("version")
-	if not version is int or version not in [Run.LEGACY_VERSION, Run.ECONOMY_VERSION, Run.TRIAL_VERSION, Run.VERSION]:
+	if not _range(version, Run.LEGACY_VERSION, Run.VERSION):
 		return _fail("This run uses a different campaign version.")
 	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
 			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
 			or not _range(snapshot.get("difficulty"), 0, Campaign.OATHS.size() - 1):
 		return _fail("Run settings are invalid.")
 	var deck: Variant = snapshot.get("starting_deck")
-	var character: Variant = snapshot.get("character") if version >= Run.VERSION else Characters.BELLKEEPER
+	var character: Variant = snapshot.get("character") if version >= Run.CHARACTER_VERSION else Characters.BELLKEEPER
 	if not Characters.valid(character):
 		return _fail("The saved character is invalid.")
-	if not _valid_deck(deck, character):
+	if not _valid_deck(deck, character, version):
 		return _fail("The saved starting deck is invalid.")
 	var entries: Variant = snapshot.get("decisions")
 	var pending: Variant = snapshot.get("combat")
@@ -56,13 +56,14 @@ static func _fail(reason: String) -> Dictionary:
 static func _range(value: Variant, low: int, high: int) -> bool:
 	return value is int and value >= low and value <= high
 
-static func _valid_deck(deck: Variant, character: String) -> bool:
+static func _valid_deck(deck: Variant, character: String, version: int) -> bool:
 	if not deck is Array or deck.is_empty():
 		return false
 	var cards := preload("res://scripts/game_content.gd").cards()
 	for entry in deck:
 		var id: Variant = entry if entry is String else entry.get("card") if entry is Dictionary else null
-		if not cards.has(id) or cards[id].get("character", Characters.BELLKEEPER) != character:
+		if not cards.has(id) or cards[id].get("character", Characters.BELLKEEPER) != character \
+				or cards[id].get("introduced_in", 0) > version:
 			return false
 		if entry is Dictionary and (not entry.get("upgraded", false) is bool \
 				or (entry.get("upgraded", false) and not cards[id].has("upgrade"))):

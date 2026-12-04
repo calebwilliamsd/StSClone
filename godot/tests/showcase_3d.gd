@@ -21,6 +21,7 @@ var screen
 var instant := false
 var underworks := false
 var glasswright := false
+var forgework := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -28,7 +29,8 @@ var frame_times: Array[float] = []
 func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
 	underworks = "--underworks" in OS.get_cmdline_user_args()
-	glasswright = "--glasswright" in OS.get_cmdline_user_args()
+	forgework = "--forgework" in OS.get_cmdline_user_args()
+	glasswright = forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
 
@@ -44,7 +46,8 @@ func _play_showcase() -> void:
 		options["potions"] = ["wardglass", "sparkVial", "emberTonic"]
 	if glasswright:
 		options["character"] = Characters.GLASSWRIGHT
-		options["deck"] = Content.deck_presets().flashforge
+		var glass_deck := "forgework" if forgework else "flashforge"
+		options["deck"] = Content.deck_presets()[glass_deck]
 		options["relics"] = ["bankedCrucible"]
 		if not underworks:
 			options["encounter"] = "carillon_trial"
@@ -59,9 +62,22 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if underworks or glasswright:
+	if forgework:
+		screen._end_turn()
+		await _beat(1.2)
+		if not await _play_named("Undercut") \
+				or not screen.combat.events.any(func(event): return event.kind == "guard_break"):
+			push_error("Forgework showcase did not interrupt Double Toll with Undercut.")
+			quit(1)
+			return
+		await _beat(1.0)
+		if not await _play_tactical_showcase(["strip_block", "temper"]):
+			push_error("Forgework showcase did not complete the fight.")
+			quit(1)
+			return
+	elif underworks or glasswright:
 		var required_event := "temper" if glasswright else "recoil"
-		if not await _play_tactical_showcase(required_event):
+		if not await _play_tactical_showcase([required_event]):
 			push_error("Showcase did not exercise " + required_event)
 			quit(1)
 			return
@@ -88,11 +104,11 @@ func _play_showcase() -> void:
 		_report_frame_timing()
 	quit()
 
-func _play_tactical_showcase(required_event: String) -> bool:
+func _play_tactical_showcase(required_events: Array) -> bool:
 	for _step in range(90):
 		var visible: Dictionary = screen.rules.view(screen.combat)
 		if visible.result != null:
-			return screen.combat.events.any(func(event): return event.kind == required_event)
+			return required_events.all(func(kind): return screen.combat.events.any(func(event): return event.kind == kind))
 		var action := TacticalPolicy.choose(visible)
 		var before: int = screen.combat.commands.size()
 		match action.type:

@@ -461,6 +461,9 @@ func present(command: Dictionary, events: Array) -> void:
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target})
 				recoil_target = -2
+			"strip_block":
+				packets.append({"target": opponents[event.target], "source": hero, "damage": 0,
+					"absorbed": event.amount, "broken": false, "death": false, "recoil": false, "stripped": true})
 			"recoil":
 				recoil_target = event.target
 				if not wards.has(hero):
@@ -519,7 +522,7 @@ func _begin_strike(packet: Dictionary) -> void:
 	_swing(packet.source, packet.target)
 
 func _finish_strike(packet: Dictionary) -> void:
-	var pose := "death" if packet.death else ("hit" if packet.damage > 0 else "defend")
+	var pose := "death" if packet.death else ("hit" if packet.damage > 0 or packet.get("stripped", false) else "defend")
 	_play_pose(packet.target, pose)
 	_impact(packet.target, packet)
 
@@ -708,6 +711,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		tween.tween_property(spark, "position", origin + kick, 0.29)
 		tween.tween_property(spark, "scale", Vector3.ZERO, 0.30)
 	var caption := "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
+	if result.get("stripped", false):
+		caption = "−%d BLOCK" % result.absorbed
 	if result.broken:
 		caption = "GUARD BROKEN\n" + caption
 	_float_caption(effect, tween, caption, color, origin + Vector3(0, 0.45, 0.66))

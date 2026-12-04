@@ -36,7 +36,9 @@ The Glasswright starts at 60 HP with four Score the Pane, four Silica Apron, one
 
 Temper resolves in printed order. It spends the listed Heat if the full amount is available, then resolves its bonus effects in order. Otherwise the bonuses are skipped. Base effects still resolve. For example, Anneal the Edge gains 1 Heat before its Temper 3 check. Bright Seam applies Vulnerable before the second hit. Target forecasts use the same resolution path as real plays.
 
-Heatshield banks Heat for retained Block and Dexterity. Flashforge spends it on clustered damage, vulnerable setups and Strength. Both use the same Heat generators and can take cards from either approach during a run. Campaign version 7 records the character in saves and history. The Glasswright receives their own card pool, and Banked Crucible is their starting relic. Older journals restore under their Bellkeeper rules.
+Heatshield banks Heat for retained Block and Dexterity. Flashforge spends it on clustered damage, vulnerable setups and Strength. Forgework mixes recovery, guard removal and attacks that sustain the Heat cycle. Undercut removes up to 7 Block from a living enemy, then Temper 2 can remove up to 7 more. Each removal bypasses attack modifiers and deals zero HP damage. Removing the last point of Block interrupts the Carillon's charged Double Toll. Target previews show the amount removed, capped by the target's current Block.
+
+Campaign version 8 adds six Glasswright cards to the reward and merchant pools. Version 7 journals keep their original pools, starter relic and character. Versions 4–6 restore under their original Bellkeeper rules.
 
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 

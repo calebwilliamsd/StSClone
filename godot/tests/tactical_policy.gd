@@ -116,6 +116,16 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					score -= amount * 0.7
 					for index in range(effect.effects.size()):
 						steps.insert(cursor + index, effect.effects[index])
+			"strip_block":
+				var enemy: Dictionary = enemies[target]
+				if enemy.hp <= 0:
+					continue
+				var removed := mini(amount, int(enemy.block))
+				enemy.block -= removed
+				var charged: bool = enemy.intent != null and enemy.intent.kind == "charged_attack"
+				score += removed * (0.43 if charged else 0.23)
+				if removed > 0 and enemy.block == 0 and charged:
+					enemy.intent = {"kind": "recover", "amount": 0}
 			"attack", "attack_guard", "area":
 				var targets: Array = range(enemies.size()) if effect.kind == "area" else [target]
 				for hit in range(effect.get("hits", 1)):

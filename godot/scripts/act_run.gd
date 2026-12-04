@@ -11,7 +11,8 @@ const Characters = preload("res://scripts/characters.gd")
 const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
 const TRIAL_VERSION := 6
-const VERSION := 7
+const CHARACTER_VERSION := 7
+const VERSION := 8
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -37,7 +38,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
-	if version < VERSION:
+	if version < CHARACTER_VERSION:
 		character = Characters.BELLKEEPER
 	var profile := Characters.profile(character)
 	initial_deck = (Content.starting_deck(character) if deck.is_empty() else deck).duplicate(true)
@@ -53,7 +54,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		state["removals"] = 0
 	if version >= TRIAL_VERSION:
 		state["trial_result"] = null
-	if version == VERSION:
+	if version >= CHARACTER_VERSION:
 		state["character"] = character
 	_open_act()
 
@@ -131,6 +132,7 @@ func _reward_pool() -> Array:
 	for id in _cards:
 		var card: Dictionary = _cards[id]
 		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" \
+				and card.get("introduced_in", 0) <= state.version \
 				and card.get("character", Characters.BELLKEEPER) == character:
 			if state.version >= ECONOMY_VERSION and id in basics:
 				continue

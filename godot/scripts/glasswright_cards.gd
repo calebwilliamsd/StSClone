@@ -109,6 +109,38 @@ static func cards() -> Dictionary:
 			"name": "Deadlight Lens", "type": "attack", "rarity": "uncommon", "cost": 1,
 			"effects": [_hit(7), _temper(2, [_status("enemy", "poison", 4)])],
 			"upgrade": {"effects": [_hit(8), _temper(2, [_status("enemy", "poison", 5)])]}
+		},
+		"glassUndercut": {
+			"name": "Undercut", "type": "skill", "rarity": "common", "cost": 1, "introduced_in": 8,
+			"effects": [_effect("strip_block", 7), _temper(2, [_effect("strip_block", 7)])],
+			"upgrade": {"effects": [_effect("strip_block", 9), _temper(2, [_effect("strip_block", 8)])]}
+		},
+		"glassFilament": {
+			"name": "Filament", "type": "attack", "rarity": "common", "cost": 1, "introduced_in": 8,
+			"effects": [_hit(4), _effect("draw", 1), _temper(2, [_effect("block", 6)])],
+			"upgrade": {"effects": [_hit(6), _effect("draw", 1), _temper(2, [_effect("block", 7)])]}
+		},
+		"glassAfterglow": {
+			"name": "Afterglow", "type": "skill", "rarity": "common", "cost": 1, "introduced_in": 8,
+			"exhaust": true, "effects": [_effect("block", 8), _temper(2, [_effect("heal", 3)])],
+			"upgrade": {"effects": [_effect("block", 10), _temper(2, [_effect("heal", 4)])]}
+		},
+		"glassUmbrella": {
+			"name": "Glass Umbrella", "type": "skill", "rarity": "uncommon", "cost": 1, "introduced_in": 8,
+			"effects": [_effect("block", 6), _temper(2, [_effect("area", 4)])],
+			"upgrade": {"effects": [_effect("block", 8), _temper(2, [_effect("area", 5)])]}
+		},
+		"glassRivetLens": {
+			"name": "Rivet Lens", "type": "attack", "rarity": "uncommon", "cost": 1, "introduced_in": 8,
+			"effects": [_effect("selfLoss", 2), _hit(7), _effect("heat", 2)],
+			"upgrade": {"effects": [_effect("selfLoss", 1), _hit(9), _effect("heat", 2)]}
+		},
+		"glassSetMold": {
+			"name": "Set the Mold", "type": "power", "rarity": "rare", "cost": 1, "introduced_in": 8,
+			"effects": [_effect("heat", 2), _temper(4, [_status("self", "strength", 2),
+				_status("self", "dexterity", 2)])],
+			"upgrade": {"effects": [_effect("heat", 3), _temper(4, [_status("self", "strength", 2),
+				_status("self", "dexterity", 2)])]}
 		}
 	}
 
@@ -130,5 +162,10 @@ static func deck_presets() -> Dictionary:
 			"glassScore", "glassScore", "glassApron", "glassApron", "glassKilnTap",
 			"glassStokeSleeve", "glassFurnaceJet", "glassBrightSeam", "glassKilnFan",
 			"glassSlagbloom", "glassAnneal", "glassTemperedRim", "glassQuenchSeal"
+		],
+		"forgework": [
+			"glassScore", "glassScore", "glassApron", "glassApron", "glassUndercut",
+			"glassFilament", "glassAfterglow", "glassUmbrella", "glassRivetLens", "glassSetMold",
+			"glassStokeSleeve", "glassKilnTap", "glassBafflePlate"
 		]
 	}
