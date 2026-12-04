@@ -14,7 +14,8 @@ const TRIAL_VERSION := 6
 const CHARACTER_VERSION := 7
 const FORGEWORK_VERSION := 8
 const SIPHON_RESERVE_VERSION := 9
-const VERSION := Characters.MOTHBINDER_VERSION
+const TIDEWORKS_STARTER_VERSION := 11
+const VERSION := TIDEWORKS_STARTER_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -43,7 +44,8 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	if version < CHARACTER_VERSION or not Characters.available_in(character, version):
 		character = Characters.BELLKEEPER
 	var profile := Characters.profile(character)
-	initial_deck = (Content.starting_deck(character) if deck.is_empty() else deck).duplicate(true)
+	initial_deck = (Content.starting_deck(character, version >= TIDEWORKS_STARTER_VERSION) \
+		if deck.is_empty() else deck).duplicate(true)
 	state = {
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,

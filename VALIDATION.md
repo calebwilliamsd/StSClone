@@ -1,5 +1,25 @@
 # Validation
 
+## December 4, 2026 — Mothbinder Tideworks starter
+
+- All 192 hard-oath baseline runs on seeds 200–247 and 400–447 reached the Carillon. Seventy lost to it. Uninterrupted Double Toll turns accounted for 4,429 of 8,435 HP damage at the boss. Silk Screen was available at some point in only 116 of those 310 uninterrupted charge turns.
+- Tested five alternatives to the original starter on the first 24 seeds of both hard oaths. The revised ten-card starter replaces one Nick with Pinwheel and one Fold the Wings with Silk Screen. The same visible-information policy completed all 672 matched v10 and v11 campaigns with exact combat and journal replay. Seeds 600–647 were held out from Mothbinder tuning. Both versions reached the Carillon in all cohorts.
+
+| Oath and seeds | Carillon wins v10 → v11 | Campaign wins v10 → v11 |
+|---|---:|---:|
+| Honed Edges, 200–247 | 28/48 → 34/48 | 20/48 → 25/48 |
+| Empty Purse, 200–247 | 35/48 → 36/48 | 23/48 → 28/48 |
+| Honed Edges, 400–447 | 29/48 → 35/48 | 19/48 → 26/48 |
+| Empty Purse, 400–447 | 30/48 → 36/48 | 21/48 → 30/48 |
+| Pilgrim, 600–647 | 34/48 → 38/48 | 30/48 → 36/48 |
+| Honed Edges, 600–647 | 28/48 → 32/48 | 17/48 → 24/48 |
+| Empty Purse, 600–647 | 28/48 → 34/48 | 16/48 → 23/48 |
+
+In 192 isolated group fights on seeds 600–647, both versions won all fights. The revised starter raised mean exit HP from 57.3 to 59.5 in Rookery and from 33.1 to 35.2 in Bell Escort. Follow activations rose from 122 to 186 and from 145 to 210, respectively. These are policy results. Human timing, drafts and difficulty still need player evidence.
+
+- At 900×700 in the Windows preview, opened the deck viewer and verified grouped counts, duplicate cards and full effects. In Bell Escort with the revised Mothbinder starter, Nick readied Pinwheel, the Beadle dropped from 32 to 24 HP and the Chime from 22 to 14 HP, and Spindle Charm refunded the Energy. Both Silk Screens appeared in the following hand. The native 1440×900 recording `dist/Bellwrought-Tideworks.mp4` shows the revised starter defeating the escort on Honed Edges on turn 4 at 49 HP.
+- Passed 28 Mothbinder, 189 combat, 43 Bellkeeper, 33 Glasswright, 22 save and 87 run checks, the route-screen recovery suite and 10,000 seeded maps. The original Mothbinder probe reproduced its Silksteel, Nightspore, campaign and Underworks results. A v10 active save generated from `d326f23` restored field for field after six combat commands, with the Attack Follow state and Spindle Charm spent. Independent review confirmed that duplicate deck entries and upgrades display separately where appropriate.
+
 ## December 4, 2026 — playable Mothbinder preview
 
 - The third playable character has 18 cards and upgrades, a ten-card starter, Spindle Charm and an original 3D rig. Passed 22 Mothbinder checks, 189 combat checks, 33 Glasswright checks, 43 Bellkeeper card checks, 22 save checks, 77 run checks with the Mothbinder probe and all 10,000 structural map checks. The new checks cover Follow timing, preview, the one-use refund, Poison through Block, the campaign's class rewards, active autosave recovery and the Mothbinder's defeat pose. Independent checks exercised conditional-only targets, replay and active save round-trips for versions 4–9. The previous v8–v9 Hollow Crown probe reproduced its published results in all 576 runs.

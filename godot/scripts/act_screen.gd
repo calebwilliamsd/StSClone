@@ -448,11 +448,35 @@ func _choose(callback: Callable) -> void:
 
 func _show_deck() -> void:
 	deck_dialog.title = Characters.profile(run.character_id()).label + " deck"
-	var lines: Array[String] = []
+	var entries := {}
+	var type_counts := {}
 	for entry in run.state.deck:
-		lines.append(_card_name(entry))
-	deck_list.text = "\n".join(lines)
+		var id: String = entry if entry is String else entry.card
+		var upgraded: bool = entry is Dictionary and entry.get("upgraded", false)
+		var kind: String = cards[id].type
+		var key := id + ("+" if upgraded else "")
+		if not entries.has(key):
+			entries[key] = {"id": id, "name": _card_name(entry), "upgraded": upgraded, "type": kind, "count": 0}
+		entries[key].count += 1
+		type_counts[kind] = type_counts.get(kind, 0) + 1
+	deck_list.clear()
+	for kind in ["attack", "skill", "power", "status", "curse"]:
+		if not type_counts.has(kind):
+			continue
+		deck_list.push_color(GOLD)
+		deck_list.add_text("%s · %d\n" % [{
+			"attack": "Attacks", "skill": "Skills", "power": "Powers", "status": "Statuses", "curse": "Curses"
+		}[kind], type_counts[kind]])
+		deck_list.pop()
+		for entry in entries.values():
+			if entry.type != kind:
+				continue
+			deck_list.push_bold()
+			deck_list.add_text(entry.name + (" ×%d" % entry.count if entry.count > 1 else "") + "\n")
+			deck_list.pop()
+			deck_list.add_text(_describe_card(entry.id, entry.upgraded) + "\n\n")
 	deck_dialog.popup_centered()
+	deck_list.scroll_to_line(0)
 
 func _show_potions() -> void:
 	_render_potion_slots()

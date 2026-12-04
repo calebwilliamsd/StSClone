@@ -42,7 +42,7 @@ Campaign version 8 adds six Glasswright cards to the reward and merchant pools. 
 
 ## The Mothbinder
 
-The Mothbinder starts at 62 HP with four Nick, four Fold the Wings, Serrated Stitch, Silk Screen and Spindle Charm. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.
+The Mothbinder starts at 62 HP with three Nick, three Fold the Wings, Pinwheel, Serrated Stitch, two Silk Screen and Spindle Charm. This starting deck applies from campaign version 11. Version 10 uses four Nick, four Fold the Wings, Serrated Stitch and one Silk Screen. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.
 
 Spindle Charm grants 1 Energy after the first matched Follow each fight, once the card moves out of play. Silksteel chains attacks and breaks guards. Nightspore uses Poison through Block and Weak and Block to survive while the Poison ticks. The character and its reward pool are available from campaign version 10.
 

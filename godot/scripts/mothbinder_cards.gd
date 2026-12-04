@@ -120,10 +120,10 @@ static func cards() -> Dictionary:
 		}
 	}
 
-static func starting_deck() -> Array:
+static func starting_deck(tideworks_starter := true) -> Array:
 	return [
-		"mothNick", "mothNick", "mothNick", "mothNick",
-		"mothGuard", "mothGuard", "mothGuard", "mothGuard",
+		"mothNick", "mothNick", "mothNick", "mothPinwheel" if tideworks_starter else "mothNick",
+		"mothGuard", "mothGuard", "mothGuard", "mothScreen" if tideworks_starter else "mothGuard",
 		"mothStitch", "mothScreen"
 	]
 

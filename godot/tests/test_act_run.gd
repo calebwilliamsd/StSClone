@@ -624,6 +624,11 @@ func _initialize() -> void:
 		_report_mothbinder_campaign(200)
 		_report_mothbinder_campaign(400)
 		_verify_mothbinder_trial()
+	if "--mothbinder-tideworks" in OS.get_cmdline_user_args():
+		_report_mothbinder_opening()
+		_report_mothbinder_starters(200, [2, 3])
+		_report_mothbinder_starters(400, [2, 3])
+		_report_mothbinder_starters(600, [0, 2, 3])
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -974,7 +979,7 @@ func _report_mothbinder_campaign(first_seed: int) -> void:
 		var first_win := -1
 		var clean := true
 		for seed in range(first_seed, first_seed + 24):
-			var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, Run.VERSION, config)
+			var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, Characters.MOTHBINDER_VERSION, config)
 			var run = played.run
 			var saved := Snapshot.restore(Snapshot.take(run))
 			clean = clean and played.actions_ok and played.replays_ok and saved.ok \
@@ -992,7 +997,7 @@ func _report_mothbinder_campaign(first_seed: int) -> void:
 
 func _verify_mothbinder_trial() -> void:
 	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true, "stop_at_trial": true}
-	var reached := _run_visible_act(401, [], false, false, 3, 0, false, Run.VERSION, config)
+	var reached := _run_visible_act(401, [], false, false, 3, 0, false, Characters.MOTHBINDER_VERSION, config)
 	var run = reached.run
 	var entered: bool = reached.actions_ok and reached.replays_ok and run.choose_trial(true).ok
 	_check("the Mothbinder's ordinary starter reaches the optional trial", entered and run.character_id() == Characters.MOTHBINDER)
@@ -1006,3 +1011,54 @@ func _verify_mothbinder_trial() -> void:
 			and rules.replay(options, combat.commands) == combat and restored.ok
 			and restored.run.state == run.state and run.state.trial_result == "victory")
 		print("Mothbinder Underworks seed 401: %s at %d HP." % [run.state.trial_result, run.state.hp])
+
+func _report_mothbinder_starters(first_seed: int, oaths: Array) -> void:
+	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true}
+	for difficulty in oaths:
+		for version in [Characters.MOTHBINDER_VERSION, Run.TIDEWORKS_STARTER_VERSION]:
+			var wins := 0
+			var boss_arrivals := 0
+			var boss_defeats := 0
+			var boss_entry_hp := 0
+			var interruptions := 0
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+				var run = played.run
+				var restored := Snapshot.restore(Snapshot.take(run))
+				clean = clean and played.actions_ok and played.replays_ok and restored.ok \
+					and restored.run.state == run.state and run.state.result in ["victory", "defeat"]
+				wins += int(run.state.result == "victory")
+				if not played.boss_entries.is_empty():
+					boss_arrivals += 1
+					boss_entry_hp += played.boss_entries[0]
+					interruptions += played.carillon_interruptions
+				boss_defeats += int(run.state.result == "defeat" and run.state.encounter == "carillon_trial")
+			var label := "%s v%d, %d–%d" % [Campaign.oath(difficulty).name, version, first_seed, first_seed + 47]
+			_check("Mothbinder starter %s runs complete and replay exactly" % label, clean)
+			print("Mothbinder %s: %d/48 campaign wins, %d/%d Carillon wins, %.1f entry HP, %d interruptions." % [
+				label, wins, boss_arrivals - boss_defeats, boss_arrivals,
+				float(boss_entry_hp) / maxi(1, boss_arrivals), interruptions])
+
+func _report_mothbinder_opening() -> void:
+	var rules := Rules.new()
+	for encounter in ["rookery", "bell_escort"]:
+		for revised in [false, true]:
+			var wins := 0
+			var remaining_hp := 0
+			var follows := 0
+			var clean := true
+			for seed in range(600, 648):
+				var options := {"seed": seed, "encounter": encounter, "character": Characters.MOTHBINDER,
+					"deck": Content.starting_deck(Characters.MOTHBINDER, revised), "enemyAttackBonus": 1,
+					"hp": 62 if encounter == "rookery" else 50, "maxHp": 62, "relics": ["spindleCharm"]}
+				var combat := rules.start(options)
+				if not _play_visible_combat(rules, combat, false, true) or rules.replay(options, combat.commands) != combat:
+					clean = false
+					continue
+				wins += int(combat.result == "victory")
+				remaining_hp += combat.player.hp
+				follows += combat.events.filter(func(event): return event.kind == "follow").size()
+			_check("Mothbinder opening probe %s, revised %s replays each fight" % [encounter, revised], clean)
+			print("Mothbinder %s revised %s, 600–647: %d/48 wins, %.1f mean exit HP, %d Follow activations." % [
+				encounter, revised, wins, float(remaining_hp) / 48.0, follows])

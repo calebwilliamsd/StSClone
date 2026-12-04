@@ -84,6 +84,21 @@ func _exercise() -> void:
 	rules.dispatch(dust, {"type": "end"})
 	_check("Poison bypasses the remaining guard while Weak and Block reduce the two hits",
 		dust.enemies[0].hp == 105 and dust.player.hp == 47)
+	var group_options := options.merged({"encounter": "bell_escort",
+		"deck": ["mothNick", "mothPinwheel", "mothScreen"], "potions": []}, true)
+	var group := rules.start(group_options)
+	_play(rules, group, "mothNick", 0)
+	var sweep := _hand(rules, group, "mothPinwheel")
+	var area_forecast := rules.preview(group, sweep)
+	_check("ready Pinwheel forecasts two waves across both living enemies",
+		area_forecast.map(func(hit): return hit.target) == [0, 1, 0, 1]
+		and area_forecast.all(func(hit): return hit.amount == 4))
+	_check("ready Pinwheel lands for eight damage on each enemy and spends Spindle once",
+		_play(rules, group, "mothPinwheel") and group.enemies[0].hp == 24 and group.enemies[1].hp == 14
+		and group.energy == 2 and group.relicUsed.spindleCharm)
+	_check("Silk Screen follows Pinwheel for nine Block and the whole fight replays",
+		_play(rules, group, "mothScreen") and group.player.block == 9 and group.energy == 1
+		and rules.replay(group_options, group.commands) == group)
 	var malformed := cards.duplicate(true)
 	malformed.mothStitch.effects[-1].effects.append({"kind": "follow", "after": "attack", "effects": [{"kind": "block", "amount": 1}]})
 	_check("nested Follow is rejected", not Rules.new(malformed).validation_error.is_empty())
@@ -96,6 +111,16 @@ func _exercise() -> void:
 	_check("campaign starts with the proper HP, relic and sixteen eligible rewards", run.state.hp == 62
 		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 16
 		and run._reward_pool().all(func(id): return id in owned))
+	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
+		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
+		and run.initial_deck.count("mothGuard") == 3 and run.initial_deck.count("mothPinwheel") == 1
+		and run.initial_deck.count("mothScreen") == 2 and run.initial_deck.count("mothStitch") == 1)
+	var original := Run.new(42, [], 3, 0, Characters.MOTHBINDER_VERSION, Characters.MOTHBINDER)
+	var original_save := Snapshot.restore(Snapshot.take(original))
+	_check("v10 keeps the original starter and both campaigns use the same rewards",
+		original.initial_deck.count("mothNick") == 4 and original.initial_deck.count("mothGuard") == 4
+		and not original.initial_deck.has("mothPinwheel") and original._reward_pool() == run._reward_pool()
+		and original_save.ok and original_save.run.state == original.state)
 	var old := Snapshot.take(run)
 	old.version = Run.SIPHON_RESERVE_VERSION
 	_check("older versions reject a Mothbinder journal", not Snapshot.restore(old).ok)
@@ -113,6 +138,12 @@ func _exercise_screen() -> void:
 	var index := Characters.IDS.find(Characters.MOTHBINDER)
 	screen.character_picker.select(index)
 	screen.character_picker.item_selected.emit(index)
+	screen._show_deck()
+	var deck_text: String = screen.deck_list.get_parsed_text()
+	_check("deck viewer shows counts, duplicates and Follow rules",
+		"Attacks · 5" in deck_text and "Skills · 5" in deck_text and "Silk Screen ×2" in deck_text
+		and "Pinwheel" in deck_text and "Follow Attack" in deck_text)
+	screen.deck_dialog.hide()
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle
@@ -145,7 +176,7 @@ func _exercise_screen() -> void:
 		await process_frame
 		battle = screen.battle
 		var resumed: bool = battle != null and battle.combat == expected and battle.stage.hero.name == "Mothbinder"
-		_check("a version 10 autosave resumes the exact fight, rig and Follow HUD", resumed
+		_check("a current autosave resumes the exact fight, rig and Follow HUD", resumed
 			and battle.follow_label.text == "FOLLOW  Skill")
 		if resumed:
 			for _turn in range(18):

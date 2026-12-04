@@ -15,12 +15,12 @@ Bellwrought is a provisional internal title. Work in `C:\Games\StSClone`. The au
 
 ## Next task
 
-Check the Mothbinder's early drafts before expanding its card pool. On Honed Edges, 19 of 48 runs ended in the Tideworks. Compare how often the starter can set up a useful Follow against groups and how much Block it has available on Double Toll. Keep Silksteel and Nightspore as regression baselines. Human balance, reference pacing and production polish remain open.
+Build the fourth character's first playable slice, using the specification's Oracle direction for a distinct mechanic. Give it an original animated 3D rig, a starter deck and relic, and two tested approaches to the Carillon. Keep the three existing characters and their encounters as regression baselines. The Mothbinder's revised starter improved Tideworks and campaign results on the hard-oath holdout. Human balance, reference pacing and production polish remain open.
 
 ## Known limits
 
 - The two native engine and JavaScript reference implementations are separate; parity is checked for selected mechanics and one exact shuffle, not every seed and interaction.
 - The earlier 2D boss illustration is concept art. The original procedural models, materials and motions run in a dedicated Godot 3D scene. Production art refinement and audio remain open.
-- New runs use campaign save version 10. Version 9 keeps the Hollow Crown reserve rule for both existing characters. Version 8 saves keep the original Siphon. Version 7 also keeps its original Glasswright offers. Versions 4 through 6 replay with their Bellkeeper rules. Rule or content changes that alter replay outcomes require versioned rules or an explicit migration.
+- New runs use campaign save version 11. Version 10 keeps the original Mothbinder starter. Version 9 keeps the Hollow Crown reserve rule. Version 8 saves keep the original Siphon. Version 7 also keeps its original Glasswright offers. Versions 4 through 6 replay with their Bellkeeper rules. Rule or content changes that alter replay outcomes require versioned rules or an explicit migration.
 - The adaptive probes use the visible map, inventory, offers, hand and enemy intents. The turn policy estimates effects one action at a time. Human enjoyment, route preferences and deck diversity require player evidence.
 - Direct observation of the pinned reference game's same-turn status and trigger exceptions remains outstanding; [GAME_RULES.md](GAME_RULES.md) records assumptions.

@@ -25,6 +25,7 @@ var forgework := false
 var crown := false
 var mothbinder := false
 var nightspore := false
+var tideworks := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -35,7 +36,8 @@ func _initialize() -> void:
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
-	mothbinder = nightspore or "--mothbinder" in OS.get_cmdline_user_args()
+	tideworks = "--tideworks" in OS.get_cmdline_user_args()
+	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
@@ -71,6 +73,10 @@ func _play_showcase() -> void:
 		options["character"] = Characters.MOTHBINDER
 		options["deck"] = Content.deck_presets().nightspore if nightspore else Content.deck_presets().silksteel
 		options["relics"] = ["spindleCharm"]
+	if tideworks:
+		options["encounter"] = "bell_escort"
+		options["deck"] = Content.starting_deck(Characters.MOTHBINDER)
+		options["enemyAttackBonus"] = 1
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -81,7 +87,13 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if mothbinder:
+	if tideworks:
+		if not await _play_tactical_showcase(["follow"]) or not screen.combat.events.any(func(event):
+				return event.kind == "play" and event.card == "Pinwheel"):
+			push_error("Tideworks showcase missed the starter's Follow and Pinwheel.")
+			quit(1)
+			return
+	elif mothbinder:
 		var exercised := await _play_tactical_showcase(["follow"] if nightspore else ["follow", "guard_break"])
 		if nightspore:
 			exercised = exercised and screen.combat.events.any(func(event):
@@ -129,7 +141,7 @@ func _play_showcase() -> void:
 			await _beat(0.72)
 	# Wait for the last presentation beat even when player commands run instantly.
 	await create_timer(0.45 if instant else 1.5).timeout
-	if screen.combat.result != "victory" or not screen.stage.home[screen.stage.opponents[0]].dead:
+	if screen.combat.result != "victory" or not screen.stage.opponents.all(func(actor): return screen.stage.home[actor].dead):
 		push_error("Showcase did not reach the boss's defeat animation.")
 		quit(1)
 		return
