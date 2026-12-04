@@ -40,6 +40,12 @@ Heatshield banks Heat for retained Block and Dexterity. Flashforge spends it on 
 
 Campaign version 8 adds six Glasswright cards to the reward and merchant pools. Version 7 journals keep their original pools, starter relic and character. Versions 4–6 restore under their original Bellkeeper rules.
 
+## The Mothbinder
+
+The Mothbinder starts at 62 HP with four Nick, four Fold the Wings, Serrated Stitch, Silk Screen and Spindle Charm. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.
+
+Spindle Charm grants 1 Energy after the first matched Follow each fight, once the card moves out of play. Silksteel chains attacks and breaks guards. Nightspore uses Poison through Block and Weak and Block to survive while the Poison ticks. The character and its reward pool are available from campaign version 10.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

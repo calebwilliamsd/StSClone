@@ -45,8 +45,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 	var defensive := 0.69 if visible.hp <= 40 else 0.53
 	var score := 0.0
 	for effect in effects:
-		var amount: int = effect.amount
+		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"follow": score += _effect_value(effect.effects, visible) * 0.64
 			"attack": score += amount * effect.get("hits", 1) * 0.56
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
 			"area": score += amount * 1.0

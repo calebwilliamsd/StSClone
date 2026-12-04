@@ -3,7 +3,7 @@ extends Button
 const Characters = preload("res://scripts/characters.gd")
 const CARD_WIDTH := 148
 const CARD_HEIGHT := 164
-const GLASSWRIGHT_CARD_HEIGHT := 174
+const EXTENDED_CARD_HEIGHT := 174
 const PALETTE := {
 	"attack": Color("#e69d7c"),
 	"skill": Color("#88cebd"),
@@ -15,29 +15,31 @@ const PALETTE := {
 var card: Dictionary
 var effect_lines: String
 var highlighted := false
-var temper_ready := false
+var ready_keyword := ""
 var reduce_motion := false
 var ink: Color
 var face: Control
 var glide: Tween
 
 func configure(definition: Dictionary, effect_text: String, available: bool, selected: bool, still: bool,
-		charged := false) -> void:
+		ready := "") -> void:
 	card = definition
 	effect_lines = effect_text
 	disabled = not available
 	highlighted = selected
-	temper_ready = charged and available
+	ready_keyword = ready if available else ""
 	reduce_motion = still
 
 func _ready() -> void:
-	var height := GLASSWRIGHT_CARD_HEIGHT if card.get("character") == Characters.GLASSWRIGHT else CARD_HEIGHT
+	var height := EXTENDED_CARD_HEIGHT if card.get("character", Characters.BELLKEEPER) != Characters.BELLKEEPER else CARD_HEIGHT
 	custom_minimum_size = Vector2(CARD_WIDTH, height)
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not disabled else Control.CURSOR_ARROW
 	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
-	if temper_ready:
-		accessibility_name += ". Temper ready"
+	if not ready_keyword.is_empty():
+		accessibility_name += ". %s ready" % ready_keyword
+	if card.get("retain", false):
+		accessibility_name += ". Retain"
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	ink = PALETTE[card.type]
@@ -68,11 +70,13 @@ func _build_labels() -> void:
 	var energy := _line(str(card.cost), 19, Color("#fff0cc") if not disabled else Color("#b4ac9d"))
 	energy.custom_minimum_size.x = 28
 	title_row.add_child(energy)
-	var category := _line(str(card.type).to_upper(), 14, ink if not disabled else Color("#beaeb3"))
+	var retain_in_header: bool = card.get("character") == Characters.MOTHBINDER and card.get("retain", false)
+	var category_text := str(card.type).to_upper() + (" · RETAIN" if retain_in_header else "")
+	var category := _line(category_text, 14, ink if not disabled else Color("#beaeb3"))
 	category.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(category)
 	var heading := _line(card.name, 18, Color("#fff0d6") if not disabled else Color("#c8c0ba"))
-	heading.custom_minimum_size.y = 30 if card.get("character") == Characters.GLASSWRIGHT else 36
+	heading.custom_minimum_size.y = 30 if card.get("character", Characters.BELLKEEPER) != Characters.BELLKEEPER else 36
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.max_lines_visible = 2
 	layout.add_child(heading)
@@ -82,7 +86,7 @@ func _build_labels() -> void:
 	layout.add_child(body)
 	var tags: Array[String] = []
 	for keyword in ["exhaust", "retain", "ethereal"]:
-		if card.get(keyword, false):
+		if card.get(keyword, false) and not (keyword == "retain" and retain_in_header):
 			tags.append(keyword.capitalize())
 	if not tags.is_empty():
 		layout.add_child(_line("  ·  ".join(tags), 14, ink.lightened(0.14)))
@@ -117,8 +121,8 @@ func _draw_face() -> void:
 	var frame := StyleBoxFlat.new()
 	frame.bg_color = Color("#20242f").lerp(accent, 0.14 if over else 0.055)
 	frame.border_color = Color("#fff0bc") if highlighted else accent.darkened(0.27)
-	if temper_ready and not highlighted:
-		frame.border_color = Color("#7de5d8")
+	if not ready_keyword.is_empty() and not highlighted:
+		frame.border_color = Color("#eec180") if ready_keyword == "Follow" else Color("#7de5d8")
 	frame.set_border_width_all(2 if highlighted or over else 1)
 	frame.set_corner_radius_all(8)
 	face.draw_style_box(frame, Rect2(Vector2.ZERO, face.size))

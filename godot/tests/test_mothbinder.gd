@@ -1,0 +1,164 @@
+extends SceneTree
+
+const Characters = preload("res://scripts/characters.gd")
+const Content = preload("res://scripts/game_content.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
+const Run = preload("res://scripts/act_run.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const ActScene = preload("res://scenes/act_screen.tscn")
+const Save = preload("res://scripts/run_save.gd")
+
+var checks := 0
+var failures := 0
+
+func _check(label: String, result: bool) -> void:
+	checks += 1
+	if not result:
+		failures += 1
+		push_error("FAIL: " + label)
+
+func _hand(rules: RefCounted, combat: Dictionary, id: String) -> Dictionary:
+	for card in rules.view(combat).hand:
+		if card.card == id:
+			return card
+	return {}
+
+func _play(rules: RefCounted, combat: Dictionary, id: String, target := -1) -> bool:
+	var card := _hand(rules, combat, id)
+	return not card.is_empty() and rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": target}).ok
+
+func _initialize() -> void:
+	call_deferred("_exercise")
+
+func _exercise() -> void:
+	var rules := Rules.new()
+	var cards := Content.cards()
+	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER)
+	_check("18 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 18 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
+		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
+		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
+	var combat := rules.start(options)
+	var stitch := _hand(rules, combat, "mothStitch")
+	var initial := combat.duplicate(true)
+	var cold := rules.preview(combat, stitch, 0)
+	_check("the first card of a turn cannot qualify itself", combat == initial
+		and rules.view(combat).last_card_type.is_empty() and cold.size() == 1 and cold[0].amount == 5)
+	_check("a Skill updates Follow and a potion preserves it",
+		_play(rules, combat, "mothGuard") and rules.dispatch(combat, {"type": "potion", "slot": 0}).ok
+		and rules.view(combat).last_card_type == "skill" and combat.energy == 4)
+	var primed := combat.duplicate(true)
+	var warm := rules.preview(combat, stitch, 0)
+	_check("the ready Follow forecast is exact and does not mutate the fight", combat == primed
+		and warm.size() == 2 and warm[0].amount == 5 and warm[1].amount == 6)
+	_check("an invalid target cannot change Follow or spend the relic",
+		not rules.dispatch(combat, {"type": "play", "uid": stitch.uid, "target": 1}).ok and combat == primed)
+	_check("Serrated Stitch follows a Skill and the relic refunds 1 Energy",
+		_play(rules, combat, "mothStitch", 0) and combat.enemies[0].hp == 27
+		and combat.energy == 4 and combat.relicUsed.spindleCharm and combat.lastCardType == "attack")
+	_check("Silk Screen follows the Attack and the relic remains spent", _play(rules, combat, "mothScreen")
+		and combat.player.block == 14 and combat.energy == 3 and combat.lastCardType == "skill")
+	_check("a Power can follow and becomes the immediately preceding card", _play(rules, combat, "mothTension")
+		and combat.player.status.strength == 2 and combat.lastCardType == "power")
+	rules.dispatch(combat, {"type": "end"})
+	_check("Follow resets at turn start and replays exactly", combat.lastCardType.is_empty()
+		and combat.energy == 3 and combat.player.hp == 62 and rules.replay(options, combat.commands) == combat)
+
+	var drill := rules.start(options.merged({"encounter": "carillon_trial",
+		"deck": ["mothGuard", "mothSeamRipper", "mothSnapThread"]}, true))
+	rules.dispatch(drill, {"type": "end"})
+	_check("a ready Seam Ripper interrupts Double Toll through exactly 14 Block",
+		_play(rules, drill, "mothGuard") and _play(rules, drill, "mothSeamRipper", 0)
+		and drill.enemies[0].hp == 108 and drill.enemies[0].block == 0
+		and rules.view(drill).enemies[0].intent.kind == "recover")
+	var dust := rules.start(options.merged({"encounter": "carillon_trial",
+		"deck": ["mothNick", "mothNightDust", "mothDarkVeil"]}, true))
+	rules.dispatch(dust, {"type": "end"})
+	_play(rules, dust, "mothNick", 0)
+	_play(rules, dust, "mothNightDust", 0)
+	_play(rules, dust, "mothDarkVeil", 0)
+	_check("Night Dust and Sable Veil mitigate the charge when the guard remains",
+		dust.enemies[0].block == 8 and dust.enemies[0].status.poison == 3
+		and dust.enemies[0].status.weak == 3 and dust.player.block == 9)
+	rules.dispatch(dust, {"type": "end"})
+	_check("Poison bypasses the remaining guard while Weak and Block reduce the two hits",
+		dust.enemies[0].hp == 105 and dust.player.hp == 47)
+	var malformed := cards.duplicate(true)
+	malformed.mothStitch.effects[-1].effects.append({"kind": "follow", "after": "attack", "effects": [{"kind": "block", "amount": 1}]})
+	_check("nested Follow is rejected", not Rules.new(malformed).validation_error.is_empty())
+	_check("cards and starting relic are character-exclusive",
+		not rules.setup_error(options.merged({"character": Characters.GLASSWRIGHT}, true)).is_empty()
+		and not rules.setup_error(options.merged({"relics": ["bankedCrucible"]}, true)).is_empty()
+		and not Run.new(42)._available_relics().has("spindleCharm"))
+
+	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
+	_check("campaign starts with the proper HP, relic and sixteen eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 16
+		and run._reward_pool().all(func(id): return id in owned))
+	var old := Snapshot.take(run)
+	old.version = Run.SIPHON_RESERVE_VERSION
+	_check("older versions reject a Mothbinder journal", not Snapshot.restore(old).ok)
+	await _exercise_screen()
+	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _exercise_screen() -> void:
+	var save_path := "user://test-mothbinder-%d.dat" % Time.get_ticks_usec()
+	var screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	var index := Characters.IDS.find(Characters.MOTHBINDER)
+	screen.character_picker.select(index)
+	screen.character_picker.item_selected.emit(index)
+	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
+	await process_frame
+	var battle = screen.battle
+	var mounted: bool = battle != null and battle.stage.hero.name == "Mothbinder" and battle.follow_label.visible
+	_check("character picker loads the native rig, mantle and Follow HUD", mounted
+		and battle.stage.hero.has_node("Body/Mantle") and battle.follow_label.text == "FOLLOW  —")
+	if mounted:
+		var nick := _hand(battle.rules, battle.combat, "mothNick")
+		_check("the opening hand has Nick for the targeting check", not nick.is_empty())
+		if not nick.is_empty():
+			battle._on_card_pressed(nick.uid)
+			var selected: Control
+			for button in battle.hand_row.get_children():
+				if button.get_meta("card_uid", -1) == nick.uid:
+					selected = button
+					break
+			var forecast: String = battle.enemy_row.get_child(0).accessibility_name
+			_check("selected card has a visible damage forecast with no overlapping tooltip",
+				selected != null and selected.tooltip_text.is_empty() and "Your hit" in forecast and "6 HP" in forecast)
+			battle._on_enemy_pressed(0)
+		_play_from_screen(battle, "mothGuard")
+		var expected: Dictionary = battle.combat.duplicate(true)
+		_check("a played Skill updates the Follow HUD", battle.follow_label.text == "FOLLOW  Skill")
+		screen.queue_free()
+		await process_frame
+		screen = ActScene.instantiate()
+		screen.save_path = save_path
+		screen.ledger_path = ""
+		root.add_child(screen)
+		await process_frame
+		battle = screen.battle
+		var resumed: bool = battle != null and battle.combat == expected and battle.stage.hero.name == "Mothbinder"
+		_check("a version 10 autosave resumes the exact fight, rig and Follow HUD", resumed
+			and battle.follow_label.text == "FOLLOW  Skill")
+		if resumed:
+			for _turn in range(18):
+				if battle.combat.result != null:
+					break
+				battle._end_turn()
+			await create_timer(0.9).timeout
+			_check("defeat reaches the Mothbinder death pose", battle.combat.result == "defeat"
+				and battle.stage.home[battle.stage.hero].dead)
+	screen.queue_free()
+	Save.remove(save_path)
+
+func _play_from_screen(battle: Control, id: String) -> void:
+	var card := _hand(battle.rules, battle.combat, id)
+	if not card.is_empty():
+		battle._on_card_pressed(card.uid)

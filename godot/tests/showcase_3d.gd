@@ -23,6 +23,8 @@ var underworks := false
 var glasswright := false
 var forgework := false
 var crown := false
+var mothbinder := false
+var nightspore := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -32,6 +34,8 @@ func _initialize() -> void:
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
+	nightspore = "--nightspore" in OS.get_cmdline_user_args()
+	mothbinder = nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
@@ -61,6 +65,12 @@ func _play_showcase() -> void:
 		options["reserveSiphonEnergy"] = true
 		options["relics"] = ["bankedCrucible", "spareRatchet", "kettlePlate"]
 		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
+	if mothbinder:
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["character"] = Characters.MOTHBINDER
+		options["deck"] = Content.deck_presets().nightspore if nightspore else Content.deck_presets().silksteel
+		options["relics"] = ["spindleCharm"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -71,7 +81,16 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if crown:
+	if mothbinder:
+		var exercised := await _play_tactical_showcase(["follow"] if nightspore else ["follow", "guard_break"])
+		if nightspore:
+			exercised = exercised and screen.combat.events.any(func(event):
+				return event.kind == "damage" and event.target >= 0 and event.source.is_empty())
+		if not exercised:
+			push_error("Mothbinder showcase missed its Follow combat sequence.")
+			quit(1)
+			return
+	elif crown:
 		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
 				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
 			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")

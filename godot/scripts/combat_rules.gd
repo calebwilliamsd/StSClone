@@ -24,7 +24,7 @@ const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
 const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
-	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper"]
+	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow"]
 
 var definitions: Dictionary
 var fights: Dictionary
@@ -53,10 +53,20 @@ func _valid_item_effects(effects: Variant) -> bool:
 			return false
 	return true
 
-func _valid_card_effect(effect: Variant, status_names: Array, allow_temper := true) -> bool:
+func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional := true) -> bool:
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
-			or not _natural(effect.get("amount")) \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
+		return false
+	if effect.kind in ["temper", "follow"]:
+		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+			return false
+		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
+				or effect.amount > Characters.HEAT_LIMIT):
+			return false
+		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill"]:
+			return false
+		return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+	if not _natural(effect.get("amount")):
 		return false
 	match effect.kind:
 		"status":
@@ -67,13 +77,6 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_temper := tr
 			return _natural(effect.get("bonus"))
 		"heat", "strip_block":
 			return effect.amount > 0
-		"temper":
-			if not allow_temper or effect.amount == 0 or effect.amount > Characters.HEAT_LIMIT \
-					or not effect.get("effects") is Array or effect.effects.is_empty():
-				return false
-			for bonus in effect.effects:
-				if not _valid_card_effect(bonus, status_names, false):
-					return false
 	return true
 
 func validate_content() -> String:
@@ -128,7 +131,7 @@ func validate_content() -> String:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
-				or not ["first_played_exhaust", "first_played_power", "combat_start"].has(relic.get("trigger")) \
+				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start", "first_follow"] \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or not _valid_item_effects(relic.get("effects")):
 			return "Invalid relic: " + str(id)
@@ -181,11 +184,12 @@ func _card_of(instance: Dictionary) -> Dictionary:
 	card["name"] = str(base["name"]) + "+"
 	return card
 
-func _needs_target(effects: Array) -> bool:
+func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
 		if effect["kind"] in ["attack", "attack_guard", "strip_block"] or effect.get("target") == "enemy":
 			return true
-		if effect.kind == "temper" and _needs_target(effect.effects):
+		var conditional: bool = effect.kind == "temper" or (effect.kind == "follow" and effect.after == previous_type)
+		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
 
@@ -290,6 +294,8 @@ func _tick_duration(target: Dictionary) -> void:
 func _start_player(state: Dictionary) -> void:
 	state["turn"] += 1
 	state["player"]["block"] = 0
+	if state.has("lastCardType"):
+		state["lastCardType"] = ""
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	if state["result"] != null:
@@ -301,7 +307,7 @@ func _start_player(state: Dictionary) -> void:
 
 func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
 	var player: Dictionary = state["player"]
-	var amount: int = effect["amount"]
+	var amount: int = effect.get("amount", 0)
 	match effect["kind"]:
 		"attack":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
@@ -341,10 +347,11 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			if player.get("heat", 0) >= amount:
 				player.heat -= amount
 				_log(state, "temper", {"actor": player.name, "amount": amount})
-				for bonus in effect.effects:
-					if player.hp == 0:
-						break
-					_card_effect(state, bonus, enemy_index)
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"follow":
+			if state.get("lastCardType", "") == effect.after:
+				_log(state, "follow", {"actor": player.name, "after": effect.after})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)
@@ -352,6 +359,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			for _index in range(amount):
 				var pile: Array = state["piles"]["hand"] if state["piles"]["hand"].size() < HAND_LIMIT else state["piles"]["discard"]
 				pile.append(_add_card(state, effect["card"]))
+
+func _apply_card_bonuses(state: Dictionary, effects: Array, target: int) -> void:
+	for bonus in effects:
+		if state.player.hp == 0:
+			break
+		_card_effect(state, bonus, target)
 
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
@@ -451,6 +464,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	var first_effect: int = state.events.size()
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
 		state["actionQueue"].append({"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index})
@@ -463,6 +477,12 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_relics(state, "first_played_exhaust")
 		"powers":
 			_trigger_relics(state, "first_played_power")
+	if state.has("lastCardType"):
+		state["lastCardType"] = card.type
+		for event_index in range(first_effect, state.events.size()):
+			if state.events[event_index].kind == "follow":
+				_trigger_relics(state, "first_follow")
+				break
 	_settle(state)
 
 func _enemy_move(state: Dictionary, index: int) -> Dictionary:
@@ -583,9 +603,12 @@ func start(options: Dictionary) -> Dictionary:
 	state["player"]["maxHp"] = options.get("maxHp", hp)
 	if options.get("reserveSiphonEnergy", false):
 		state["reserveSiphonEnergy"] = true
-	if character == Characters.GLASSWRIGHT:
+	if character != Characters.BELLKEEPER:
 		state["character"] = character
+	if character == Characters.GLASSWRIGHT:
 		state.player["heat"] = 0
+	elif character == Characters.MOTHBINDER:
+		state["lastCardType"] = ""
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 	for enemy in fights[encounter]:
@@ -624,7 +647,7 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		return "Unplayable."
 	if state["energy"] < card["cost"]:
 		return "Insufficient energy."
-	if _needs_target(card.effects):
+	if _needs_target(card.effects, state.get("lastCardType", "")):
 		var target: Variant = command.get("target")
 		if not _natural(target) or target >= state["enemies"].size() or state["enemies"][target]["hp"] <= 0:
 			return "Select a living enemy."
@@ -665,9 +688,6 @@ func replay(options: Dictionary, commands: Array) -> Dictionary:
 	return state
 
 func preview(state: Dictionary, instance: Dictionary, target_index: int = -1) -> Array:
-	if _needs_target(_card_of(instance).effects) and (target_index < 0 or target_index >= state["enemies"].size() \
-			or state["enemies"][target_index]["hp"] <= 0):
-		return []
 	var copy: Dictionary = state.duplicate(true)
 	copy["events"] = []
 	copy["commands"] = []
@@ -686,7 +706,7 @@ func view(state: Dictionary) -> Dictionary:
 	for instance in state["piles"]["hand"]:
 		var card := _card_of(instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
-		card["target"] = _needs_target(card.effects)
+		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
 		hand.append(card)
 	var counts := {}
 	for pile_name in state["piles"]:
@@ -727,9 +747,12 @@ func view(state: Dictionary) -> Dictionary:
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent
 		})
-	return {
+	var visible := {
 		"player": state["player"].duplicate(true), "turn": state["turn"],
 		"energy": state["energy"], "result": state["result"], "hand": hand,
 		"counts": counts, "relics": relics, "potions": potions, "enemies": enemies,
 		"events": state["events"].slice(maxi(0, state["events"].size() - 12)).duplicate(true)
 	}
+	if state.has("lastCardType"):
+		visible["last_card_type"] = state.lastCardType
+	return visible

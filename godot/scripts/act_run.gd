@@ -14,7 +14,7 @@ const TRIAL_VERSION := 6
 const CHARACTER_VERSION := 7
 const FORGEWORK_VERSION := 8
 const SIPHON_RESERVE_VERSION := 9
-const VERSION := SIPHON_RESERVE_VERSION
+const VERSION := Characters.MOTHBINDER_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -40,7 +40,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
-	if version < CHARACTER_VERSION:
+	if version < CHARACTER_VERSION or not Characters.available_in(character, version):
 		character = Characters.BELLKEEPER
 	var profile := Characters.profile(character)
 	initial_deck = (Content.starting_deck(character) if deck.is_empty() else deck).duplicate(true)

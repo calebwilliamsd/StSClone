@@ -19,12 +19,21 @@ static func choose(visible: Dictionary) -> Dictionary:
 	var best := -1000000.0
 	var action := {}
 	var can_reserve := enemies.any(func(enemy): return enemy.intent != null and enemy.intent.has("reserve"))
-	for card in visible.get("hand", []):
+	var hand: Array = visible.get("hand", [])
+	for card in hand:
 		if card.get("unplayable", false) or card.cost > visible.energy:
 			continue
+		var setup := 0.0
+		if visible.has("last_card_type") and card.type != visible.last_card_type:
+			for next in hand:
+				if next.uid != card.uid and not next.get("unplayable", false) \
+						and next.cost <= visible.energy - card.cost and next.effects.any(
+							func(effect): return effect.kind == "follow" and effect.after == card.type):
+					setup = 3.0
+					break
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
-			var score := _card_score(card, target, visible)
+			var score := _card_score(card, target, visible) + setup
 			if can_reserve and visible.energy > 0 and card.cost == visible.energy:
 				score -= 7.0
 			if score > best:
@@ -109,8 +118,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	while cursor < steps.size():
 		var effect: Dictionary = steps[cursor]
 		cursor += 1
-		var amount: int = effect.amount
+		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"follow":
+				if visible.get("last_card_type", "") == effect.after:
+					if visible.relics.any(func(relic): return relic.id == "spindleCharm" and not relic.used):
+						score += 2.8
+					for index in range(effect.effects.size()):
+						steps.insert(cursor + index, effect.effects[index])
 			"heat":
 				var gain := mini(amount, Characters.HEAT_LIMIT - heat)
 				heat += gain

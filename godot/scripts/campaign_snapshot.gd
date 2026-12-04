@@ -26,7 +26,7 @@ static func restore(snapshot: Dictionary) -> Dictionary:
 		return _fail("Run settings are invalid.")
 	var deck: Variant = snapshot.get("starting_deck")
 	var character: Variant = snapshot.get("character") if version >= Run.CHARACTER_VERSION else Characters.BELLKEEPER
-	if not Characters.valid(character):
+	if not Characters.available_in(character, version):
 		return _fail("The saved character is invalid.")
 	if not _valid_deck(deck, character, version):
 		return _fail("The saved starting deck is invalid.")

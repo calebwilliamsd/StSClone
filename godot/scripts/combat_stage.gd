@@ -5,11 +5,14 @@ const CampaignModels = preload("res://scripts/campaign_models.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const EndgameModel = preload("res://scripts/endgame_model.gd")
 const GlasswrightModel = preload("res://scripts/glasswright_model.gd")
+const MothbinderModel = preload("res://scripts/mothbinder_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
 const GLASS_LIGHT := Color("#71e6e2")
+const SILK_LIGHT := Color("#f2c485")
 const SIPHON_LIGHT := Color("#cf9bff")
+const POISON_LIGHT := Color("#b1d978")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -335,9 +338,18 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	_show_region(encounter)
 	hero_character = character
 	var glasswright := character == Characters.GLASSWRIGHT
-	hero = GlasswrightModel.glasswright() if glasswright else Models.bellkeeper()
+	var hero_height := 2.25
+	match character:
+		Characters.GLASSWRIGHT:
+			hero = GlasswrightModel.glasswright()
+			hero_height = 2.35
+		Characters.MOTHBINDER:
+			hero = MothbinderModel.mothbinder()
+			hero_height = 2.50
+		_:
+			hero = Models.bellkeeper()
 	hero.set_meta("combat_name", Characters.profile(character).name)
-	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, 2.35 if glasswright else 2.25)
+	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, hero_height)
 	crucible_light = null
 	if glasswright:
 		crucible_light = OmniLight3D.new()
@@ -404,6 +416,9 @@ func set_reduced_motion(enabled: bool) -> void:
 		var head := body.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head
+		var mantle: Node3D = baseline.mantle
+		if mantle != null:
+			mantle.rotation.z = 0.0
 		actor.position = baseline.position
 		baseline.dead = false
 		if baseline.defeated:
@@ -421,6 +436,7 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 		"position": point, "height": height, "body": torso.position, "body_rotation": torso.rotation,
 		"left": left.rotation, "right": right.rotation,
 		"head": head.rotation if head != null else Vector3.ZERO,
+		"mantle": torso.get_node_or_null("Mantle"),
 		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false}
 
 func pick_enemy(point: Vector2) -> int:
@@ -453,6 +469,7 @@ func present(command: Dictionary, events: Array) -> void:
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
 	var tempered := false
+	var followed := false
 	var recoil_target := -2
 	var siphon := {}
 	for event in events:
@@ -461,7 +478,8 @@ func present(command: Dictionary, events: Array) -> void:
 				var target: Node3D = hero if event.target == -1 else opponents[event.target]
 				var source := _actor_named(event.get("source", ""))
 				packets.append({"target": target, "source": source, "damage": event.amount,
-					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target})
+					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
+					"poison": event.target >= 0 and event.source.is_empty()})
 				recoil_target = -2
 			"strip_block":
 				packets.append({"target": opponents[event.target], "source": hero, "damage": 0,
@@ -479,6 +497,8 @@ func present(command: Dictionary, events: Array) -> void:
 					restored_hp += event.amount
 			"temper":
 				tempered = true
+			"follow":
+				followed = true
 			"siphon":
 				if event.amount > siphon.get("amount", 0):
 					siphon = event
@@ -504,6 +524,8 @@ func present(command: Dictionary, events: Array) -> void:
 		_show_healing(restored_hp)
 	if tempered:
 		_show_temper()
+	if followed:
+		_show_follow()
 	if not siphon.is_empty():
 		var caster := _actor_named(siphon.actor)
 		if caster != null:
@@ -555,6 +577,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var head := torso.get_node_or_null("Head") as Node3D
 	var toward := 1.0 if actor == hero else -1.0
 	var glasswright := actor == hero and hero_character == Characters.GLASSWRIGHT
+	var mothbinder := actor == hero and hero_character == Characters.MOTHBINDER
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -575,6 +598,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				body_pose.x += 0.17
 				right_pose.y -= 0.36
 				left_pose.x += 0.22
+			elif mothbinder:
+				body_pose.y += 0.28
+				body_pose.x += 0.20
+				right_pose.z += 0.46
+				left_pose.y -= 0.52
+				position_delta.z = -0.24
+				duration = 0.33
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -585,6 +615,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			if glasswright:
 				body_pose.y -= 0.14
 				left_pose.z -= 0.37
+			elif mothbinder:
+				left_pose.z -= 0.43
+				right_pose.z += 0.46
+				head_pose.x -= 0.12
+				position_delta.y -= 0.10
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -657,6 +692,8 @@ func _swing(source: Node3D, target: Node3D) -> void:
 	var color := Color("#ffcd72") if source == hero else Color("#fb9d55")
 	if source == hero and hero_character == Characters.GLASSWRIGHT:
 		color = GLASS_LIGHT
+	elif source == hero and hero_character == Characters.MOTHBINDER:
+		color = SILK_LIGHT
 	var glow := _material(color, 0.05, 1.25)
 	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var direction := 1.0 if source == hero else -1.0
@@ -714,6 +751,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 	effects.add_child(effect)
 	effect.position = actor.position
 	var color := Color("#88dafa") if result.damage == 0 and not result.broken else EMBER
+	if result.get("poison", false):
+		color = POISON_LIGHT
 	var material := _material(color, 0.0, 1.2)
 	var wave := _ring(effect, 0.9, 0.045, Vector3.UP * 0.15, material)
 	wave.scale = Vector3.ONE * 0.38
@@ -728,6 +767,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		tween.tween_property(spark, "position", origin + kick, 0.29)
 		tween.tween_property(spark, "scale", Vector3.ZERO, 0.30)
 	var caption := "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
+	if result.get("poison", false):
+		caption += " POISON"
 	if result.get("stripped", false):
 		caption = "−%d BLOCK" % result.absorbed
 	if result.broken:
@@ -767,6 +808,23 @@ func _show_temper() -> void:
 		tween.tween_property(ring, "position:y", height + 0.62, 0.29)
 	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.34)
 	_float_caption(effect, tween, "TEMPER", GLASS_LIGHT, Vector3(0, 1.7, 0.62))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _show_follow() -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = hero.position
+	var silk := _material(SILK_LIGHT, 0.0, 1.9)
+	var tween := effect.create_tween().set_parallel()
+	for index in range(3):
+		var height := 0.19 + index * 0.22
+		var thread := _ring(effect, 0.66, 0.022, Vector3.UP * height, silk, (index - 1) * 0.27)
+		thread.rotation.z = index * 0.19 - 0.19
+		thread.scale = Vector3.ONE * 1.35
+		tween.tween_property(thread, "position:y", height + 0.75, 0.35)
+		tween.tween_property(thread, "scale", Vector3.ONE * 0.57, 0.35)
+	tween.tween_property(silk, "emission_energy_multiplier", 0.0, 0.41)
+	_float_caption(effect, tween, "FOLLOW", SILK_LIGHT, Vector3(0, 1.82, 0.66))
 	tween.chain().tween_callback(effect.queue_free)
 
 func _show_siphon(caster: Node3D, amount: int) -> void:
@@ -834,3 +892,6 @@ func _process(delta: float) -> void:
 		var head := torso.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)
+		var mantle: Node3D = baseline.mantle
+		if mantle != null:
+			mantle.rotation.z = sway * 0.042

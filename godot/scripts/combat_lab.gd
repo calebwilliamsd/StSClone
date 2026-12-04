@@ -24,7 +24,13 @@ const LAB_DECKS := [
 	{"key": "flashforge", "label": "Glasswright · Flashforge", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible", "spareRatchet"]},
 	{"key": "forgework", "label": "Glasswright · Forgework", "character": Characters.GLASSWRIGHT,
-		"relics": ["bankedCrucible"]}
+		"relics": ["bankedCrucible"]},
+	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
+	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
+	{"key": "nightspore", "label": "Mothbinder · Nightspore", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]}
 ]
 
 var rules
@@ -42,6 +48,7 @@ var hero_panel: PanelContainer
 var hero_hp: ProgressBar
 var hero_name: Label
 var heat_label: Label
+var follow_label: Label
 var relic_label: Label
 var potion_row: VBoxContainer
 var pile_label: Label
@@ -163,6 +170,10 @@ func _build_interface() -> void:
 	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost."
 	heat_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(heat_label)
+	follow_label = _label("", 21, Color("#edc68e"))
+	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
+	follow_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hero_stack.add_child(follow_label)
 	relic_label = _label("", 16, Color("#d0b98c"))
 	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_stack.add_child(relic_label)
@@ -337,6 +348,10 @@ func _render() -> void:
 	if heat_label.visible:
 		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
 		stage.set_hero_heat(player.heat)
+	follow_label.visible = current.has("last_card_type")
+	if follow_label.visible:
+		var previous_type: String = current.last_card_type
+		follow_label.text = "FOLLOW  %s" % ("—" if previous_type.is_empty() else previous_type.capitalize())
 	var relic_lines: Array[String] = []
 	for relic in current.get("relics", []):
 		relic_lines.append("RELIC  %s%s" % [relic.name, " (spent)" if relic.used else ""])
@@ -421,6 +436,10 @@ func _render() -> void:
 			lines.append("Gained %d Heat" % event.amount)
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
+		elif event.kind == "follow":
+			lines.append("Follow after %s" % str(event.after).capitalize())
+		elif event.kind == "status" and event.key == "poison" and event.amount > 0:
+			lines.append("Applied %d Poison to %s" % [event.amount, event.actor])
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
 
 func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
@@ -463,18 +482,24 @@ func _render_hand(current: Dictionary) -> void:
 	for card in current.hand:
 		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
 		var button := CombatCard.new()
-		var charged := _temper_ready(card.effects, current.player.get("heat", 0))
-		var has_temper: bool = card.effects.any(func(effect): return effect.kind == "temper")
-		button.configure(card, effect_text(card.effects, card_definitions, has_temper), playable, card.uid == selected_uid,
-			reduced_motion.button_pressed, charged)
+		var previous_type: String = current.get("last_card_type", "")
+		var ready := ""
+		if _temper_ready(card.effects, current.player.get("heat", 0)):
+			ready = "Temper"
+		elif card.effects.any(func(effect): return effect.kind == "follow" and effect.after == previous_type):
+			ready = "Follow"
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow"])
+		button.configure(card, effect_text(card.effects, card_definitions, has_bonus), playable, card.uid == selected_uid,
+			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
-		button.tooltip_text = _card_tooltip(card)
-		if charged:
-			button.tooltip_text = "Temper ready\n" + button.tooltip_text
-		if card.get("unplayable", false):
-			button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
-		elif card.cost > current.energy:
-			button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
+		if card.uid != selected_uid:
+			button.tooltip_text = _card_tooltip(card)
+			if not ready.is_empty():
+				button.tooltip_text = "%s ready\n" % ready + button.tooltip_text
+			if card.get("unplayable", false):
+				button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
+			elif card.cost > current.energy:
+				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
 		button.set_drag_forwarding(_drag_card.bind(button, card), Callable(), Callable())
 		hand_row.add_child(button)
@@ -562,7 +587,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 	var parts: Array[String] = []
 	for effect in effects:
 		var kind: String = effect.kind
-		var amount: int = effect.amount
+		var amount: int = effect.get("amount", 0)
 		match kind:
 			"attack":
 				var hits: int = effect.get("hits", 1)
@@ -600,10 +625,17 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 					parts.append("Temper %d\n%s" % [amount, bonus])
 				else:
 					parts.append("Temper %d · %s" % [amount, bonus.replace("\n", ", ")])
+			"follow":
+				var bonus := effect_text(effect.effects, definitions, compact)
+				if compact and effect.effects.size() > 1:
+					bonus = bonus.replace("Gain ", "+").replace("\n", " · ")
+				parts.append("Follow %s\n%s" % [str(effect.after).capitalize(), bonus])
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
+	if card.effects.any(func(effect): return effect.kind == "follow"):
+		detail += "\nFollow: The previous card you played this turn must be the listed type."
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			detail += "\n" + {

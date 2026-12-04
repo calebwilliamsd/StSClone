@@ -619,6 +619,11 @@ func _initialize() -> void:
 		_report_crown_reserve(Characters.GLASSWRIGHT, 400)
 		_report_crown_reserve(Characters.GLASSWRIGHT, 600)
 		_report_crown_reserve(Characters.BELLKEEPER, 400)
+	if "--mothbinder-probe" in OS.get_cmdline_user_args():
+		_report_mothbinder_decks()
+		_report_mothbinder_campaign(200)
+		_report_mothbinder_campaign(400)
+		_verify_mothbinder_trial()
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -938,3 +943,66 @@ func _report_crown_reserve(character: String, first_seed: int) -> void:
 			_check("Crown reserve: %s completes legal runs with exact replays and matching boss entries" % label, clean)
 			print("%s: %d/48 campaign wins. Crown defeated %d of %d arrivals at %.1f mean entry HP." % [
 				label, wins, crown_defeats, arrivals, float(entry_hp) / maxi(1, arrivals)])
+
+func _report_mothbinder_decks() -> void:
+	var rules := Rules.new()
+	for key in ["silksteel", "nightspore"]:
+		var wins := 0
+		var interruptions := 0
+		var poison_damage := 0
+		var clean := true
+		for seed in range(42, 50):
+			var options := {"seed": seed, "encounter": "carillon_trial", "character": Characters.MOTHBINDER,
+				"deck": Content.deck_presets()[key], "relics": ["spindleCharm"], "potions": ["sparkVial"]}
+			var combat := rules.start(options)
+			clean = clean and _play_visible_combat(rules, combat, false, true) and rules.replay(options, combat.commands) == combat
+			wins += int(combat.result == "victory")
+			for event in combat.events:
+				if event.kind == "guard_break":
+					interruptions += 1
+				if event.kind == "damage" and event.target >= 0 and event.source.is_empty():
+					poison_damage += event.amount
+		_check("Mothbinder %s can defeat the Carillon and replays exactly" % key, clean and wins > 0)
+		print("Mothbinder %s, seeds 42–49: %d/8 wins, %d Double Toll interruptions, %d Poison damage." % [
+			key, wins, interruptions, poison_damage])
+
+func _report_mothbinder_campaign(first_seed: int) -> void:
+	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true}
+	for difficulty in [0, 2]:
+		var wins := 0
+		var defeats := [0, 0, 0]
+		var first_win := -1
+		var clean := true
+		for seed in range(first_seed, first_seed + 24):
+			var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, Run.VERSION, config)
+			var run = played.run
+			var saved := Snapshot.restore(Snapshot.take(run))
+			clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+				and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+			if run.state.result == "victory":
+				wins += 1
+				if first_win < 0:
+					first_win = seed
+			elif run.state.result == "defeat":
+				defeats[run.state.act] += 1
+		var label := "%s, seeds %d–%d" % [Campaign.oath(difficulty).name, first_seed, first_seed + 23]
+		_check("Mothbinder %s campaigns end legally and restore exactly" % label, clean)
+		print("Mothbinder %s: %d/24 campaign victories, defeats by act %s, first winning seed %d." % [
+			label, wins, defeats, first_win])
+
+func _verify_mothbinder_trial() -> void:
+	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true, "stop_at_trial": true}
+	var reached := _run_visible_act(401, [], false, false, 3, 0, false, Run.VERSION, config)
+	var run = reached.run
+	var entered: bool = reached.actions_ok and reached.replays_ok and run.choose_trial(true).ok
+	_check("the Mothbinder's ordinary starter reaches the optional trial", entered and run.character_id() == Characters.MOTHBINDER)
+	if entered:
+		var rules := Rules.new()
+		var options: Dictionary = run.combat_options()
+		var combat := rules.start(options)
+		var finished: bool = _play_visible_combat(rules, combat, false, true) and run.finish_combat(combat).ok
+		var restored := Snapshot.restore(Snapshot.take(run))
+		_check("the Mothbinder wins and restores Underworks field for field", finished
+			and rules.replay(options, combat.commands) == combat and restored.ok
+			and restored.run.state == run.state and run.state.trial_result == "victory")
+		print("Mothbinder Underworks seed 401: %s at %d HP." % [run.state.trial_result, run.state.hp])

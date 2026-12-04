@@ -1,5 +1,23 @@
 # Validation
 
+## December 4, 2026 — playable Mothbinder preview
+
+- The third playable character has 18 cards and upgrades, a ten-card starter, Spindle Charm and an original 3D rig. Passed 22 Mothbinder checks, 189 combat checks, 33 Glasswright checks, 43 Bellkeeper card checks, 22 save checks, 77 run checks with the Mothbinder probe and all 10,000 structural map checks. The new checks cover Follow timing, preview, the one-use refund, Poison through Block, the campaign's class rewards, active autosave recovery and the Mothbinder's defeat pose. Independent checks exercised conditional-only targets, replay and active save round-trips for versions 4–9. The previous v8–v9 Hollow Crown probe reproduced its published results in all 576 runs.
+- In the packaged Windows lab at 900×700, Nick dealt the forecast 6 HP and readied Silk Screen. Silk Screen gave 9 Block and refunded 1 Energy with Spindle Charm, then the next turn cleared the Follow indicator. On the charged turn, Nick removed 6 Block and Hammer Knot forecast the last 8 Block and 15 HP. The boss went from 102 to 87 HP and its intent changed to Interrupted. Fixed selected-card tooltip overlap so the forecast stays visible during targeting. All 36 base and upgraded card faces fit, including a ten-card Nightspore hand with the scrollbar at 900×700.
+- The 1440×900 native recordings are `dist/Bellwrought-Mothbinder-Silksteel.mp4` and `dist/Bellwrought-Mothbinder-Nightspore.mp4`. On seed 42, Silksteel won on turn 5 with 49 HP after interrupting Double Toll. Nightspore won on turn 8 with 30 HP using Poison and defensive skills through the charge. The recordings show the mantle, Follow and Poison effects, defense and both boss defeats.
+
+| Prepared deck against Carillon, seeds 42–49 | Wins | Double Toll interruptions | Total Poison damage |
+|---|---:|---:|---:|
+| Silksteel | 7/8 | 7 | 0 |
+| Nightspore | 8/8 | 5 | 406 |
+
+| Campaign from the standard starter | Wins on seeds 200–223 | Wins on seeds 400–423 |
+|---|---:|---:|
+| Pilgrim | 13/24 | 18/24 |
+| Honed Edges | 9/24 | 7/24 |
+
+The visible-information policy finished and replayed all 16 prepared fights and all 96 campaigns. The Mothbinder also won the optional Still Engine on Pilgrim using seeds 200, 401 and 402. Seed 401 finished at 61 HP and restored the terminal trial exactly. On Honed Edges, 19 of 48 runs fell in the Tideworks, seven in Kilnward and six in the Mute Belfry. Human playtests are needed to assess draft choices and difficulty.
+
 ## December 4, 2026 — Hollow Crown reserve
 
 - Replayed the hard-oath Forgework holdout. The 18 Crown defeats took 541 of 1,126 HP damage on turns that started with 1 Energy. Those turns made up 55 of 190 played turns. Siphon and Heat resolved as specified. The Crown still escalates from 9 × 3 to 11 × 3 and 13 × 3 on the two hardest oaths.

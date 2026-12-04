@@ -1,0 +1,142 @@
+extends RefCounted
+
+# Follow asks for one immediately preceding card of the listed type. Every
+# conditional still leaves a base action, so the player can break the pattern
+# to block, change targets, or save Energy.
+static func _effect(kind: String, amount: int) -> Dictionary:
+	return {"kind": kind, "amount": amount}
+
+static func _hit(amount: int, hits: int = 1) -> Dictionary:
+	var effect := _effect("attack", amount)
+	if hits > 1:
+		effect["hits"] = hits
+	return effect
+
+static func _status(target: String, status: String, amount: int) -> Dictionary:
+	return {"kind": "status", "target": target, "status": status, "amount": amount}
+
+static func _follow(after: String, effects: Array) -> Dictionary:
+	return {"kind": "follow", "after": after, "effects": effects}
+
+static func cards() -> Dictionary:
+	return {
+		"mothNick": {
+			"name": "Nick", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_hit(6)],
+			"upgrade": {"effects": [_hit(9)]}
+		},
+		"mothGuard": {
+			"name": "Fold the Wings", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("block", 5)],
+			"upgrade": {"effects": [_effect("block", 8)]}
+		},
+		"mothStitch": {
+			"name": "Serrated Stitch", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_hit(5), _follow("skill", [_hit(6)])],
+			"upgrade": {"effects": [_hit(6), _follow("skill", [_hit(8)])]}
+		},
+		"mothScreen": {
+			"name": "Silk Screen", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("block", 5), _follow("attack", [_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("block", 7), _follow("attack", [_effect("block", 5)])]}
+		},
+		"mothSeamRipper": {
+			"name": "Seam Ripper", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [{"kind": "attack_guard", "amount": 4, "bonus": 6}, _follow("skill", [_hit(4)])],
+			"upgrade": {"effects": [{"kind": "attack_guard", "amount": 5, "bonus": 8},
+				_follow("skill", [_hit(5)])]}
+		},
+		"mothCutLacing": {
+			"name": "Cut Lacing", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("strip_block", 8), _follow("attack", [_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("strip_block", 10), _follow("attack", [_effect("draw", 2)])]}
+		},
+		"mothSnapThread": {
+			"name": "Snap Thread", "type": "attack", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"effects": [_hit(3), _follow("skill", [_hit(4)])],
+			"upgrade": {"effects": [_hit(4), _follow("skill", [_hit(5)])]}
+		},
+		"mothHammerKnot": {
+			"name": "Hammer Knot", "type": "attack", "rarity": "rare", "cost": 2,
+			"effects": [_hit(13), _follow("attack", [_hit(5, 2)])],
+			"upgrade": {"effects": [_hit(16), _follow("attack", [_hit(6, 2)])]}
+		},
+		"mothPinwheel": {
+			"name": "Pinwheel", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"effects": [_effect("area", 4), _follow("attack", [_effect("area", 4)])],
+			"upgrade": {"effects": [_effect("area", 5), _follow("attack", [_effect("area", 6)])]}
+		},
+		"mothSlipstitch": {
+			"name": "Slipstitch", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"effects": [_effect("block", 2), _follow("attack", [_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 4), _follow("attack", [_effect("draw", 2)])]}
+		},
+		"mothTension": {
+			"name": "Draw Taut", "type": "power", "rarity": "rare", "cost": 1,
+			"effects": [_status("self", "strength", 1), _follow("skill", [_status("self", "strength", 1)])],
+			"upgrade": {"effects": [_status("self", "strength", 1),
+				_follow("skill", [_status("self", "strength", 2)])]}
+		},
+		"mothNightDust": {
+			"name": "Night Dust", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_status("enemy", "poison", 3), _follow("attack", [_status("enemy", "weak", 2)])],
+			"upgrade": {"effects": [_status("enemy", "poison", 5),
+				_follow("attack", [_status("enemy", "weak", 2)])]}
+		},
+		"mothPollen": {
+			"name": "Pollen Needle", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"effects": [_hit(4), _follow("skill", [_status("enemy", "poison", 4)])],
+			"upgrade": {"effects": [_hit(6), _follow("skill", [_status("enemy", "poison", 5)])]}
+		},
+		"mothNest": {
+			"name": "Silk Nest", "type": "skill", "rarity": "uncommon", "cost": 1, "retain": true,
+			"effects": [_effect("block", 5), _follow("skill", [_effect("block", 4), _effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 7),
+				_follow("skill", [_effect("block", 4), _effect("draw", 1)])]}
+		},
+		"mothDarkVeil": {
+			"name": "Sable Veil", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_status("enemy", "weak", 1), _effect("block", 4),
+				_follow("skill", [_effect("block", 5)])],
+			"upgrade": {"effects": [_status("enemy", "weak", 1), _effect("block", 5),
+				_follow("skill", [_effect("block", 6)])]}
+		},
+		"mothLantern": {
+			"name": "Lantern Cage", "type": "power", "rarity": "rare", "cost": 1,
+			"effects": [_status("self", "dexterity", 1),
+				_follow("skill", [_status("self", "dexterity", 1), _effect("block", 4)])],
+			"upgrade": {"effects": [_status("self", "dexterity", 1),
+				_follow("skill", [_status("self", "dexterity", 2), _effect("block", 4)])]}
+		},
+		"mothDrift": {
+			"name": "Drift of Wings", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"effects": [_status("enemy", "poison", 2), _follow("skill", [_effect("block", 7)])],
+			"upgrade": {"effects": [_status("enemy", "poison", 3), _follow("skill", [_effect("block", 9)])]}
+		},
+		"mothBalm": {
+			"name": "Moth Balm", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
+			"effects": [_effect("block", 7), _follow("attack", [_effect("heal", 4)])],
+			"upgrade": {"effects": [_effect("block", 9), _follow("attack", [_effect("heal", 5)])]}
+		}
+	}
+
+static func starting_deck() -> Array:
+	return [
+		"mothNick", "mothNick", "mothNick", "mothNick",
+		"mothGuard", "mothGuard", "mothGuard", "mothGuard",
+		"mothStitch", "mothScreen"
+	]
+
+static func deck_presets() -> Dictionary:
+	return {
+		"silksteel": [
+			"mothNick", "mothNick", "mothGuard", "mothGuard", "mothStitch",
+			"mothScreen", "mothSeamRipper", "mothCutLacing", "mothSnapThread",
+			"mothHammerKnot", "mothPinwheel", "mothSlipstitch", "mothTension"
+		],
+		"nightspore": [
+			"mothNick", "mothGuard", "mothGuard", "mothStitch", "mothScreen",
+			"mothNightDust", "mothPollen", "mothNest", "mothDarkVeil", "mothLantern",
+			"mothDrift", "mothBalm", "mothSeamRipper"
+		]
+	}
