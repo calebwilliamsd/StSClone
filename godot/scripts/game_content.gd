@@ -40,6 +40,8 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_status("self", "dexterity", 2)]}},
 		"rustFlake": {"name": "Rust Flake", "type": "status", "cost": 0,
 			"unplayable": true, "ethereal": true, "effects": []},
+		"dross": {"name": "Dross", "type": "status", "cost": 1, "combat_only": true,
+			"exhaust": true, "effects": [_block(3)]},
 		"cathedralSweep": {"name": "Cathedral Sweep", "type": "attack", "cost": 1,
 			"effects": [{"kind": "area", "amount": 5}],
 			"upgrade": {"effects": [{"kind": "area", "amount": 8}]}},

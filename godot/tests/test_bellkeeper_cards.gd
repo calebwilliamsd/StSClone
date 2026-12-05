@@ -263,7 +263,8 @@ func _initialize() -> void:
 		return
 	var rewards: Dictionary = Rewards.cards()
 	var all_cards: Dictionary = Content.cards()
-	var bell_cards := all_cards.keys().filter(func(id): return not all_cards[id].has("character"))
+	var bell_cards := all_cards.keys().filter(func(id):
+		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
 	_check("all sixteen added cards are included in integrated content",
 		rewards.size() == 16 and bell_cards.size() == 30
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))

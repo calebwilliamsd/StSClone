@@ -187,17 +187,52 @@ func _verify_sounding(rules: RefCounted) -> void:
 		and poison.events.any(func(event): return event.kind == "sounding_strike" and event.linked)
 		and rules.replay(poison_options, poison.commands) == poison)
 
+func _verify_spill(rules: RefCounted) -> void:
+	var options := _options(Content.starting_deck(), "dross_saint")
+	var battle: Dictionary = rules.start(options)
+	var intent: Dictionary = rules.view(battle).enemies[0].intent
+	_check("Spill announces two Dross cards without touching the player's deck",
+		intent.kind == "spill" and intent.amount == 2 and intent.card_name == "Dross"
+		and battle.piles.hand.all(func(card): return card.card != "dross"))
+	var next_draw: Array = battle.piles.draw.duplicate(true)
+	next_draw.reverse()
+	var rng: Dictionary = battle.rng.duplicate()
+	_check("Spill puts unique cards at the front of the next hand without consuming shuffle RNG",
+		rules.dispatch(battle, {"type": "end"}).ok and battle.piles.hand[0].card == "dross"
+		and battle.piles.hand[1].card == "dross" and battle.piles.hand[0].uid != battle.piles.hand[1].uid
+		and battle.piles.hand.slice(2) == next_draw.slice(0, 3) and battle.rng == rng
+		and rules.view(battle).enemies[0].intent.amount == 12)
+	_check("playing Dross costs one Energy, adds three Block and exhausts just that copy",
+		_play(rules, battle, "dross") and battle.energy == 2 and battle.player.block == 3
+		and battle.piles.exhaust.size() == 1 and battle.piles.exhaust[0].card == "dross")
+	_check("an unplayed Dross stays in the draw cycle and the fight replays exactly",
+		rules.dispatch(battle, {"type": "end"}).ok and battle.player.hp == 43
+		and (battle.piles.discard + battle.piles.draw + battle.piles.hand).filter(
+			func(card): return card.card == "dross").size() == 1
+		and rules.replay(options, battle.commands) == battle)
+	_check("generated Dross cannot be submitted as a starting card",
+		not rules.setup_error(_options(["dross"])).is_empty())
+	for character in preload("res://scripts/characters.gd").IDS:
+		var setup := _options(Content.starting_deck(character), "dross_saint")
+		setup.character = character
+		var fight: Dictionary = rules.start(setup)
+		_check("Spill creates playable Dross for %s" % character, rules.dispatch(fight, {"type": "end"}).ok
+			and _play(rules, fight, "dross") and fight.piles.exhaust[0].card == "dross"
+			and rules.replay(setup, fight.commands) == fight)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
 	var definitions := Content.cards()
-	var bell_cards := definitions.keys().filter(func(id): return not definitions[id].has("character"))
+	var bell_cards := definitions.keys().filter(func(id):
+		return not definitions[id].has("character") and not definitions[id].get("combat_only", false))
 	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 30)
 	_verify_duet(rules)
 	_verify_sluiceheart(rules)
 	_verify_glaze(rules)
 	_verify_aftertone(rules)
 	_verify_sounding(rules)
+	_verify_spill(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

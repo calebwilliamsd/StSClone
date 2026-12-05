@@ -666,11 +666,14 @@ func _initialize() -> void:
 		_report_boss_rotation(1, 200, 48)
 		_report_boss_rotation(1, 1400, 48)
 	if "--saltcoil" in OS.get_cmdline_user_args():
-		_report_saltcoil_rotation(2100, 24)
-		_report_saltcoil_rotation(2300, 24)
+		_report_third_boss_rotation(1, 2100, 24)
+		_report_third_boss_rotation(1, 2300, 24)
 	if "--kilnward-bosses" in OS.get_cmdline_user_args():
 		_report_boss_rotation(2, 1600, 24)
 		_report_boss_rotation(2, 1800, 24)
+	if "--dross-saint" in OS.get_cmdline_user_args():
+		_report_third_boss_rotation(2, 2400, 24)
+		_report_third_boss_rotation(2, 2500, 24)
 	if "--belfry-bosses" in OS.get_cmdline_user_args():
 		_report_boss_rotation(3, 1900, 24)
 		_report_boss_rotation(3, 2000, 24)
@@ -1286,16 +1289,27 @@ func _report_belfry_duet(first_seed: int) -> void:
 func _verify_kilnward_selection() -> void:
 	var original := Run.new(47, [], 3, 0, Run.TIDEWORKS_BOSS_POOL_VERSION)
 	var expanded := Run.new(47)
-	var even_seed := Run.new(43)
+	var even_seed := Run.new(44)
 	for run in [original, expanded, even_seed]:
 		run.state.act = 1
 		run._open_act()
-	_check("seed 47 names the Kiln Matron only in v17, and even seed 43 keeps the Cantor",
+	_check("seed 47 names the Kiln Matron from v17, and seed 44 keeps the Cantor",
 		expanded.boss_name() == Campaign.KILN_MATRON_NAME and expanded.boss_hint().contains("Glaze")
 		and expanded.boss_encounter() == Campaign.KILN_MATRON and original.boss_encounter() == "furnace_cantor"
 		and even_seed.boss_encounter() == "furnace_cantor")
 	_check("the boss shown at Kilnward's entry is still the fight entered",
 		_reach_kind(expanded, "boss") and expanded.combat_options().encounter == Campaign.KILN_MATRON)
+	for sample in [[46, "furnace_cantor"], [88, Campaign.KILN_MATRON]]:
+		var prior := Run.new(sample[0], [], 3, 0, Campaign.TIDEWORKS_THIRD_BOSS_VERSION)
+		var current := Run.new(sample[0])
+		for run in [prior, current]:
+			run.state.act = 1
+			run._open_act()
+		_check("seed %d previews Spill and enters the Dross Saint fight with the original shuffle seed" % sample[0],
+			prior.boss_encounter() == sample[1] and current.boss_name() == Campaign.DROSS_SAINT_NAME
+			and current.boss_hint().contains("Spill") and _reach_kind(prior, "boss") and _reach_kind(current, "boss")
+			and current.combat_options().encounter == Campaign.DROSS_SAINT
+			and current.combat_options().seed == prior.combat_options().seed)
 
 func _verify_belfry_selection() -> void:
 	var prior := Run.new(43, [], 3, 0, Run.KILNWARD_BOSS_POOL_VERSION)
@@ -1380,17 +1394,20 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 					float(stats.turns) / maxi(1, stats.wins),
 					float(stats.net_loss) / maxi(1, stats.arrivals)])
 
-func _report_saltcoil_rotation(first_seed: int, seed_count: int) -> void:
-	var version := Campaign.TIDEWORKS_THIRD_BOSS_VERSION
+func _report_third_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> void:
+	var region := Campaign.act(act_count - 1)
+	var added: Dictionary = region.bosses[2]
+	var version: int = added.since
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true}
 		for difficulty in [0, 2]:
 			var matched := {}
 			var clears := [0, 0]
+			var third_boss_arrivals := 0
 			var clean := true
 			for seed in range(first_seed, first_seed + seed_count):
-				var prior := _run_visible_act(seed, [], false, false, 1, difficulty, false, version - 1, config)
-				var latest := _run_visible_act(seed, [], false, false, 1, difficulty, false, version, config)
+				var prior := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version - 1, config)
+				var latest := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version, config)
 				for index in range(2):
 					var played: Dictionary = prior if index == 0 else latest
 					var run = played.run
@@ -1400,7 +1417,7 @@ func _report_saltcoil_rotation(first_seed: int, seed_count: int) -> void:
 					clears[index] += int(run.state.result == "victory")
 				var old_boss: String = prior.run.boss_encounter()
 				var new_boss: String = latest.run.boss_encounter()
-				if old_boss == new_boss or latest.boss_entries.is_empty():
+				if old_boss == new_boss or latest.boss_entries.size() != act_count:
 					var expected: Dictionary = prior.run.state.duplicate(true)
 					expected.version = version
 					clean = clean and expected == latest.run.state and prior.run.journal == latest.run.journal
@@ -1408,6 +1425,7 @@ func _report_saltcoil_rotation(first_seed: int, seed_count: int) -> void:
 				clean = clean and prior.boss_entries == latest.boss_entries and prior.run.state.deck == latest.run.state.deck \
 					and prior.run.journal.slice(0, prior.boss_journal_size) == latest.run.journal.slice(0, latest.boss_journal_size)
 				var transition := "%s → %s" % [old_boss, new_boss]
+				third_boss_arrivals += int(new_boss == added.id)
 				var pair: Dictionary = matched.get(transition, {"arrivals": 0, "hp": 0, "wins": [0, 0], "net_loss": [0, 0]})
 				pair.arrivals += 1
 				pair.hp += latest.boss_entry_hp
@@ -1418,9 +1436,7 @@ func _report_saltcoil_rotation(first_seed: int, seed_count: int) -> void:
 				matched[transition] = pair
 			var label := "%s %s, %d–%d" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
 				first_seed, first_seed + seed_count - 1]
-			var saltcoil_arrivals: int = matched.get("carillon_trial → saltcoil", {}).get("arrivals", 0) \
-				+ matched.get("sluiceheart → saltcoil", {}).get("arrivals", 0)
-			_check("three-boss Tideworks %s replays and preserves preparation" % label, clean and saltcoil_arrivals > 0)
+			_check("three-boss %s %s replays and preserves preparation" % [region.name, label], clean and third_boss_arrivals > 0)
 			print("%s: %s clears. Changed encounters: %s" % [label, clears, matched])
 
 func _verify_belfry_trials() -> void:

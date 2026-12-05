@@ -11,6 +11,7 @@ const SluiceheartModel = preload("res://scripts/sluiceheart_model.gd")
 const KilnMatronModel = preload("res://scripts/kiln_matron_model.gd")
 const MourningHarpModel = preload("res://scripts/mourning_harp_model.gd")
 const SaltcoilModels = preload("res://scripts/saltcoil_models.gd")
+const DrossSaintModel = preload("res://scripts/dross_saint_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -24,6 +25,7 @@ const FLOOD_LIGHT := Color("#6ee3ff")
 const GLAZE_LIGHT := Color("#f7cea4")
 const HARP_LIGHT := Color("#c3acff")
 const BRINE_LIGHT := Color("#87f1df")
+const SLAG_LIGHT := Color("#ff8852")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -53,6 +55,7 @@ var harp_light: OmniLight3D
 var aftertone_charges := 0
 var sounding_link: MeshInstance3D
 var brine_light: OmniLight3D
+var press_light: OmniLight3D
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -266,6 +269,8 @@ func _show_region(encounter: String) -> void:
 	vault_environment.fog_light_color = Color("#2b253c")
 	if encounter == Campaign.KILN_MATRON:
 		_show_glazing_kiln()
+	elif encounter == Campaign.DROSS_SAINT:
+		_show_casting_floor()
 	elif encounter == Campaign.SALTCOIL:
 		_show_saltwater_lock()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -296,6 +301,33 @@ func _show_region(encounter: String) -> void:
 			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_casting_floor() -> void:
+	fill_light.light_color = Color("#ba8faa")
+	rim_light.light_color = Color("#ffa772")
+	vault_environment.fog_light_color = Color("#432c39")
+	var stone := _stone("#604944", 0.52)
+	var iron := _material(Color("#4a3636"), 0.63)
+	var bronze := _material(Color("#a7754b"), 0.58)
+	var melt := _material(Color("#db5431"), 0.20, 0.95)
+	for side in [-1, 1]:
+		var x: float = side * 3.75
+		_box(region_details, Vector3(0.95, 0.28, 2.25), Vector3(x, 0.16, -5.43), stone)
+		_box(region_details, Vector3(0.68, 0.12, 1.96), Vector3(x, 0.31, -5.43), iron)
+		_box(region_details, Vector3(0.41, 0.03, 1.65), Vector3(x, 0.38, -5.43), melt)
+		for slat in range(6):
+			_box(region_details, Vector3(0.76, 0.11, 0.08), Vector3(x, 0.47, -6.25 + 0.34 * slat), bronze)
+		var gutter := _lamp(Vector3(x, 0.63, -5.0), SLAG_LIGHT, 2.2, 3.7)
+		gutter.reparent(region_details)
+		for index in range(3):
+			var height := 1.15 + index * 0.27
+			var hanger := Vector3(side * (1.24 + index * 0.61), height, -6.87)
+			_box(region_details, Vector3(0.07, 3.95 - height, 0.08),
+				Vector3(hanger.x, (height + 3.95) * 0.5, hanger.z), iron)
+			_box(region_details, Vector3(0.41, 0.28, 0.40), hanger, bronze, Vector3(0.0, 0.0, side * 0.36))
+	_box(region_details, Vector3(5.6, 0.21, 0.35), Vector3(0, 3.98, -6.87), stone)
+	var furnace := _lamp(Vector3(0, 1.0, -6.4), Color("#ff6e50"), 3.7, 6.8)
+	furnace.reparent(region_details)
 
 func _show_saltwater_lock() -> void:
 	fill_light.light_color = Color("#6ac2cb")
@@ -547,6 +579,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		sounding_link.queue_free()
 	sounding_link = null
 	brine_light = null
+	press_light = null
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
@@ -566,9 +599,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_sluiceheart := encounter == Campaign.SLUICEHEART
 		var is_matron := encounter == Campaign.KILN_MATRON
 		var is_harp := encounter == Campaign.MOURNING_HARP
+		var is_press := encounter == Campaign.DROSS_SAINT
 		var is_saltcoil := encounter == Campaign.SALTCOIL and index == 0
 		var is_anchor := encounter == Campaign.SALTCOIL and index == 1
-		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil \
+		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
 		if is_engine:
@@ -579,6 +613,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = KilnMatronModel.kiln_matron()
 		elif is_harp:
 			unit = MourningHarpModel.mourning_harp()
+		elif is_press:
+			unit = DrossSaintModel.dross_saint()
 		elif is_saltcoil:
 			unit = SaltcoilModels.saltcoil()
 		elif is_anchor:
@@ -623,6 +659,12 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			brine_light.omni_range = 3.1
 			brine_light.position = Vector3(0, 1.06, 0.44)
 			unit.get_node("Body").add_child(brine_light)
+		if is_press:
+			press_light = OmniLight3D.new()
+			press_light.light_color = SLAG_LIGHT
+			press_light.omni_range = 3.2
+			press_light.position = Vector3(0, 0.12, 0.33)
+			unit.get_node("Body/Crucible").add_child(press_light)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -762,6 +804,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var pressure_strike := {}
 	var aftertone := -1
 	var sounding := {}
+	var spills: Array[Dictionary] = []
 	var refire := {}
 	resolved_glaze = previous_glaze
 	var packets: Array[Dictionary] = []
@@ -823,6 +866,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 			"refire":
 				resolved_glaze = event.layers
 				refire = {"actor": event.actor, "layers": event.layers, "after_hits": packets.size()}
+			"spill":
+				var caster := _actor_named(event.actor)
+				if caster != null:
+					spills.append({"caster": caster, "amount": event.amount, "after_hits": packets.size()})
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
@@ -879,6 +926,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 		var caster := _actor_named(refire.actor)
 		if caster != null:
 			_schedule_visual(refire.after_hits * HIT_SPACING, revision, _show_refire.bind(caster, refire.layers))
+	for spill in spills:
+		_schedule_visual(spill.after_hits * HIT_SPACING, revision, _show_spill.bind(spill.caster, spill.amount))
 	for link in ward_links:
 		_schedule_visual(link.after_hits * HIT_SPACING, revision,
 			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
@@ -1034,6 +1083,14 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.y -= 0.30
 			position_delta.y = 0.10
 			duration = 0.56
+		"spill":
+			body_pose.x += 0.19
+			body_pose.z -= 0.26
+			left_pose += Vector3(-1.20, -0.31, -0.60)
+			right_pose += Vector3(-0.41, 0.16, 0.18)
+			head_pose.x -= 0.26
+			position_delta = Vector3(-0.22, 0.08, 0.0)
+			duration = 0.62
 		"death":
 			rest.dead = true
 			body_pose.z = toward * 1.49
@@ -1364,6 +1421,41 @@ func _show_refire(actor: Node3D, layers: int) -> void:
 	impact_light.light_color = GLAZE_LIGHT
 	impact_light.light_energy = 2.9
 
+func _show_spill(actor: Node3D, amount: int) -> void:
+	if home[actor].dead:
+		return
+	_play_pose(actor, "spill")
+	var lip := actor.get_node("Body/LeftArm/SpillLip") as Marker3D
+	_schedule_visual(0.18, presentation_revision, _emit_spill.bind(lip, amount))
+
+func _emit_spill(lip: Marker3D, amount: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := lip.global_position
+	var landing := hero.position + Vector3(0.72, 0.12, 0.33)
+	var glow := _material(SLAG_LIGHT, 0.32, 1.7)
+	var tween := effect.create_tween().set_parallel()
+	for index in range(5 + amount * 2):
+		var at := origin + Vector3(0.0, cos(index * 1.35) * 0.12, sin(index * 2.4) * 0.20)
+		var target := landing + Vector3(cos(index * 2.4) * 0.54, 0.0, sin(index * 2.4) * 0.42)
+		var nugget := _box(effect, Vector3(0.15, 0.12, 0.12), at, glow, Vector3(0.52, index * 0.30, 0.83))
+		nugget.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var flight := create_tween().bind_node(effect)
+		flight.tween_interval(index * 0.018)
+		flight.tween_property(nugget, "position", at.lerp(target, 0.46) + Vector3.UP * 0.74, 0.17)
+		flight.tween_property(nugget, "position", target, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		flight.tween_property(nugget, "scale", Vector3.ZERO, 0.18)
+	var flash := _ring(effect, 0.31, 0.026, landing, glow)
+	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flash.scale = Vector3.ZERO
+	tween.tween_property(flash, "scale", Vector3.ONE * 1.82, 0.28).set_delay(0.46)
+	tween.tween_property(glow, "emission_energy_multiplier", 0.02, 0.21).set_delay(0.54)
+	_float_caption(effect, tween, "+%d DROSS" % amount, SLAG_LIGHT, landing + Vector3(0.0, 1.09, 0.71))
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = origin
+	impact_light.light_color = SLAG_LIGHT
+	impact_light.light_energy = 3.7
+
 func _show_pressure_buildup(actor: Node3D, charges: int, limit: int) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -1505,3 +1597,9 @@ func _process(delta: float) -> void:
 		sounding_link.scale = Vector3(width, width, from.distance_to(to))
 		var spine := opponents[0].get_node("Body/Spine") as Node3D
 		spine.rotation.y = 0.0 if reduced_motion else sin(elapsed * 8.0) * 0.045
+	if is_instance_valid(press_light):
+		var press := press_light.get_parent().get_parent().get_parent() as Node3D
+		var energy := 0.0
+		if not home[press].defeated:
+			energy = 1.12 if reduced_motion else 1.12 + 0.17 * sin(elapsed * 3.2)
+		press_light.light_energy = move_toward(press_light.light_energy, energy, delta * 4.0)

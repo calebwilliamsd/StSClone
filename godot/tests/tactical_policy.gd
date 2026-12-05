@@ -255,6 +255,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		var prior_gap := maxi(0, initial_incoming - int(player.block))
 		var resulting_gap := maxi(0, after_incoming - int(player.block) - block_gain)
 		score -= maxi(0, resulting_gap - prior_gap) * 1.6
+	if card.card == "dross" and visible.counts.draw < 5:
+		score += 2.4
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
 	return score

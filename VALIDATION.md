@@ -1,5 +1,21 @@
 # Validation
 
+## December 5, 2026 — The Dross Saint
+
+- Version 20 previews the Dross Saint and Spill on Kilnward seeds 46 and 88. Seeds 106 and 47 retain the Furnace Cantor and Kiln Matron. In the Windows demo, Spill visibly added two Dross cards before the normal draws. Playing both added 6 Block and exhausted both. Copper Latch refunded 1 Energy for the first copy and the second cost 1. The native 1440×900 recording `dist/Bellwrought-Dross-Saint.mp4` shows the scoop releasing molten fragments, one Dross being exhausted, the ordinary attack and defense, impacts and the final collapse. Iron Ward won on turn nine with 39 HP.
+- Compared 768 two-act campaigns across all four characters and two oaths. The 108 paired arrivals that switched to the Dross Saint matched decks, HP and journals up to the boss. Unchanged routes replayed exactly apart from version. The new pool also switches some seeds between the original bosses. Overall two-act clears were 169 → 170 in the development cohort and 158 → 157 in the holdout, out of 192 per version in each cohort.
+
+| Seed cohort | Boss replaced | Matched arrivals | Old → Dross Saint clears | Net HP lost per fight |
+|---|---|---:|---:|---:|
+| 2400–2423 | Furnace Cantor | 41 | 38 → 40 | 25.0 → 22.6 |
+| 2400–2423 | Kiln Matron | 8 | 7 → 8 | 17.5 → 19.6 |
+| 2500–2523 | Furnace Cantor | 22 | 21 → 20 | 20.8 → 16.3 |
+| 2500–2523 | Kiln Matron | 37 | 35 → 32 | 19.5 → 27.5 |
+
+- The first tuning sample cleared every Dross Saint arrival. The final version gained 12 HP and slightly stronger attacks before the fresh cohort. Exhausting Dross trades a play today against future draws. Human balance testing remains open. Reproduce both final cohorts with `test_act_run.gd -- --dross-saint`.
+- Independently restored two archived v19 active Kilnward boss saves from `2dca526`, including Scorch, Glaze and pending Omens. Both rooms retain their shuffle seeds when selecting the Dross Saint in v20. A completed 90-decision v19 campaign restored exactly. An active v20 save restored the Dross card in hand and its exhausted counterpart exactly. All four characters finished the Underworks after the Dross Saint on seeds 46 or 88, with exact combat and terminal saves.
+- Passed 227 combat checks, 96 act checks, all four character suites, save and native route suites, 10,000 map seeds and all 18 showcase sequences. Native checks at 900×700 verified that the Dross cards fit, announce Exhaust and can be played directly. An independent stage check verified scoop emission and cancellation with reduced motion. The Windows ZIP contains the boot-tested executable and both Godot notices. At 1080p with a 60 FPS cap, 1,643 measured intervals had a 16.66 ms median, 16.74 ms p95 and 36.06 ms p99. Sixty-two intervals exceeded 20 ms.
+
 ## December 5, 2026 — The Saltcoil
 
 - In version 19, seeds 43 and 45 preview the Saltcoil and Tide Anchor before the first draft. Seeds 47 and 41 retain the Carillon and Sluiceheart. Mouse testing in the Windows build hit the 3D Anchor without damaging the Saltcoil. A powered Sounding dealt 8 HP through 10 Block. The hit preview and Poison label exposed a height issue, which was corrected and verified at 1440×900 and 900×700. The native recording `dist/Bellwrought-Saltcoil.mp4` shows the linked strike, both enemies' defense and hit reactions, the Anchor defeat and the final collapse. Iron Ward won on turn nine with 50 HP.

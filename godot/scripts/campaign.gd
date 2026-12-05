@@ -14,10 +14,13 @@ const MOURNING_HARP := "mourning_harp"
 const MOURNING_HARP_NAME := "The Mourning Harp"
 const SALTCOIL := "saltcoil"
 const SALTCOIL_NAME := "The Saltcoil"
+const DROSS_SAINT := "dross_saint"
+const DROSS_SAINT_NAME := "The Dross Saint"
 const TIDEWORKS_BOSS_POOL_VERSION := 16
 const KILNWARD_BOSS_POOL_VERSION := 17
 const BELFRY_BOSS_POOL_VERSION := 18
 const TIDEWORKS_THIRD_BOSS_VERSION := 19
+const KILNWARD_THIRD_BOSS_VERSION := 20
 
 const ACTS := [
 	{
@@ -36,7 +39,9 @@ const ACTS := [
 		"name": "Kilnward", "bosses": [
 			{"id": "furnace_cantor", "name": "Furnace Cantor"},
 			{"id": KILN_MATRON, "name": KILN_MATRON_NAME, "since": KILNWARD_BOSS_POOL_VERSION,
-				"hint": "Each hit chips one layer of Glaze. Use small hits to clear the layers before a heavy attack."}
+				"hint": "Each hit chips one layer of Glaze. Use small hits to clear the layers before a heavy attack."},
+			{"id": DROSS_SAINT, "name": DROSS_SAINT_NAME, "since": KILNWARD_THIRD_BOSS_VERSION,
+				"hint": "Spill puts Dross on top of your draw pile. Play it to gain Block and clear it from the fight."}
 		],
 		"elite": "kiln_elite", "opening": ["kiln_sentries", "kiln_choir"],
 		"late": ["kiln_choir", "kiln_sentries"], "map_salt": 0x6a3f25d1,

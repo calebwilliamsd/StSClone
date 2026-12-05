@@ -72,6 +72,12 @@ From version 17, odd Kilnward boss-room rolls select the Kiln Matron. Even rolls
 
 Each positive direct damage hit consumes one layer, which absorbs up to 5 damage before normal Block. A fully absorbed hit can still consume a layer. Multiple hits from a single card count separately. Direct Omen hits consume layers as they resolve. Poison and Scorch bypass Glaze, and effects that remove Block leave it in place. Glaze persists between turns. Target previews show how much a selected card will deal to HP, Block and Glaze.
 
+## The Dross Saint
+
+Version 20 adds the Dross Saint as the third Kilnward boss. Versions 17–19 retain the Furnace Cantor and Kiln Matron rotation. The same seeded boss-room roll selects from the available versioned roster, and the battle uses its original room shuffle seed.
+
+The Dross Saint has 136 HP. Its cycle is Spill for two Dross, two hits of 12, 13 Block, Spill for one Dross and a hit of 19. Spill creates uniquely tracked Dross cards on top of the draw pile, ahead of the queued draw cards, without rolling shuffle RNG. Dross costs 1 Energy, grants 3 base Block and Exhausts when played. An unplayed copy is discarded and can be drawn again. Dross is temporary and cannot enter the campaign deck or card rewards.
+
 ## The Saltcoil
 
 Version 19 adds the Saltcoil as the third Tideworks boss. The same seeded room roll indexes the ordered list of bosses available in the save version. Version 19 uses three choices, versions 16–18 use two, and earlier runs use the Carillon. The room's combat seed uses its own roll.

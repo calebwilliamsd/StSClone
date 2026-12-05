@@ -40,6 +40,12 @@ static func encounters() -> Dictionary:
 				{"kind": "refire", "amount": 2, "absorb": 5}, _move("attack", 14)
 			])
 		],
+		"dross_saint": [
+			_enemy("The Dross Saint", 136, [
+				{"kind": "spill", "amount": 2, "card": "dross"}, _move("attack", 12, 2),
+				_move("block", 13), {"kind": "spill", "amount": 1, "card": "dross"}, _move("attack", 19)
+			])
+		],
 		"hollow_watch": [
 			_enemy("Latch Wraith", 32, [_move("siphon", 1), _move("attack", 9), _move("block", 8)]),
 			_enemy("Bell-Clasp", 35, [_move("attack", 8), _move("vulnerable", 1), _move("attack", 5, 2)])

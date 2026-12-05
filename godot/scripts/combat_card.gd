@@ -38,8 +38,9 @@ func _ready() -> void:
 	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
 	if not ready_keyword.is_empty():
 		accessibility_name += ". %s ready" % ready_keyword
-	if card.get("retain", false):
-		accessibility_name += ". Retain"
+	for keyword in ["exhaust", "retain", "ethereal"]:
+		if card.get(keyword, false):
+			accessibility_name += ". " + keyword.capitalize()
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	ink = PALETTE[card.type]

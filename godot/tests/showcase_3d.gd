@@ -35,6 +35,7 @@ var sluiceheart := false
 var matron := false
 var harp := false
 var saltcoil := false
+var dross_saint := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -54,6 +55,7 @@ func _initialize() -> void:
 	matron = "--matron" in OS.get_cmdline_user_args()
 	harp = "--harp" in OS.get_cmdline_user_args()
 	saltcoil = "--saltcoil" in OS.get_cmdline_user_args()
+	dross_saint = "--dross-saint" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -129,6 +131,9 @@ func _play_showcase() -> void:
 	if saltcoil:
 		options["encounter"] = Campaign.SALTCOIL
 		options["regionName"] = "The Tideworks"
+	if dross_saint:
+		options["encounter"] = Campaign.DROSS_SAINT
+		options["regionName"] = "Kilnward"
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -139,7 +144,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if saltcoil:
+	if dross_saint:
+		if not await _play_dross_saint_showcase():
+			push_error("Dross Saint showcase missed Spill, Dross exhaustion or victory.")
+			quit(1)
+			return
+	elif saltcoil:
 		if not await _play_saltcoil_showcase():
 			push_error("Saltcoil showcase missed a linked strike, broken link or victory.")
 			quit(1)
@@ -247,6 +257,37 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_dross_saint_showcase() -> bool:
+	if screen.stage.opponents[0].name != "DrossSaint" or screen.stage.press_light == null:
+		return false
+	if not await _play_named("Hook and Brace"):
+		return false
+	await _beat(0.52)
+	if not await _play_named("Hanging Weight"):
+		return false
+	await _beat(0.62)
+	screen._end_turn()
+	await _beat(1.31)
+	if screen.combat.piles.hand[0].card != "dross" or screen.combat.piles.hand[1].card != "dross":
+		return false
+	if not await _play_named("Quiet the Room"):
+		return false
+	await _beat(0.52)
+	if not await _play_named("Dross") or screen.combat.player.block != 7:
+		return false
+	if screen.combat.piles.exhaust.filter(func(card): return card.card == "dross").size() != 1:
+		return false
+	await _beat(0.62)
+	if not await _play_named("Wedge Strike"):
+		return false
+	await _beat(0.54)
+	screen._end_turn()
+	await _beat(1.15)
+	if screen.combat.player.hp != 53:
+		return false
+	var won := await _play_tactical_showcase(["spill", "block", "death"])
+	return won and screen.combat.result == "victory"
 
 func _play_saltcoil_showcase() -> bool:
 	if screen.stage.opponents[0].name != "Saltcoil" or screen.stage.opponents[1].name != "TideAnchor":

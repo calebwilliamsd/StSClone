@@ -11,10 +11,11 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
-	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL]
+	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
-	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME]
+	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
+	Campaign.DROSS_SAINT_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -150,6 +151,7 @@ func _build_interface() -> void:
 			Campaign.KILN_MATRON: encounter_name = Campaign.KILN_MATRON_NAME
 			Campaign.MOURNING_HARP: encounter_name = Campaign.MOURNING_HARP_NAME
 			Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
+			Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -470,6 +472,8 @@ func _render() -> void:
 			lines.append("Backpressure rose to %d/%d" % [event.charges, event.limit])
 		elif event.kind == "refire":
 			lines.append("%s fired %d Glaze layers" % [event.actor, event.layers])
+		elif event.kind == "spill":
+			lines.append("Spill added %d %s to the draw pile" % [event.amount, rules.definitions[event.card].name])
 		elif event.kind == "aftertone_strike":
 			lines.append("Aftertone counted %d/%d cards" % [event.charges, event.limit])
 		elif event.kind == "sounding_strike":
@@ -627,6 +631,8 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 			return "Thread Ward  ·  Gain %d Block." % intent.amount
 		"refire":
 			return "Refire  ·  Set %d Glaze layers. Each absorbs up to %d from one hit." % [intent.amount, intent.absorb]
+		"spill":
+			return "Spill  ·  Put %d %s on top of your draw pile." % [intent.amount, intent.card_name]
 		"siphon":
 			if intent.has("reserve"):
 				var omen_energy := 0

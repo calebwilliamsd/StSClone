@@ -123,7 +123,7 @@ func validate_content() -> String:
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone", "sounding"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding", "spill"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -146,6 +146,9 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "spill" and (move.amount == 0 or not definitions.has(move.get("card"))
+						or definitions[move.card].type != "status" or not definitions[move.card].get("combat_only", false)):
+					return "Spill requires a positive number of combat-only status cards: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -436,6 +439,10 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 		"refire":
 			enemy["glaze"] = {"layers": move.amount, "absorb": move.absorb}
 			_log(state, "refire", {"actor": enemy.name, "layers": move.amount})
+		"spill":
+			for _card in range(move.amount):
+				state.piles.draw.append(_add_card(state, move.card))
+			_log(state, "spill", {"actor": enemy.name, "card": move.card, "amount": move.amount})
 		"ward_ally":
 			var index_of_recipient := _ward_recipient(state.enemies, index)
 			var recipient: Dictionary = state.enemies[index_of_recipient]
@@ -659,6 +666,7 @@ func setup_error(options: Dictionary) -> String:
 		var item: Variant = {"card": entry} if entry is String else entry
 		if not item is Dictionary or not definitions.has(item.get("card")) \
 				or definitions[item.card].get("character", Characters.BELLKEEPER) != character \
+				or definitions[item.card].get("combat_only", false) \
 				or not item.get("upgraded", false) is bool \
 				or (item.get("upgraded", false) and not definitions[item.card].has("upgrade")):
 			return "Invalid card for this character's deck"
@@ -855,6 +863,8 @@ func view(state: Dictionary) -> Dictionary:
 			elif move.kind == "sounding" and move.linked:
 				intent["unlinked_amount"] = _attack_value(move.amount - move.surge, enemy, player_at_enemy_phase)
 				intent["anchor_name"] = state.enemies[move.anchor].name
+			elif move.kind == "spill":
+				intent["card_name"] = definitions[move.card].name
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
 				intent["reserve"] = 1
 				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)
