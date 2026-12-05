@@ -1,5 +1,21 @@
 # Validation
 
+## December 5, 2026 — The Saltcoil
+
+- In version 19, seeds 43 and 45 preview the Saltcoil and Tide Anchor before the first draft. Seeds 47 and 41 retain the Carillon and Sluiceheart. Mouse testing in the Windows build hit the 3D Anchor without damaging the Saltcoil. A powered Sounding dealt 8 HP through 10 Block. The hit preview and Poison label exposed a height issue, which was corrected and verified at 1440×900 and 900×700. The native recording `dist/Bellwrought-Saltcoil.mp4` shows the linked strike, both enemies' defense and hit reactions, the Anchor defeat and the final collapse. Iron Ward won on turn nine with 50 HP.
+- Compared 768 first-act runs over four characters and two oaths. HP, decks and journals matched up to the boss on changed routes. Unchanged encounters reproduced the exact journal and terminal state apart from version. The three-way pool also switches some new seeds between the two original bosses. Overall clears went from 164 to 170 in the development cohort and 170 to 176 in the holdout, out of 192 per version in each cohort.
+
+| Seed cohort | Boss replaced | Matched arrivals | Old → Saltcoil clears | Net HP lost per fight |
+|---|---|---:|---:|---:|
+| 2100–2123 | Carillon | 56 | 47 → 54 | 28.3 → 20.3 |
+| 2100–2123 | Sluiceheart | 32 | 30 → 32 | 22.2 → 21.7 |
+| 2300–2323 | Carillon | 24 | 19 → 24 | 35.3 → 16.8 |
+| 2300–2323 | Sluiceheart | 24 | 23 → 24 | 27.8 → 20.9 |
+
+- The Saltcoil gained 10 HP during development before the second cohort. It still cleared more often and cost less HP in matched automated runs. Human playtesting remains open. Reproduce both cohorts with `test_act_run.gd -- --saltcoil`.
+- Independent archive checks restored two active v18 Tideworks fights from `a3332cb`, including the Carillon's pending Omen and the Sluiceheart's pending Omens and Backpressure. A completed 88-decision v18 campaign restored exactly. Under v19, the same two boss rooms select the Saltcoil with unchanged shuffle seeds. An active Saltcoil save restored both enemies and the linked strike exactly. All four characters cleared the Saltcoil and the Still Engine in full v19 seed-43 campaigns, with exact combat and terminal save replays.
+- Passed 218 combat checks, 94 act checks, the save and route suites, all four character suites, 10,000 map seeds and all 17 showcase sequences. The Windows ZIP contains the boot-tested executable and both Godot notices. At 1080p with a 60 FPS cap, 1,464 measured intervals had a 16.66 ms median, 16.90 ms p95 and 40.46 ms p99. Fifty-seven intervals exceeded 20 ms.
+
 ## December 5, 2026 — The Mourning Harp
 
 - The v18 Mute Belfry map previews the Mourning Harp and Aftertone on seed 43. Seed 42 still selects Hollow Crown. In the standalone Windows demo, Close Shutters kept the forecast at 22 because four cards remained. Clicking the 3D Harp with Hook and Brace dealt 4 HP, brought Block to 10 and lowered the forecast to 19. Ending the turn counted three cards and cost 9 HP. The 1440×900 recording `dist/Bellwrought-Mourning-Harp.mp4` shows the chantry, idle motion, attack and defense, Aftertone wave, damage reactions and collapse. Iron Ward won on turn 11 with 14 HP.

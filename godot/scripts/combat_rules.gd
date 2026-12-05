@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding"]
 const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
@@ -111,7 +111,8 @@ func validate_content() -> String:
 		var enemies: Variant = fights[id]
 		if typeof(enemies) != TYPE_ARRAY or enemies.is_empty():
 			return "Empty encounter: " + str(id)
-		for enemy in enemies:
+		for enemy_index in range(enemies.size()):
+			var enemy: Variant = enemies[enemy_index]
 			if typeof(enemy) != TYPE_DICTIONARY or str(enemy.get("name", "")).is_empty() \
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
@@ -122,7 +123,7 @@ func validate_content() -> String:
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -141,6 +142,10 @@ func validate_content() -> String:
 					return "%s requires a positive step and limit and one hit: %s" % [move.kind, id]
 				if move["kind"] == "refire" and (move.amount == 0 or not _natural(move.get("absorb")) or move.absorb == 0):
 					return "Refire requires positive Glaze layers and absorption: " + str(id)
+				if move.kind == "sounding" and (not _natural(move.get("surge")) or move.surge == 0
+						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
+						or move.anchor == enemy_index or move.has("hits")):
+					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -412,11 +417,13 @@ func _resolve_omen(state: Dictionary, unsealed := false) -> void:
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	match move["kind"]:
-		"attack", "charged_attack", "backpressure", "aftertone":
+		"attack", "charged_attack", "backpressure", "aftertone", "sounding":
 			if move.kind == "backpressure":
 				_log(state, "backpressure_strike", {"actor": enemy.name, "charges": move.charges})
 			elif move.kind == "aftertone":
 				_log(state, "aftertone_strike", {"actor": enemy.name, "charges": move.charges, "limit": move.limit})
+			elif move.kind == "sounding":
+				_log(state, "sounding_strike", {"actor": enemy.name, "anchor": move.anchor, "linked": move.linked})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
 		"return_stroke":
 			if state.player.block >= move.threshold:
@@ -571,7 +578,7 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if move.kind in ["backpressure", "aftertone"] or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
+	if move.kind in ["backpressure", "aftertone", "sounding"] or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
 		if move.kind == "backpressure":
@@ -581,6 +588,10 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 			var cards: int = state.piles.hand.size() if hand_size < 0 else hand_size
 			adjusted.charges = mini(cards, move.limit)
 			adjusted.amount += adjusted.charges * move.step
+		elif move.kind == "sounding":
+			adjusted.linked = state.enemies[move.anchor].hp > 0
+			if adjusted.linked:
+				adjusted.amount += move.surge
 		return adjusted
 	return move
 
@@ -841,6 +852,9 @@ func view(state: Dictionary) -> Dictionary:
 			elif move.kind == "aftertone":
 				var removed: int = move.step if hand.size() <= move.limit and move.charges > 0 else 0
 				intent["next_amount"] = _attack_value(move.amount - removed, enemy, player_at_enemy_phase)
+			elif move.kind == "sounding" and move.linked:
+				intent["unlinked_amount"] = _attack_value(move.amount - move.surge, enemy, player_at_enemy_phase)
+				intent["anchor_name"] = state.enemies[move.anchor].name
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
 				intent["reserve"] = 1
 				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)

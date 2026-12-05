@@ -144,6 +144,49 @@ func _verify_aftertone(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 8
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 56)
 
+func _verify_sounding(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options(["hangingWeight", hammer, "closeShutters", "hookAndBrace"], "saltcoil")
+	var linked: Dictionary = rules.start(options)
+	var intent: Dictionary = rules.view(linked).enemies[0].intent
+	_check("Sounding shows both damage outcomes and the live Tide Anchor",
+		intent.linked and intent.anchor == 1 and intent.amount == 18 and intent.unlinked_amount == 9
+		and intent.anchor_name == "Tide Anchor")
+	var broken := linked.duplicate(true)
+	_check("a living Anchor strengthens Sounding through 10 Block and braces afterwards",
+		_play(rules, linked, "closeShutters") and _play(rules, linked, "hookAndBrace", 1)
+		and rules.dispatch(linked, {"type": "end"}).ok and linked.player.hp == 56
+		and linked.enemies[1].hp == 21 and linked.enemies[1].block == 5
+		and linked.events.any(func(event): return event.kind == "sounding_strike" and event.linked)
+		and rules.replay(options, linked.commands) == linked)
+	_check("destroying the Anchor before End Turn drops the forecast and strike from 18 to 9",
+		_play(rules, broken, "hangingWeight", 1) and _play(rules, broken, "bellHammer", 1)
+		and broken.enemies[1].hp == 0 and not rules.view(broken).enemies[0].intent.linked
+		and rules.view(broken).enemies[0].intent.amount == 9
+		and rules.dispatch(broken, {"type": "end"}).ok and broken.player.hp == 55
+		and broken.events.any(func(event): return event.kind == "sounding_strike" and not event.linked)
+		and rules.replay(options, broken.commands) == broken)
+	var oath := _options(["bitterOil"], "saltcoil")
+	oath.enemyAttackBonus = 1
+	var weakened: Dictionary = rules.start(oath)
+	_check("linked and broken forecasts share oath and Weak modifiers",
+		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 14
+		and rules.view(weakened).enemies[0].intent.unlinked_amount == 7
+		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 50)
+	var rush: Dictionary = rules.start(_options([hammer, hammer, hammer], "saltcoil"))
+	rush.enemies[0].hp = 10
+	_check("the Anchor remains a legal target when the Saltcoil falls first",
+		_play(rules, rush, "bellHammer", 0) and rush.result == null
+		and _play(rules, rush, "bellHammer", 1) and rush.enemies[1].hp == 15)
+	var poison_options := _options(["hangingWeight", "backwash", "copperSplinter"], "saltcoil")
+	var poison: Dictionary = rules.start(poison_options)
+	_check("an Anchor about to die from Poison still powers the earlier Sounding",
+		_play(rules, poison, "hangingWeight", 1) and _play(rules, poison, "backwash", 1)
+		and _play(rules, poison, "copperSplinter", 1) and poison.enemies[1].hp == 3
+		and rules.dispatch(poison, {"type": "end"}).ok and poison.player.hp == 46 and poison.enemies[1].hp == 0
+		and poison.events.any(func(event): return event.kind == "sounding_strike" and event.linked)
+		and rules.replay(poison_options, poison.commands) == poison)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -154,6 +197,7 @@ func _initialize() -> void:
 	_verify_sluiceheart(rules)
 	_verify_glaze(rules)
 	_verify_aftertone(rules)
+	_verify_sounding(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

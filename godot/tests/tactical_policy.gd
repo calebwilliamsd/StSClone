@@ -78,7 +78,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]:
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
@@ -94,7 +94,7 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]:
 			remaining_block = maxi(0, remaining_block
 				- int(enemy.intent.amount) * int(enemy.intent.get("hits", 1)))
 		elif enemy.intent.kind == "return_stroke":
@@ -222,7 +222,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						"poison": score += mini(enemy.hp, amount * 2) * 0.75
 						"weak":
 							if enemy.status.weak == 0 and enemy.intent != null \
-								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone"]:
+								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding"]:
 								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 							score += amount * 1.5
 						"vulnerable": score += amount * 2.1
@@ -237,6 +237,15 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			if enemy.status.weak > 0 and visible.enemies[index].status.weak == 0:
 				next_amount = floori(next_amount * 0.75)
 			enemy.intent.amount = next_amount
+	for index in range(enemies.size()):
+		var enemy: Dictionary = enemies[index]
+		if enemy.hp <= 0 or enemy.intent == null or enemy.intent.kind != "sounding" or not enemy.intent.linked \
+				or enemies[enemy.intent.anchor].hp > 0:
+			continue
+		var amount: int = enemy.intent.unlinked_amount
+		if enemy.status.weak > 0 and visible.enemies[index].status.weak == 0:
+			amount = floori(amount * 0.75)
+		enemy.intent.amount = amount
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2

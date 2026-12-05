@@ -34,6 +34,7 @@ var duet := false
 var sluiceheart := false
 var matron := false
 var harp := false
+var saltcoil := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -52,6 +53,7 @@ func _initialize() -> void:
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
 	harp = "--harp" in OS.get_cmdline_user_args()
+	saltcoil = "--saltcoil" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -124,6 +126,9 @@ func _play_showcase() -> void:
 	if harp:
 		options["encounter"] = Campaign.MOURNING_HARP
 		options["regionName"] = "Mute Belfry"
+	if saltcoil:
+		options["encounter"] = Campaign.SALTCOIL
+		options["regionName"] = "The Tideworks"
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -134,7 +139,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if harp:
+	if saltcoil:
+		if not await _play_saltcoil_showcase():
+			push_error("Saltcoil showcase missed a linked strike, broken link or victory.")
+			quit(1)
+			return
+	elif harp:
 		if not await _play_harp_showcase():
 			push_error("Mourning Harp showcase missed the hand forecast, Aftertone strike or victory.")
 			quit(1)
@@ -237,6 +247,32 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_saltcoil_showcase() -> bool:
+	if screen.stage.opponents[0].name != "Saltcoil" or screen.stage.opponents[1].name != "TideAnchor":
+		return false
+	if not screen.stage.sounding_link.visible or not await _play_named("Hook and Brace", 1):
+		return false
+	await _beat(0.50)
+	if not await _play_named("Backwash", 1):
+		return false
+	await _beat(0.50)
+	if not await _play_named("Close Shutters"):
+		return false
+	await _beat(0.65)
+	screen._end_turn()
+	await _beat(1.15)
+	if screen.combat.player.hp != 56 or screen.combat.enemies[1].block != 5:
+		return false
+	if not await _play_named("Wedge Strike", 1):
+		return false
+	await _beat(0.61)
+	if not await _play_named("Bell Hammer", 1) or screen.combat.enemies[1].hp != 0:
+		return false
+	await _beat(0.75)
+	var won := await _play_tactical_showcase(["sounding_strike", "block", "death"])
+	return won and screen.combat.result == "victory" and screen.combat.events.any(func(event):
+		return event.kind == "sounding_strike" and not event.linked)
 
 func _play_harp_showcase() -> bool:
 	if screen.stage.opponents[0].name != "MourningHarp" or screen.stage.harp_strings == null:
@@ -379,7 +415,7 @@ func _report_frame_timing() -> void:
 		", p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, %d frames over 20 ms" % [
 			percentiles[0], percentiles[1], percentiles[2], frames_over_20_ms])
 
-func _play_named(card_name: String) -> bool:
+func _play_named(card_name: String, target := 0) -> bool:
 	var commands_before: int = screen.combat.commands.size()
 	if card_name == "Spark Vial":
 		screen._on_potion_pressed(0)
@@ -390,7 +426,7 @@ func _play_named(card_name: String) -> bool:
 			screen._on_card_pressed(card.uid)
 			if card.target:
 				await _beat(0.17)
-				screen._on_enemy_pressed(0)
+				screen._on_enemy_pressed(target)
 			break
 	return screen.combat.commands.size() == commands_before + 1
 

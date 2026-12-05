@@ -10,6 +10,14 @@ static func encounters() -> Dictionary:
 				{"kind": "backpressure", "amount": 16, "step": 4, "limit": 3}, _move("strength", 3)
 			])
 		],
+		"saltcoil": [
+			_enemy("The Saltcoil", 104, [
+				{"kind": "sounding", "amount": 9, "surge": 9, "anchor": 1},
+				_move("block", 13), _move("attack", 7, 2),
+				{"kind": "sounding", "amount": 12, "surge": 9, "anchor": 1}, _move("strength", 1)
+			]),
+			_enemy("Tide Anchor", 25, [_move("block", 5), _move("attack", 7), _move("vulnerable", 1)])
+		],
 		"kiln_sentries": [
 			_enemy("Cinder Porter", 27, [_move("attack", 8), _move("weak", 1), _move("attack", 6)]),
 			_enemy("Kiln Warden", 33, [_move("block", 10), _move("attack", 9), _move("attack", 5, 2)])

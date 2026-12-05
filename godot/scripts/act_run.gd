@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.BELFRY_BOSS_POOL_VERSION
+const VERSION := Campaign.TIDEWORKS_THIRD_BOSS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -111,21 +111,20 @@ func _room_roll(room: Dictionary, salt: int) -> int:
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	return key ^ (key >> 16)
 
+func _selected_boss() -> Dictionary:
+	var available: Array = Campaign.act(state.act).bosses.filter(
+		func(boss): return boss.get("since", 0) <= state.version)
+	var boss_room: Dictionary = _rooms[state.map.back()[0].id]
+	return available[_room_roll(boss_room, BOSS_SALT) % available.size()]
+
 func boss_encounter() -> String:
-	var region := Campaign.act(state.act)
-	if region.has("boss_alt") and state.version >= region.boss_alt_since:
-		var boss_room: Dictionary = _rooms[state.map.back()[0].id]
-		if _room_roll(boss_room, BOSS_SALT) % 2 == 1:
-			return region.boss_alt
-	return region.boss
+	return _selected_boss().id
 
 func boss_name() -> String:
-	var region := Campaign.act(state.act)
-	return region.boss_name if boss_encounter() == region.boss else region.boss_alt_name
+	return _selected_boss().name
 
 func boss_hint() -> String:
-	var region := Campaign.act(state.act)
-	return "" if boss_encounter() == region.boss else region.boss_alt_hint
+	return _selected_boss().get("hint", "")
 
 func _encounter(room: Dictionary) -> String:
 	var region := Campaign.act(state.act)

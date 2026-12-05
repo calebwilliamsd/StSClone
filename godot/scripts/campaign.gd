@@ -12,31 +12,42 @@ const KILN_MATRON := "kiln_matron"
 const KILN_MATRON_NAME := "The Kiln Matron"
 const MOURNING_HARP := "mourning_harp"
 const MOURNING_HARP_NAME := "The Mourning Harp"
+const SALTCOIL := "saltcoil"
+const SALTCOIL_NAME := "The Saltcoil"
 const TIDEWORKS_BOSS_POOL_VERSION := 16
 const KILNWARD_BOSS_POOL_VERSION := 17
 const BELFRY_BOSS_POOL_VERSION := 18
+const TIDEWORKS_THIRD_BOSS_VERSION := 19
 
 const ACTS := [
 	{
-		"name": "The Tideworks", "boss": "carillon_trial", "boss_name": "The Drowned Carillon",
-		"boss_alt": SLUICEHEART, "boss_alt_name": SLUICEHEART_NAME, "boss_alt_since": TIDEWORKS_BOSS_POOL_VERSION,
-		"boss_alt_hint": "During Backpressure, Attack cards strengthen the Sluiceheart’s next strike.",
+		"name": "The Tideworks", "bosses": [
+			{"id": "carillon_trial", "name": "The Drowned Carillon"},
+			{"id": SLUICEHEART, "name": SLUICEHEART_NAME, "since": TIDEWORKS_BOSS_POOL_VERSION,
+				"hint": "During Backpressure, Attack cards strengthen the Sluiceheart’s next strike."},
+			{"id": SALTCOIL, "name": SALTCOIL_NAME, "since": TIDEWORKS_THIRD_BOSS_VERSION,
+				"hint": "The Tide Anchor strengthens Sounding. Destroy the Anchor to weaken those attacks."}
+		],
 		"elite": "sexton", "opening": ["corroded", "rookery"],
 		"late": ["corroded", "rookery", "bell_escort"], "map_salt": 0,
 		"event": "The ferryman's toll", "merchant": "The rivet stall", "rest": "Lantern shelter"
 	},
 	{
-		"name": "Kilnward", "boss": "furnace_cantor", "boss_name": "Furnace Cantor",
-		"boss_alt": KILN_MATRON, "boss_alt_name": KILN_MATRON_NAME, "boss_alt_since": KILNWARD_BOSS_POOL_VERSION,
-		"boss_alt_hint": "Each hit chips one layer of Glaze. Use small hits to clear the layers before a heavy attack.",
+		"name": "Kilnward", "bosses": [
+			{"id": "furnace_cantor", "name": "Furnace Cantor"},
+			{"id": KILN_MATRON, "name": KILN_MATRON_NAME, "since": KILNWARD_BOSS_POOL_VERSION,
+				"hint": "Each hit chips one layer of Glaze. Use small hits to clear the layers before a heavy attack."}
+		],
 		"elite": "kiln_elite", "opening": ["kiln_sentries", "kiln_choir"],
 		"late": ["kiln_choir", "kiln_sentries"], "map_salt": 0x6a3f25d1,
 		"event": "The ash collector", "merchant": "The copper exchange", "rest": "A quenching alcove"
 	},
 	{
-		"name": "Mute Belfry", "boss": "hollow_crown", "boss_name": "Hollow Crown",
-		"boss_alt": MOURNING_HARP, "boss_alt_name": MOURNING_HARP_NAME, "boss_alt_since": BELFRY_BOSS_POOL_VERSION,
-		"boss_alt_hint": "Aftertone hits harder for each card left in hand when you end the turn.",
+		"name": "Mute Belfry", "bosses": [
+			{"id": "hollow_crown", "name": "Hollow Crown"},
+			{"id": MOURNING_HARP, "name": MOURNING_HARP_NAME, "since": BELFRY_BOSS_POOL_VERSION,
+				"hint": "Aftertone hits harder for each card left in hand when you end the turn."}
+		],
 		"elite": "hollow_elite", "opening": ["hollow_watch", "hollow_procession"],
 		"late": ["hollow_procession", "hollow_watch"], "map_salt": 0x31c4a7b9,
 		"event": "The last bellrope", "merchant": "The keeper's cache", "rest": "Silent vigil"

@@ -538,14 +538,18 @@ func _initialize() -> void:
 		and reopened.ok and reopened.run.state == legacy.run.state and Snapshot.take(reopened.run) == legacy_save)
 	_verify_trial()
 
-	var boss := Run.new(42, [], 1)
+	var boss := Run.new(43, [], 1)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
 	var boss_options: Dictionary = boss.combat_options()
-	_check("the seeded Tideworks boss shown on the map is the fight entered", boss_options.encounter == Campaign.SLUICEHEART
-		and boss_options.encounter == boss.boss_encounter() and boss.boss_name() == Campaign.SLUICEHEART_NAME)
-	_check("older Tideworks saves and current seed 43 still select the Carillon",
+	_check("current seed 43 names the Saltcoil and enters the same encounter",
+		boss_options.encounter == Campaign.SALTCOIL and boss_options.encounter == boss.boss_encounter()
+		and boss.boss_name() == Campaign.SALTCOIL_NAME and boss.boss_hint().contains("Tide Anchor"))
+	_check("older Tideworks saves retain both sides of the original rotation",
 		Run.new(42, [], 3, 0, Run.BELFRY_DUET_VERSION).boss_encounter() == "carillon_trial"
-		and Run.new(43).boss_encounter() == "carillon_trial")
+		and Run.new(43, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION).boss_encounter() == "carillon_trial"
+		and Run.new(45, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION).boss_encounter() == Campaign.SLUICEHEART)
+	_check("the three-way Tideworks pool preserves both original bosses on stable seeds",
+		Run.new(47).boss_encounter() == "carillon_trial" and Run.new(41).boss_encounter() == Campaign.SLUICEHEART)
 	_verify_kilnward_selection()
 	_verify_belfry_selection()
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
@@ -661,6 +665,9 @@ func _initialize() -> void:
 	if "--tideworks-bosses" in OS.get_cmdline_user_args():
 		_report_boss_rotation(1, 200, 48)
 		_report_boss_rotation(1, 1400, 48)
+	if "--saltcoil" in OS.get_cmdline_user_args():
+		_report_saltcoil_rotation(2100, 24)
+		_report_saltcoil_rotation(2300, 24)
 	if "--kilnward-bosses" in OS.get_cmdline_user_args():
 		_report_boss_rotation(2, 1600, 24)
 		_report_boss_rotation(2, 1800, 24)
@@ -1312,7 +1319,8 @@ func _verify_belfry_selection() -> void:
 
 func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> void:
 	var region := Campaign.act(act_count - 1)
-	var version: int = region.boss_alt_since
+	var alternate: Dictionary = region.bosses[1]
+	var version: int = alternate.since
 	var definitions := Content.cards()
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true}
@@ -1333,7 +1341,7 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 					var saved := Snapshot.restore(Snapshot.take(run))
 					clean = clean and played.actions_ok and played.replays_ok and saved.ok \
 						and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
-				if latest.run.state.act != act_count - 1 or latest.run.boss_encounter() != region.boss_alt:
+				if latest.run.state.act != act_count - 1 or latest.run.boss_encounter() != alternate.id:
 					var expected: Dictionary = prior.run.state.duplicate(true)
 					expected.version = latest.run.state.version
 					clean = clean and expected == latest.run.state and prior.run.journal == latest.run.journal
@@ -1368,9 +1376,52 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 			for index in range(totals.size()):
 				var stats := totals[index]
 				print("  %s: %d matched wins, %d/%d overall clears, %.2f turns per win, %.2f net HP lost per fight." % [
-					region.boss_name if index == 0 else region.boss_alt_name, stats.wins, stats.campaign_wins, seed_count,
+					region.bosses[index].name, stats.wins, stats.campaign_wins, seed_count,
 					float(stats.turns) / maxi(1, stats.wins),
 					float(stats.net_loss) / maxi(1, stats.arrivals)])
+
+func _report_saltcoil_rotation(first_seed: int, seed_count: int) -> void:
+	var version := Campaign.TIDEWORKS_THIRD_BOSS_VERSION
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true}
+		for difficulty in [0, 2]:
+			var matched := {}
+			var clears := [0, 0]
+			var clean := true
+			for seed in range(first_seed, first_seed + seed_count):
+				var prior := _run_visible_act(seed, [], false, false, 1, difficulty, false, version - 1, config)
+				var latest := _run_visible_act(seed, [], false, false, 1, difficulty, false, version, config)
+				for index in range(2):
+					var played: Dictionary = prior if index == 0 else latest
+					var run = played.run
+					var saved := Snapshot.restore(Snapshot.take(run))
+					clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+						and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+					clears[index] += int(run.state.result == "victory")
+				var old_boss: String = prior.run.boss_encounter()
+				var new_boss: String = latest.run.boss_encounter()
+				if old_boss == new_boss or latest.boss_entries.is_empty():
+					var expected: Dictionary = prior.run.state.duplicate(true)
+					expected.version = version
+					clean = clean and expected == latest.run.state and prior.run.journal == latest.run.journal
+					continue
+				clean = clean and prior.boss_entries == latest.boss_entries and prior.run.state.deck == latest.run.state.deck \
+					and prior.run.journal.slice(0, prior.boss_journal_size) == latest.run.journal.slice(0, latest.boss_journal_size)
+				var transition := "%s → %s" % [old_boss, new_boss]
+				var pair: Dictionary = matched.get(transition, {"arrivals": 0, "hp": 0, "wins": [0, 0], "net_loss": [0, 0]})
+				pair.arrivals += 1
+				pair.hp += latest.boss_entry_hp
+				pair.wins[0] += int(prior.run.state.result == "victory")
+				pair.wins[1] += int(latest.run.state.result == "victory")
+				pair.net_loss[0] += prior.losses[old_boss][1]
+				pair.net_loss[1] += latest.losses[new_boss][1]
+				matched[transition] = pair
+			var label := "%s %s, %d–%d" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
+				first_seed, first_seed + seed_count - 1]
+			var saltcoil_arrivals: int = matched.get("carillon_trial → saltcoil", {}).get("arrivals", 0) \
+				+ matched.get("sluiceheart → saltcoil", {}).get("arrivals", 0)
+			_check("three-boss Tideworks %s replays and preserves preparation" % label, clean and saltcoil_arrivals > 0)
+			print("%s: %s clears. Changed encounters: %s" % [label, clears, matched])
 
 func _verify_belfry_trials() -> void:
 	var samples := {

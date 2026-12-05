@@ -25,10 +25,16 @@ func _exercise_screen() -> void:
 	screen.ledger_path = ledger_path
 	root.add_child(screen)
 	await process_frame
-	if screen.route_tiles["f7-l1"].text != Campaign.SLUICEHEART_NAME \
-			or not screen.room_description.text.contains("Backpressure"):
-		_fail("A fresh route must name its seeded boss and explain Backpressure before the first draft.")
+	screen.seed_input.text = "43"
+	screen.new_run_button.pressed.emit()
+	await process_frame
+	if screen.route_tiles["f7-l1"].text != Campaign.SALTCOIL_NAME \
+			or not screen.room_description.text.contains("Tide Anchor"):
+		_fail("A fresh route must name the Saltcoil and explain the Tide Anchor before the first draft.")
 		return
+	screen.seed_input.text = "42"
+	screen.new_run_button.pressed.emit()
+	await process_frame
 	var first: String = screen.run.legal_rooms()[2]
 	var tile: Button = screen.route_tiles[first]
 	if tile.disabled:

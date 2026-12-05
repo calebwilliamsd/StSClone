@@ -72,6 +72,14 @@ From version 17, odd Kilnward boss-room rolls select the Kiln Matron. Even rolls
 
 Each positive direct damage hit consumes one layer, which absorbs up to 5 damage before normal Block. A fully absorbed hit can still consume a layer. Multiple hits from a single card count separately. Direct Omen hits consume layers as they resolve. Poison and Scorch bypass Glaze, and effects that remove Block leave it in place. Glaze persists between turns. Target previews show how much a selected card will deal to HP, Block and Glaze.
 
+## The Saltcoil
+
+Version 19 adds the Saltcoil as the third Tideworks boss. The same seeded room roll indexes the ordered list of bosses available in the save version. Version 19 uses three choices, versions 16–18 use two, and earlier runs use the Carillon. The room's combat seed uses its own roll.
+
+The Saltcoil has 104 HP and fights beside the 25 HP Tide Anchor. Its five-turn cycle is Sounding for 9 base damage, 13 Block, two hits of 7, Sounding for 12 base damage and 1 Strength. The Tide Anchor adds 9 base damage to either Sounding if it is alive when the Saltcoil takes its turn. The intent shows the current damage and what it would be if the player destroyed the Anchor before the strike. Strength, Weak, Vulnerable, Block and oath modifiers apply as usual.
+
+The Anchor cycles through 5 Block, one hit of 7 and 1 Vulnerable. It acts after the Saltcoil, so a Poison tick on the Anchor during its own phase comes after the Saltcoil's strike. Both enemies must fall to win.
+
 ## The Mourning Harp
 
 From version 18, odd Mute Belfry boss-room rolls select the Mourning Harp. Even rolls and earlier versions select Hollow Crown. The Harp has 151 HP and cycles through Aftertone, 14 Block, two hits of 8, a stronger Aftertone and 2 Strength. A victory against either boss can open the optional Underworks trial.

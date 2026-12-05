@@ -11,10 +11,10 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
-	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP]
+	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
-	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME]
+	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -149,6 +149,7 @@ func _build_interface() -> void:
 			Campaign.SLUICEHEART: encounter_name = Campaign.SLUICEHEART_NAME
 			Campaign.KILN_MATRON: encounter_name = Campaign.KILN_MATRON_NAME
 			Campaign.MOURNING_HARP: encounter_name = Campaign.MOURNING_HARP_NAME
+			Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -405,6 +406,7 @@ func _render() -> void:
 	var enemies: Array = current.enemies
 	stage.set_backpressure(enemies[0].intent)
 	stage.set_aftertone(enemies[0].intent)
+	stage.set_sounding(enemies)
 	var selected_instance: Dictionary = {}
 	if selected_uid >= 0:
 		for instance in combat["piles"]["hand"]:
@@ -470,6 +472,8 @@ func _render() -> void:
 			lines.append("%s fired %d Glaze layers" % [event.actor, event.layers])
 		elif event.kind == "aftertone_strike":
 			lines.append("Aftertone counted %d/%d cards" % [event.charges, event.limit])
+		elif event.kind == "sounding_strike":
+			lines.append("Tide Anchor powered Sounding" if event.linked else "Sounding struck without the Anchor")
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -540,6 +544,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(intent)
+	var fit_content := func():
+		panel.custom_minimum_size.y = maxf(108.0, stack.get_combined_minimum_size().y + 12.0)
+	stack.minimum_size_changed.connect(fit_content)
+	fit_content.call()
 	return panel
 
 func _render_hand(current: Dictionary) -> void:
@@ -599,6 +607,11 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 		"aftertone":
 			return "Aftertone  ·  %d damage. Cards left in hand add %d base damage each (%d/%d)." % [
 				intent.amount, intent.step, intent.charges, intent.limit]
+		"sounding":
+			if intent.linked:
+				return "Sounding  ·  %d damage. Destroy %s to reduce it to %d." % [
+					intent.amount, intent.anchor_name, intent.unlinked_amount]
+			return "Sounding  ·  %d damage. The anchor link is broken." % intent.amount
 		"return_stroke":
 			if intent.braced:
 				return "Return Stroke  ·  Braced. Engine recoils for %d HP." % intent.recoil
