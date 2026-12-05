@@ -943,6 +943,7 @@ func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, p
 	effect.add_child(caption)
 	tween.tween_property(caption, "position", caption.position + Vector3.UP * 0.55, 0.58)
 	tween.tween_property(caption, "modulate:a", 0.0, 0.51).set_delay(0.11)
+	tween.tween_property(caption, "outline_modulate:a", 0.0, 0.51).set_delay(0.11)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(impact_light):

@@ -54,6 +54,8 @@ An Omen stores its effects and any chosen target. Pending Omens resolve oldest f
 
 Dawn Compass grants 1 Energy after the first card that sets an Omen moves out of play each fight. Eclipse Hook can strike the Carillon's newly raised guard before the player acts on turn two. Starlit Levee can bank Block for that turn. Daybreak emphasizes timed attacks and Stillwater emphasizes wards and Weak. The character and its rewards enter the campaign in version 12.
 
+Campaign version 14 adds four rewards. Crownward grants 6 Block now and 1 Energy at dawn. Vesper Edge deals 4 damage and schedules 1 Weak on the target plus 5 Block for the player. Hold the Hour costs 0, grants 4 Block and Unseals the oldest Omen. It Retains until played and Exhausts on play. True Meridian costs 2, grants 3 Block and 1 Strength now, then 2 Strength at dawn. The Hollow Crown's Siphon forecast includes Energy from pending Omens. Unsealing one early removes its Energy from that forecast and adds it to the current turn's Energy instead.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

@@ -3,6 +3,8 @@ extends RefCounted
 # Omens trade part of a card's impact for the start of the next turn. A
 # targeted Omen keeps its original target, so finishing that enemy early can
 # waste its queued hit or debuff. Unseal offers a deliberate way to act sooner.
+const Characters = preload("res://scripts/characters.gd")
+
 static func _effect(kind: String, amount: int) -> Dictionary:
 	return {"kind": kind, "amount": amount}
 
@@ -111,6 +113,30 @@ static func cards() -> Dictionary:
 			"name": "Eclipse Hook", "type": "attack", "rarity": "rare", "cost": 1,
 			"effects": [_hit(2), _omen([{"kind": "attack_guard", "amount": 6, "bonus": 8}])],
 			"upgrade": {"effects": [_hit(3), _omen([{"kind": "attack_guard", "amount": 8, "bonus": 10}])]}
+		},
+		"starCrownward": {
+			"name": "Crownward", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _omen([_effect("energy", 1)])],
+			"upgrade": {"effects": [_effect("block", 8), _omen([_effect("energy", 1)])]}
+		},
+		"starVesper": {
+			"name": "Vesper Edge", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
+			"effects": [_hit(4), _omen([_status("enemy", "weak", 1), _effect("block", 5)])],
+			"upgrade": {"effects": [_hit(6), _omen([_status("enemy", "weak", 1), _effect("block", 7)])]}
+		},
+		"starHour": {
+			"name": "Hold the Hour", "type": "skill", "rarity": "uncommon", "cost": 0,
+			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION, "retain": true, "exhaust": true,
+			"effects": [_effect("block", 4), _effect("unseal", 1)],
+			"upgrade": {"effects": [_effect("block", 6), _effect("unseal", 1)]}
+		},
+		"starMeridian": {
+			"name": "True Meridian", "type": "power", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _status("self", "strength", 1), _omen([_status("self", "strength", 2)])],
+			"upgrade": {"effects": [_effect("block", 5), _status("self", "strength", 1), _omen([_status("self", "strength", 3)])]}
 		}
 	}
 
@@ -131,5 +157,9 @@ static func deck_presets() -> Dictionary:
 		"stillwater": [
 			"starStrike", "starWard", "starWard", "starRise", "starShelter", "starMatch",
 			"starBlue", "starLevee", "starLattice", "starDew", "starWash", "starSplit", "starAster"
+		],
+		"meridian": [
+			"starStrike", "starWard", "starRise", "starShelter", "starCrownward", "starCrownward",
+			"starVesper", "starVesper", "starHour", "starHour", "starMeridian", "starAster", "starNorthPin"
 		]
 	}

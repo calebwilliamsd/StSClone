@@ -38,8 +38,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers eighteen cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 18 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers twenty-two cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 22 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -107,6 +107,7 @@ func _exercise() -> void:
 	_play(rules, silence, "starTideClock")
 	rules.dispatch(silence, {"type": "end"})
 	_check("Tide Clock adds Energy after the Hollow Crown's Siphon result", silence.turn == 2 and silence.energy == 3)
+	_verify_meridian(rules)
 
 	var invalid := cards.duplicate(true)
 	invalid.starRise.effects[-1].effects.append({"kind": "unseal", "amount": 1})
@@ -114,6 +115,7 @@ func _exercise() -> void:
 		not Rules.new(invalid).validation_error.is_empty()
 		and not rules.setup_error(options.merged({"character": Characters.GLASSWRIGHT}, true)).is_empty())
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.STARREADER)
+	var ringfall := Run.new(42, [], 3, 0, Run.RINGFALL_STARTER_VERSION, Characters.STARREADER)
 	var original := Run.new(42, [], 3, 0, Characters.STARREADER_VERSION, Characters.STARREADER)
 	var restored := Snapshot.restore(Snapshot.take(original))
 	_check("Ringfall replaces exactly the fourth Star Cut for new campaigns and the lab starter",
@@ -124,14 +126,53 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 16 and run._reward_pool().all(func(id): return id in owned)
+		and run._reward_pool().size() == 20 and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
+	var added := run._reward_pool().filter(func(id): return id not in ringfall._reward_pool())
+	var bellkeeper_pool := Run.new(42)._reward_pool()
+	_check("Meridian rewards extend only the v14 Starreader pool without changing the starter",
+		run.initial_deck == ringfall.initial_deck and ringfall._reward_pool() == original._reward_pool()
+		and added == ["starCrownward", "starHour", "starMeridian", "starVesper"]
+		and added.all(func(id): return id not in bellkeeper_pool))
 	var unsupported := Snapshot.take(run)
 	unsupported.version = Run.TIDEWORKS_STARTER_VERSION
 	_check("pre-Starreader journals reject the new character", not Snapshot.restore(unsupported).ok)
 	await _exercise_screen()
 	print("Starreader checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
+
+func _verify_meridian(rules: RefCounted) -> void:
+	var options := _options(["starCrownward", "starHour", "starMeridian", "starVesper"], "hollow_crown")
+	options["reserveSiphonEnergy"] = true
+	var combat: Dictionary = rules.start(options)
+	var retained_uid: int = _hand(rules, combat, "starHour").uid
+	_check("Crownward grants six Block and True Meridian grants one Strength while leaving one Energy in reserve",
+		_play(rules, combat, "starCrownward") and _play(rules, combat, "starMeridian")
+		and combat.energy == 1 and combat.player.block == 9 and combat.player.status.strength == 1)
+	rules.dispatch(combat, {"type": "end"})
+	_check("reserved Siphon and Crownward leave three Energy, and the Meridian Omen adds two Strength",
+		combat.turn == 2 and combat.energy == 3 and combat.player.block == 0 and combat.player.status.strength == 3
+		and combat.omens.is_empty() and _hand(rules, combat, "starHour").get("uid") == retained_uid)
+	_check("Vesper Edge can be Unsealed to weaken the Crown's current attack, then Hold the Hour exhausts",
+		_play(rules, combat, "starVesper", 0) and _play(rules, combat, "starHour")
+		and combat.enemies[0].hp == 142 and rules.view(combat).enemies[0].intent.amount == 12
+		and combat.player.block == 9 and combat.energy == 2 and combat.omens.is_empty()
+		and combat.piles.exhaust.size() == 1 and combat.piles.exhaust[0].uid == retained_uid
+		and rules.replay(options, combat.commands) == combat)
+	var upgrades: Array = options.deck.map(func(id): return {"card": id, "upgraded": true})
+	var upgraded: Dictionary = rules.start(options.merged({"deck": upgrades}, true))
+	_check("upgraded Meridian cards improve current Block, Strength at dawn and the Vesper defense",
+		_play(rules, upgraded, "starCrownward") and upgraded.player.block == 8
+		and _play(rules, upgraded, "starMeridian") and upgraded.player.block == 13
+		and rules.dispatch(upgraded, {"type": "end"}).ok and upgraded.player.status.strength == 4
+		and _play(rules, upgraded, "starVesper", 0) and _play(rules, upgraded, "starHour")
+		and upgraded.enemies[0].hp == 139 and upgraded.player.block == 13)
+	var rookery: Dictionary = rules.start(_options(["starVesper",
+		{"card": "starStrike", "upgraded": true}, {"card": "starStrike", "upgraded": true}], "rookery"))
+	_check("Vesper grants its Block even when its Weak target was defeated",
+		_play(rules, rookery, "starVesper", 0) and _play(rules, rookery, "starStrike", 0)
+		and _play(rules, rookery, "starStrike", 0) and rules.dispatch(rookery, {"type": "end"}).ok
+		and rookery.enemies[0].hp == 0 and rookery.enemies[1].status.weak == 0 and rookery.player.block == 5)
 
 func _exercise_screen() -> void:
 	var save_path := "user://test-starreader-%d.dat" % Time.get_ticks_usec()

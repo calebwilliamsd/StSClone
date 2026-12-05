@@ -29,6 +29,7 @@ var tideworks := false
 var starreader := false
 var stillwater := false
 var ringfall := false
+var meridian := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -42,7 +43,8 @@ func _initialize() -> void:
 	tideworks = "--tideworks" in OS.get_cmdline_user_args()
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
-	starreader = stillwater or ringfall or "--starreader" in OS.get_cmdline_user_args()
+	meridian = "--meridian" in OS.get_cmdline_user_args()
+	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
@@ -94,6 +96,12 @@ func _play_showcase() -> void:
 		options["seed"] = 47
 		options["encounter"] = "rookery"
 		options["deck"] = Content.starting_deck(Characters.STARREADER)
+	if meridian:
+		options["seed"] = 56
+		options["encounter"] = "hollow_crown"
+		options["regionName"] = "Mute Belfry"
+		options["deck"] = Content.deck_presets().meridian
+		options["reserveSiphonEnergy"] = true
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -104,7 +112,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if ringfall:
+	if meridian:
+		if not await _play_meridian_showcase():
+			push_error("Meridian showcase missed the Energy reserve or defensive Unseal.")
+			quit(1)
+			return
+	elif ringfall:
 		if not await _play_named("Ringfall") or not await _play_named("Shelter Star"):
 			push_error("Rookery showcase could not set its attack and defense Omens.")
 			quit(1)
@@ -182,6 +195,30 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_meridian_showcase() -> bool:
+	for name in ["Crownward", "True Meridian"]:
+		if not await _play_named(name):
+			return false
+		await _beat(0.62)
+	if screen.combat.energy != 1:
+		return false
+	var visible: Dictionary = screen.rules.view(screen.combat)
+	if "Next turn 3 Energy (+1 from Omens)" not in screen._intent_text(visible.enemies[0].intent, visible.omens):
+		return false
+	screen._end_turn()
+	await _beat(1.25)
+	if screen.combat.energy != 3 or screen.combat.player.status.strength != 3:
+		return false
+	if not await _play_named("Vesper Edge"):
+		return false
+	await _beat(0.55)
+	if screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	if not await _play_named("Hold the Hour") or screen.combat.player.block != 9 or screen.combat.enemies[0].status.weak != 1:
+		return false
+	await _beat(0.75)
+	return await _play_tactical_showcase(["siphon", "omen_resolve"])
 
 func _play_tactical_showcase(required_events: Array) -> bool:
 	for _step in range(90):

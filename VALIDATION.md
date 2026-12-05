@@ -1,5 +1,22 @@
 # Validation
 
+## December 4, 2026 — Starreader Meridian rewards
+
+- Audited 67 v13 Hollow Crown fights from the Honed Edges and Empty Purse holdouts. Average entry HP was 53.3 in 21 wins and 41.7 in 46 defeats. The basic draft policy took no Mirror Matches or Tide Clocks into the Crown. A second policy gave those cards priority from Act II, which raised defensive Unseal turns from four to eleven while campaign wins changed from 21 to 19. All actions replayed exactly. This isolates a draft-policy limitation as well as a weakness in those two cards' availability under the tested policy.
+- Version 14 adds Crownward, Vesper Edge, Hold the Hour and True Meridian. The same visible-information policy completed 480 matched campaigns with exact combat and journal replay. Across all groups campaign wins rose from 81 to 112 and Crown arrivals from 132 to 151. The wider pool increased Pilgrim Tideworks defeats from one to six on the holdout. The two prepared Starreader decks still beat the Carillon 8/8, and the v14 Starreader defeated the Still Engine at 22 HP on seed 42.
+
+| Oath and seeds | Crown arrivals v13 → v14 | Campaign wins v13 → v14 |
+|---|---:|---:|
+| Honed Edges, 200–247 | 20 → 25 / 48 | 10 → 19 / 48 |
+| Empty Purse, 200–247 | 20 → 21 / 48 | 11 → 15 / 48 |
+| Pilgrim, 1000–1047 holdout | 42 → 39 / 48 | 32 → 36 / 48 |
+| Honed Edges, 1000–1047 holdout | 24 → 34 / 48 | 14 → 21 / 48 |
+| Empty Purse, 1000–1047 holdout | 26 → 32 / 48 | 14 → 21 / 48 |
+
+- In the standalone Windows playtest, Crownward and True Meridian left 1 Energy in reserve. They resolved to 3 Energy and 3 Strength after Siphon. Vesper Edge forecast and dealt 7 HP by clicking the 3D Crown model. Escape canceled targeting with no spend. Hold the Hour dropped the attack from 16 to 12 and provided 9 Block with Vesper Edge. The final HUD includes queued Energy in the forecast and keeps the hand in view by scrolling the hero panel as needed. The complete native recording `dist/Bellwrought-Meridian-Hollow-Crown.mp4` wins on turn five at 48 HP. The 900×700 live replay also passed. The exported ZIP contains the tested executable and Godot notices.
+- Independent verification restored a version 13 save created with `75c5e8c` field for field, including a drafted reward and an active later fight. The original 16 reward IDs stayed identical. In 42 paired campaign runs, the other three characters produced identical decisions and state between versions apart from the version field. All four won and restored the optional trial on current-version seeds. Passed 30 Starreader, 189 combat, 43 Bellkeeper, 33 Glasswright, 28 Mothbinder, 22 save and 89 act-run checks, the act screen tests and 10,000 map checks. Human balance and production art and audio remain open.
+- The Mute Belfry baseline covers 192 v14 campaigns across all four characters, Pilgrim and Honed Edges, seeds 1000–1023. The Watch averaged 4.1 net HP lost in 153 fights. The Procession averaged 2.9 in 173 fights. Neither lineup caused a defeat in this sample. Character-level costs and Crown entry HP are recorded in `dist/qa-meridian-belfry-baseline.log`.
+
 ## December 4, 2026 — Starreader Ringfall starter
 
 - Audited 192 version 12 hard-oath campaigns across 1,784 fights. Of 4,051 resolved targeted damage Omens, 188 reached a defeated target. The Rookery and Bell Escort accounted for 76 of those missed hits. All 192 runs reached the Carillon. Drafted Ringfall appeared in 74 decks at that point, Starlit Levee in 73, Shatter Dawn in two and Mirror Match in zero. Unseal resolved 34 Omens across the campaign sample and supplied Block that absorbed damage on ten turns. The Carillon and Furnace Cantor had the most end-turn HP lost while a Block Omen was queued. This measures exposure to the delay together with encounter volume. It does not establish that the queued Block could have been released legally on those turns.

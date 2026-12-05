@@ -639,6 +639,10 @@ func _initialize() -> void:
 		_report_starreader_starter(400, [2, 3])
 		_report_starreader_starter(600, [0, 2, 3])
 		_verify_starreader_trial(Run.RINGFALL_STARTER_VERSION)
+	if "--starreader-meridian" in OS.get_cmdline_user_args():
+		_report_starreader_meridian(200, [2, 3])
+		_report_starreader_meridian(1000, [0, 2, 3])
+		_verify_starreader_trial(Characters.MERIDIAN_REWARDS_VERSION, 42)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1157,9 +1161,42 @@ func _report_starreader_starter(first_seed: int, oaths: Array) -> void:
 				label, wins, defeats, carillon_arrivals - carillon_defeats, carillon_arrivals,
 				float(carillon_entry_hp) / maxi(1, carillon_arrivals), float(group_loss) / maxi(1, group_fights), group_fights])
 
-func _verify_starreader_trial(version := Characters.STARREADER_VERSION) -> void:
+func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
+	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true}
+	var definitions := Content.cards()
+	for difficulty in oaths:
+		for version in [Run.RINGFALL_STARTER_VERSION, Characters.MERIDIAN_REWARDS_VERSION]:
+			var wins := 0
+			var defeats := [0, 0, 0]
+			var crown_arrivals := 0
+			var crown_hp := 0
+			var drafted := {}
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+				var run = played.run
+				var saved := Snapshot.restore(Snapshot.take(run))
+				clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+					and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+				wins += int(run.state.result == "victory")
+				if run.state.result == "defeat":
+					defeats[run.state.act] += 1
+				if played.boss_entries.size() != Campaign.ACTS.size():
+					continue
+				crown_arrivals += 1
+				crown_hp += played.boss_entries[-1]
+				for entry in run.state.deck:
+					var id: String = entry if entry is String else entry.card
+					if definitions[id].get("introduced_in", 0) == Characters.MERIDIAN_REWARDS_VERSION:
+						drafted[id] = drafted.get(id, 0) + 1
+			var label := "%s v%d, %d–%d" % [Campaign.oath(difficulty).name, version, first_seed, first_seed + 47]
+			_check("Starreader reward pool %s completes and restores exactly" % label, clean)
+			print("Starreader %s: %d/48 wins, %d Crown arrivals at %.1f HP, defeats by act %s. Drafted Crown cards %s." % [
+				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
+
+func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:
 	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}
-	var played := _run_visible_act(400, [], false, false, 3, 0, false, version, config)
+	var played := _run_visible_act(seed, [], false, false, 3, 0, false, version, config)
 	var run = played.run
 	var entered: bool = played.actions_ok and played.replays_ok and run.choose_trial(true).ok
 	_check("a standard Starreader campaign reaches the optional trial", entered and run.character_id() == Characters.STARREADER)
@@ -1172,4 +1209,4 @@ func _verify_starreader_trial(version := Characters.STARREADER_VERSION) -> void:
 		_check("Starreader wins and restores Underworks field for field", finished
 			and rules.replay(options, combat.commands) == combat and restored.ok
 			and restored.run.state == run.state and run.state.trial_result == "victory")
-		print("Starreader v%d Underworks seed 400: %s at %d HP." % [version, run.state.trial_result, run.state.hp])
+		print("Starreader v%d Underworks seed %d: %s at %d HP." % [version, seed, run.state.trial_result, run.state.hp])

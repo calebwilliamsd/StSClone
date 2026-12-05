@@ -36,6 +36,8 @@ const LAB_DECKS := [
 	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "stillwater", "label": "Starreader · Stillwater", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
+	{"key": "meridian", "label": "Starreader · Meridian", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]}
 ]
 
@@ -160,10 +162,14 @@ func _build_interface() -> void:
 	hero_panel.custom_minimum_size = Vector2(239, 220)
 	hero_panel.add_theme_stylebox_override("panel", _panel(Color("#1e2431"), Color("#946e4d"), 1))
 	arena.add_child(hero_panel)
+	var hero_scroll := ScrollContainer.new()
+	hero_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hero_panel.add_child(hero_scroll)
 	var hero_margin := MarginContainer.new()
+	hero_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right", "top", "bottom"]:
 		hero_margin.add_theme_constant_override("margin_" + side, 16)
-	hero_panel.add_child(hero_margin)
+	hero_scroll.add_child(hero_margin)
 	var hero_stack := VBoxContainer.new()
 	hero_stack.add_theme_constant_override("separation", 10)
 	hero_margin.add_child(hero_stack)
@@ -397,7 +403,7 @@ func _render() -> void:
 				break
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
-		var intent_text := _intent_text(enemy.intent)
+		var intent_text := _intent_text(enemy.intent, current.get("omens", []))
 		var predicted_damage := 0
 		var predicted_block := 0
 		var strips_block := false
@@ -551,7 +557,7 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 			return true
 	return false
 
-func _intent_text(intent: Variant) -> String:
+func _intent_text(intent: Variant, omens: Array) -> String:
 	if intent == null:
 		return "Defeated"
 	match intent.kind:
@@ -570,6 +576,14 @@ func _intent_text(intent: Variant) -> String:
 			return "Scorch %d  ·  Lose HP at turn start, then Scorch falls by 1." % intent.amount
 		"siphon":
 			if intent.has("reserve"):
+				var omen_energy := 0
+				for omen in omens:
+					for effect in omen.effects:
+						if effect.kind == "energy":
+							omen_energy += int(effect.amount)
+				if omen_energy > 0:
+					return "Siphon  ·  Next turn %d Energy (+%d from Omens). Keep 1 unspent to reduce the drain." % [
+						int(intent.next_energy) + omen_energy, omen_energy]
 				return "Siphon  ·  Start next turn with %d Energy. Keep 1 unspent to reduce the drain." % intent.next_energy
 			return "Siphon  ·  Start next turn with %d less Energy." % mini(CombatRules.MAX_SIPHON, intent.amount)
 	var value := "%s  ·  %d" % [str(intent.kind).capitalize(), intent.amount]
