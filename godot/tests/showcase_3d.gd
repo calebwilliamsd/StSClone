@@ -33,6 +33,7 @@ var meridian := false
 var duet := false
 var sluiceheart := false
 var matron := false
+var harp := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -50,6 +51,7 @@ func _initialize() -> void:
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
+	harp = "--harp" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -119,6 +121,9 @@ func _play_showcase() -> void:
 		options["seed"] = 59
 		options["encounter"] = Campaign.KILN_MATRON
 		options["regionName"] = "Kilnward"
+	if harp:
+		options["encounter"] = Campaign.MOURNING_HARP
+		options["regionName"] = "Mute Belfry"
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -129,7 +134,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if matron:
+	if harp:
+		if not await _play_harp_showcase():
+			push_error("Mourning Harp showcase missed the hand forecast, Aftertone strike or victory.")
+			quit(1)
+			return
+	elif matron:
 		if not await _play_matron_showcase():
 			push_error("Kiln Matron showcase missed Refire, chipped Glaze or the exposed hit.")
 			quit(1)
@@ -227,6 +237,24 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_harp_showcase() -> bool:
+	if screen.stage.opponents[0].name != "MourningHarp" or screen.stage.harp_strings == null:
+		return false
+	if screen.rules.view(screen.combat).enemies[0].intent.amount != 22 or not await _play_named("Close Shutters"):
+		return false
+	await _beat(0.58)
+	if screen.rules.view(screen.combat).enemies[0].intent.amount != 22 or not await _play_named("Hook and Brace"):
+		return false
+	if screen.rules.view(screen.combat).enemies[0].intent.amount != 19:
+		return false
+	await _beat(0.83)
+	screen._end_turn()
+	await _beat(1.25)
+	if screen.combat.player.hp != 55 or not screen.combat.events.any(func(event):
+			return event.kind == "aftertone_strike" and event.charges == 3):
+		return false
+	return await _play_tactical_showcase(["aftertone_strike", "block", "death"]) and screen.combat.result == "victory"
 
 func _play_matron_showcase() -> bool:
 	if screen.stage.opponents[0].name != "KilnMatron" or not await _play_named("Backwash"):

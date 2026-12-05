@@ -52,6 +52,13 @@ static func encounters() -> Dictionary:
 			_enemy("Hollow Crown", 149, [_move("siphon", 2), _move("attack", 16),
 				_move("strength", 2), _move("attack", 6, 3)])
 		],
+		"mourning_harp": [
+			_enemy("The Mourning Harp", 151, [
+				{"kind": "aftertone", "amount": 10, "step": 3, "limit": 4},
+				_move("block", 14), _move("attack", 8, 2),
+				{"kind": "aftertone", "amount": 13, "step": 4, "limit": 4}, _move("strength", 2)
+			])
+		],
 		"still_engine": [
 			_enemy("The Still Engine", 136, [
 				{"kind": "return_stroke", "amount": 24, "threshold": 12, "recoil": 14},

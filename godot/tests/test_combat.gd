@@ -112,6 +112,38 @@ func _verify_glaze(rules: RefCounted) -> void:
 		and poison.enemies[0].hp == 114 and poison.enemies[0].glaze.layers == 2
 		and rules.replay(options, poison.commands) == poison)
 
+func _verify_aftertone(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "closeShutters", "bellHammer", "hushCloth", "rustFlake"], "mourning_harp")
+	var battle: Dictionary = rules.start(options)
+	var opening: Dictionary = rules.view(battle).enemies[0].intent
+	_check("Aftertone caps a five-card hand at four charges", opening.kind == "aftertone" and opening.charges == 4
+		and opening.amount == 22 and opening.next_amount == 22)
+	var held := battle.duplicate(true)
+	_check("ending with five cards deals the forecast 22 damage before cleanup",
+		rules.dispatch(held, {"type": "end"}).ok and held.player.hp == 42
+		and held.events.any(func(event): return event.kind == "aftertone_strike" and event.charges == 4))
+	_check("an Exhaust play stays at the cap, a Block play lowers the forecast, and an attack lowers it again",
+		_play(rules, battle, "copperSplinter") and rules.view(battle).enemies[0].intent.amount == 22
+		and _play(rules, battle, "closeShutters") and rules.view(battle).enemies[0].intent.amount == 19
+		and _play(rules, battle, "bellHammer") and rules.view(battle).enemies[0].intent.amount == 16)
+	_check("Retain and Ethereal count before either moves, then Block absorbs six and the fight replays exactly",
+		rules.dispatch(battle, {"type": "end"}).ok and battle.player.hp == 54
+		and battle.piles.exhaust.any(func(card): return card.card == "rustFlake")
+		and battle.piles.hand.any(func(card): return card.card == "hushCloth")
+		and battle.events.any(func(event): return event.kind == "aftertone_strike" and event.charges == 2)
+		and rules.replay(options, battle.commands) == battle)
+	var created: Dictionary = rules.start(_options(["tearTheClapper", "bellHammer"], "mourning_harp"))
+	_check("generating cards raises Aftertone and playing them removes the charges",
+		rules.view(created).enemies[0].intent.amount == 16 and _play(rules, created, "tearTheClapper")
+		and rules.view(created).enemies[0].intent.amount == 22 and _play(rules, created, "copperSplinter")
+		and rules.view(created).enemies[0].intent.amount == 19)
+	var modified := _options(["bitterOil"], "mourning_harp")
+	modified.enemyAttackBonus = 1
+	var weakened: Dictionary = rules.start(modified)
+	_check("empty hand, Weak, and Honed Edges share the strike and forecast calculation",
+		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 8
+		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 56)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -121,6 +153,7 @@ func _initialize() -> void:
 	_verify_duet(rules)
 	_verify_sluiceheart(rules)
 	_verify_glaze(rules)
+	_verify_aftertone(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

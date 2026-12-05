@@ -180,6 +180,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var combat_turns := 0
 	var boss_entry_hp := -1
 	var boss_entries := []
+	var boss_journal_size := 0
 	var carillon_deck := []
 	var carillon_interruptions := 0
 	var purchases := 0
@@ -217,6 +218,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if run.state["roomKind"] == "boss":
 					boss_entry_hp = options["hp"]
 					boss_entries.append(boss_entry_hp)
+					boss_journal_size = run.journal.size()
 				encounters[options["encounter"]] = encounters.get(options["encounter"], 0) + 1
 				var combat: Dictionary = rules.start(options)
 				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal, config.get("tactical", false)):
@@ -338,7 +340,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	return {"run": run, "actions_ok": all_actions_ok, "replays_ok": replays_ok,
 		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
 		"carillon_deck": carillon_deck, "carillon_interruptions": carillon_interruptions,
-		"boss_entries": boss_entries, "purchases": purchases, "supplies": supplies,
+		"boss_entries": boss_entries, "boss_journal_size": boss_journal_size,
+		"purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought}
 
@@ -544,6 +547,7 @@ func _initialize() -> void:
 		Run.new(42, [], 3, 0, Run.BELFRY_DUET_VERSION).boss_encounter() == "carillon_trial"
 		and Run.new(43).boss_encounter() == "carillon_trial")
 	_verify_kilnward_selection()
+	_verify_belfry_selection()
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
 		"result": "victory", "player": {"hp": 25, "maxHp": boss.state["maxHp"]},
 		"potions": boss.state["potions"].duplicate(true)}
@@ -660,6 +664,10 @@ func _initialize() -> void:
 	if "--kilnward-bosses" in OS.get_cmdline_user_args():
 		_report_boss_rotation(2, 1600, 24)
 		_report_boss_rotation(2, 1800, 24)
+	if "--belfry-bosses" in OS.get_cmdline_user_args():
+		_report_boss_rotation(3, 1900, 24)
+		_report_boss_rotation(3, 2000, 24)
+		_verify_belfry_trials()
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -668,7 +676,7 @@ func _verify_trial() -> void:
 	var old_save := Snapshot.restore(Snapshot.take(old_economy.run))
 	_check("version 5 reaches its original ending and round-trips", old_save.ok and old_economy.run.state.hp == 32
 		and old_economy.run.state.phase == "victory" and old_save.run.state == old_economy.run.state)
-	var reached := _run_visible_act(106, [], true, false, 3, 0, false, Run.VERSION, {"stop_at_trial": true})
+	var reached := _run_visible_act(106, [], true, false, 3, 0, false, Run.KILNWARD_BOSS_POOL_VERSION, {"stop_at_trial": true})
 	var run = reached.run
 	_check("the third boss opens the optional trial gate", reached.actions_ok and run.state.phase == "trial_gate"
 		and run.state.result == null and run.state.roomsCleared == 24)
@@ -1282,6 +1290,26 @@ func _verify_kilnward_selection() -> void:
 	_check("the boss shown at Kilnward's entry is still the fight entered",
 		_reach_kind(expanded, "boss") and expanded.combat_options().encounter == Campaign.KILN_MATRON)
 
+func _verify_belfry_selection() -> void:
+	var prior := Run.new(43, [], 3, 0, Run.KILNWARD_BOSS_POOL_VERSION)
+	var expanded := Run.new(43)
+	var even_seed := Run.new(42)
+	for run in [prior, expanded, even_seed]:
+		run.state.act = 2
+		run._open_act()
+	_check("seed 43 previews Aftertone in v18 while v17 and even seed 42 show the Crown",
+		expanded.boss_name() == Campaign.MOURNING_HARP_NAME and expanded.boss_hint().contains("Aftertone")
+		and prior.boss_encounter() == "hollow_crown" and even_seed.boss_encounter() == "hollow_crown")
+	_check("the seeded Belfry fights keep the same room RNG across the rotation",
+		_reach_kind(prior, "boss") and _reach_kind(expanded, "boss")
+		and expanded.combat_options().encounter == Campaign.MOURNING_HARP
+		and prior.combat_options().seed == expanded.combat_options().seed)
+	_check("either final boss opens the same Underworks entry after victory",
+		_finish_fast(expanded) and expanded.choose_trial(true).ok and _reach_kind(even_seed, "boss")
+		and _finish_fast(even_seed) and even_seed.choose_trial(true).ok
+		and expanded.combat_options().encounter == Campaign.TRIAL_ENCOUNTER
+		and even_seed.combat_options().encounter == Campaign.TRIAL_ENCOUNTER)
+
 func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> void:
 	var region := Campaign.act(act_count - 1)
 	var version: int = region.boss_alt_since
@@ -1291,13 +1319,15 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 		for difficulty in [0, 2]:
 			var totals: Array[Dictionary] = []
 			for _version in range(2):
-				totals.append({"arrivals": 0, "hp": 0, "wins": 0, "turns": 0, "net_loss": 0})
+				totals.append({"arrivals": 0, "hp": 0, "wins": 0, "campaign_wins": 0, "turns": 0, "net_loss": 0})
 			var switched := 0
 			var drafts := {"attack": 0, "skill": 0, "power": 0}
 			var clean := true
 			for seed in range(first_seed, first_seed + seed_count):
 				var prior := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version - 1, config)
 				var latest := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version, config)
+				totals[0].campaign_wins += int(prior.run.state.result == "victory")
+				totals[1].campaign_wins += int(latest.run.state.result == "victory")
 				for played in [prior, latest]:
 					var run = played.run
 					var saved := Snapshot.restore(Snapshot.take(run))
@@ -1310,7 +1340,7 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 					continue
 				switched += 1
 				clean = clean and prior.boss_entries == latest.boss_entries and prior.run.state.deck == latest.run.state.deck \
-					and prior.run.journal.slice(0, -1) == latest.run.journal.slice(0, -1)
+					and prior.run.journal.slice(0, prior.boss_journal_size) == latest.run.journal.slice(0, latest.boss_journal_size)
 				if latest.boss_entries.size() != act_count:
 					continue
 				var starter: Array = latest.run.initial_deck.duplicate()
@@ -1337,9 +1367,40 @@ func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> 
 				totals[0].arrivals, float(totals[0].hp) / maxi(1, totals[0].arrivals), drafts])
 			for index in range(totals.size()):
 				var stats := totals[index]
-				print("  %s: %d wins, %.2f turns per win, %.2f net HP lost per fight." % [
-					region.boss_name if index == 0 else region.boss_alt_name, stats.wins, float(stats.turns) / maxi(1, stats.wins),
+				print("  %s: %d matched wins, %d/%d overall clears, %.2f turns per win, %.2f net HP lost per fight." % [
+					region.boss_name if index == 0 else region.boss_alt_name, stats.wins, stats.campaign_wins, seed_count,
+					float(stats.turns) / maxi(1, stats.wins),
 					float(stats.net_loss) / maxi(1, stats.arrivals)])
+
+func _verify_belfry_trials() -> void:
+	var samples := {
+		Characters.BELLKEEPER: [42, 43],
+		Characters.GLASSWRIGHT: [402, 106],
+		Characters.MOTHBINDER: [402, 43],
+		Characters.STARREADER: [42, 43]
+	}
+	var rules := Rules.new()
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true, "stop_at_trial": true}
+		for index in range(2):
+			var seed: int = samples[character][index]
+			var boss := "hollow_crown" if index == 0 else Campaign.MOURNING_HARP
+			var played := _run_visible_act(seed, [], false, false, 3, 0, false, Campaign.BELFRY_BOSS_POOL_VERSION, config)
+			var run = played.run
+			var valid: bool = played.actions_ok and played.replays_ok and run.state.encounter == boss and run.choose_trial(true).ok
+			var label := "%s proceeds from %s to exact Underworks victory (seed %d)" % [character, boss, seed]
+			if not valid:
+				_check(label, false)
+				continue
+			var options: Dictionary = run.combat_options()
+			var combat := rules.start(options)
+			var finished: bool = _play_visible_combat(rules, combat, false, true) and run.finish_combat(combat).ok
+			var saved := Snapshot.take(run)
+			var restored := Snapshot.restore(saved)
+			_check(label, finished and run.state.trial_result == "victory"
+				and rules.replay(options, combat.commands) == combat and restored.ok
+				and restored.run.state == run.state and Snapshot.take(restored.run) == saved)
+			print(label, " at ", run.state.hp, " HP.")
 
 func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:
 	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}

@@ -78,7 +78,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone"]:
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
@@ -94,7 +94,7 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone"]:
 			remaining_block = maxi(0, remaining_block
 				- int(enemy.intent.amount) * int(enemy.intent.get("hits", 1)))
 		elif enemy.intent.kind == "return_stroke":
@@ -118,6 +118,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var score := 0.0
 	var block_gain := 0
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
+	var adds_to_hand := false
 	var steps: Array = card.effects.map(func(effect): return {"effect": effect, "target": target})
 	var omens: Array = visible.get("omens", []).duplicate()
 	var compass: bool = visible.relics.any(func(relic): return relic.id == "dawnCompass" and not relic.used)
@@ -202,9 +203,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"energy":
 				score += amount * (3.0 if visible.energy <= card.cost else 1.8)
 			"draw":
-				score += mini(amount, mini(hand_space,
-					int(visible.counts.draw) + int(visible.counts.discard))) * 2.0
+				var drawn := mini(amount, mini(hand_space, int(visible.counts.draw) + int(visible.counts.discard)))
+				adds_to_hand = adds_to_hand or drawn > 0
+				score += drawn * 2.0
 			"create":
+				adds_to_hand = adds_to_hand or mini(amount, hand_space) > 0
 				score += mini(amount, hand_space) * 2.5
 			"status":
 				if effect.target == "self":
@@ -219,11 +222,21 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						"poison": score += mini(enemy.hp, amount * 2) * 0.75
 						"weak":
 							if enemy.status.weak == 0 and enemy.intent != null \
-								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure"]:
+								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone"]:
 								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 							score += amount * 1.5
 						"vulnerable": score += amount * 2.1
 					enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if not adds_to_hand:
+		for index in range(enemies.size()):
+			var enemy: Dictionary = enemies[index]
+			if enemy.hp <= 0 or enemy.intent == null or enemy.intent.kind != "aftertone":
+				continue
+			var original: Dictionary = visible.enemies[index].intent
+			var next_amount: int = original.next_amount
+			if enemy.status.weak > 0 and visible.enemies[index].status.weak == 0:
+				next_amount = floori(next_amount * 0.75)
+			enemy.intent.amount = next_amount
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2

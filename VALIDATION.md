@@ -1,5 +1,19 @@
 # Validation
 
+## December 5, 2026 — The Mourning Harp
+
+- The v18 Mute Belfry map previews the Mourning Harp and Aftertone on seed 43. Seed 42 still selects Hollow Crown. In the standalone Windows demo, Close Shutters kept the forecast at 22 because four cards remained. Clicking the 3D Harp with Hook and Brace dealt 4 HP, brought Block to 10 and lowered the forecast to 19. Ending the turn counted three cards and cost 9 HP. The 1440×900 recording `dist/Bellwrought-Mourning-Harp.mp4` shows the chantry, idle motion, attack and defense, Aftertone wave, damage reactions and collapse. Iron Ward won on turn 11 with 14 HP.
+- Compared 768 three-act campaigns on Pilgrim and Honed Edges, including 156 pairs that reached a different final boss. The paired approaches matched in HP, deck and prior journal. The shared encounter policies used visible hand, inventory and intent. Seeds that kept the Crown preserved the prior run state apart from its version and replayed the same journal. The Harp cost less HP on average in both cohorts. In the second cohort, Glasswright cleared once more on each oath and Starreader cleared twice less on Honed Edges.
+
+| Seed cohort | Matched boss arrivals | Mean entry HP | Crown → Harp matched clears | Overall campaign clears per version | Turns per win | Net HP lost per fight |
+|---|---:|---:|---:|---:|---:|---:|
+| 1900–1923 | 90 | 55.9 | 83 → 81 | 144 → 142 of 192 | 9.0 → 8.9 | 31.4 → 27.2 |
+| 2000–2023 | 66 | 56.5 | 59 → 62 | 134 → 137 of 192 | 9.5 → 9.5 | 28.8 → 20.7 |
+
+- All four characters defeated the Still Engine after each final boss in eight full v18 campaigns. All eight terminal saves restored exactly. The Harp route used seed 43 for Bellkeeper, Mothbinder and Starreader and seed 106 for Glasswright. The Crown route used seed 42 for Bellkeeper and Starreader and seed 402 for Glasswright and Mothbinder. Reproduce the matrix and Underworks samples with `test_act_run.gd -- --belfry-bosses`.
+- Independent verification restored both the active and completed v17 Crown saves from Git checkpoint `20161a2`, including 86 and 88 campaign decisions respectively. The active save had eight combat commands and one pending Omen. The v18 branch from the same room uses the same combat seed and enters the Harp fight. An active v18 save also restored the exact combat after resolving Aftertone. The Windows ZIP was checked against the boot-tested executable and contains both Godot notices.
+- Passed 212 combat checks, 101 act checks, the four character suites, save and native route suites, all 16 showcase sequences and 10,000 map seeds. Numerical scenarios cover the damage cap, card creation, pre-cleanup Retain and Ethereal, Weak and the oath attack bonus. The native replay reached victory at 900×700 and 1920×1080. At 1080p with a 60 FPS cap, 1,793 measured intervals had a 16.67 ms median, 16.93 ms p95 and 32.03 ms p99. Sixty-nine intervals exceeded 20 ms. Frame-time spikes, human playtesting and wider hardware measurements remain open.
+
 ## December 5, 2026 — The Kiln Matron
 
 - The v17 Kilnward map shows its seeded boss and the Glaze hint before drafting. Seed 47 selects the Matron, while seed 43 still selects Furnace Cantor. In the standalone Windows preview, Refire raised three visible plates. Hanging Weight previewed 10 HP with 5 absorbed. Clicking the 3D model delivered the forecast and left two plates. In the seed-59 recording, three Copper Splinters clear all three layers and the same heavy strike lands for its full 15 HP. The native `dist/Bellwrought-Kiln-Matron.mp4` recording includes Refire, impact, defense, attack and defeat poses. Iron Ward wins on turn nine with 63 HP.

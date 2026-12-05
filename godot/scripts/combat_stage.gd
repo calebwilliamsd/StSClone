@@ -9,6 +9,7 @@ const MothbinderModel = preload("res://scripts/mothbinder_model.gd")
 const StarreaderModel = preload("res://scripts/starreader_model.gd")
 const SluiceheartModel = preload("res://scripts/sluiceheart_model.gd")
 const KilnMatronModel = preload("res://scripts/kiln_matron_model.gd")
+const MourningHarpModel = preload("res://scripts/mourning_harp_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -20,6 +21,7 @@ const OMEN_LIGHT := Color("#bba6ff")
 const THREAD_LIGHT := Color("#93eed2")
 const FLOOD_LIGHT := Color("#6ee3ff")
 const GLAZE_LIGHT := Color("#f7cea4")
+const HARP_LIGHT := Color("#c3acff")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -44,6 +46,9 @@ var reservoir_light: OmniLight3D
 var pressure_charges := 0
 var glaze_tiles: Node3D
 var resolved_glaze := 0
+var harp_strings: Node3D
+var harp_light: OmniLight3D
+var aftertone_charges := 0
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -257,6 +262,8 @@ func _show_region(encounter: String) -> void:
 	vault_environment.fog_light_color = Color("#2b253c")
 	if encounter == Campaign.KILN_MATRON:
 		_show_glazing_kiln()
+	elif encounter == Campaign.MOURNING_HARP:
+		_show_mourning_chantry()
 	elif encounter.begins_with("kiln_") or encounter == "furnace_cantor":
 		fill_light.light_color = Color("#df714f")
 		rim_light.light_color = Color("#ffbc78")
@@ -283,6 +290,35 @@ func _show_region(encounter: String) -> void:
 			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_mourning_chantry() -> void:
+	fill_light.light_color = Color("#8f93db")
+	rim_light.light_color = Color("#c6b6ff")
+	vault_environment.fog_light_color = Color("#302b4a")
+	var slate := _stone("#575569", 0.60)
+	var silver := _material(Color("#a69cb6"), 0.50)
+	var candle := _material(Color("#f6c9a1"), 0.12, 1.2)
+	var strings := _material(Color("#a8a0d5"), 0.31, 0.27)
+	for side in [-1, 1]:
+		var x: float = side * 3.96
+		_box(region_details, Vector3(0.83, 0.24, 1.43), Vector3(x, 0.13, -4.65), slate)
+		_column(region_details, 0.32, 0.41, 0.53, Vector3(x, 0.48, -4.65), slate, 8)
+		_ring(region_details, 0.38, 0.036, Vector3(x, 0.77, -4.65), silver)
+		for index in range(3):
+			var y := 0.82 + 0.13 * float(index % 2)
+			var point := Vector3(x + (index - 1) * 0.17, y, -4.64 - index * 0.09)
+			_column(region_details, 0.050, 0.042, y - 0.68, point, candle, 6)
+		var ember_light := _lamp(Vector3(x, 1.0, -4.55), Color("#ffbf9d"), 1.5, 2.9)
+		ember_light.reparent(region_details)
+		for index in range(5):
+			var rib_x: float = side * (1.25 + index * 0.38)
+			var foot := 1.05 + index * 0.34
+			_box(region_details, Vector3(0.024, 4.65 - foot, 0.024),
+				Vector3(rib_x, (foot + 4.65) * 0.5, -6.75), strings)
+			_box(region_details, Vector3(0.11, 0.22, 0.12), Vector3(rib_x, foot, -6.75), silver,
+				Vector3(0.0, 0.0, PI * 0.25))
+	var choir_light := _lamp(Vector3(0.5, 2.4, -6.05), HARP_LIGHT, 2.8, 7.0)
+	choir_light.reparent(region_details)
 
 func _show_glazing_kiln() -> void:
 	fill_light.light_color = Color("#d98879")
@@ -470,6 +506,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	pressure_charges = 0
 	glaze_tiles = null
 	resolved_glaze = 0
+	harp_strings = null
+	harp_light = null
+	aftertone_charges = 0
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
@@ -488,7 +527,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_engine := encounter == Campaign.TRIAL_ENCOUNTER
 		var is_sluiceheart := encounter == Campaign.SLUICEHEART
 		var is_matron := encounter == Campaign.KILN_MATRON
-		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or encounter in ["furnace_cantor", "hollow_crown"]
+		var is_harp := encounter == Campaign.MOURNING_HARP
+		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp \
+			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
 		if is_engine:
 			unit = EndgameModel.still_engine()
@@ -496,6 +537,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = SluiceheartModel.sluiceheart()
 		elif is_matron:
 			unit = KilnMatronModel.kiln_matron()
+		elif is_harp:
+			unit = MourningHarpModel.mourning_harp()
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -515,6 +558,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			glaze_tiles = unit.get_node("Body/GlazeTiles") as Node3D
 			resolved_glaze = enemies[index].get("glaze", {}).get("layers", 0)
 			_set_glaze(resolved_glaze)
+		if is_harp:
+			harp_strings = unit.get_node("Body/Strings") as Node3D
+			harp_light = OmniLight3D.new()
+			harp_light.light_color = HARP_LIGHT
+			harp_light.omni_range = 3.1
+			harp_light.position = Vector3(0.0, 1.84, 0.52)
+			unit.get_node("Body").add_child(harp_light)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -555,6 +605,9 @@ func _set_glaze(layers: int) -> void:
 		return
 	for index in range(glaze_tiles.get_child_count()):
 		(glaze_tiles.get_child(index) as Node3D).visible = index < layers
+
+func set_aftertone(intent: Variant) -> void:
+	aftertone_charges = int(intent.charges) if intent != null and intent.kind == "aftertone" else 0
 
 func set_reduced_motion(enabled: bool) -> void:
 	reduced_motion = enabled
@@ -635,6 +688,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var ward_links: Array[Dictionary] = []
 	var pressure_cue := {}
 	var pressure_strike := {}
+	var aftertone := -1
 	var refire := {}
 	resolved_glaze = previous_glaze
 	var packets: Array[Dictionary] = []
@@ -655,6 +709,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
 					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0)})
+				if aftertone >= 0:
+					packets[-1]["aftertone"] = aftertone
+					aftertone = -1
 				if event.get("glazed", 0) > 0:
 					resolved_glaze -= 1
 					packets[-1]["glaze_left"] = resolved_glaze
@@ -683,6 +740,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				pressure_cue = event
 			"backpressure_strike":
 				pressure_strike = {"actor": event.actor, "charges": event.charges, "after_hits": packets.size()}
+			"aftertone_strike":
+				aftertone = event.charges
 			"refire":
 				resolved_glaze = event.layers
 				refire = {"actor": event.actor, "layers": event.layers, "after_hits": packets.size()}
@@ -775,7 +834,10 @@ func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
 func _begin_strike(packet: Dictionary) -> void:
 	var heavy: bool = packet.damage + packet.absorbed >= 12 or home[packet.source].height > 3.0
 	_play_pose(packet.source, "heavy_attack" if heavy else "attack")
-	_swing(packet.source, packet.target)
+	if packet.has("aftertone"):
+		_show_aftertone(packet.source, packet.target, packet.aftertone)
+	else:
+		_swing(packet.source, packet.target)
 
 func _finish_strike(packet: Dictionary) -> void:
 	if packet.has("glaze_left"):
@@ -958,6 +1020,33 @@ func _swing(source: Node3D, target: Node3D) -> void:
 	tween.tween_property(slash, "scale", Vector3.ONE * 1.24, 0.08)
 	tween.parallel().tween_property(glow, "emission_energy_multiplier", 0.01, 0.08)
 	tween.tween_callback(pulse.queue_free)
+
+func _show_aftertone(source: Node3D, target: Node3D, charges: int) -> void:
+	var wave := Node3D.new()
+	effects.add_child(wave)
+	var start := source.position + Vector3(0.0, 1.48, 0.24)
+	var finish := target.position + Vector3(0.0, 1.15, 0.26)
+	wave.position = start
+	var lit := _material(HARP_LIGHT, 0.08, 1.85)
+	var accent := _material(Color("#ebe0ff"), 0.06, 1.65)
+	var count := 2 + ceili(charges / 2.0)
+	for index in range(count):
+		var ring := _ring(wave, 0.65, 0.031, Vector3(index * 0.29, 0, -index * 0.05), accent if index == 0 else lit)
+		ring.rotation.z = PI * 0.45
+		ring.rotation.y = PI * 0.15
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.scale = Vector3.ONE * (0.75 - float(index) * 0.11)
+	var cast_light := _lamp(start, HARP_LIGHT, 3.3 + charges * 0.55, 4.6)
+	cast_light.reparent(wave)
+	var tween := wave.create_tween()
+	tween.tween_interval(0.046)
+	tween.tween_property(wave, "position", finish, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(wave, "scale", Vector3.ONE * 1.42, 0.16)
+	tween.tween_property(wave, "scale", Vector3.ONE * 1.86, 0.16)
+	tween.parallel().tween_property(lit, "emission_energy_multiplier", 0.0, 0.16)
+	tween.parallel().tween_property(accent, "emission_energy_multiplier", 0.0, 0.16)
+	tween.parallel().tween_property(cast_light, "light_energy", 0.0, 0.16)
+	tween.tween_callback(wave.queue_free)
 
 func _resonance_arc(pulse: Node3D, glow: Material, direction: float) -> MeshInstance3D:
 	var ribbon := SurfaceTool.new()
@@ -1269,3 +1358,13 @@ func _process(delta: float) -> void:
 		var mantle: Node3D = baseline.mantle
 		if mantle != null:
 			mantle.rotation.z = sway * 0.042
+	if is_instance_valid(harp_strings):
+		var harp := harp_strings.get_parent().get_parent() as Node3D
+		var active: bool = not home[harp].defeated
+		var vibration := 0.0
+		if active and not reduced_motion:
+			var striking: bool = actor_motion.has(harp) and actor_motion[harp].is_running()
+			vibration = sin(elapsed * (41.0 if striking else 18.0)) * (0.034 if striking else 0.004 * aftertone_charges)
+		harp_strings.rotation.x = vibration
+		var energy := (0.68 + aftertone_charges * 0.26 if active else 0.0)
+		harp_light.light_energy = move_toward(harp_light.light_energy, energy, delta * 3.4)

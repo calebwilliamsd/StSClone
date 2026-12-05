@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Matron-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Matron-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Harp-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Harp-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -29,6 +29,8 @@ Choose **The Shrouded Duet**, **Guard Break** and seed 42 to try the new Mute Be
 Choose **The Sluiceheart**, **Iron Ward** and seed 42 to try the alternate Tideworks boss. Close Shutters leaves Backpressure at 12 damage. Hook and Brace raises the forecast to 16 and brings your Block to 10. Finish the turn to see the wave take 6 HP, or use defensive cards on Backpressure turns and save your Attacks for the turns between them. The full fight is recorded in `dist/Bellwrought-Sluiceheart.mp4`.
 
 Choose **The Kiln Matron**, **Iron Ward** and seed 59 to try Kilnward's alternate boss. Play Backwash on turn one and end the turn. Then use Tear the Clapper and play its three Copper Splinters to clear three layers of Glaze. Hanging Weight now deals its full 15 damage. Poison bypasses the layers. The full fight is recorded in `dist/Bellwrought-Kiln-Matron.mp4`.
+
+Choose **The Mourning Harp**, **Iron Ward** and seed 42 in the combat demo. Play Close Shutters and Hook and Brace. The first leaves Aftertone at its cap of 22 and the second drops it to 19. End the turn to take 9 HP through 10 Block. In the campaign, seed 43 previews the Harp when you reach the Mute Belfry. The full fight is recorded in `dist/Bellwrought-Mourning-Harp.mp4`.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
 
@@ -59,6 +61,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --belfry-duet
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --tideworks-bosses
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --kilnward-bosses
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --belfry-bosses
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_starreader.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_mothbinder.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_glasswright.gd
@@ -87,14 +90,15 @@ Pass `-- --meridian` to watch the scheduled Energy and defensive Unseal sequence
 Pass `-- --duet` to watch Thread Ward and Wedge Strike in the Mute Belfry's weaving loft.
 Pass `-- --sluiceheart` to watch Backpressure build and resolve in the Tideworks sluice chamber.
 Pass `-- --matron` to watch Glaze fire, chip away and expose the Kiln Matron to a heavy strike.
+Pass `-- --harp` to watch Aftertone update with hand size and release across the chantry.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Matron-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Matron-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Harp-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Harp-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

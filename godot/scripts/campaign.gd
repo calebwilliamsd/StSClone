@@ -10,8 +10,11 @@ const SLUICEHEART := "sluiceheart"
 const SLUICEHEART_NAME := "The Sluiceheart"
 const KILN_MATRON := "kiln_matron"
 const KILN_MATRON_NAME := "The Kiln Matron"
+const MOURNING_HARP := "mourning_harp"
+const MOURNING_HARP_NAME := "The Mourning Harp"
 const TIDEWORKS_BOSS_POOL_VERSION := 16
 const KILNWARD_BOSS_POOL_VERSION := 17
+const BELFRY_BOSS_POOL_VERSION := 18
 
 const ACTS := [
 	{
@@ -32,6 +35,8 @@ const ACTS := [
 	},
 	{
 		"name": "Mute Belfry", "boss": "hollow_crown", "boss_name": "Hollow Crown",
+		"boss_alt": MOURNING_HARP, "boss_alt_name": MOURNING_HARP_NAME, "boss_alt_since": BELFRY_BOSS_POOL_VERSION,
+		"boss_alt_hint": "Aftertone hits harder for each card left in hand when you end the turn.",
 		"elite": "hollow_elite", "opening": ["hollow_watch", "hollow_procession"],
 		"late": ["hollow_procession", "hollow_watch"], "map_salt": 0x31c4a7b9,
 		"event": "The last bellrope", "merchant": "The keeper's cache", "rest": "Silent vigil"

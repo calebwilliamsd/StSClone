@@ -72,6 +72,12 @@ From version 17, odd Kilnward boss-room rolls select the Kiln Matron. Even rolls
 
 Each positive direct damage hit consumes one layer, which absorbs up to 5 damage before normal Block. A fully absorbed hit can still consume a layer. Multiple hits from a single card count separately. Direct Omen hits consume layers as they resolve. Poison and Scorch bypass Glaze, and effects that remove Block leave it in place. Glaze persists between turns. Target previews show how much a selected card will deal to HP, Block and Glaze.
 
+## The Mourning Harp
+
+From version 18, odd Mute Belfry boss-room rolls select the Mourning Harp. Even rolls and earlier versions select Hollow Crown. The Harp has 151 HP and cycles through Aftertone, 14 Block, two hits of 8, a stronger Aftertone and 2 Strength. A victory against either boss can open the optional Underworks trial.
+
+Aftertone counts the visible cards still in hand when the player ends the turn. Retained and Ethereal cards count before cleanup, and cards drawn or created during the turn count while they remain in hand. The opening attack hits once for 10 base damage plus 3 per card, up to four cards. The stronger attack uses 13 plus 4 per card with the same cap. The intent shows the current forecast, with normal Strength, Weak, Vulnerable and oath modifiers. Block absorbs the hit as usual.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |
