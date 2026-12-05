@@ -16,11 +16,14 @@ const SALTCOIL := "saltcoil"
 const SALTCOIL_NAME := "The Saltcoil"
 const DROSS_SAINT := "dross_saint"
 const DROSS_SAINT_NAME := "The Dross Saint"
+const LAST_WITNESS := "last_witness"
+const LAST_WITNESS_NAME := "The Last Witness"
 const TIDEWORKS_BOSS_POOL_VERSION := 16
 const KILNWARD_BOSS_POOL_VERSION := 17
 const BELFRY_BOSS_POOL_VERSION := 18
 const TIDEWORKS_THIRD_BOSS_VERSION := 19
 const KILNWARD_THIRD_BOSS_VERSION := 20
+const BELFRY_THIRD_BOSS_VERSION := 21
 
 const ACTS := [
 	{
@@ -51,7 +54,9 @@ const ACTS := [
 		"name": "Mute Belfry", "bosses": [
 			{"id": "hollow_crown", "name": "Hollow Crown"},
 			{"id": MOURNING_HARP, "name": MOURNING_HARP_NAME, "since": BELFRY_BOSS_POOL_VERSION,
-				"hint": "Aftertone hits harder for each card left in hand when you end the turn."}
+				"hint": "Aftertone hits harder for each card left in hand when you end the turn."},
+			{"id": LAST_WITNESS, "name": LAST_WITNESS_NAME, "since": BELFRY_THIRD_BOSS_VERSION,
+				"hint": "During Verdict, play an Attack and a Skill to make the Witness guard instead of striking."}
 		],
 		"elite": "hollow_elite", "opening": ["hollow_watch", "hollow_procession"],
 		"late": ["hollow_procession", "hollow_watch"], "map_salt": 0x31c4a7b9,

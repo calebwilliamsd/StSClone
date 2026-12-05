@@ -22,7 +22,9 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict"]
+const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
+const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
@@ -123,7 +125,7 @@ func validate_content() -> String:
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone", "sounding", "spill"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -149,6 +151,9 @@ func validate_content() -> String:
 				if move.kind == "spill" and (move.amount == 0 or not definitions.has(move.get("card"))
 						or definitions[move.card].type != "status" or not definitions[move.card].get("combat_only", false)):
 					return "Spill requires a positive number of combat-only status cards: " + str(id)
+				if move.kind == "verdict" and (move.amount == 0 or not _natural(move.get("guard"))
+						or move.guard == 0 or move.has("hits")):
+					return "Verdict requires a positive hit and a positive Block alternative: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -329,6 +334,8 @@ func _start_player(state: Dictionary) -> void:
 		state["lastCardType"] = ""
 	if state.has("turnAttacks"):
 		state.turnAttacks = 0
+	if state.has("verdictEvidence"):
+		state.verdictEvidence = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	if state["result"] != null:
@@ -432,6 +439,12 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			if state.player.block >= move.threshold:
 				_log(state, "recoil", {"actor": enemy.name, "target": index, "amount": mini(enemy.hp, move.recoil)})
 				_damage(state, enemy, move.recoil, index, true, enemy.name)
+			else:
+				_strike(state, enemy, [-1], move.amount)
+		"verdict":
+			_log(state, "verdict", {"actor": enemy.name, "evidence": move.evidence, "answered": move.answered})
+			if move.answered:
+				_gain_block(state, enemy, move.guard)
 			else:
 				_strike(state, enemy, [-1], move.amount)
 		"block", "brace":
@@ -547,6 +560,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	if state.has("verdictEvidence"):
+		state.verdictEvidence |= VERDICT_EVIDENCE.get(card.type, 0)
 	if card.type == "attack" and state.has("turnAttacks"):
 		state.turnAttacks += 1
 		for foe_index in range(state.enemies.size()):
@@ -585,7 +600,8 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if move.kind in ["backpressure", "aftertone", "sounding"] or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
+	if move.kind in ["backpressure", "aftertone", "sounding", "verdict"] \
+			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
 		if move.kind == "backpressure":
@@ -599,6 +615,9 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 			adjusted.linked = state.enemies[move.anchor].hp > 0
 			if adjusted.linked:
 				adjusted.amount += move.surge
+		elif move.kind == "verdict":
+			adjusted.evidence = state.verdictEvidence
+			adjusted.answered = state.verdictEvidence == FULL_VERDICT_EVIDENCE
 		return adjusted
 	return move
 
@@ -727,6 +746,8 @@ func start(options: Dictionary) -> Dictionary:
 		state["enemies"].append(_actor(enemy["name"], enemy["hp"]))
 		if enemy.moves.any(func(move): return move.kind == "backpressure"):
 			state.turnAttacks = 0
+		if enemy.moves.any(func(move): return move.kind == "verdict"):
+			state.verdictEvidence = 0
 	for entry in deck:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))

@@ -1,5 +1,21 @@
 # Validation
 
+## December 5, 2026 — The Last Witness
+
+- Version 21 previews the Last Witness and Verdict on Mute Belfry seeds 47 and 85. Seeds 42 and 44 retain the Hollow Crown and Mourning Harp. In the Windows demo an unanswered opening Verdict dealt 23 HP. Hook and Brace lit the Attack pan and narrowed the intent to the missing Skill. Close Shutters lit the second pan. The Witness then gained 14 Block while the player stayed at full HP. The native 1440×900 recording `dist/Bellwrought-Last-Witness.mp4` shows the tribunal, both Verdict outcomes, impacts and the final collapse. Iron Ward won on turn 14 with 33 HP.
+- Compared 768 three-act campaigns across all four characters and two oaths. The 96 paired arrivals that switched to the Last Witness matched decks, HP and journals up to the final fight. Unchanged routes reproduced their journals and terminal states apart from version. The three-way pool also moves some seeds between the Crown and Harp. Overall campaign clears were 151 → 150 in the development cohort and 136 → 124 in the holdout, out of 192 per version in each cohort.
+
+| Seed cohort | Boss replaced | Matched arrivals | Old → Last Witness clears | Net HP lost per fight |
+|---|---|---:|---:|---:|
+| 2600–2623 | Hollow Crown | 19 | 18 → 16 | 30.7 → 27.7 |
+| 2600–2623 | Mourning Harp | 8 | 6 → 6 | 41.4 → 34.4 |
+| 2700–2723 | Hollow Crown | 24 | 21 → 18 | 32.3 → 30.3 |
+| 2700–2723 | Mourning Harp | 45 | 36 → 32 | 24.0 → 31.8 |
+
+- In the holdout, campaigns that switched from the Harp to the Witness lost four clears. Those that switched from the Harp to the Crown lost five. Starreader on Honed Edges dropped from 12 to 8 full clears. Human playtesting and final-act balance remain open. Reproduce the comparisons and the twelve Underworks runs with `test_act_run.gd -- --last-witness`.
+- Independently restored v20 active Crown and Harp saves from `72ccd87` and verified the next enemy turn in both. The completed 88-decision v20 campaign restored exactly. Both saved routes enter the Witness in v21 with the original combat seeds, opening piles and shuffle state. An active v21 save restored the partial Verdict evidence exactly. Each character defeated the Still Engine after all three final bosses in twelve v21 runs. The four Witness routes used seed 47.
+- Passed 233 combat checks, 100 act and rotation checks, 12 v21 Underworks checks, the character, save and native route suites, 10,000 map seeds and all 19 showcase sequences. The native 900×700 test confirmed the compact intent and both static guard lights in reduced motion. The Windows ZIP includes the boot-tested executable and both Godot notices. At 1080p with a 60 FPS cap, 2,242 intervals had a 16.66 ms median, 16.75 ms p95 and 33.59 ms p99. Eighty-nine intervals exceeded 20 ms.
+
 ## December 5, 2026 — The Dross Saint
 
 - Version 20 previews the Dross Saint and Spill on Kilnward seeds 46 and 88. Seeds 106 and 47 retain the Furnace Cantor and Kiln Matron. In the Windows demo, Spill visibly added two Dross cards before the normal draws. Playing both added 6 Block and exhausted both. Copper Latch refunded 1 Energy for the first copy and the second cost 1. The native 1440×900 recording `dist/Bellwrought-Dross-Saint.mp4` shows the scoop releasing molten fragments, one Dross being exhausted, the ordinary attack and defense, impacts and the final collapse. Iron Ward won on turn nine with 39 HP.

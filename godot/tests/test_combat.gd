@@ -220,6 +220,40 @@ func _verify_spill(rules: RefCounted) -> void:
 			and _play(rules, fight, "dross") and fight.piles.exhaust[0].card == "dross"
 			and rules.replay(setup, fight.commands) == fight)
 
+func _verify_verdict(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "closeShutters", "bellHammer", "steadyRinging", "bitterOil"], "last_witness")
+	options.potions = ["wardglass"]
+	var battle: Dictionary = rules.start(options)
+	var opening: Dictionary = rules.view(battle).enemies[0].intent
+	_check("Verdict starts at 23 damage and offers 14 enemy Block for both card types",
+		opening.kind == "verdict" and opening.amount == 23 and opening.guard == 14
+		and opening.evidence == 0 and not opening.answered)
+	var unanswered := battle.duplicate(true)
+	_check("two Attacks, a Power and a potion provide only Attack evidence",
+		_play(rules, unanswered, "copperSplinter") and _play(rules, unanswered, "bellHammer")
+		and _play(rules, unanswered, "steadyRinging") and rules.dispatch(unanswered, {"type": "potion", "slot": 0}).ok
+		and rules.view(unanswered).enemies[0].intent.evidence == 1 and not rules.view(unanswered).enemies[0].intent.answered)
+	_check("unanswered Verdict deals 23 through Block and replays exactly",
+		rules.dispatch(unanswered, {"type": "end"}).ok and unanswered.player.hp == 51
+		and unanswered.events.any(func(event): return event.kind == "verdict" and not event.answered)
+		and rules.replay(options, unanswered.commands) == unanswered)
+	_check("a zero-cost Attack and a Skill satisfy Verdict and leave the boss with 14 Block",
+		_play(rules, battle, "closeShutters") and rules.view(battle).enemies[0].intent.evidence == 2
+		and _play(rules, battle, "copperSplinter") and rules.view(battle).enemies[0].intent.answered
+		and rules.dispatch(battle, {"type": "end"}).ok and battle.player.hp == 64 and battle.enemies[0].block == 14
+		and battle.events.any(func(event): return event.kind == "verdict" and event.answered)
+		and rules.replay(options, battle.commands) == battle)
+	_check("later Verdict starts with fresh evidence and its own attack and Block values",
+		rules.dispatch(battle, {"type": "end"}).ok and rules.dispatch(battle, {"type": "end"}).ok
+		and rules.view(battle).enemies[0].intent.evidence == 0 and rules.view(battle).enemies[0].intent.amount == 27
+		and rules.view(battle).enemies[0].intent.guard == 16)
+	var oath := _options(["bitterOil"], "last_witness")
+	oath.enemyAttackBonus = 1
+	var weakened: Dictionary = rules.start(oath)
+	_check("an unanswered Verdict uses normal oath and Weak modifiers in preview and damage",
+		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
+		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -233,6 +267,7 @@ func _initialize() -> void:
 	_verify_aftertone(rules)
 	_verify_sounding(rules)
 	_verify_spill(rules)
+	_verify_verdict(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

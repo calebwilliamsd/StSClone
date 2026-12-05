@@ -12,6 +12,7 @@ const KilnMatronModel = preload("res://scripts/kiln_matron_model.gd")
 const MourningHarpModel = preload("res://scripts/mourning_harp_model.gd")
 const SaltcoilModels = preload("res://scripts/saltcoil_models.gd")
 const DrossSaintModel = preload("res://scripts/dross_saint_model.gd")
+const LastWitnessModel = preload("res://scripts/last_witness_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -26,6 +27,8 @@ const GLAZE_LIGHT := Color("#f7cea4")
 const HARP_LIGHT := Color("#c3acff")
 const BRINE_LIGHT := Color("#87f1df")
 const SLAG_LIGHT := Color("#ff8852")
+const ATTACK_EVIDENCE_LIGHT := Color("#ffd279")
+const SKILL_EVIDENCE_LIGHT := Color("#8ce3e2")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -56,6 +59,7 @@ var aftertone_charges := 0
 var sounding_link: MeshInstance3D
 var brine_light: OmniLight3D
 var press_light: OmniLight3D
+var verdict_pans: Array[Node3D] = []
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -275,6 +279,8 @@ func _show_region(encounter: String) -> void:
 		_show_saltwater_lock()
 	elif encounter == Campaign.MOURNING_HARP:
 		_show_mourning_chantry()
+	elif encounter == Campaign.LAST_WITNESS:
+		_show_tribunal()
 	elif encounter.begins_with("kiln_") or encounter == "furnace_cantor":
 		fill_light.light_color = Color("#df714f")
 		rim_light.light_color = Color("#ffbc78")
@@ -301,6 +307,34 @@ func _show_region(encounter: String) -> void:
 			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_tribunal() -> void:
+	fill_light.light_color = Color("#8ca2c8")
+	rim_light.light_color = Color("#ead5a5")
+	vault_environment.fog_light_color = Color("#2d354a")
+	var slate := _stone("#525b70", 0.52)
+	var ivory := _material(Color("#b9a586"), 0.40)
+	var bronze := _material(Color("#66666a"), 0.63)
+	var gild := _material(Color("#f2d591"), 0.28, 0.53)
+	for index in range(3):
+		var level := float(index) * 0.26
+		_box(region_details, Vector3(5.4 - index * 0.53, 0.26, 1.61 - index * 0.19),
+			Vector3(0, 0.14 + level, -6.35 - index * 0.07), slate)
+		_box(region_details, Vector3(5.24 - index * 0.53, 0.045, 0.09),
+			Vector3(0, 0.28 + level, -5.57 - index * 0.17), ivory)
+	for side in [-1, 1]:
+		var x: float = side * 3.86
+		for depth in [-4.7, -6.05]:
+			_box(region_details, Vector3(1.08, 0.40, 0.78), Vector3(x, 0.20, depth), slate)
+			_box(region_details, Vector3(1.12, 0.13, 0.72), Vector3(x, 0.49, depth), ivory)
+			_box(region_details, Vector3(1.12, 0.47, 0.17), Vector3(x, 0.77, depth - 0.32), bronze)
+		var hanging := Vector3(side * 2.17, 2.06, -7.02)
+		_box(region_details, Vector3(0.062, 2.64, 0.10), hanging + Vector3.UP * 1.32, bronze)
+		_column(region_details, 0.37, 0.24, 0.56, hanging, slate, 6)
+		_ring(region_details, 0.31, 0.034, hanging + Vector3.UP * 0.05, ivory)
+		_column(region_details, 0.10, 0.09, 0.29, hanging + Vector3.BACK * 0.29, gild, 6)
+		var lamp := _lamp(hanging + Vector3.BACK * 0.42, Color("#e5cfa7"), 1.85, 5.2)
+		lamp.reparent(region_details)
 
 func _show_casting_floor() -> void:
 	fill_light.light_color = Color("#ba8faa")
@@ -580,6 +614,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	sounding_link = null
 	brine_light = null
 	press_light = null
+	verdict_pans.clear()
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
@@ -599,10 +634,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_sluiceheart := encounter == Campaign.SLUICEHEART
 		var is_matron := encounter == Campaign.KILN_MATRON
 		var is_harp := encounter == Campaign.MOURNING_HARP
+		var is_witness := encounter == Campaign.LAST_WITNESS
 		var is_press := encounter == Campaign.DROSS_SAINT
 		var is_saltcoil := encounter == Campaign.SALTCOIL and index == 0
 		var is_anchor := encounter == Campaign.SALTCOIL and index == 1
-		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press \
+		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
 		if is_engine:
@@ -613,6 +649,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = KilnMatronModel.kiln_matron()
 		elif is_harp:
 			unit = MourningHarpModel.mourning_harp()
+		elif is_witness:
+			unit = LastWitnessModel.last_witness()
 		elif is_press:
 			unit = DrossSaintModel.dross_saint()
 		elif is_saltcoil:
@@ -665,6 +703,17 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			press_light.omni_range = 3.2
 			press_light.position = Vector3(0, 0.12, 0.33)
 			unit.get_node("Body/Crucible").add_child(press_light)
+		if is_witness:
+			for arm in ["LeftArm", "RightArm"]:
+				var pan := unit.get_node("Body/%s/Evidence" % arm) as Node3D
+				var pan_light := OmniLight3D.new()
+				pan_light.light_color = ATTACK_EVIDENCE_LIGHT if arm == "LeftArm" else SKILL_EVIDENCE_LIGHT
+				pan_light.light_energy = 1.3
+				pan_light.omni_range = 2.1
+				pan_light.position = Vector3(0, 0.17, 0.36)
+				pan.add_child(pan_light)
+				pan.hide()
+				verdict_pans.append(pan)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -722,6 +771,16 @@ func set_sounding(enemies: Array) -> void:
 	brine_light.light_energy = 1.35 if linked else (0.40 if enemies[1].hp > 0 else 0.0)
 	if not linked:
 		(opponents[0].get_node("Body/Spine") as Node3D).rotation.y = 0.0
+
+func set_verdict(enemy: Dictionary) -> void:
+	if verdict_pans.is_empty():
+		return
+	var intent: Variant = enemy.intent
+	var evidence: int = intent.evidence if intent != null and intent.kind == "verdict" else 0
+	if reduced_motion and intent != null and intent.kind != "verdict" and enemy.block > 0:
+		evidence = CombatRules.FULL_VERDICT_EVIDENCE
+	for index in range(verdict_pans.size()):
+		verdict_pans[index].visible = (evidence & (1 << index)) != 0
 
 func set_reduced_motion(enabled: bool) -> void:
 	reduced_motion = enabled
@@ -804,6 +863,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var pressure_strike := {}
 	var aftertone := -1
 	var sounding := {}
+	var verdict_strike := ""
+	var verdict_guards: Array[Dictionary] = []
 	var spills: Array[Dictionary] = []
 	var refire := {}
 	resolved_glaze = previous_glaze
@@ -831,6 +892,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				if event.target == -1 and event.get("source", "") == sounding.get("actor", "") and not sounding.is_empty():
 					packets[-1]["sounding"] = sounding
 					sounding = {}
+				if event.target == -1 and not verdict_strike.is_empty() and event.get("source", "") == verdict_strike:
+					packets[-1]["verdict"] = true
+					verdict_strike = ""
 				if event.get("glazed", 0) > 0:
 					resolved_glaze -= 1
 					packets[-1]["glaze_left"] = resolved_glaze
@@ -863,6 +927,13 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				aftertone = event.charges
 			"sounding_strike":
 				sounding = event
+			"verdict":
+				if event.answered:
+					var judge := _actor_named(event.actor)
+					if judge != null:
+						verdict_guards.append({"actor": judge, "after_hits": packets.size()})
+				else:
+					verdict_strike = event.actor
 			"refire":
 				resolved_glaze = event.layers
 				refire = {"actor": event.actor, "layers": event.layers, "after_hits": packets.size()}
@@ -898,6 +969,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 						packets[-1].death = true
 	if command.type == "potion" and restored_hp == 0 and not wards.has(hero):
 		wards.append(hero)
+	for verdict in verdict_guards:
+		wards.erase(verdict.actor)
 	for actor in wards:
 		_play_pose(actor, "defend")
 	if reduced_motion:
@@ -928,6 +1001,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 			_schedule_visual(refire.after_hits * HIT_SPACING, revision, _show_refire.bind(caster, refire.layers))
 	for spill in spills:
 		_schedule_visual(spill.after_hits * HIT_SPACING, revision, _show_spill.bind(spill.caster, spill.amount))
+	for verdict in verdict_guards:
+		_schedule_visual(verdict.after_hits * HIT_SPACING, revision, _show_verdict_guard.bind(verdict.actor))
 	for link in ward_links:
 		_schedule_visual(link.after_hits * HIT_SPACING, revision,
 			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
@@ -965,6 +1040,8 @@ func _begin_strike(packet: Dictionary) -> void:
 		_show_aftertone(packet.source, packet.target, packet.aftertone)
 	elif packet.has("sounding"):
 		_show_sounding(packet.source, packet.target, packet.sounding)
+	elif packet.has("verdict"):
+		_show_verdict_strike(packet.target)
 	else:
 		_swing(packet.source, packet.target)
 
@@ -998,6 +1075,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var mothbinder := actor == hero and hero_character == Characters.MOTHBINDER
 	var starreader := actor == hero and hero_character == Characters.STARREADER
 	var saltcoil: bool = actor.get_meta("combat_name", "") == Campaign.SALTCOIL_NAME
+	var witness: bool = actor.get_meta("combat_name", "") == Campaign.LAST_WITNESS_NAME
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -1037,6 +1115,10 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				head_pose.x += 0.36
 				right_pose.x += 0.46
 				position_delta.y = 0.16
+			elif witness:
+				left_pose.x -= 0.51
+				head_pose.x -= 0.23
+				position_delta.x *= 0.48
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -1059,6 +1141,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			elif saltcoil:
 				body_pose.z = -0.18
 				head_pose.x -= 0.24
+			elif witness:
+				left_pose = rest.left + Vector3(-0.39, -0.28, -0.25)
+				right_pose = rest.right + Vector3(-0.39, 0.28, 0.25)
+				body_pose.z *= 0.2
+				position_delta.y -= 0.07
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -1168,6 +1255,52 @@ func _swing(source: Node3D, target: Node3D) -> void:
 	tween.parallel().tween_property(glow, "emission_energy_multiplier", 0.01, 0.08)
 	tween.tween_callback(pulse.queue_free)
 
+func _show_verdict_guard(actor: Node3D) -> void:
+	if home[actor].dead:
+		return
+	_play_pose(actor, "defend")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = actor.position + Vector3(0, 0, 0.38)
+	var tween := effect.create_tween().set_parallel()
+	for index in range(2):
+		var color := ATTACK_EVIDENCE_LIGHT if index == 0 else SKILL_EVIDENCE_LIGHT
+		var metal := _material(color, 0.24, 1.45)
+		var ring := _ring(effect, 0.68, 0.025, Vector3((index * 2 - 1) * 0.52, 0.44, 0), metal, PI * 0.5)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.scale = Vector3.ONE * 0.48
+		tween.tween_property(ring, "position:y", 1.42, 0.42)
+		tween.tween_property(ring, "scale", Vector3.ONE * 1.12, 0.42)
+		tween.tween_property(metal, "emission_energy_multiplier", 0.08, 0.48)
+	_float_caption(effect, tween, "VERDICT SATISFIED", SKILL_EVIDENCE_LIGHT, Vector3(0, 2.52, 0.44))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _show_verdict_strike(target: Node3D) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	effect.position = target.position + Vector3(0.25, 0, 0.32)
+	var glow := _material(ATTACK_EVIDENCE_LIGHT, 0.21, 1.6)
+	var weight := Node3D.new()
+	effect.add_child(weight)
+	weight.position = Vector3(0.22, 3.0, 0)
+	weight.rotation.z = -0.15
+	var rim := _ring(weight, 0.52, 0.037, Vector3.ZERO, glow)
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var seal := _column(weight, 0.36, 0.24, 0.44, Vector3.ZERO, glow, 6)
+	seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for side in [-1, 1]:
+		var seam := _box(weight, Vector3(0.047, 1.40, 0.049), Vector3(side * 0.34, 0.75, 0), glow)
+		seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := _lamp(Vector3.ZERO, ATTACK_EVIDENCE_LIGHT, 0.0, 4.1)
+	light.reparent(weight, false)
+	var tween := weight.create_tween()
+	tween.tween_property(light, "light_energy", 3.8, 0.08)
+	tween.tween_property(weight, "position", Vector3(0, 0.22, 0), 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property(weight, "scale", Vector3(1.65, 0.08, 1.65), 0.22)
+	tween.parallel().tween_property(light, "light_energy", 0.0, 0.22)
+	tween.parallel().tween_property(glow, "emission_energy_multiplier", 0.05, 0.22)
+	tween.tween_callback(effect.queue_free)
+
 func _show_aftertone(source: Node3D, target: Node3D, charges: int) -> void:
 	var wave := Node3D.new()
 	effects.add_child(wave)
@@ -1273,6 +1406,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 	var color := Color("#88dafa") if result.damage == 0 and not result.broken else EMBER
 	if result.has("sounding"):
 		color = BRINE_LIGHT
+	if result.has("verdict"):
+		color = ATTACK_EVIDENCE_LIGHT
 	var glazed: bool = result.get("glazed", 0) > 0
 	if glazed:
 		color = GLAZE_LIGHT

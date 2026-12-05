@@ -36,6 +36,7 @@ var matron := false
 var harp := false
 var saltcoil := false
 var dross_saint := false
+var last_witness := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -56,6 +57,7 @@ func _initialize() -> void:
 	harp = "--harp" in OS.get_cmdline_user_args()
 	saltcoil = "--saltcoil" in OS.get_cmdline_user_args()
 	dross_saint = "--dross-saint" in OS.get_cmdline_user_args()
+	last_witness = "--last-witness" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -134,6 +136,10 @@ func _play_showcase() -> void:
 	if dross_saint:
 		options["encounter"] = Campaign.DROSS_SAINT
 		options["regionName"] = "Kilnward"
+	if last_witness:
+		options["encounter"] = Campaign.LAST_WITNESS
+		options["regionName"] = "Mute Belfry"
+		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -144,7 +150,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if dross_saint:
+	if last_witness:
+		if not await _play_witness_showcase():
+			push_error("Last Witness showcase missed a Verdict outcome or victory.")
+			quit(1)
+			return
+	elif dross_saint:
 		if not await _play_dross_saint_showcase():
 			push_error("Dross Saint showcase missed Spill, Dross exhaustion or victory.")
 			quit(1)
@@ -257,6 +268,35 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_witness_showcase() -> bool:
+	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:
+		return false
+	if not await _play_named("Hook and Brace") or not screen.stage.verdict_pans[0].visible \
+			or screen.stage.verdict_pans[1].visible:
+		return false
+	await _beat(0.66)
+	if not await _play_named("Close Shutters") or not screen.stage.verdict_pans[1].visible:
+		return false
+	await _beat(0.88)
+	screen._end_turn()
+	await _beat(1.22)
+	if screen.combat.player.hp != 64 or screen.combat.enemies[0].block != 14:
+		return false
+	if not await _play_tactical_showcase(["verdict"], 4) or screen.combat.result != null:
+		return false
+	if screen.combat.potions[1] != null:
+		screen._on_potion_pressed(1)
+		await _beat(0.52)
+	var amount: int = screen.rules.view(screen.combat).enemies[0].intent.amount
+	var expected_hp: int = screen.combat.player.hp - maxi(0, amount - screen.combat.player.block)
+	screen._end_turn()
+	await _beat(1.37)
+	if screen.combat.player.hp != expected_hp or not screen.combat.events.any(func(event):
+		return event.kind == "verdict" and not event.answered):
+		return false
+	var won := await _play_tactical_showcase(["verdict", "block", "death"])
+	return won and screen.combat.result == "victory"
 
 func _play_dross_saint_showcase() -> bool:
 	if screen.stage.opponents[0].name != "DrossSaint" or screen.stage.press_light == null:
@@ -414,10 +454,10 @@ func _play_meridian_showcase() -> bool:
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
 
-func _play_tactical_showcase(required_events: Array) -> bool:
+func _play_tactical_showcase(required_events: Array, stop_on_turn := -1) -> bool:
 	for _step in range(90):
 		var visible: Dictionary = screen.rules.view(screen.combat)
-		if visible.result != null:
+		if visible.result != null or visible.turn == stop_on_turn:
 			return required_events.all(func(kind): return screen.combat.events.any(func(event): return event.kind == kind))
 		var action := TacticalPolicy.choose(visible)
 		var before: int = screen.combat.commands.size()

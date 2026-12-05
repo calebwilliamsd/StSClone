@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Dross-Saint-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Dross-Saint-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Last-Witness-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Last-Witness-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -35,6 +35,8 @@ Choose **The Mourning Harp**, **Iron Ward** and seed 42 in the combat demo. Play
 Choose **The Saltcoil**, **Iron Ward** and seed 42 in the combat demo. Target the Tide Anchor with Hook and Brace, use Backwash, then play Close Shutters. Sounding deals 8 HP through 10 Block. On turn two, Wedge Strike and Bell Hammer can destroy the Anchor. Later Sounding attacks lose the Anchor's 9 base damage. New campaigns on seed 43 preview the Saltcoil before the first room. The full fight is recorded in `dist/Bellwrought-Saltcoil.mp4`.
 
 Choose **The Dross Saint**, **Iron Ward** and seed 42 in the combat demo. Play Hook and Brace and Hanging Weight, then end the turn. Two Dross cards appear at the front of the next hand. Play Quiet the Room and one Dross to gain 7 Block and remove that copy from the fight. Copper Latch refunds 1 Energy on the first Exhaust play. Use Wedge Strike to keep attacking and leave the other Dross to cycle. Campaign seeds 46 and 88 preview the Dross Saint when you reach Kilnward. The full fight is recorded in `dist/Bellwrought-Dross-Saint.mp4`.
+
+Choose **The Last Witness**, **Iron Ward** and seed 42 in the combat demo. Play Hook and Brace on the Witness to light the Attack pan, then play Close Shutters to light the Skill pan. End the turn to give the Witness 14 Block and enter turn two at full HP. In a new campaign, seeds 47 and 85 preview the Witness when you reach the Mute Belfry. The full fight is recorded in `dist/Bellwrought-Last-Witness.mp4`.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
 
@@ -68,6 +70,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --belfry-bosses
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --saltcoil
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --dross-saint
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --last-witness
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_starreader.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_mothbinder.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_glasswright.gd
@@ -99,14 +102,15 @@ Pass `-- --matron` to watch Glaze fire, chip away and expose the Kiln Matron to 
 Pass `-- --harp` to watch Aftertone update with hand size and release across the chantry.
 Pass `-- --saltcoil` to watch the Tide Anchor power Sounding and see the fight after the link breaks.
 Pass `-- --dross-saint` to watch Spill and the choice between clearing Dross and playing another card.
+Pass `-- --last-witness` to watch both Verdict outcomes in the tribunal.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Dross-Saint-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Dross-Saint-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Last-Witness-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Last-Witness-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

@@ -73,6 +73,12 @@ static func encounters() -> Dictionary:
 				{"kind": "aftertone", "amount": 13, "step": 4, "limit": 4}, _move("strength", 2)
 			])
 		],
+		"last_witness": [
+			_enemy("The Last Witness", 154, [
+				{"kind": "verdict", "amount": 23, "guard": 14}, _move("attack", 12, 2),
+				_move("attack", 17), {"kind": "verdict", "amount": 27, "guard": 16}, _move("strength", 2)
+			])
+		],
 		"still_engine": [
 			_enemy("The Still Engine", 136, [
 				{"kind": "return_stroke", "amount": 24, "threshold": 12, "recoil": 14},

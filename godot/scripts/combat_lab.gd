@@ -11,11 +11,12 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
-	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT]
+	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
+	Campaign.LAST_WITNESS]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
-	Campaign.DROSS_SAINT_NAME]
+	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -152,6 +153,7 @@ func _build_interface() -> void:
 			Campaign.MOURNING_HARP: encounter_name = Campaign.MOURNING_HARP_NAME
 			Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
 			Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
+			Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -409,6 +411,7 @@ func _render() -> void:
 	stage.set_backpressure(enemies[0].intent)
 	stage.set_aftertone(enemies[0].intent)
 	stage.set_sounding(enemies)
+	stage.set_verdict(enemies[0])
 	var selected_instance: Dictionary = {}
 	if selected_uid >= 0:
 		for instance in combat["piles"]["hand"]:
@@ -474,6 +477,8 @@ func _render() -> void:
 			lines.append("%s fired %d Glaze layers" % [event.actor, event.layers])
 		elif event.kind == "spill":
 			lines.append("Spill added %d %s to the draw pile" % [event.amount, rules.definitions[event.card].name])
+		elif event.kind == "verdict":
+			lines.append("Verdict satisfied. The Witness guarded." if event.answered else "The Witness struck with Verdict")
 		elif event.kind == "aftertone_strike":
 			lines.append("Aftertone counted %d/%d cards" % [event.charges, event.limit])
 		elif event.kind == "sounding_strike":
@@ -516,7 +521,7 @@ func _render_omens(current: Dictionary) -> void:
 
 func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	var imminent: bool = enemy.intent != null and enemy.intent.kind in CombatRules.ATTACK_MOVES \
-		and not enemy.intent.get("braced", false)
+		and not enemy.intent.get("braced", false) and not enemy.intent.get("answered", false)
 	var accent := Color("#dd9a71") if imminent else Color("#aab9cc")
 	var border := accent.darkened(0.40)
 	var panel := _button("", Color("#232836"), border)
@@ -633,6 +638,15 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 			return "Refire  ·  Set %d Glaze layers. Each absorbs up to %d from one hit." % [intent.amount, intent.absorb]
 		"spill":
 			return "Spill  ·  Put %d %s on top of your draw pile." % [intent.amount, intent.card_name]
+		"verdict":
+			if intent.answered:
+				return "Verdict satisfied  ·  The Witness gains %d Block." % intent.guard
+			var missing := "an Attack and a Skill"
+			match intent.evidence:
+				1: missing = "a Skill"
+				2: missing = "an Attack"
+			return "Verdict  ·  %d damage. Play %s to make the Witness guard for %d Block." % [
+				intent.amount, missing, intent.guard]
 		"siphon":
 			if intent.has("reserve"):
 				var omen_energy := 0

@@ -92,6 +92,12 @@ From version 18, odd Mute Belfry boss-room rolls select the Mourning Harp. Even 
 
 Aftertone counts the visible cards still in hand when the player ends the turn. Retained and Ethereal cards count before cleanup, and cards drawn or created during the turn count while they remain in hand. The opening attack hits once for 10 base damage plus 3 per card, up to four cards. The stronger attack uses 13 plus 4 per card with the same cap. The intent shows the current forecast, with normal Strength, Weak, Vulnerable and oath modifiers. Block absorbs the hit as usual.
 
+## The Last Witness
+
+Version 21 adds the Last Witness as the third Mute Belfry boss. Earlier saves keep their original boss roster and selection. A Last Witness victory opens the same optional Underworks gate as the Crown and Harp.
+
+The Last Witness has 154 HP. Its five-turn cycle is Verdict for 23 damage or 14 Block, two hits of 12, a hit of 17, Verdict for 27 damage or 16 Block, and 2 Strength. During a Verdict turn, play at least one Attack and one Skill in either order to have the boss gain the specified Block in place of its hit. Repeating one type leaves the other requirement open. Zero-cost cards count, and each check starts fresh. Potions, powers and delayed effects leave the requirements unchanged. The attack uses normal Strength, Weak, Vulnerable, Block and oath rules.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

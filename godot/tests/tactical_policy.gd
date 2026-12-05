@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -78,7 +79,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]:
+		if _direct_attack(enemy.intent):
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
@@ -94,7 +95,7 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]:
+		if _direct_attack(enemy.intent):
 			remaining_block = maxi(0, remaining_block
 				- int(enemy.intent.amount) * int(enemy.intent.get("hits", 1)))
 		elif enemy.intent.kind == "return_stroke":
@@ -103,6 +104,9 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 			else:
 				remaining_block = maxi(0, remaining_block - int(enemy.intent.amount))
 	return total
+
+static func _direct_attack(intent: Dictionary) -> bool:
+	return intent.kind in DIRECT_ATTACKS or (intent.kind == "verdict" and not intent.answered)
 
 static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> float:
 	var enemies: Array = visible.enemies.duplicate(true)
@@ -222,7 +226,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						"poison": score += mini(enemy.hp, amount * 2) * 0.75
 						"weak":
 							if enemy.status.weak == 0 and enemy.intent != null \
-								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding"]:
+								and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):
 								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 							score += amount * 1.5
 						"vulnerable": score += amount * 2.1
@@ -246,6 +250,20 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if enemy.status.weak > 0 and visible.enemies[index].status.weak == 0:
 			amount = floori(amount * 0.75)
 		enemy.intent.amount = amount
+	var evidence: int = CombatRules.VERDICT_EVIDENCE.get(card.type, 0)
+	if evidence != 0:
+		for enemy in enemies:
+			var intent: Variant = enemy.intent
+			if enemy.hp <= 0 or intent == null or intent.kind != "verdict" or (intent.evidence & evidence) != 0:
+				continue
+			var missing: int = CombatRules.FULL_VERDICT_EVIDENCE ^ (intent.evidence | evidence)
+			if missing == 0:
+				intent.answered = true
+				score -= minf(intent.amount, int(player.block) + block_gain) * 1.2 + intent.guard * 0.24
+			elif visible.hand.any(func(next):
+					return CombatRules.VERDICT_EVIDENCE.get(next.type, 0) == missing \
+						and next.cost <= visible.energy - card.cost and not next.get("unplayable", false)):
+				score += 1.8
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2

@@ -678,6 +678,10 @@ func _initialize() -> void:
 		_report_boss_rotation(3, 1900, 24)
 		_report_boss_rotation(3, 2000, 24)
 		_verify_belfry_trials()
+	if "--last-witness" in OS.get_cmdline_user_args():
+		_report_third_boss_rotation(3, 2600, 24)
+		_report_third_boss_rotation(3, 2700, 24)
+		_verify_belfry_trials(Campaign.BELFRY_THIRD_BOSS_VERSION)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1313,7 +1317,7 @@ func _verify_kilnward_selection() -> void:
 
 func _verify_belfry_selection() -> void:
 	var prior := Run.new(43, [], 3, 0, Run.KILNWARD_BOSS_POOL_VERSION)
-	var expanded := Run.new(43)
+	var expanded := Run.new(43, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION)
 	var even_seed := Run.new(42)
 	for run in [prior, expanded, even_seed]:
 		run.state.act = 2
@@ -1330,6 +1334,19 @@ func _verify_belfry_selection() -> void:
 		and _finish_fast(even_seed) and even_seed.choose_trial(true).ok
 		and expanded.combat_options().encounter == Campaign.TRIAL_ENCOUNTER
 		and even_seed.combat_options().encounter == Campaign.TRIAL_ENCOUNTER)
+	for sample in [[85, "hollow_crown"], [47, Campaign.MOURNING_HARP]]:
+		var original := Run.new(sample[0], [], 3, 0, Campaign.KILNWARD_THIRD_BOSS_VERSION)
+		var current := Run.new(sample[0])
+		for run in [original, current]:
+			run.state.act = 2
+			run._open_act()
+		_check("seed %d previews Verdict and enters the last boss with the original shuffle seed" % sample[0],
+			original.boss_encounter() == sample[1] and current.boss_name() == Campaign.LAST_WITNESS_NAME
+			and current.boss_hint().contains("Verdict") and _reach_kind(original, "boss") and _reach_kind(current, "boss")
+			and current.combat_options().encounter == Campaign.LAST_WITNESS
+			and current.combat_options().seed == original.combat_options().seed)
+		_check("a Last Witness victory opens the Underworks for seed %d" % sample[0],
+			_finish_fast(current) and current.choose_trial(true).ok and current.combat_options().encounter == Campaign.TRIAL_ENCOUNTER)
 
 func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> void:
 	var region := Campaign.act(act_count - 1)
@@ -1439,20 +1456,29 @@ func _report_third_boss_rotation(act_count: int, first_seed: int, seed_count: in
 			_check("three-boss %s %s replays and preserves preparation" % [region.name, label], clean and third_boss_arrivals > 0)
 			print("%s: %s clears. Changed encounters: %s" % [label, clears, matched])
 
-func _verify_belfry_trials() -> void:
+func _verify_belfry_trials(version := Campaign.BELFRY_BOSS_POOL_VERSION) -> void:
 	var samples := {
 		Characters.BELLKEEPER: [42, 43],
 		Characters.GLASSWRIGHT: [402, 106],
 		Characters.MOTHBINDER: [402, 43],
 		Characters.STARREADER: [42, 43]
 	}
+	var bosses := ["hollow_crown", Campaign.MOURNING_HARP]
+	if version == Campaign.BELFRY_THIRD_BOSS_VERSION:
+		samples = {
+			Characters.BELLKEEPER: [42, 88, 47],
+			Characters.GLASSWRIGHT: [1600, 44, 47],
+			Characters.MOTHBINDER: [43, 44, 47],
+			Characters.STARREADER: [42, 44, 47]
+		}
+		bosses.append(Campaign.LAST_WITNESS)
 	var rules := Rules.new()
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true, "stop_at_trial": true}
-		for index in range(2):
+		for index in range(bosses.size()):
 			var seed: int = samples[character][index]
-			var boss := "hollow_crown" if index == 0 else Campaign.MOURNING_HARP
-			var played := _run_visible_act(seed, [], false, false, 3, 0, false, Campaign.BELFRY_BOSS_POOL_VERSION, config)
+			var boss: String = bosses[index]
+			var played := _run_visible_act(seed, [], false, false, 3, 0, false, version, config)
 			var run = played.run
 			var valid: bool = played.actions_ok and played.replays_ok and run.state.encounter == boss and run.choose_trial(true).ok
 			var label := "%s proceeds from %s to exact Underworks victory (seed %d)" % [character, boss, seed]
