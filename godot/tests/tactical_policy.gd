@@ -239,6 +239,7 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 					continue
 				var guarding: bool = enemy.intent != null and enemy.intent.kind in ["brace", "block"]
 				var guard: int = enemy.intent.amount if guarding else 0
+				guard += _linked_block(enemies, enemy.name)
 				var raw: int = amount + (effect.get("bonus", 0) if guard > 0 else 0)
 				var impact := _attack_damage(raw, player.status, enemy.status) * int(effect.get("hits", 1))
 				if effect.kind == "strip_block":
@@ -249,7 +250,9 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 			"area":
 				for unit in enemies:
 					if unit.hp > 0:
-						score += mini(int(unit.hp), _attack_damage(amount, player.status, unit.status)) * 0.72
+						var damage := _attack_damage(amount, player.status, unit.status)
+						var absorbed := mini(damage, _linked_block(enemies, unit.name))
+						score += mini(int(unit.hp), damage - absorbed) * 0.72 + absorbed * 0.48
 			"block": score += (amount + int(player.status.dexterity)) * 0.68
 			"heal": score += mini(amount, player.maxHp - player.hp) * 0.9
 			"draw": score += amount * 1.4
@@ -259,6 +262,14 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 					score += amount * float({"strength": 3.1, "dexterity": 2.7, "weak": 2.4 if brace else 1.5,
 						"vulnerable": 2.2, "poison": 1.4}.get(effect.status, 0.0))
 	return score
+
+static func _linked_block(enemies: Array, recipient: String) -> int:
+	var total := 0
+	for ally in enemies:
+		if ally.hp > int(ally.status.poison) + int(ally.status.scorch) and ally.intent != null \
+				and ally.intent.kind == "ward_ally" and ally.intent.get("recipient", "") == recipient:
+			total += int(ally.intent.amount)
+	return total
 
 static func _attack_damage(amount: int, attacker_status: Dictionary, defender_status: Dictionary) -> int:
 	var base := maxi(0, amount + int(attacker_status.strength))

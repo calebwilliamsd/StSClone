@@ -16,7 +16,8 @@ const FORGEWORK_VERSION := 8
 const SIPHON_RESERVE_VERSION := 9
 const TIDEWORKS_STARTER_VERSION := 11
 const RINGFALL_STARTER_VERSION := 13
-const VERSION := Characters.MERIDIAN_REWARDS_VERSION
+const BELFRY_DUET_VERSION := 15
+const VERSION := BELFRY_DUET_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -114,8 +115,12 @@ func _encounter(room: Dictionary) -> String:
 			return region.boss
 		"elite":
 			return region.elite
-	var choices: Array = region.late if room["floor"] >= 5 else region.opening
-	return choices[_room_roll(room, ENCOUNTER_SALT) % choices.size()]
+	var late: bool = room.floor >= 5
+	var roll := _room_roll(room, ENCOUNTER_SALT)
+	if state.version >= BELFRY_DUET_VERSION and state.act == 2 and late and roll % 3 == 0:
+		return Campaign.DUET_ENCOUNTER
+	var choices: Array = region.late if late else region.opening
+	return choices[roll % choices.size()]
 
 func _pick_distinct(pool: Array, count: int) -> Array:
 	var remaining: Array = pool.duplicate()

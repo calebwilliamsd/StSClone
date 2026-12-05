@@ -4,6 +4,8 @@ const TRIAL_REGION := "The Underworks"
 const TRIAL_ENCOUNTER := "still_engine"
 const TRIAL_BOSS := "The Still Engine"
 const TRIAL_RECOVERY := 18
+const DUET_ENCOUNTER := "hollow_duet"
+const DUET_NAME := "The Shrouded Duet"
 
 const ACTS := [
 	{

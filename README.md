@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Meridian-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Meridian-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Duet-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Duet-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -23,6 +23,8 @@ Select **Starreader** to set Omens that resolve on the next turn. Hover the Omen
 Choose **Rookery**, **Starreader · Starter** and seed 47 in the combat demo, then select **Restart fight**. Play Ringfall to hit both enemies and Shelter Star to set a Block Omen. End the turn to see the damage and Block resolve in order. The complete fight is recorded in `dist/Bellwrought-Ringfall-Rookery.mp4`.
 
 Choose **Hollow Crown**, **Starreader · Meridian** and seed 56 to try the new draft cards. Play Crownward and True Meridian and end the turn with 1 Energy. Siphon and both Omens leave you with 3 Energy and 3 Strength. Play Vesper Edge on the Crown, then Hold the Hour to lower the current attack from 16 to 12 and gain 9 Block. The complete fight is recorded in `dist/Bellwrought-Meridian-Hollow-Crown.mp4`.
+
+Choose **The Shrouded Duet**, **Guard Break** and seed 42 to try the new Mute Belfry encounter. Play Close Shutters and end the turn. Wedge Strike removes all 11 Block from the Knellbearer on turn two and deals 2 damage. You can also target the Veilwright to stop it from shielding the Knellbearer. The complete fight is recorded in `dist/Bellwrought-Shrouded-Duet.mp4`.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
 
@@ -50,6 +52,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-starter
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-meridian
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --belfry-duet
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_starreader.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_mothbinder.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_glasswright.gd
@@ -75,14 +78,15 @@ Pass `-- --tideworks` to play the revised Mothbinder starter against Bell Escort
 Pass `-- --starreader` or `-- --stillwater` to play the two Starreader demonstrations.
 Pass `-- --ringfall` to play the revised Starreader starter against the Rookery.
 Pass `-- --meridian` to watch the scheduled Energy and defensive Unseal sequence against the Hollow Crown.
+Pass `-- --duet` to watch Thread Ward and Wedge Strike in the Mute Belfry's weaving loft.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Meridian-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Meridian-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Duet-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Duet-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

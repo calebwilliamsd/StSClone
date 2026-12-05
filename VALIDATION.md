@@ -1,5 +1,20 @@
 # Validation
 
+## December 5, 2026 — The Shrouded Duet
+
+- The v15 encounter adds two original animated 3D enemies and a layered weaving loft. Thread Ward applies after the Knellbearer acts. The intent names the recipient, and the ward changes to self-defense when the Knellbearer is defeated or will fall to Poison first. Tests cover both target priorities, the 11-Block transfer, shield absorption and exact combat replay.
+- Completed 768 matched v14/v15 campaigns across all four characters and two oaths. All campaigns and fights replayed exactly, and every pair had matching earlier boss entries. Across both cohorts, campaign wins held at 238 of 384 and Crown arrivals at 275 of 384. Mean Crown entry HP went from 56.0 to 55.8. The Duet appeared in 47 of 724 v15 normal Belfry fights, averaging 4.9 turns and 5.0 net HP lost with zero defeats in those fights. The visible combat policy accounts for linked Block when estimating Omen damage.
+
+| Seed cohort | Crown arrivals v14 → v15 | Campaign wins v14 → v15 | Duet fights | Duet net HP lost per fight |
+|---|---:|---:|---:|---:|
+| 1000–1023 | 137 → 137 / 192 | 118 → 119 / 192 | 25 | 5.88 |
+| 1200–1223 holdout | 138 → 138 / 192 | 120 → 119 / 192 | 22 | 3.91 |
+
+- Independently restored an archived v14 journal from `3fe9b25` on seed 609. The original late room remains a live Watch fight on turn two with one pending Omen after 81 campaign decisions. Entering the same room from the same decisions in v15 selects the Duet with an identical combat seed.
+- In the standalone Windows build, Close Shutters absorbed 6 of the opening 11 damage. Thread Ward then delivered 11 Block to the Knellbearer. Wedge Strike forecast 2 HP through that guard and 5 HP against the unguarded Veilwright. Clicking the Knellbearer model delivered the forecast hit and removed its Block. The native recording `dist/Bellwrought-Shrouded-Duet.mp4` includes idle, attacks, the cast and guard poses, damage reactions, and both defeats. Guard Break finished on turn six with 44 HP. A 900×700 native replay also passed. A card layout audit found overflow on ten of 187 base and upgraded faces before the change and zero afterward.
+- Two live Duet replays at 1920×1080 with a 60 FPS cap measured a median 16.66 ms and p95 of 16.72 and 16.90 ms. The p99 reached 24.09 and 25.61 ms. A same-build Carillon comparison reached 29.11 ms at p99, so frame-time spikes recur in both encounters on this PC.
+- Passed 195 combat, 30 Starreader, 43 Bellkeeper, 33 Glasswright, 28 Mothbinder and 22 save checks, the native act screen checks, all 10,000 map checks and the 71 core act-run checks. All 13 scripted showcases reached victory and enemy defeat poses. Each character defeated the Still Engine and restored the result under v15. The Windows ZIP contains the boot-tested executable and both Godot notices. Human playtesting, production art and audio remain open.
+
 ## December 4, 2026 — Starreader Meridian rewards
 
 - Audited 67 v13 Hollow Crown fights from the Honed Edges and Empty Purse holdouts. Average entry HP was 53.3 in 21 wins and 41.7 in 46 defeats. The basic draft policy took no Mirror Matches or Tide Clocks into the Crown. A second policy gave those cards priority from Act II, which raised defensive Unseal turns from four to eleven while campaign wins changed from 21 to 19. All actions replayed exactly. This isolates a draft-policy limitation as well as a weakness in those two cards' availability under the tested policy.

@@ -188,6 +188,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var relics_bought := 0
 	var encounters := {}
 	var losses_by_encounter := {}
+	var turns_by_encounter := {}
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -226,6 +227,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					carillon_interruptions = combat.events.filter(func(event): return event.kind == "guard_break").size()
 				combat_count += 1
 				combat_turns += int(combat["turn"])
+				turns_by_encounter[options.encounter] = turns_by_encounter.get(options.encounter, 0) + combat.turn
 				var loss: Array = losses_by_encounter.get(options.encounter, [0, 0, 0])
 				loss[0] += 1
 				loss[1] += options.hp - combat.player.hp
@@ -337,7 +339,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"combats": combat_count, "turns": combat_turns, "boss_entry_hp": boss_entry_hp,
 		"carillon_deck": carillon_deck, "carillon_interruptions": carillon_interruptions,
 		"boss_entries": boss_entries, "purchases": purchases, "supplies": supplies,
-		"encounters": encounters, "losses": losses_by_encounter,
+		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
@@ -393,6 +395,7 @@ func _initialize() -> void:
 	_check("room encounter and shuffle are independent of reward RNG",
 		room_a.enter(room_id)["ok"] and room_b.enter(room_id)["ok"]
 		and room_a.combat_options() == room_b.combat_options())
+	_verify_duet_route()
 	var distinct_starts := false
 	for seed in range(42, 50):
 		var opening := {}
@@ -643,6 +646,9 @@ func _initialize() -> void:
 		_report_starreader_meridian(200, [2, 3])
 		_report_starreader_meridian(1000, [0, 2, 3])
 		_verify_starreader_trial(Characters.MERIDIAN_REWARDS_VERSION, 42)
+	if "--belfry-duet" in OS.get_cmdline_user_args():
+		_report_belfry_duet(1000)
+		_report_belfry_duet(1200)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1193,6 +1199,63 @@ func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
 			_check("Starreader reward pool %s completes and restores exactly" % label, clean)
 			print("Starreader %s: %d/48 wins, %d Crown arrivals at %.1f HP, defeats by act %s. Drafted Crown cards %s." % [
 				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
+
+func _verify_duet_route() -> void:
+	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)
+	var expanded := Run.new(609, [], 3, 0, Run.BELFRY_DUET_VERSION)
+	var room := {"kind": "fight", "floor": 5, "lane": 0}
+	original.state.act = 2
+	expanded.state.act = 2
+	_check("the archived late lane picks Watch in v14 and Duet in v15", original._encounter(room) == "hollow_watch"
+		and expanded._encounter(room) == Campaign.DUET_ENCOUNTER)
+	_check("the expanded branch applies only to late normal rooms", expanded._encounter({"kind": "boss"}) == "hollow_crown"
+		and expanded._encounter({"kind": "elite"}) == "hollow_elite"
+		and expanded._encounter(room.merged({"floor": 4}, true)) == original._encounter(room.merged({"floor": 4}, true)))
+
+func _report_belfry_duet(first_seed: int) -> void:
+	var lineups := ["hollow_watch", "hollow_procession", Campaign.DUET_ENCOUNTER]
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true}
+		for difficulty in [0, 2]:
+			var earlier_bosses := {}
+			for version in [Characters.MERIDIAN_REWARDS_VERSION, Run.BELFRY_DUET_VERSION]:
+				var totals := {}
+				var wins := 0
+				var arrivals := 0
+				var entry_hp := 0
+				var clean := true
+				for seed in range(first_seed, first_seed + 24):
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+					var run = played.run
+					var saved := Snapshot.restore(Snapshot.take(run))
+					clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+						and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+					var earlier: Array = played.boss_entries.slice(0, 2)
+					if version == Characters.MERIDIAN_REWARDS_VERSION:
+						earlier_bosses[seed] = earlier
+					else:
+						clean = clean and earlier == earlier_bosses[seed]
+					wins += int(run.state.result == "victory")
+					if played.boss_entries.size() == Campaign.ACTS.size():
+						arrivals += 1
+						entry_hp += played.boss_entries[-1]
+					for id in lineups:
+						var total: Array = totals.get(id, [0, 0, 0, 0])
+						var loss: Array = played.losses.get(id, [0, 0, 0])
+						for field in range(loss.size()):
+							total[field] += loss[field]
+						total[3] += played.encounter_turns.get(id, 0)
+						totals[id] = total
+				var label := "%s %s v%d, %d–%d" % [Characters.profile(character).label,
+					Campaign.oath(difficulty).name, version, first_seed, first_seed + 23]
+				_check("Belfry %s replays exactly and earlier boss entries agree" % label, clean)
+				print("Belfry %s: %d/24 wins, %d Crown arrivals at %.1f HP." % [label, wins,
+					arrivals, float(entry_hp) / maxi(1, arrivals)])
+				for id in lineups:
+					var total: Array = totals[id]
+					if total[0] > 0:
+						print("  %s: %d fights, %.2f turns, %.2f net HP lost, %d defeats" % [id, total[0],
+							float(total[3]) / total[0], float(total[1]) / total[0], total[2]])
 
 func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:
 	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}

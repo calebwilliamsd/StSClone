@@ -21,12 +21,46 @@ func _play(rules: RefCounted, state: Dictionary, card_id: String, target: int = 
 			return rules.dispatch(state, {"type": "play", "uid": item["uid"], "target": target})["ok"]
 	return false
 
+func _verify_duet(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, hammer, "copperSplinter", "markTheSeam"], "hollow_duet")
+	var duet: Dictionary = rules.start(options)
+	_check("Veilwright announces 11 Block for the attacking Knellbearer",
+		rules.view(duet).enemies[1].intent == {"kind": "ward_ally", "amount": 11, "recipient": "Knellbearer"})
+	rules.dispatch(duet, {"type": "end"})
+	_check("the ward follows the attack and persists throughout the next player turn",
+		duet.player.hp == 53 and duet.enemies[0].block == 11 and duet.enemies[1].block == 0
+		and duet.events.any(func(event): return event.kind == "ward_link" and event.recipient == "Knellbearer"))
+	_check("the ward absorbs a 10-point Hammer without changing the unprotected ally",
+		_play(rules, duet, "bellHammer", 0) and duet.enemies[0].hp == 42 and duet.enemies[0].block == 1
+		and duet.enemies[1].hp == 32 and rules.replay(options, duet.commands) == duet)
+	var caster_first: Dictionary = rules.start(options)
+	_check("defeating Veilwright prevents all shared Block",
+		_play(rules, caster_first, "bellHammer", 1) and _play(rules, caster_first, "bellHammer", 1)
+		and _play(rules, caster_first, "bellHammer", 1) and _play(rules, caster_first, "copperSplinter", 1)
+		and rules.dispatch(caster_first, {"type": "end"}).ok and caster_first.enemies[0].block == 0
+		and caster_first.enemies[1].hp == 0 and rules.replay(options, caster_first.commands) == caster_first)
+	var poison_options := _options([hammer, hammer, "markTheSeam",
+		{"card": "copperSplinter", "upgraded": true}, {"card": "bitterOil", "upgraded": true}], "hollow_duet")
+	var poisoned: Dictionary = rules.start(poison_options)
+	_check("a poisoned ally known to fall before the ward changes the intent to self-defense",
+		_play(rules, poisoned, "markTheSeam", 0) and _play(rules, poisoned, "bellHammer", 0)
+		and _play(rules, poisoned, "bellHammer", 0) and _play(rules, poisoned, "copperSplinter", 0)
+		and _play(rules, poisoned, "bitterOil", 0) and poisoned.enemies[0].hp == 5
+		and not rules.view(poisoned).enemies[1].intent.has("recipient"))
+	_check("the solo Veilwright gains its own Block when Poison kills the earlier actor",
+		rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 0
+		and poisoned.player.hp == 64 and poisoned.enemies[1].block == 11
+		and not poisoned.events.any(func(event): return event.kind == "ward_link")
+		and rules.replay(poison_options, poisoned.commands) == poisoned)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
 	var definitions := Content.cards()
 	var bell_cards := definitions.keys().filter(func(id): return not definitions[id].has("character"))
 	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 30)
+	_verify_duet(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

@@ -30,6 +30,7 @@ var starreader := false
 var stillwater := false
 var ringfall := false
 var meridian := false
+var duet := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -44,6 +45,7 @@ func _initialize() -> void:
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
 	meridian = "--meridian" in OS.get_cmdline_user_args()
+	duet = "--duet" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -102,6 +104,11 @@ func _play_showcase() -> void:
 		options["regionName"] = "Mute Belfry"
 		options["deck"] = Content.deck_presets().meridian
 		options["reserveSiphonEnergy"] = true
+	if duet:
+		options["encounter"] = Campaign.DUET_ENCOUNTER
+		options["regionName"] = "Mute Belfry"
+		options["deck"] = Content.deck_presets().pressure
+		options["relics"] = ["copperLatch", "spareRatchet"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -112,7 +119,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if meridian:
+	if duet:
+		if not await _play_duet_showcase():
+			push_error("Duet showcase missed the linked ward or guarded hit.")
+			quit(1)
+			return
+	elif meridian:
 		if not await _play_meridian_showcase():
 			push_error("Meridian showcase missed the Energy reserve or defensive Unseal.")
 			quit(1)
@@ -195,6 +207,26 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_duet_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["Knellbearer", "Veilwright"]:
+		return false
+	if not await _play_named("Close Shutters"):
+		return false
+	await _beat(0.66)
+	screen._end_turn()
+	await _beat(1.40)
+	if screen.combat.enemies[0].block != 11 or screen.combat.player.hp != 59:
+		return false
+	for card in screen.hand_row.get_children():
+		var layout: VBoxContainer = card.face.get_child(0)
+		if layout.get_global_rect().end.y > card.get_global_rect().end.y:
+			return false
+	if not await _play_named("Wedge Strike") or screen.combat.enemies[0].block != 0 \
+			or screen.combat.enemies[0].hp != 40:
+		return false
+	await _beat(0.72)
+	return await _play_tactical_showcase(["ward_link", "block"])
 
 func _play_meridian_showcase() -> bool:
 	for name in ["Crownward", "True Meridian"]:

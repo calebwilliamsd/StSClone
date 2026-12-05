@@ -15,6 +15,7 @@ const SILK_LIGHT := Color("#f2c485")
 const SIPHON_LIGHT := Color("#cf9bff")
 const POISON_LIGHT := Color("#b1d978")
 const OMEN_LIGHT := Color("#bba6ff")
+const THREAD_LIGHT := Color("#93eed2")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -265,8 +266,35 @@ func _show_region(encounter: String) -> void:
 			for link in range(12):
 				_ring(region_details, 0.14, 0.024, Vector3(side * 4.18, 2.1 + link * 0.21, -4.9),
 					iron, PI * (0.50 if link % 2 else 0.35))
+		if encounter == Campaign.DUET_ENCOUNTER:
+			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_weaving_loft() -> void:
+	var slate := _stone("#414d56", 0.52)
+	var brass := _material(Color("#a9906d"), 0.55)
+	var cord := _material(Color("#81aaa1"), 0.28, 0.17)
+	var filament := _material(Color("#90dbc0"), 0.20, 0.55)
+	for side in [-1, 1]:
+		var x: float = side * 3.56
+		_box(region_details, Vector3(0.55, 0.38, 0.85), Vector3(x, 0.17, -4.4), slate)
+		_box(region_details, Vector3(0.29, 3.18, 0.36), Vector3(x, 1.86, -4.4), slate)
+		_box(region_details, Vector3(0.39, 0.15, 0.46), Vector3(x, 2.15, -4.4), brass)
+		_box(region_details, Vector3(0.37, 0.18, 0.47), Vector3(x, 3.42, -4.4), brass)
+	for beam in [Vector3(3.22, 3.52, -4.4), Vector3(2.74, 3.17, -6.35)]:
+		_box(region_details, Vector3(1.2, 0.17, 0.24), Vector3(-2.68, beam.y, beam.z), brass)
+		_box(region_details, Vector3(1.2, 0.17, 0.24), Vector3(2.68, beam.y, beam.z), brass)
+		for side in [-1, 1]:
+			for i in range(5):
+				var span := float(i - 2) * 0.19
+				var high := Vector3(side * (beam.x + span), beam.y, beam.z)
+				var low := Vector3(side * (beam.x - 0.33 - span * 0.3), 0.82 + absf(span), beam.z + 0.2)
+				var thread := _column(region_details, 0.012, 0.009, high.distance_to(low),
+					high.lerp(low, 0.5), filament if i == 2 else cord, 6)
+				thread.quaternion = Quaternion(Vector3.UP, (high - low).normalized())
+	var light := _lamp(Vector3(0, 1.44, -5.4), Color("#8de0c7"), 2.25, 7.2)
+	light.reparent(region_details)
 
 func _show_underworks() -> void:
 	fill_light.light_color = Color("#89c9a2")
@@ -385,6 +413,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		unit.set_meta("combat_name", enemies[index].name)
 		var x := 2.47 if enemies.size() == 1 else 1.75 + index * 1.67
 		var height := 3.70 if is_engine else (3.13 if is_boss else 1.78)
+		if encounter == Campaign.DUET_ENCOUNTER:
+			height = 2.30 if name == "Knellbearer" else 2.15
 		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, height)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
@@ -490,6 +520,7 @@ func present(command: Dictionary, events: Array) -> void:
 			_play_pose(actor, "death")
 	var revision := presentation_revision
 	var wards: Array[Node3D] = []
+	var ward_links: Array[Dictionary] = []
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
 	var tempered := false
@@ -522,6 +553,13 @@ func present(command: Dictionary, events: Array) -> void:
 					dawn_ward_at = packets.size()
 				elif actor != null and not wards.has(actor):
 					wards.append(actor)
+			"ward_link":
+				var caster := _actor_named(event.actor)
+				var recipient := _actor_named(event.recipient)
+				if caster != null and recipient != null:
+					wards.erase(recipient)
+					ward_links.append({"caster": caster, "recipient": recipient, "amount": event.amount,
+						"after_hits": packets.size()})
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
@@ -563,6 +601,9 @@ func present(command: Dictionary, events: Array) -> void:
 		_show_temper()
 	if followed:
 		_show_follow()
+	for link in ward_links:
+		_schedule_visual(link.after_hits * HIT_SPACING, revision,
+			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
 	if omen_set:
 		_show_omen(false)
 	for packet_index in omen_releases:
@@ -690,6 +731,14 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x -= 0.16
 			position_delta.y = 0.19
 			duration = 0.57
+		"ward_cast":
+			body_pose.y -= 0.33
+			body_pose.z += 0.16
+			left_pose += Vector3(-0.38, -0.12, -0.42)
+			right_pose += Vector3(-1.35, -0.26, -0.31)
+			head_pose.y -= 0.30
+			position_delta.y = 0.10
+			duration = 0.56
 		"death":
 			rest.dead = true
 			body_pose.z = toward * 1.49
@@ -929,6 +978,51 @@ func _show_siphon(caster: Node3D, amount: int) -> void:
 	impact_light.position = origin
 	impact_light.light_color = SIPHON_LIGHT
 	impact_light.light_energy = 2.8
+
+func _show_ward_link(caster: Node3D, recipient: Node3D, amount: int, revision: int) -> void:
+	if home[caster].dead or home[recipient].dead:
+		return
+	_play_pose(caster, "ward_cast")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var start := caster.position + Vector3(0, 1.39, 0.22)
+	var finish := recipient.position + Vector3(0, 1.12, 0.48)
+	var filament := _material(THREAD_LIGHT, 0.0, 1.50)
+	filament.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var tween := effect.create_tween().set_parallel()
+	for line in range(3):
+		var previous := start
+		for part in range(1, 7):
+			var t := float(part) / 6.0
+			var point := start.lerp(finish, t) + Vector3(0, sin(PI * t) * (0.15 + line * 0.13), 0)
+			var thread := _column(effect, 0.018, 0.013, previous.distance_to(point),
+				point.lerp(previous, 0.5), filament, 6)
+			thread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			thread.quaternion = Quaternion(Vector3.UP, (point - previous).normalized())
+			previous = point
+	for index in range(3):
+		var mote := _box(effect, Vector3.ONE * 0.096, start, _material(THREAD_LIGHT, 0.0, 1.8),
+			Vector3(0.3, 0.2, PI * 0.25))
+		tween.tween_method(func(t: float):
+			mote.position = start.lerp(finish, t) + Vector3.UP * sin(t * PI) * (0.15 + index * 0.13),
+			0.0, 1.0, 0.26 + index * 0.025)
+	var clear := Color(THREAD_LIGHT, 0.0)
+	tween.tween_property(filament, "albedo_color", clear, 0.25).set_delay(0.22)
+	_schedule_visual(0.31, revision, _ward_link_arrival.bind(recipient, amount))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _ward_link_arrival(recipient: Node3D, amount: int) -> void:
+	if home[recipient].dead:
+		return
+	_play_pose(recipient, "defend")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var tween := effect.create_tween().set_parallel()
+	_float_caption(effect, tween, "+%d BLOCK" % amount, THREAD_LIGHT, recipient.position + Vector3(0, 2.14, 0.6))
+	impact_light.position = recipient.position + Vector3.UP * 1.0
+	impact_light.light_color = THREAD_LIGHT
+	impact_light.light_energy = 2.4
+	tween.chain().tween_callback(effect.queue_free)
 
 func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, position: Vector3) -> void:
 	var caption := Label3D.new()

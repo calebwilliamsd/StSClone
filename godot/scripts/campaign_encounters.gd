@@ -27,6 +27,10 @@ static func encounters() -> Dictionary:
 			_enemy("Mute Pilgrim", 31, [_move("weak", 1), _move("attack", 9), _move("attack", 7)]),
 			_enemy("Knell Effigy", 38, [_move("block", 11), _move("strength", 2), _move("attack", 10)])
 		],
+		"hollow_duet": [
+			_enemy("Knellbearer", 42, [_move("attack", 11), _move("vulnerable", 1), _move("attack", 5, 2)]),
+			_enemy("Veilwright", 32, [_move("ward_ally", 11), _move("attack", 8), _move("ward_ally", 9), _move("attack", 7)])
+		],
 		"hollow_elite": [
 			_enemy("Chain Regent", 74, [_move("siphon", 1), _move("attack", 10, 2),
 				_move("block", 15), _move("strength", 2)])

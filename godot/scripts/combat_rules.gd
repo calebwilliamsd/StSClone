@@ -121,7 +121,7 @@ func validate_content() -> String:
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
-							"brace", "charged_attack", "sear", "siphon", "return_stroke"].has(move.get("kind")) \
+							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -133,6 +133,8 @@ func validate_content() -> String:
 				if move["kind"] == "return_stroke" and (not _natural(move.get("threshold"))
 						or move.threshold == 0 or not _natural(move.get("recoil")) or move.recoil == 0):
 					return "Return Stroke requires positive bracing and recoil: " + str(id)
+				if move["kind"] == "ward_ally" and move["amount"] == 0:
+					return "Ward requires positive Block: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -404,6 +406,12 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 				_strike(state, enemy, [-1], move.amount)
 		"block", "brace":
 			_gain_block(state, enemy, move["amount"])
+		"ward_ally":
+			var index_of_recipient := _ward_recipient(state.enemies, index)
+			var recipient: Dictionary = state.enemies[index_of_recipient]
+			_gain_block(state, recipient, move.amount)
+			if index_of_recipient != index:
+				_log(state, "ward_link", {"actor": enemy.name, "recipient": recipient.name, "amount": move.amount})
 		"recover":
 			_log(state, "recover", {"actor": enemy["name"]})
 		"strength":
@@ -415,6 +423,15 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "siphon", {"actor": enemy["name"], "amount": state["drainedEnergy"]})
 		_:
 			_give_status(state, state["player"], move["kind"], move["amount"])
+
+func _ward_recipient(enemies: Array, caster: int, preview := false) -> int:
+	# Earlier actors have already cleared their Block for this enemy phase.
+	for index in range(caster):
+		var ally: Dictionary = enemies[index]
+		var incoming: int = ally.status.poison + ally.status.scorch if preview else 0
+		if ally.hp > incoming:
+			return index
+	return caster
 
 func _siphon_amount(state: Dictionary, move: Dictionary) -> int:
 	var amount := mini(MAX_SIPHON, move.amount)
@@ -779,6 +796,10 @@ func view(state: Dictionary) -> Dictionary:
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
 				intent["reserve"] = 1
 				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)
+			elif move.kind == "ward_ally":
+				var recipient := _ward_recipient(state.enemies, index, true)
+				if recipient != index:
+					intent["recipient"] = state.enemies[recipient].name
 		enemies.append({
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent

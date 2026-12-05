@@ -10,9 +10,9 @@ const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
-	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER]
+	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
-	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS]
+	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -141,7 +141,8 @@ func _build_interface() -> void:
 	if not run_encounter.is_empty():
 		for child in controls.get_children():
 			child.hide()
-		controls.add_child(_label("%s  /  Combat" % run_encounter.get("regionName", "The Tideworks"),
+		var encounter_name := Campaign.DUET_NAME if run_encounter.get("encounter") == Campaign.DUET_ENCOUNTER else "Combat"
+		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -446,6 +447,8 @@ func _render() -> void:
 			lines.append("%s lost %d Block" % [event.actor, event.amount])
 		elif event.kind == "siphon" and event.amount > 0:
 			lines.append("%s drained %d Energy" % [event.actor, event.amount])
+		elif event.kind == "ward_link":
+			lines.append("%s warded %s for %d Block" % [event.actor, event.recipient, event.amount])
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -574,6 +577,10 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 			return "Interrupted  ·  No attack this turn"
 		"sear":
 			return "Scorch %d  ·  Lose HP at turn start, then Scorch falls by 1." % intent.amount
+		"ward_ally":
+			if intent.has("recipient"):
+				return "Thread Ward  ·  Give %s %d Block." % [intent.recipient, intent.amount]
+			return "Thread Ward  ·  Gain %d Block." % intent.amount
 		"siphon":
 			if intent.has("reserve"):
 				var omen_energy := 0

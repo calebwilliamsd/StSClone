@@ -3,6 +3,7 @@ extends RefCounted
 # The campaign actors share Bellwrought's faceted mesh and weathered material
 # builders. Each rig faces +Z and uses the standard shoulder pivots.
 const Meshes = preload("res://scripts/stage_models.gd")
+const DuetModels = preload("res://scripts/duet_models.gd")
 
 static func model(enemy_name: String) -> Node3D:
 	match enemy_name:
@@ -10,6 +11,10 @@ static func model(enemy_name: String) -> Node3D:
 			return _furnace()
 		"Hollow Crown":
 			return _crown()
+		"Knellbearer":
+			return DuetModels.knellbearer()
+		"Veilwright":
+			return DuetModels.veilwright()
 		"Cinder Porter", "Kiln Warden", "Vent Canticle", "Ash Mendicant", "Crucible Deacon":
 			return _kiln_worker(enemy_name)
 		"Latch Wraith", "Bell-Clasp", "Mute Pilgrim", "Knell Effigy", "Chain Regent":

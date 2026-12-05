@@ -88,8 +88,28 @@ func _build_labels() -> void:
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false) and not (keyword == "retain" and retain_in_header):
 			tags.append(keyword.capitalize())
+	var room_for_text := custom_minimum_size.y - 9 - title_row.get_combined_minimum_size().y - 4
 	if not tags.is_empty():
-		layout.add_child(_line("  ·  ".join(tags), 14, ink.lightened(0.14)))
+		var footer := _line("  ·  ".join(tags), 14, ink.lightened(0.14))
+		layout.add_child(footer)
+		room_for_text -= _wrapped_height(footer) + 2
+	var heading_height := _wrapped_height(heading)
+	if _wrapped_height(body) + maxf(heading.custom_minimum_size.y, heading_height) > room_for_text:
+		heading.custom_minimum_size.y = 0
+		body.add_theme_constant_override("line_spacing", 0)
+		if _wrapped_height(body) + heading_height > room_for_text:
+			heading.add_theme_font_size_override("font_size", 16)
+			heading_height = _wrapped_height(heading)
+		while body_font > 14 and _wrapped_height(body) + heading_height > room_for_text:
+			body_font -= 1
+			body.add_theme_font_size_override("font_size", body_font)
+
+func _wrapped_height(label: Label) -> float:
+	var paragraph := TextParagraph.new()
+	paragraph.width = CARD_WIDTH - 18
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.add_string(label.text, label.get_theme_font("font"), label.get_theme_font_size("font_size"))
+	return paragraph.get_size().y + maxi(0, paragraph.get_line_count() - 1) * label.get_theme_constant("line_spacing")
 
 func _line(value: String, font_size: int, tint: Color) -> Label:
 	var label := Label.new()
