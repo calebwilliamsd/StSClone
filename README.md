@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Starreader-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Starreader-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Ringfall-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Ringfall-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -19,6 +19,8 @@ In a new campaign or the **Hollow Crown** combat demo, end a Siphon turn with at
 Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. **View deck** groups cards by type and shows their current effects and copy counts. In the combat demo, choose **Bell Escort** with **Mothbinder · Starter** to try the new opening deck, or **Carillon · Campaign** with **Mothbinder · Silksteel** for guard break or **Mothbinder · Nightspore** for Poison and defense.
 
 Select **Starreader** to set Omens that resolve on the next turn. Hover the Omen HUD to see the queue in order. Unseal releases the oldest Omen early. To try a timed guard break, choose **Carillon · Campaign**, **Starreader · Daybreak** and seed 42. Play Eclipse Hook on the opening turn and end the turn to strike the guard as it rises. Try **Starreader · Stillwater** to prepare a defense instead.
+
+Choose **Rookery**, **Starreader · Starter** and seed 47 in the combat demo, then select **Restart fight**. Play Ringfall to hit both enemies and Shelter Star to set a Block Omen. End the turn to see the damage and Block resolve in order. The complete fight is recorded in `dist/Bellwrought-Ringfall-Rookery.mp4`.
 
 New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
 
@@ -44,6 +46,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-probe
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --starreader-starter
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_starreader.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_mothbinder.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_glasswright.gd
@@ -67,14 +70,15 @@ Pass `-- --crown` to watch Flashforge play both Siphon outcomes in a full Hollow
 Pass `-- --mothbinder` or `-- --nightspore` to play the two Carillon demonstrations automatically.
 Pass `-- --tideworks` to play the revised Mothbinder starter against Bell Escort.
 Pass `-- --starreader` or `-- --stillwater` to play the two Starreader demonstrations.
+Pass `-- --ringfall` to play the revised Starreader starter against the Rookery.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Starreader-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Starreader-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Ringfall-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Ringfall-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

@@ -28,6 +28,7 @@ var nightspore := false
 var tideworks := false
 var starreader := false
 var stillwater := false
+var ringfall := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -40,7 +41,8 @@ func _initialize() -> void:
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	tideworks = "--tideworks" in OS.get_cmdline_user_args()
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
-	starreader = stillwater or "--starreader" in OS.get_cmdline_user_args()
+	ringfall = "--ringfall" in OS.get_cmdline_user_args()
+	starreader = stillwater or ringfall or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
@@ -88,6 +90,10 @@ func _play_showcase() -> void:
 		options["character"] = Characters.STARREADER
 		options["deck"] = Content.deck_presets().stillwater if stillwater else Content.deck_presets().daybreak
 		options["relics"] = ["dawnCompass"]
+	if ringfall:
+		options["seed"] = 47
+		options["encounter"] = "rookery"
+		options["deck"] = Content.starting_deck(Characters.STARREADER)
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -98,7 +104,17 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if starreader:
+	if ringfall:
+		if not await _play_named("Ringfall") or not await _play_named("Shelter Star"):
+			push_error("Rookery showcase could not set its attack and defense Omens.")
+			quit(1)
+			return
+		await _beat(0.62)
+		if not await _play_tactical_showcase(["omen_set", "omen_resolve", "block"]):
+			push_error("Rookery showcase did not finish the Ringfall sequence.")
+			quit(1)
+			return
+	elif starreader:
 		var required := ["omen_set", "omen_resolve", "block"] if stillwater else ["omen_set", "omen_resolve", "guard_break"]
 		if not await _play_tactical_showcase(required):
 			push_error("Starreader showcase missed the Omen sequence.")

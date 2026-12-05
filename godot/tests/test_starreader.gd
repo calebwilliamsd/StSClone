@@ -67,6 +67,14 @@ func _exercise() -> void:
 		and releases.map(func(event): return event.target) == [0, -1] and not releases[0].unsealed)
 	_check("the whole Omen sequence replays exactly", rules.replay(options, battle.commands) == battle)
 
+	var group := rules.start(_options(["starRing", "starStrike", "starWard"], "rookery"))
+	_check("Ringfall deals three to both enemies and queues an untargeted Omen",
+		_play(rules, group, "starRing") and group.enemies[0].hp == 19 and group.enemies[1].hp == 24
+		and group.omens.size() == 1 and group.omens[0].target == -1 and group.energy == 3)
+	rules.dispatch(group, {"type": "end"})
+	_check("Ringfall deals five more to both living enemies at dawn", group.turn == 2
+		and group.enemies[0].hp == 14 and group.enemies[1].hp == 19 and group.omens.is_empty())
+
 	var cross := rules.start(_options(["starRise", "starShelter", "starShatter"], "rookery"))
 	_play(rules, cross, "starRise", 1)
 	_play(rules, cross, "starShelter")
@@ -106,6 +114,14 @@ func _exercise() -> void:
 		not Rules.new(invalid).validation_error.is_empty()
 		and not rules.setup_error(options.merged({"character": Characters.GLASSWRIGHT}, true)).is_empty())
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.STARREADER)
+	var original := Run.new(42, [], 3, 0, Characters.STARREADER_VERSION, Characters.STARREADER)
+	var restored := Snapshot.restore(Snapshot.take(original))
+	_check("Ringfall replaces exactly the fourth Star Cut for new campaigns and the lab starter",
+		run.initial_deck == Content.starting_deck(Characters.STARREADER)
+		and original.initial_deck[3] == "starStrike" and run.initial_deck[3] == "starRing"
+		and original.initial_deck.slice(0, 3) == run.initial_deck.slice(0, 3)
+		and original.initial_deck.slice(4) == run.initial_deck.slice(4)
+		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
 		and run._reward_pool().size() == 16 and run._reward_pool().all(func(id): return id in owned)

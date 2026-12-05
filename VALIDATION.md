@@ -1,5 +1,24 @@
 # Validation
 
+## December 4, 2026 — Starreader Ringfall starter
+
+- Audited 192 version 12 hard-oath campaigns across 1,784 fights. Of 4,051 resolved targeted damage Omens, 188 reached a defeated target. The Rookery and Bell Escort accounted for 76 of those missed hits. All 192 runs reached the Carillon. Drafted Ringfall appeared in 74 decks at that point, Starlit Levee in 73, Shatter Dawn in two and Mirror Match in zero. Unseal resolved 34 Omens across the campaign sample and supplied Block that absorbed damage on ten turns. The Carillon and Furnace Cantor had the most end-turn HP lost while a Block Omen was queued. This measures exposure to the delay together with encounter volume. It does not establish that the queued Block could have been released legally on those turns.
+- Version 13 swaps the fourth Star Cut for Ringfall. The same visible-information policy completed 672 matched campaigns with exact combat and journal replay. The two hard oaths recorded 17 and 30 additional Carillon clears across their three cohorts. Across all seven cohorts, campaign wins rose from 76 to 100. Both prepared Starreader decks still beat the Carillon on all eight seeds. The v13 Starreader defeated the Still Engine at 21 HP on seed 400.
+
+| Oath and seeds | Carillon wins v12 → v13 | Campaign wins v12 → v13 |
+|---|---:|---:|
+| Honed Edges, 200–247 | 31 → 37 / 48 | 5 → 10 / 48 |
+| Empty Purse, 200–247 | 24 → 41 / 48 | 8 → 11 / 48 |
+| Honed Edges, 400–447 | 36 → 39 / 48 | 12 → 15 / 48 |
+| Empty Purse, 400–447 | 35 → 39 / 48 | 9 → 12 / 48 |
+| Pilgrim, 600–647 holdout | 38 → 45 / 48 | 23 → 31 / 48 |
+| Honed Edges, 600–647 holdout | 36 → 44 / 48 | 9 → 9 / 48 |
+| Empty Purse, 600–647 holdout | 35 → 44 / 48 | 10 → 12 / 48 |
+
+- All 46 final-act defeats on the two v13 hard-oath holdouts occurred at the Hollow Crown. Average entry HP was 41.7 for those defeats and 53.3 for the 21 wins. Shatter Dawn appeared in six of these 67 boss decks. Mirror Match and Tide Clock appeared in zero. These are results from one draft and combat policy. Human balance remains pending.
+- The standalone 1440×900 Windows preview showed Ringfall hitting both Rookery enemies for 3 HP immediately and refunding 1 Energy through Dawn Compass. It dealt another 5 HP to each enemy on turn two, with the Omen removed from the HUD. The native `dist/Bellwrought-Ringfall-Rookery.mp4` recording shows Ringfall and Shelter Star resolving at dawn, plus both enemy defeat animations on turn four at 52 HP. The packaged executable launched and matched the executable archived in the ZIP by SHA256.
+- Independent verification restored an active save produced by commit `8ce9aa7` field for field, including its original starter, pending Shelter Star Omen and spent Dawn Compass. Passed 24 Starreader, 189 combat, 43 Bellkeeper, 33 Glasswright, 28 Mothbinder, 22 save and 93 act-run checks, the act screen suite and all 10,000 map checks. All eleven showcase scripts still ended in victory and reached enemy defeat poses.
+
 ## December 4, 2026 — playable Starreader preview
 
 - The fourth character has 18 cards with upgrades, a ten-card starter, Dawn Compass, and an original shadow-casting 3D rig. Passed 21 Starreader, 189 combat, 43 Bellkeeper, 33 Glasswright, 28 Mothbinder, 22 save and 77 act-run checks, plus native scene recovery and 10,000 seeded maps. Starreader checks cover first-Omen refund, exact previews, oldest-first release after the turn reset, Unseal's saved target, fallen targets, the Siphon interaction, active autosave recovery, and the defeat pose.

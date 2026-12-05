@@ -120,13 +120,14 @@ static func encounters() -> Dictionary:
 	roster.merge(CampaignEncounters.encounters())
 	return roster
 
-static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter := true) -> Array:
+static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter := true,
+		ringfall_starter := true) -> Array:
 	if character == Characters.GLASSWRIGHT:
 		return GlasswrightCards.starting_deck()
 	if character == Characters.MOTHBINDER:
 		return MothbinderCards.starting_deck(tideworks_starter)
 	if character == Characters.STARREADER:
-		return StarreaderCards.starting_deck()
+		return StarreaderCards.starting_deck(ringfall_starter)
 	return [
 		"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters",
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"

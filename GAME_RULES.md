@@ -48,7 +48,9 @@ Spindle Charm grants 1 Energy after the first matched Follow each fight, once th
 
 ## The Starreader
 
-The Starreader starts at 61 HP with four Star Cut, four Quiet Ward, Dawn Needle, Shelter Star and Dawn Compass. An Omen stores its effects and any chosen target. Pending Omens resolve oldest first after the next turn's Block reset, damage over time, Energy reset and normal draw. Targeted effects skip a fallen enemy. Self and area effects still resolve. Unseal resolves the oldest pending Omen during the current card play and removes it from the queue.
+The Starreader starts at 61 HP with three Star Cut, four Quiet Ward, Dawn Needle, Shelter Star, Ringfall and Dawn Compass. Ringfall deals 3 damage to every living enemy and sets an Omen to deal 5 damage to every living enemy next turn. Campaign version 12 has a fourth Star Cut in Ringfall's slot. New campaigns use the revised deck from version 13.
+
+An Omen stores its effects and any chosen target. Pending Omens resolve oldest first after the next turn's Block reset, damage over time, Energy reset and normal draw. Targeted effects skip a fallen enemy. Self and area effects still resolve. Unseal resolves the oldest pending Omen during the current card play and removes it from the queue.
 
 Dawn Compass grants 1 Energy after the first card that sets an Omen moves out of play each fight. Eclipse Hook can strike the Carillon's newly raised guard before the player acts on turn two. Starlit Levee can bank Block for that turn. Daybreak emphasizes timed attacks and Stillwater emphasizes wards and Weak. The character and its rewards enter the campaign in version 12.
 

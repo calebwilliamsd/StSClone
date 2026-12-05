@@ -114,9 +114,9 @@ static func cards() -> Dictionary:
 		}
 	}
 
-static func starting_deck() -> Array:
+static func starting_deck(ringfall_starter := true) -> Array:
 	return [
-		"starStrike", "starStrike", "starStrike", "starStrike",
+		"starStrike", "starStrike", "starStrike", "starRing" if ringfall_starter else "starStrike",
 		"starWard", "starWard", "starWard", "starWard",
 		"starRise", "starShelter"
 	]
