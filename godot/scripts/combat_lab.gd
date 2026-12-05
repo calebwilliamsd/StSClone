@@ -10,9 +10,11 @@ const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
-	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER, Campaign.SLUICEHEART]
+	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
+	Campaign.SLUICEHEART, Campaign.KILN_MATRON]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
-	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME, Campaign.SLUICEHEART_NAME]
+	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
+	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -145,6 +147,7 @@ func _build_interface() -> void:
 		match run_encounter.get("encounter"):
 			Campaign.DUET_ENCOUNTER: encounter_name = Campaign.DUET_NAME
 			Campaign.SLUICEHEART: encounter_name = Campaign.SLUICEHEART_NAME
+			Campaign.KILN_MATRON: encounter_name = Campaign.KILN_MATRON_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -411,6 +414,7 @@ func _render() -> void:
 		var intent_text := _intent_text(enemy.intent, current.get("omens", []))
 		var predicted_damage := 0
 		var predicted_block := 0
+		var predicted_glaze := 0
 		var strips_block := false
 		if not selected_instance.is_empty() and enemy.hp > 0:
 			var forecast: Array = rules.preview(combat, selected_instance, index)
@@ -418,12 +422,15 @@ func _render() -> void:
 				if hit["target"] == index:
 					predicted_damage += int(hit["amount"])
 					predicted_block += int(hit["absorbed"])
+					predicted_glaze += int(hit.get("glazed", 0))
 					strips_block = strips_block or hit.kind == "strip_block"
-		if predicted_damage > 0 or predicted_block > 0:
+		if predicted_damage > 0 or predicted_block > 0 or predicted_glaze > 0:
 			intent_text += "\nRemove %d Block" % predicted_block if strips_block and predicted_damage == 0 \
 				else "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
 				intent_text += "  ·  Breaks the guard"
+			if predicted_glaze > 0:
+				intent_text += "  ·  %d absorbed by Glaze" % predicted_glaze
 		var enemy_button := _intent_panel(enemy, intent_text)
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
@@ -437,6 +444,8 @@ func _render() -> void:
 		if event.kind == "play":
 			lines.append("Played %s" % event.card)
 		elif event.kind == "damage":
+			if event.get("glazed", 0) > 0:
+				lines.append("Glaze absorbed %d" % event.glazed)
 			if event.amount > 0:
 				lines.append("%s lost %d HP" % [event.actor, event.amount])
 			elif event.absorbed > 0:
@@ -455,6 +464,8 @@ func _render() -> void:
 			lines.append("%s warded %s for %d Block" % [event.actor, event.recipient, event.amount])
 		elif event.kind == "pressure_rise":
 			lines.append("Backpressure rose to %d/%d" % [event.charges, event.limit])
+		elif event.kind == "refire":
+			lines.append("%s fired %d Glaze layers" % [event.actor, event.layers])
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -509,8 +520,12 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	stack.offset_bottom = -6
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(stack)
-	var heading := _label("%s   ·   %d/%d HP   ·   %d Block" % [
-		enemy.name, enemy.hp, enemy.maxHp, enemy.block], 17, Color("#f7e4c9"))
+	var heading_text := "%s   ·   %d/%d HP   ·   %d Block" % [enemy.name, enemy.hp, enemy.maxHp, enemy.block]
+	if enemy.get("glaze", {}).get("layers", 0) > 0:
+		heading_text += "   ·   %d Glaze" % enemy.glaze.layers
+		panel.tooltip_text = "Each direct hit uses one Glaze layer, which absorbs up to %d damage. Poison bypasses it." % enemy.glaze.absorb
+		panel.accessibility_name += " " + panel.tooltip_text
+	var heading := _label(heading_text, 17, Color("#f7e4c9"))
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(heading)
 	var meter := _health_bar(accent)
@@ -590,6 +605,8 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 			if intent.has("recipient"):
 				return "Thread Ward  ·  Give %s %d Block." % [intent.recipient, intent.amount]
 			return "Thread Ward  ·  Gain %d Block." % intent.amount
+		"refire":
+			return "Refire  ·  Set %d Glaze layers. Each absorbs up to %d from one hit." % [intent.amount, intent.absorb]
 		"siphon":
 			if intent.has("reserve"):
 				var omen_energy := 0
@@ -795,6 +812,7 @@ func _on_potion_pressed(slot: int) -> void:
 func _commit(command: Dictionary) -> void:
 	busy = true
 	var event_start: int = combat.events.size()
+	var previous_glaze: int = combat.enemies[0].get("glaze", {}).get("layers", 0)
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
 	busy = false
@@ -806,7 +824,7 @@ func _commit(command: Dictionary) -> void:
 	if result.ok:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
-		stage.present(command, recent)
+		stage.present(command, recent, previous_glaze)
 		command_accepted.emit(combat.commands)
 
 func _input(event: InputEvent) -> void:

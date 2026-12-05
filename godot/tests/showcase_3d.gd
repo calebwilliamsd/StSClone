@@ -32,6 +32,7 @@ var ringfall := false
 var meridian := false
 var duet := false
 var sluiceheart := false
+var matron := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -48,6 +49,7 @@ func _initialize() -> void:
 	meridian = "--meridian" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
+	matron = "--matron" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -113,6 +115,10 @@ func _play_showcase() -> void:
 		options["relics"] = ["copperLatch", "spareRatchet"]
 	if sluiceheart:
 		options["encounter"] = Campaign.SLUICEHEART
+	if matron:
+		options["seed"] = 59
+		options["encounter"] = Campaign.KILN_MATRON
+		options["regionName"] = "Kilnward"
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -123,7 +129,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if sluiceheart:
+	if matron:
+		if not await _play_matron_showcase():
+			push_error("Kiln Matron showcase missed Refire, chipped Glaze or the exposed hit.")
+			quit(1)
+			return
+	elif sluiceheart:
 		if not await _play_sluiceheart_showcase():
 			push_error("Sluiceheart showcase missed the forecast, guard or Backpressure wave.")
 			quit(1)
@@ -216,6 +227,28 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_matron_showcase() -> bool:
+	if screen.stage.opponents[0].name != "KilnMatron" or not await _play_named("Backwash"):
+		return false
+	await _beat(0.58)
+	screen._end_turn()
+	await _beat(1.25)
+	if screen.combat.enemies[0].glaze.layers != 3 or not await _play_named("Tear the Clapper"):
+		return false
+	await _beat(0.55)
+	var hp: int = screen.combat.enemies[0].hp
+	for layers in [2, 1, 0]:
+		if not await _play_named("Copper Splinter") or screen.combat.enemies[0].glaze.layers != layers \
+				or screen.combat.enemies[0].hp != hp:
+			return false
+		await _beat(0.61)
+		if not instant and screen.stage.glaze_tiles.get_children().filter(func(tile): return tile.visible).size() != layers:
+			return false
+	if not await _play_named("Hanging Weight") or screen.combat.enemies[0].hp != hp - 15:
+		return false
+	await _beat(0.75)
+	return await _play_tactical_showcase(["refire", "damage"])
 
 func _play_sluiceheart_showcase() -> bool:
 	if screen.stage.opponents[0].name != "Sluiceheart" or not await _play_named("Close Shutters"):

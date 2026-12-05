@@ -8,6 +8,7 @@ const GlasswrightModel = preload("res://scripts/glasswright_model.gd")
 const MothbinderModel = preload("res://scripts/mothbinder_model.gd")
 const StarreaderModel = preload("res://scripts/starreader_model.gd")
 const SluiceheartModel = preload("res://scripts/sluiceheart_model.gd")
+const KilnMatronModel = preload("res://scripts/kiln_matron_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -18,6 +19,7 @@ const POISON_LIGHT := Color("#b1d978")
 const OMEN_LIGHT := Color("#bba6ff")
 const THREAD_LIGHT := Color("#93eed2")
 const FLOOD_LIGHT := Color("#6ee3ff")
+const GLAZE_LIGHT := Color("#f7cea4")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -40,6 +42,8 @@ var omen_count := 0
 var sluiceheart: Node3D
 var reservoir_light: OmniLight3D
 var pressure_charges := 0
+var glaze_tiles: Node3D
+var resolved_glaze := 0
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -251,7 +255,9 @@ func _show_region(encounter: String) -> void:
 	fill_light.light_color = Color("#72a8ff")
 	rim_light.light_color = Color("#ffab59")
 	vault_environment.fog_light_color = Color("#2b253c")
-	if encounter.begins_with("kiln_") or encounter == "furnace_cantor":
+	if encounter == Campaign.KILN_MATRON:
+		_show_glazing_kiln()
+	elif encounter.begins_with("kiln_") or encounter == "furnace_cantor":
 		fill_light.light_color = Color("#df714f")
 		rim_light.light_color = Color("#ffbc78")
 		vault_environment.fog_light_color = Color("#4a2b36")
@@ -277,6 +283,36 @@ func _show_region(encounter: String) -> void:
 			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_glazing_kiln() -> void:
+	fill_light.light_color = Color("#d98879")
+	rim_light.light_color = Color("#ffdda0")
+	vault_environment.fog_light_color = Color("#45313c")
+	var brick := _stone("#5e4749", 0.56)
+	var dark := _material(Color("#33232b"), 0.35)
+	var gold := _material(Color("#a47a55"), 0.62)
+	var heat := _material(Color("#de5935"), 0.15, 0.92)
+	var porcelain := _material(Color("#c4a89a"), 0.18)
+	var mouth := Vector3(0, 1.82, -6.35)
+	_box(region_details, Vector3(4.60, 0.28, 1.65), Vector3(0, 0.14, -6.40), brick)
+	for index in range(15):
+		var angle := -0.23 + (PI + 0.46) * (float(index) + 0.5) / 15.0
+		var offset := Vector3(cos(angle) * 2.00, sin(angle) * 1.63, 0)
+		_box(region_details, Vector3(0.70, 0.38, 0.63), mouth + offset, brick, Vector3(0, 0, angle))
+	for side in [-1, 1]:
+		var x: float = side * 3.96
+		for depth in [-5.35, -7.17]:
+			_box(region_details, Vector3(0.73, 0.19, 1.17), Vector3(x, 0.09, depth), brick)
+			_column(region_details, 0.29, 0.41, 0.63, Vector3(x, 0.47, depth), porcelain, 10)
+			_ring(region_details, 0.40, 0.034, Vector3(x, 0.77, depth), gold)
+			_column(region_details, 0.33, 0.31, 0.035, Vector3(x, 0.81, depth), heat, 12)
+		_box(region_details, Vector3(0.38, 1.45, 0.61), Vector3(side * 1.93, 0.96, -6.35), dark)
+	for index in range(5):
+		var vent_x := float(index - 2) * 0.53
+		_box(region_details, Vector3(0.26, 0.28, 0.10), Vector3(vent_x, 0.49, -6.62), heat)
+		_box(region_details, Vector3(0.44, 0.12, 0.16), Vector3(vent_x, 0.68, -6.58), gold)
+	var lamp := _lamp(Vector3(0, 0.65, -6.10), Color("#ff8759"), 4.4, 8.8)
+	lamp.reparent(region_details)
 
 func _show_sluice_chamber() -> void:
 	fill_light.light_color = Color("#54b2d5")
@@ -432,6 +468,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	sluiceheart = null
 	reservoir_light = null
 	pressure_charges = 0
+	glaze_tiles = null
+	resolved_glaze = 0
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
@@ -449,12 +487,15 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_carillon := encounter in ["carillon", "carillon_trial"]
 		var is_engine := encounter == Campaign.TRIAL_ENCOUNTER
 		var is_sluiceheart := encounter == Campaign.SLUICEHEART
-		var is_boss := is_carillon or is_engine or is_sluiceheart or encounter in ["furnace_cantor", "hollow_crown"]
+		var is_matron := encounter == Campaign.KILN_MATRON
+		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
 		if is_engine:
 			unit = EndgameModel.still_engine()
 		elif is_sluiceheart:
 			unit = SluiceheartModel.sluiceheart()
+		elif is_matron:
+			unit = KilnMatronModel.kiln_matron()
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -470,6 +511,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			reservoir_light.omni_range = 3.4
 			reservoir_light.position = Vector3(0.0, 1.73, 0.74)
 			unit.get_node("Body").add_child(reservoir_light)
+		if is_matron:
+			glaze_tiles = unit.get_node("Body/GlazeTiles") as Node3D
+			resolved_glaze = enemies[index].get("glaze", {}).get("layers", 0)
+			_set_glaze(resolved_glaze)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -505,12 +550,19 @@ func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
 		target_marks[index].visible = active and not home[opponents[index]].defeated
 
+func _set_glaze(layers: int) -> void:
+	if not is_instance_valid(glaze_tiles):
+		return
+	for index in range(glaze_tiles.get_child_count()):
+		(glaze_tiles.get_child(index) as Node3D).visible = index < layers
+
 func set_reduced_motion(enabled: bool) -> void:
 	reduced_motion = enabled
 	if not enabled:
 		return
 	presentation_revision += 1
 	impact_light.light_energy = 0.0
+	_set_glaze(resolved_glaze)
 	for effect in effects.get_children():
 		effect.hide()
 		effect.queue_free()
@@ -569,7 +621,7 @@ func pick_enemy(point: Vector2) -> int:
 			distance = gap
 	return nearest
 
-func present(command: Dictionary, events: Array) -> void:
+func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	if not is_instance_valid(hero):
 		return
 	# Show consecutive hits in order without delaying the next legal input. A new
@@ -583,6 +635,8 @@ func present(command: Dictionary, events: Array) -> void:
 	var ward_links: Array[Dictionary] = []
 	var pressure_cue := {}
 	var pressure_strike := {}
+	var refire := {}
+	resolved_glaze = previous_glaze
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
 	var tempered := false
@@ -600,7 +654,10 @@ func present(command: Dictionary, events: Array) -> void:
 				var source := _actor_named(event.get("source", ""))
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
-					"poison": event.target >= 0 and event.source.is_empty()})
+					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0)})
+				if event.get("glazed", 0) > 0:
+					resolved_glaze -= 1
+					packets[-1]["glaze_left"] = resolved_glaze
 				recoil_target = -2
 			"strip_block":
 				packets.append({"target": opponents[event.target], "source": hero, "damage": 0,
@@ -626,6 +683,9 @@ func present(command: Dictionary, events: Array) -> void:
 				pressure_cue = event
 			"backpressure_strike":
 				pressure_strike = {"actor": event.actor, "charges": event.charges, "after_hits": packets.size()}
+			"refire":
+				resolved_glaze = event.layers
+				refire = {"actor": event.actor, "layers": event.layers, "after_hits": packets.size()}
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
@@ -657,10 +717,12 @@ func present(command: Dictionary, events: Array) -> void:
 	for actor in wards:
 		_play_pose(actor, "defend")
 	if reduced_motion:
+		_set_glaze(resolved_glaze)
 		for packet in packets:
 			if packet.death:
 				_play_pose(packet.target, "death")
 		return
+	_set_glaze(previous_glaze)
 	if restored_hp > 0:
 		_show_healing(restored_hp)
 	if tempered:
@@ -676,6 +738,10 @@ func present(command: Dictionary, events: Array) -> void:
 		if source != null:
 			_schedule_visual(pressure_strike.after_hits * HIT_SPACING, revision,
 				_show_flood_wave.bind(source, pressure_strike.charges))
+	if not refire.is_empty():
+		var caster := _actor_named(refire.actor)
+		if caster != null:
+			_schedule_visual(refire.after_hits * HIT_SPACING, revision, _show_refire.bind(caster, refire.layers))
 	for link in ward_links:
 		_schedule_visual(link.after_hits * HIT_SPACING, revision,
 			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
@@ -712,6 +778,8 @@ func _begin_strike(packet: Dictionary) -> void:
 	_swing(packet.source, packet.target)
 
 func _finish_strike(packet: Dictionary) -> void:
+	if packet.has("glaze_left"):
+		_set_glaze(packet.glaze_left)
 	var pose := "death" if packet.death else ("hit" if packet.damage > 0 or packet.get("stripped", false) else "defend")
 	_play_pose(packet.target, pose)
 	_impact(packet.target, packet)
@@ -931,6 +999,9 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 	effects.add_child(effect)
 	effect.position = actor.position
 	var color := Color("#88dafa") if result.damage == 0 and not result.broken else EMBER
+	var glazed: bool = result.get("glazed", 0) > 0
+	if glazed:
+		color = GLAZE_LIGHT
 	if result.get("poison", false):
 		color = POISON_LIGHT
 	var material := _material(color, 0.0, 1.2)
@@ -947,6 +1018,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		tween.tween_property(spark, "position", origin + kick, 0.29)
 		tween.tween_property(spark, "scale", Vector3.ZERO, 0.30)
 	var caption := "%d" % result.damage if result.damage > 0 else "%d BLOCK" % result.absorbed
+	if glazed:
+		caption = "−1 GLAZE" if result.damage == 0 else "%d HP  ·  −1 GLAZE" % result.damage
 	if result.get("poison", false):
 		caption += " POISON"
 	if result.get("stripped", false):
@@ -1053,6 +1126,26 @@ func _show_siphon(caster: Node3D, amount: int) -> void:
 	impact_light.position = origin
 	impact_light.light_color = SIPHON_LIGHT
 	impact_light.light_energy = 2.8
+
+func _show_refire(actor: Node3D, layers: int) -> void:
+	_set_glaze(layers)
+	if home[actor].dead:
+		return
+	_play_pose(actor, "defend")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var glow := _material(GLAZE_LIGHT, 0.12, 1.45)
+	var tween := effect.create_tween().set_parallel()
+	for index in range(layers):
+		var origin := actor.position + Vector3(0, 0.34 + index * 0.17, 0.22)
+		var ring := _ring(effect, 0.89 - index * 0.14, 0.027, origin, glow, -0.22 + index * 0.20)
+		tween.tween_property(ring, "position:y", origin.y + 1.05, 0.44).set_delay(index * 0.035)
+		tween.tween_property(ring, "scale", Vector3.ONE * 0.28, 0.46)
+	_float_caption(effect, tween, "REFIRE  ·  %d GLAZE" % layers, GLAZE_LIGHT, actor.position + Vector3(0, 2.68, 0.66))
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = actor.position + Vector3.UP * 1.6
+	impact_light.light_color = GLAZE_LIGHT
+	impact_light.light_energy = 2.9
 
 func _show_pressure_buildup(actor: Node3D, charges: int, limit: int) -> void:
 	var effect := Node3D.new()

@@ -121,7 +121,7 @@ func validate_content() -> String:
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
-							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally", "backpressure"].has(move.get("kind")) \
+							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally", "backpressure", "refire"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -138,6 +138,8 @@ func validate_content() -> String:
 				if move["kind"] == "backpressure" and (not _natural(move.get("step")) or move.step == 0
 						or not _natural(move.get("limit")) or move.limit == 0 or move.has("hits")):
 					return "Backpressure requires a positive step and limit and one hit: " + str(id)
+				if move["kind"] == "refire" and (move.amount == 0 or not _natural(move.get("absorb")) or move.absorb == 0):
+					return "Refire requires positive Glaze layers and absorption: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -234,13 +236,21 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		bypass_block := false, source := "") -> void:
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
+	var glazed := 0
+	if not bypass_block and defender.has("glaze") and defender.glaze.layers > 0:
+		glazed = mini(amount, defender.glaze.absorb)
+		amount -= glazed
+		defender.glaze.layers -= 1
 	var absorbed: int = 0 if bypass_block else mini(int(defender["block"]), amount)
 	var loss: int = mini(int(defender["hp"]), amount - absorbed)
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
-	_log(state, "damage", {
+	var hit := {
 		"actor": defender["name"], "target": target_index, "amount": loss,
-		"absorbed": absorbed, "source": source})
+		"absorbed": absorbed, "source": source}
+	if glazed > 0:
+		hit["glazed"] = glazed
+	_log(state, "damage", hit)
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 
@@ -413,6 +423,9 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 				_strike(state, enemy, [-1], move.amount)
 		"block", "brace":
 			_gain_block(state, enemy, move["amount"])
+		"refire":
+			enemy["glaze"] = {"layers": move.amount, "absorb": move.absorb}
+			_log(state, "refire", {"actor": enemy.name, "layers": move.amount})
 		"ward_ally":
 			var index_of_recipient := _ward_recipient(state.enemies, index)
 			var recipient: Dictionary = state.enemies[index_of_recipient]
@@ -823,10 +836,13 @@ func view(state: Dictionary) -> Dictionary:
 				var recipient := _ward_recipient(state.enemies, index, true)
 				if recipient != index:
 					intent["recipient"] = state.enemies[recipient].name
-		enemies.append({
+		var shown := {
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent
-		})
+		}
+		if enemy.has("glaze"):
+			shown["glaze"] = enemy.glaze.duplicate()
+		enemies.append(shown)
 	var visible := {
 		"player": state["player"].duplicate(true), "turn": state["turn"],
 		"energy": state["energy"], "result": state["result"], "hand": hand,

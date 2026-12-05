@@ -26,6 +26,12 @@ static func encounters() -> Dictionary:
 			_enemy("Furnace Cantor", 126, [_move("sear", 4), _move("attack", 8, 2),
 				_move("block", 14), _move("attack", 14)])
 		],
+		"kiln_matron": [
+			_enemy("The Kiln Matron", 120, [
+				{"kind": "refire", "amount": 3, "absorb": 5}, _move("attack", 20), _move("attack", 8, 2),
+				{"kind": "refire", "amount": 2, "absorb": 5}, _move("attack", 14)
+			])
+		],
 		"hollow_watch": [
 			_enemy("Latch Wraith", 32, [_move("siphon", 1), _move("attack", 9), _move("block", 8)]),
 			_enemy("Bell-Clasp", 35, [_move("attack", 8), _move("vulnerable", 1), _move("attack", 5, 2)])

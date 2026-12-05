@@ -66,6 +66,12 @@ Version 16 uses a separate seeded roll on the Tideworks boss room. Odd rolls sel
 
 Each Attack card played on a Backpressure turn adds 4 base damage to the incoming hit, up to three charges. Free Attacks count once, and multiple hits from one card count once. Skills, powers, potions and delayed Omen impacts leave pressure unchanged. The counter resets for the next player turn. Normal Strength, Weak, Vulnerable, Block and oath rules apply to the resulting hit. The intent updates after each card.
 
+## The Kiln Matron
+
+From version 17, odd Kilnward boss-room rolls select the Kiln Matron. Even rolls and earlier versions select Furnace Cantor. The Kiln Matron has 120 HP. Her five-turn cycle is Refire for three Glaze layers, one hit of 20, two hits of 8, Refire for two layers and one hit of 14. Refire replaces her remaining layers with the stated number.
+
+Each positive direct damage hit consumes one layer, which absorbs up to 5 damage before normal Block. A fully absorbed hit can still consume a layer. Multiple hits from a single card count separately. Direct Omen hits consume layers as they resolve. Poison and Scorch bypass Glaze, and effects that remove Block leave it in place. Glaze persists between turns. Target previews show how much a selected card will deal to HP, Block and Glaze.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

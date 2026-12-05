@@ -589,8 +589,9 @@ func _render_room() -> void:
 			var boss: String = run.boss_name()
 			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % boss \
 				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % boss
-			if run.boss_encounter() == Campaign.SLUICEHEART:
-				room_description.text += "\n\nDuring Backpressure, Attack cards strengthen the Sluiceheart’s next strike."
+			var boss_hint: String = run.boss_hint()
+			if not boss_hint.is_empty():
+				room_description.text += "\n\n" + boss_hint
 			if state.act == 0 and state.visited.is_empty():
 				room_description.text += "\n\n" + Characters.profile(run.character_id()).description
 		"reward":

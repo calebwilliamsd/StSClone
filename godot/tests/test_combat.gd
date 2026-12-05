@@ -81,6 +81,37 @@ func _verify_sluiceheart(rules: RefCounted) -> void:
 		and _play(rules, weakened, "bellHammer") and rules.dispatch(weakened, {"type": "end"}).ok
 		and weakened.player.hp == 52 and rules.replay(weak_options, weakened.commands) == weakened)
 
+func _verify_glaze(rules: RefCounted) -> void:
+	var options := _options(["tollTwice", "closeShutters", "bellHammer", "bitterOil", "copperSplinter"], "kiln_matron")
+	var battle: Dictionary = rules.start(options)
+	_check("the Matron forecasts three Glaze layers and absorbs no damage before Refire",
+		rules.view(battle).enemies[0].intent == {"kind": "refire", "amount": 3, "absorb": 5}
+		and not battle.enemies[0].has("glaze"))
+	rules.dispatch(battle, {"type": "end"})
+	var twin_hit: Dictionary = battle.piles.hand.filter(func(card): return card.card == "tollTwice")[0]
+	var before := battle.duplicate(true)
+	var forecast: Array = rules.preview(battle, twin_hit, 0)
+	_check("two hits preview two consumed Glaze layers without changing combat state", battle == before
+		and forecast.size() == 2 and forecast.all(func(hit): return hit.amount == 0 and hit.glazed == 4))
+	_check("a small third hit removes the last layer and a heavy attack then deals full damage",
+		_play(rules, battle, "tollTwice") and battle.enemies[0].glaze.layers == 1
+		and _play(rules, battle, "copperSplinter") and battle.enemies[0].glaze.layers == 0
+		and _play(rules, battle, "bellHammer") and battle.enemies[0].hp == 113
+		and rules.replay(options, battle.commands) == battle)
+	_check("the same three cards deal less damage if the heavy attack goes first",
+		_play(rules, before, "bellHammer") and _play(rules, before, "tollTwice")
+		and _play(rules, before, "copperSplinter") and before.enemies[0].hp == 115)
+	var poison: Dictionary = rules.start(options)
+	rules.dispatch(poison, {"type": "end"})
+	_check("Poison bypasses all three layers and Glaze persists after the Matron acts",
+		_play(rules, poison, "bitterOil") and rules.dispatch(poison, {"type": "end"}).ok
+		and poison.enemies[0].hp == 117 and poison.enemies[0].glaze.layers == 3
+		and rules.replay(options, poison.commands) == poison)
+	_check("the second Refire replaces leftover layers with two",
+		rules.dispatch(poison, {"type": "end"}).ok and rules.dispatch(poison, {"type": "end"}).ok
+		and poison.enemies[0].hp == 114 and poison.enemies[0].glaze.layers == 2
+		and rules.replay(options, poison.commands) == poison)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -89,6 +120,7 @@ func _initialize() -> void:
 	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 30)
 	_verify_duet(rules)
 	_verify_sluiceheart(rules)
+	_verify_glaze(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

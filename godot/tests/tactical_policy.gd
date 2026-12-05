@@ -176,6 +176,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 							and enemy.intent.kind == "charged_attack"
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
 						var damage := _attack_damage(amount + bonus, player.status, enemy.status)
+						if damage > 0 and enemy.get("glaze", {}).get("layers", 0) > 0:
+							damage -= mini(damage, enemy.glaze.absorb)
+							enemy.glaze.layers -= 1
+							if enemy.intent == null or enemy.intent.kind != "refire":
+								score += 2.4
 						var absorbed := mini(enemy.block, damage)
 						var dealt := mini(enemy.hp, damage - absorbed)
 						enemy.block -= absorbed
@@ -251,7 +256,9 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 				var guard: int = enemy.intent.amount if guarding else 0
 				guard += _linked_block(enemies, enemy.name)
 				var raw: int = amount + (effect.get("bonus", 0) if guard > 0 else 0)
-				var impact := _attack_damage(raw, player.status, enemy.status) * int(effect.get("hits", 1))
+				var hits := int(effect.get("hits", 1))
+				var damage := _attack_damage(raw, player.status, enemy.status)
+				var impact := damage * hits - _scheduled_glaze(enemy, damage, hits)
 				if effect.kind == "strip_block":
 					impact = mini(guard, amount)
 				score += mini(int(enemy.hp), maxi(0, impact - guard)) * 0.78 + mini(guard, impact) * 0.48
@@ -261,6 +268,7 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 				for unit in enemies:
 					if unit.hp > 0:
 						var damage := _attack_damage(amount, player.status, unit.status)
+						damage -= _scheduled_glaze(unit, damage, 1)
 						var absorbed := mini(damage, _linked_block(enemies, unit.name))
 						score += mini(int(unit.hp), damage - absorbed) * 0.72 + absorbed * 0.48
 			"block": score += (amount + int(player.status.dexterity)) * 0.68
@@ -272,6 +280,12 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 					score += amount * float({"strength": 3.1, "dexterity": 2.7, "weak": 2.4 if brace else 1.5,
 						"vulnerable": 2.2, "poison": 1.4}.get(effect.status, 0.0))
 	return score
+
+static func _scheduled_glaze(enemy: Dictionary, damage: int, hits: int) -> int:
+	if enemy.intent != null and enemy.intent.kind == "refire":
+		return mini(damage, enemy.intent.absorb) * mini(hits, enemy.intent.amount)
+	var glaze: Dictionary = enemy.get("glaze", {})
+	return mini(damage, glaze.get("absorb", 0)) * mini(hits, glaze.get("layers", 0))
 
 static func _linked_block(enemies: Array, recipient: String) -> int:
 	var total := 0

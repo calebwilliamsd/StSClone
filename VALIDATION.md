@@ -1,5 +1,19 @@
 # Validation
 
+## December 5, 2026 — The Kiln Matron
+
+- The v17 Kilnward map shows its seeded boss and the Glaze hint before drafting. Seed 47 selects the Matron, while seed 43 still selects Furnace Cantor. In the standalone Windows preview, Refire raised three visible plates. Hanging Weight previewed 10 HP with 5 absorbed. Clicking the 3D model delivered the forecast and left two plates. In the seed-59 recording, three Copper Splinters clear all three layers and the same heavy strike lands for its full 15 HP. The native `dist/Bellwrought-Kiln-Matron.mp4` recording includes Refire, impact, defense, attack and defeat poses. Iron Ward wins on turn nine with 63 HP.
+- Completed 768 paired two-act runs across all four characters and two oaths. The paired entrants had identical deck choices, prior journals and HP. The shared decks carried 478 added Attacks, 549 Skills and 110 Powers. The generic draft policy kept its decisions fixed to isolate the encounter. Across the 157 switched boss arrivals, Furnace Cantor won 10 fights and the Matron won 13. The Matron fight generally lasted longer and cost less HP. The Starreader's Honed Edges cohort fell from seven to five clears in the fresh holdout. All runs, encounters and terminal saves replayed exactly.
+
+| Seed cohort | Matched boss arrivals | Entry HP | Cantor → Matron clears | Turns per win | Net HP lost per fight |
+|---|---:|---:|---:|---:|---:|
+| 1600–1623 | 83 | 52.7 | 77 → 77 | 8.2 → 9.8 | 25.2 → 17.5 |
+| 1800–1823 holdout | 74 | 51.1 | 70 → 67 | 7.6 → 9.7 | 25.5 → 18.7 |
+
+- Independent verification restored a Furnace Cantor save from `ee928bd` exactly, including 57 campaign decisions, seven accepted combat commands and one pending Omen. The same room in a v17 run selects the Matron with the original shuffle seed. A v17 active save restored two Glaze layers, the matching two visible plates and the full combat state. The Windows archive contains the boot-tested executable and both Godot notices.
+- All four characters defeated the Matron and Still Engine in complete v17 campaigns on seed 47. The trial results restored exactly. Passed 206 combat and 90 act-run checks, the character, save and native route suites, and 10,000 map seeds. All 15 showcase scripts reached their enemy defeat poses.
+- The live replay also passed at 900×700. At 1920×1080 with a 60 FPS cap, 1,687 measured frame intervals had a 16.66 ms median, 17.09 ms p95 and 34.89 ms p99. Sixty-five frames exceeded 20 ms. Frame-time spikes and human playtests remain open.
+
 ## December 5, 2026 — The Sluiceheart
 
 - Version 16 names the seeded Tideworks boss at the top of the route before the first card reward. Seed 42 shows the Sluiceheart, and seed 43 shows the Carillon. In the packaged 3D fight, Close Shutters left Backpressure at 12. Escape canceled targeting without spending Energy or raising pressure. Clicking the Sluiceheart with Hook and Brace updated the forecast to 16, and the ensuing wave dealt 6 HP through 10 Block. The full native recording `dist/Bellwrought-Sluiceheart.mp4` shows the reservoir, valve, idle and combat poses, wave and defeat. Iron Ward won on turn nine with 42 HP.

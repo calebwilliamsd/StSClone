@@ -543,6 +543,7 @@ func _initialize() -> void:
 	_check("older Tideworks saves and current seed 43 still select the Carillon",
 		Run.new(42, [], 3, 0, Run.BELFRY_DUET_VERSION).boss_encounter() == "carillon_trial"
 		and Run.new(43).boss_encounter() == "carillon_trial")
+	_verify_kilnward_selection()
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
 		"result": "victory", "player": {"hp": 25, "maxHp": boss.state["maxHp"]},
 		"potions": boss.state["potions"].duplicate(true)}
@@ -654,8 +655,11 @@ func _initialize() -> void:
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
 	if "--tideworks-bosses" in OS.get_cmdline_user_args():
-		_report_tideworks_bosses(200)
-		_report_tideworks_bosses(1400)
+		_report_boss_rotation(1, 200, 48)
+		_report_boss_rotation(1, 1400, 48)
+	if "--kilnward-bosses" in OS.get_cmdline_user_args():
+		_report_boss_rotation(2, 1600, 24)
+		_report_boss_rotation(2, 1800, 24)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1264,7 +1268,23 @@ func _report_belfry_duet(first_seed: int) -> void:
 						print("  %s: %d fights, %.2f turns, %.2f net HP lost, %d defeats" % [id, total[0],
 							float(total[3]) / total[0], float(total[1]) / total[0], total[2]])
 
-func _report_tideworks_bosses(first_seed: int) -> void:
+func _verify_kilnward_selection() -> void:
+	var original := Run.new(47, [], 3, 0, Run.TIDEWORKS_BOSS_POOL_VERSION)
+	var expanded := Run.new(47)
+	var even_seed := Run.new(43)
+	for run in [original, expanded, even_seed]:
+		run.state.act = 1
+		run._open_act()
+	_check("seed 47 names the Kiln Matron only in v17, and even seed 43 keeps the Cantor",
+		expanded.boss_name() == Campaign.KILN_MATRON_NAME and expanded.boss_hint().contains("Glaze")
+		and expanded.boss_encounter() == Campaign.KILN_MATRON and original.boss_encounter() == "furnace_cantor"
+		and even_seed.boss_encounter() == "furnace_cantor")
+	_check("the boss shown at Kilnward's entry is still the fight entered",
+		_reach_kind(expanded, "boss") and expanded.combat_options().encounter == Campaign.KILN_MATRON)
+
+func _report_boss_rotation(act_count: int, first_seed: int, seed_count: int) -> void:
+	var region := Campaign.act(act_count - 1)
+	var version: int = region.boss_alt_since
 	var definitions := Content.cards()
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true}
@@ -1275,15 +1295,15 @@ func _report_tideworks_bosses(first_seed: int) -> void:
 			var switched := 0
 			var drafts := {"attack": 0, "skill": 0, "power": 0}
 			var clean := true
-			for seed in range(first_seed, first_seed + 48):
-				var prior := _run_visible_act(seed, [], false, false, 1, difficulty, false, Run.BELFRY_DUET_VERSION, config)
-				var latest := _run_visible_act(seed, [], false, false, 1, difficulty, false, Run.TIDEWORKS_BOSS_POOL_VERSION, config)
+			for seed in range(first_seed, first_seed + seed_count):
+				var prior := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version - 1, config)
+				var latest := _run_visible_act(seed, [], false, false, act_count, difficulty, false, version, config)
 				for played in [prior, latest]:
 					var run = played.run
 					var saved := Snapshot.restore(Snapshot.take(run))
 					clean = clean and played.actions_ok and played.replays_ok and saved.ok \
 						and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
-				if latest.run.boss_encounter() != Campaign.SLUICEHEART:
+				if latest.run.state.act != act_count - 1 or latest.run.boss_encounter() != region.boss_alt:
 					var expected: Dictionary = prior.run.state.duplicate(true)
 					expected.version = latest.run.state.version
 					clean = clean and expected == latest.run.state and prior.run.journal == latest.run.journal
@@ -1291,7 +1311,7 @@ func _report_tideworks_bosses(first_seed: int) -> void:
 				switched += 1
 				clean = clean and prior.boss_entries == latest.boss_entries and prior.run.state.deck == latest.run.state.deck \
 					and prior.run.journal.slice(0, -1) == latest.run.journal.slice(0, -1)
-				if latest.boss_entry_hp < 0:
+				if latest.boss_entries.size() != act_count:
 					continue
 				var starter: Array = latest.run.initial_deck.duplicate()
 				for entry in latest.run.state.deck:
@@ -1311,14 +1331,14 @@ func _report_tideworks_bosses(first_seed: int) -> void:
 						stats.wins += 1
 						stats.turns += played.encounter_turns[encounter]
 			var label := "%s %s, %d–%d" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
-				first_seed, first_seed + 47]
-			_check("Tideworks %s ends legally with exact replays and matching preparation" % label, clean and switched > 0)
-			print("Tideworks %s: %d alternate seeds, %d arrived at %.1f HP, cards added %s." % [label, switched,
+				first_seed, first_seed + seed_count - 1]
+			_check("%s %s ends legally with exact replays and matching preparation" % [region.name, label], clean and switched > 0)
+			print("%s %s: %d alternate-act routes, %d arrived at %.1f HP, cards added %s." % [region.name, label, switched,
 				totals[0].arrivals, float(totals[0].hp) / maxi(1, totals[0].arrivals), drafts])
 			for index in range(totals.size()):
 				var stats := totals[index]
 				print("  %s: %d wins, %.2f turns per win, %.2f net HP lost per fight." % [
-					"Carillon" if index == 0 else "Sluiceheart", stats.wins, float(stats.turns) / maxi(1, stats.wins),
+					region.boss_name if index == 0 else region.boss_alt_name, stats.wins, float(stats.turns) / maxi(1, stats.wins),
 					float(stats.net_loss) / maxi(1, stats.arrivals)])
 
 func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:

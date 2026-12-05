@@ -8,16 +8,24 @@ const DUET_ENCOUNTER := "hollow_duet"
 const DUET_NAME := "The Shrouded Duet"
 const SLUICEHEART := "sluiceheart"
 const SLUICEHEART_NAME := "The Sluiceheart"
+const KILN_MATRON := "kiln_matron"
+const KILN_MATRON_NAME := "The Kiln Matron"
+const TIDEWORKS_BOSS_POOL_VERSION := 16
+const KILNWARD_BOSS_POOL_VERSION := 17
 
 const ACTS := [
 	{
 		"name": "The Tideworks", "boss": "carillon_trial", "boss_name": "The Drowned Carillon",
+		"boss_alt": SLUICEHEART, "boss_alt_name": SLUICEHEART_NAME, "boss_alt_since": TIDEWORKS_BOSS_POOL_VERSION,
+		"boss_alt_hint": "During Backpressure, Attack cards strengthen the Sluiceheart’s next strike.",
 		"elite": "sexton", "opening": ["corroded", "rookery"],
 		"late": ["corroded", "rookery", "bell_escort"], "map_salt": 0,
 		"event": "The ferryman's toll", "merchant": "The rivet stall", "rest": "Lantern shelter"
 	},
 	{
 		"name": "Kilnward", "boss": "furnace_cantor", "boss_name": "Furnace Cantor",
+		"boss_alt": KILN_MATRON, "boss_alt_name": KILN_MATRON_NAME, "boss_alt_since": KILNWARD_BOSS_POOL_VERSION,
+		"boss_alt_hint": "Each hit chips one layer of Glaze. Use small hits to clear the layers before a heavy attack.",
 		"elite": "kiln_elite", "opening": ["kiln_sentries", "kiln_choir"],
 		"late": ["kiln_choir", "kiln_sentries"], "map_salt": 0x6a3f25d1,
 		"event": "The ash collector", "merchant": "The copper exchange", "rest": "A quenching alcove"
