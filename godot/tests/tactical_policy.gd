@@ -78,7 +78,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure"]:
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
@@ -94,7 +94,7 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	for enemy in enemies:
 		if enemy.hp <= 0 or enemy.intent == null:
 			continue
-		if enemy.intent.kind in ["attack", "charged_attack"]:
+		if enemy.intent.kind in ["attack", "charged_attack", "backpressure"]:
 			remaining_block = maxi(0, remaining_block
 				- int(enemy.intent.amount) * int(enemy.intent.get("hits", 1)))
 		elif enemy.intent.kind == "return_stroke":
@@ -109,6 +109,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var player: Dictionary = visible.player
 	var initial_incoming := _incoming(enemies, int(player.block))
 	var initial_recoil := _recoil(enemies, int(player.block))
+	var raises_pressure := false
+	if card.type == "attack":
+		for enemy in enemies:
+			if enemy.intent != null and enemy.intent.kind == "backpressure" and enemy.intent.next_amount > enemy.intent.amount:
+				enemy.intent.amount = enemy.intent.next_amount
+				raises_pressure = true
 	var score := 0.0
 	var block_gain := 0
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
@@ -208,7 +214,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						"poison": score += mini(enemy.hp, amount * 2) * 0.75
 						"weak":
 							if enemy.status.weak == 0 and enemy.intent != null \
-								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke"]:
+								and enemy.intent.kind in ["attack", "charged_attack", "return_stroke", "backpressure"]:
 								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 							score += amount * 1.5
 						"vulnerable": score += amount * 2.1
@@ -218,6 +224,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	score += maxi(0, initial_incoming - after_incoming) * 1.2
 	score += maxi(0, after_recoil - initial_recoil) * 0.8
 	score += mini(block_gain, maxi(0, after_incoming - int(player.block))) * 1.25
+	if raises_pressure:
+		var prior_gap := maxi(0, initial_incoming - int(player.block))
+		var resulting_gap := maxi(0, after_incoming - int(player.block) - block_gain)
+		score -= maxi(0, resulting_gap - prior_gap) * 1.6
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
 	return score

@@ -6,6 +6,8 @@ const TRIAL_BOSS := "The Still Engine"
 const TRIAL_RECOVERY := 18
 const DUET_ENCOUNTER := "hollow_duet"
 const DUET_NAME := "The Shrouded Duet"
+const SLUICEHEART := "sluiceheart"
+const SLUICEHEART_NAME := "The Sluiceheart"
 
 const ACTS := [
 	{

@@ -54,6 +54,33 @@ func _verify_duet(rules: RefCounted) -> void:
 		and not poisoned.events.any(func(event): return event.kind == "ward_link")
 		and rules.replay(poison_options, poisoned.commands) == poisoned)
 
+func _verify_sluiceheart(rules: RefCounted) -> void:
+	var options := _options(["tollTwice", "bellHammer", "copperSplinter", "copperSplinter", "closeShutters"], "sluiceheart")
+	options["enemyAttackBonus"] = 1
+	var battle: Dictionary = rules.start(options)
+	var initial: Dictionary = rules.view(battle).enemies[0].intent
+	_check("the attack oath and one additional Attack appear in the Backpressure preview",
+		initial.amount == 13 and initial.next_amount == 17 and initial.charges == 0)
+	_check("playing a skill does not raise pressure, and a two-hit Attack raises it once",
+		_play(rules, battle, "closeShutters") and rules.view(battle).enemies[0].intent.amount == 13
+		and _play(rules, battle, "tollTwice") and rules.view(battle).enemies[0].intent.amount == 17
+		and battle.enemies[0].hp == 104)
+	_check("free Attacks also count and the fourth Attack does not exceed the cap",
+		_play(rules, battle, "bellHammer") and _play(rules, battle, "copperSplinter")
+		and _play(rules, battle, "copperSplinter") and rules.view(battle).enemies[0].intent.amount == 25
+		and rules.view(battle).enemies[0].intent.charges == 3
+		and battle.events.filter(func(event): return event.kind == "pressure_rise").size() == 3)
+	_check("Backpressure deals the previewed damage and clears its charge on the next turn",
+		rules.dispatch(battle, {"type": "end"}).ok and battle.player.hp == 45 and battle.turnAttacks == 0
+		and rules.view(battle).enemies[0].intent.kind == "block" and rules.replay(options, battle.commands) == battle)
+	var weak_options := _options(["bitterOil", "bellHammer"], "sluiceheart")
+	var weakened: Dictionary = rules.start(weak_options)
+	_check("Weak scales both current and next-attack pressure forecasts",
+		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 9
+		and rules.view(weakened).enemies[0].intent.next_amount == 12
+		and _play(rules, weakened, "bellHammer") and rules.dispatch(weakened, {"type": "end"}).ok
+		and weakened.player.hp == 52 and rules.replay(weak_options, weakened.commands) == weakened)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -61,6 +88,7 @@ func _initialize() -> void:
 	var bell_cards := definitions.keys().filter(func(id): return not definitions[id].has("character"))
 	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 30)
 	_verify_duet(rules)
+	_verify_sluiceheart(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

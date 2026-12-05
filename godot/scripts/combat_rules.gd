@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure"]
 const CARD_EFFECTS := ["attack", "attack_guard", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
@@ -121,7 +121,7 @@ func validate_content() -> String:
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
-							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally"].has(move.get("kind")) \
+							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally", "backpressure"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -135,6 +135,9 @@ func validate_content() -> String:
 					return "Return Stroke requires positive bracing and recoil: " + str(id)
 				if move["kind"] == "ward_ally" and move["amount"] == 0:
 					return "Ward requires positive Block: " + str(id)
+				if move["kind"] == "backpressure" and (not _natural(move.get("step")) or move.step == 0
+						or not _natural(move.get("limit")) or move.limit == 0 or move.has("hits")):
+					return "Backpressure requires a positive step and limit and one hit: " + str(id)
 	for id in relic_definitions:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
@@ -305,6 +308,8 @@ func _start_player(state: Dictionary) -> void:
 	state["player"]["block"] = 0
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
+	if state.has("turnAttacks"):
+		state.turnAttacks = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	if state["result"] != null:
@@ -396,7 +401,9 @@ func _resolve_omen(state: Dictionary, unsealed := false) -> void:
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	match move["kind"]:
-		"attack", "charged_attack":
+		"attack", "charged_attack", "backpressure":
+			if move.kind == "backpressure":
+				_log(state, "backpressure_strike", {"actor": enemy.name, "charges": move.charges})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
 		"return_stroke":
 			if state.player.block >= move.threshold:
@@ -510,6 +517,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	if card.type == "attack" and state.has("turnAttacks"):
+		state.turnAttacks += 1
+		for foe_index in range(state.enemies.size()):
+			var enemy: Dictionary = state.enemies[foe_index]
+			if enemy.hp > 0:
+				var intent := _enemy_move(state, foe_index)
+				if intent.kind == "backpressure" and state.turnAttacks <= intent.limit:
+					_log(state, "pressure_rise", {"actor": enemy.name, "charges": intent.charges, "limit": intent.limit})
 	var first_effect: int = state.events.size()
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
@@ -540,9 +555,12 @@ func _enemy_move(state: Dictionary, index: int) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if state["enemyAttackBonus"] > 0 and move["kind"] in ATTACK_MOVES:
+	if move.kind == "backpressure" or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
+		if move.kind == "backpressure":
+			adjusted.charges = mini(state.turnAttacks, move.limit)
+			adjusted.amount += adjusted.charges * move.step
 		return adjusted
 	return move
 
@@ -666,6 +684,8 @@ func start(options: Dictionary) -> Dictionary:
 		state["relicUsed"][id] = false
 	for enemy in fights[encounter]:
 		state["enemies"].append(_actor(enemy["name"], enemy["hp"]))
+		if enemy.moves.any(func(move): return move.kind == "backpressure"):
+			state.turnAttacks = 0
 	for entry in deck:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
@@ -793,6 +813,9 @@ func view(state: Dictionary) -> Dictionary:
 				intent["amount"] = _attack_value(move["amount"], enemy, player_at_enemy_phase)
 			if move.kind == "return_stroke":
 				intent["braced"] = player_at_enemy_phase.block >= move.threshold
+			elif move.kind == "backpressure":
+				var added: int = move.step if move.charges < move.limit else 0
+				intent["next_amount"] = _attack_value(move.amount + added, enemy, player_at_enemy_phase)
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
 				intent["reserve"] = 1
 				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)

@@ -1,5 +1,19 @@
 # Validation
 
+## December 5, 2026 — The Sluiceheart
+
+- Version 16 names the seeded Tideworks boss at the top of the route before the first card reward. Seed 42 shows the Sluiceheart, and seed 43 shows the Carillon. In the packaged 3D fight, Close Shutters left Backpressure at 12. Escape canceled targeting without spending Energy or raising pressure. Clicking the Sluiceheart with Hook and Brace updated the forecast to 16, and the ensuing wave dealt 6 HP through 10 Block. The full native recording `dist/Bellwrought-Sluiceheart.mp4` shows the reservoir, valve, idle and combat poses, wave and defeat. Iron Ward won on turn nine with 42 HP.
+- Completed 1,536 paired first-act runs across four characters, Pilgrim and Honed Edges. In 432 pairs, the new boss replaced the Carillon. Each pair used the same drafts, arrival HP and journal before the boss result. The draft policy used neither boss identity when choosing cards so the test isolates the fight. The decks carried 718 added Attacks, 943 added Skills and 157 added Powers across those arrivals. Seeds that kept the Carillon reproduced their original journals and state apart from the version field. All combats and campaign journals replayed exactly.
+
+| Seed cohort | Boss arrivals | Mean entry HP | Carillon wins → Sluiceheart wins | Turns per win | Net HP lost per fight |
+|---|---:|---:|---:|---:|---:|
+| 200–247 | 232 | 56.4 | 188 → 202 | 8.1 → 10.0 | 34.3 → 28.7 |
+| 1400–1447 holdout | 200 | 58.1 | 166 → 178 | 7.6 → 9.6 | 33.5 → 27.9 |
+
+- In the holdout, the Starreader went from 48 Carillon wins to 41 Sluiceheart wins out of 50 arrivals. Three prepared Starreader decks each won 12 of 12 isolated Honed Edges fights. Mean exit HP was 22.3 with Daybreak, 43.8 with Stillwater and 42.1 with Meridian. This gives two defensive lines to compare in later human drafts. The fixed campaign policy still needs a fresh matchup check after further content changes.
+- Independent verification restored a `310a11d` v15 Carillon fight exactly, including all 28 journal decisions, five active commands and a pending Omen. Entering the same boss room with v16 and the same earlier decisions selects the Sluiceheart with the original shuffle seed. A v16 active Sluiceheart save restored one charge and its 16-damage forecast exactly. All four characters beat and restored the Still Engine under v16. Passed 200 combat checks, 88 act-run checks, the character and save suites, native act screen checks and 10,000 map checks. All 14 showcase scripts reached victory and enemy defeat poses. The archive contains the boot-tested Windows executable and the Godot license notices.
+- The native replay also passed at 900×700. At 1920×1080 with a 60 FPS cap, the 1,421 sampled frame intervals had a 16.66 ms median, 16.77 ms p95 and 31.65 ms p99. Fifty-five exceeded 20 ms. Frame-time spikes, human playtesting and production audio remain open.
+
 ## December 5, 2026 — The Shrouded Duet
 
 - The v15 encounter adds two original animated 3D enemies and a layered weaving loft. Thread Ward applies after the Knellbearer acts. The intent names the recipient, and the ward changes to self-defense when the Knellbearer is defeated or will fall to Poison first. Tests cover both target priorities, the 11-Block transfer, shield absorption and exact combat replay.

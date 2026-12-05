@@ -17,7 +17,8 @@ const SIPHON_RESERVE_VERSION := 9
 const TIDEWORKS_STARTER_VERSION := 11
 const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
-const VERSION := BELFRY_DUET_VERSION
+const TIDEWORKS_BOSS_POOL_VERSION := 16
+const VERSION := TIDEWORKS_BOSS_POOL_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const POTION_SLOTS := 3
@@ -25,6 +26,7 @@ const REMOVE_COST := 45
 const REMOVE_COST_STEP := 10
 const SHOP_RELIC_COST := 110
 const ENCOUNTER_SALT := 0xc2b2ae35
+const BOSS_SALT := 0x106ba703
 const SHUFFLE_SALT := 0x27d4eb2f
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
@@ -108,11 +110,21 @@ func _room_roll(room: Dictionary, salt: int) -> int:
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	return key ^ (key >> 16)
 
+func boss_encounter() -> String:
+	if state.version >= TIDEWORKS_BOSS_POOL_VERSION and state.act == 0:
+		var boss_room: Dictionary = _rooms[state.map.back()[0].id]
+		if _room_roll(boss_room, BOSS_SALT) % 2 == 1:
+			return Campaign.SLUICEHEART
+	return Campaign.act(state.act).boss
+
+func boss_name() -> String:
+	return Campaign.SLUICEHEART_NAME if boss_encounter() == Campaign.SLUICEHEART else Campaign.act(state.act).boss_name
+
 func _encounter(room: Dictionary) -> String:
 	var region := Campaign.act(state.act)
 	match room["kind"]:
 		"boss":
-			return region.boss
+			return boss_encounter()
 		"elite":
 			return region.elite
 	var late: bool = room.floor >= 5

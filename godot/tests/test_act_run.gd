@@ -538,7 +538,11 @@ func _initialize() -> void:
 	var boss := Run.new(42, [], 1)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
 	var boss_options: Dictionary = boss.combat_options()
-	_check("boss combat handoff", boss_options["encounter"] == "carillon_trial")
+	_check("the seeded Tideworks boss shown on the map is the fight entered", boss_options.encounter == Campaign.SLUICEHEART
+		and boss_options.encounter == boss.boss_encounter() and boss.boss_name() == Campaign.SLUICEHEART_NAME)
+	_check("older Tideworks saves and current seed 43 still select the Carillon",
+		Run.new(42, [], 3, 0, Run.BELFRY_DUET_VERSION).boss_encounter() == "carillon_trial"
+		and Run.new(43).boss_encounter() == "carillon_trial")
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
 		"result": "victory", "player": {"hp": 25, "maxHp": boss.state["maxHp"]},
 		"potions": boss.state["potions"].duplicate(true)}
@@ -649,6 +653,9 @@ func _initialize() -> void:
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
+	if "--tideworks-bosses" in OS.get_cmdline_user_args():
+		_report_tideworks_bosses(200)
+		_report_tideworks_bosses(1400)
 	print("Act run checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -1256,6 +1263,63 @@ func _report_belfry_duet(first_seed: int) -> void:
 					if total[0] > 0:
 						print("  %s: %d fights, %.2f turns, %.2f net HP lost, %d defeats" % [id, total[0],
 							float(total[3]) / total[0], float(total[1]) / total[0], total[2]])
+
+func _report_tideworks_bosses(first_seed: int) -> void:
+	var definitions := Content.cards()
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true}
+		for difficulty in [0, 2]:
+			var totals: Array[Dictionary] = []
+			for _version in range(2):
+				totals.append({"arrivals": 0, "hp": 0, "wins": 0, "turns": 0, "net_loss": 0})
+			var switched := 0
+			var drafts := {"attack": 0, "skill": 0, "power": 0}
+			var clean := true
+			for seed in range(first_seed, first_seed + 48):
+				var prior := _run_visible_act(seed, [], false, false, 1, difficulty, false, Run.BELFRY_DUET_VERSION, config)
+				var latest := _run_visible_act(seed, [], false, false, 1, difficulty, false, Run.TIDEWORKS_BOSS_POOL_VERSION, config)
+				for played in [prior, latest]:
+					var run = played.run
+					var saved := Snapshot.restore(Snapshot.take(run))
+					clean = clean and played.actions_ok and played.replays_ok and saved.ok \
+						and saved.run.state == run.state and run.state.result in ["victory", "defeat"]
+				if latest.run.boss_encounter() != Campaign.SLUICEHEART:
+					var expected: Dictionary = prior.run.state.duplicate(true)
+					expected.version = latest.run.state.version
+					clean = clean and expected == latest.run.state and prior.run.journal == latest.run.journal
+					continue
+				switched += 1
+				clean = clean and prior.boss_entries == latest.boss_entries and prior.run.state.deck == latest.run.state.deck \
+					and prior.run.journal.slice(0, -1) == latest.run.journal.slice(0, -1)
+				if latest.boss_entry_hp < 0:
+					continue
+				var starter: Array = latest.run.initial_deck.duplicate()
+				for entry in latest.run.state.deck:
+					var id: String = entry if entry is String else entry.card
+					if id in starter:
+						starter.erase(id)
+					else:
+						drafts[definitions[id].type] += 1
+				for index in range(totals.size()):
+					var played: Dictionary = prior if index == 0 else latest
+					var stats := totals[index]
+					var encounter: String = played.run.state.encounter
+					stats.arrivals += 1
+					stats.hp += played.boss_entry_hp
+					stats.net_loss += played.losses[encounter][1]
+					if played.run.state.result == "victory":
+						stats.wins += 1
+						stats.turns += played.encounter_turns[encounter]
+			var label := "%s %s, %d–%d" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
+				first_seed, first_seed + 47]
+			_check("Tideworks %s ends legally with exact replays and matching preparation" % label, clean and switched > 0)
+			print("Tideworks %s: %d alternate seeds, %d arrived at %.1f HP, cards added %s." % [label, switched,
+				totals[0].arrivals, float(totals[0].hp) / maxi(1, totals[0].arrivals), drafts])
+			for index in range(totals.size()):
+				var stats := totals[index]
+				print("  %s: %d wins, %.2f turns per win, %.2f net HP lost per fight." % [
+					"Carillon" if index == 0 else "Sluiceheart", stats.wins, float(stats.turns) / maxi(1, stats.wins),
+					float(stats.net_loss) / maxi(1, stats.arrivals)])
 
 func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:
 	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}

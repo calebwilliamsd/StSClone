@@ -5,6 +5,7 @@ const Save = preload("res://scripts/run_save.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const Characters = preload("res://scripts/characters.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 
 func _initialize() -> void:
 	call_deferred("_exercise_screen")
@@ -24,6 +25,10 @@ func _exercise_screen() -> void:
 	screen.ledger_path = ledger_path
 	root.add_child(screen)
 	await process_frame
+	if screen.route_tiles["f7-l1"].text != Campaign.SLUICEHEART_NAME \
+			or not screen.room_description.text.contains("Backpressure"):
+		_fail("A fresh route must name its seeded boss and explain Backpressure before the first draft.")
+		return
 	var first: String = screen.run.legal_rooms()[2]
 	var tile: Button = screen.route_tiles[first]
 	if tile.disabled:

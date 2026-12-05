@@ -10,9 +10,9 @@ const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
-	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER]
+	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER, Campaign.SLUICEHEART]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
-	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME]
+	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME, Campaign.SLUICEHEART_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -141,7 +141,10 @@ func _build_interface() -> void:
 	if not run_encounter.is_empty():
 		for child in controls.get_children():
 			child.hide()
-		var encounter_name := Campaign.DUET_NAME if run_encounter.get("encounter") == Campaign.DUET_ENCOUNTER else "Combat"
+		var encounter_name := "Combat"
+		match run_encounter.get("encounter"):
+			Campaign.DUET_ENCOUNTER: encounter_name = Campaign.DUET_NAME
+			Campaign.SLUICEHEART: encounter_name = Campaign.SLUICEHEART_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -396,6 +399,7 @@ func _render() -> void:
 	]
 	_clear(enemy_row)
 	var enemies: Array = current.enemies
+	stage.set_backpressure(enemies[0].intent)
 	var selected_instance: Dictionary = {}
 	if selected_uid >= 0:
 		for instance in combat["piles"]["hand"]:
@@ -449,6 +453,8 @@ func _render() -> void:
 			lines.append("%s drained %d Energy" % [event.actor, event.amount])
 		elif event.kind == "ward_link":
 			lines.append("%s warded %s for %d Block" % [event.actor, event.recipient, event.amount])
+		elif event.kind == "pressure_rise":
+			lines.append("Backpressure rose to %d/%d" % [event.charges, event.limit])
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":
@@ -568,6 +574,9 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 			return "Brace  ·  Gain %d Block. Double Toll follows next turn." % intent.amount
 		"charged_attack":
 			return "Double Toll  ·  %d × %d damage. Break its Block to interrupt." % [intent.amount, intent.get("hits", 1)]
+		"backpressure":
+			return "Backpressure  ·  %d damage. Attack cards add %d base damage (%d/%d)." % [
+				intent.amount, intent.step, intent.charges, intent.limit]
 		"return_stroke":
 			if intent.braced:
 				return "Return Stroke  ·  Braced. Engine recoils for %d HP." % intent.recoil

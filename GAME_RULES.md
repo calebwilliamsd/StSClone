@@ -60,6 +60,12 @@ Campaign version 14 adds four rewards. Crownward grants 6 Block now and 1 Energy
 
 From version 15, a late normal Mute Belfry room selects the Shrouded Duet when its seeded encounter roll is divisible by three. The Knellbearer has 42 HP and cycles through an 11-damage attack, 1 Vulnerable and two 5-damage hits. The Veilwright has 32 HP and cycles through Thread Ward for 11 Block, an 8-damage attack, Thread Ward for 9 Block and a 7-damage attack. The Knellbearer acts first, so Thread Ward applies after its Block reset and persists through the next player turn. If it falls, including from lethal Poison before the ward, the Veilwright applies the Block to itself. The intent announces the expected recipient.
 
+## The Sluiceheart
+
+Version 16 uses a separate seeded roll on the Tideworks boss room. Odd rolls select the Sluiceheart and even rolls select the Drowned Carillon. The displayed map name and final encounter use that same roll. Earlier versions keep the Carillon. The Sluiceheart has 112 HP. Its five-turn cycle is Backpressure for 12 damage, 12 Block, two hits of 8, Backpressure for 16 damage, then 3 Strength.
+
+Each Attack card played on a Backpressure turn adds 4 base damage to the incoming hit, up to three charges. Free Attacks count once, and multiple hits from one card count once. Skills, powers, potions and delayed Omen impacts leave pressure unchanged. The counter resets for the next player turn. Normal Strength, Weak, Vulnerable, Block and oath rules apply to the resulting hit. The intent updates after each card.
+
 The proposed mechanical pin is Slay the Spire (PC Steam) V2.3.4, build 10180494, with base difficulty as the combat benchmark. Original enemy moves, card values, content and balance are provisional. [Steam build history](https://charts.game/games/646570-slay-the-spire/builds)
 
 | Rule | Intended behavior | Evidence |

@@ -344,7 +344,7 @@ func _render_route() -> void:
 	var legal: Array = run.legal_rooms()
 	for floor in state.map:
 		for room in floor:
-			var title: String = ROOM_LABELS[room.kind]
+			var title: String = run.boss_name() if room.kind == "boss" else ROOM_LABELS[room.kind]
 			var selected: bool = room.id == state.current
 			var available: bool = room.id in legal
 			var visited: bool = room.id in state.visited
@@ -373,9 +373,10 @@ func _layout_tiles() -> void:
 				continue
 			var center := Vector2(dimensions.x * (room.lane + 0.5) / 3.0,
 				12.0 + row_height * (floors.size() - index - 0.5))
-			button.size = Vector2(minf(162, dimensions.x / 3.0 - 22.0), 44)
+			var tile_width := 240.0 if room.kind == "boss" else minf(162, dimensions.x / 3.0 - 22.0)
+			button.size = Vector2(tile_width, 44)
 			button.position = center - button.size * 0.5
-			button.tooltip_text = "Floor %d · %s" % [index + 1, ROOM_LABELS[room.kind]]
+			button.tooltip_text = "Floor %d · %s" % [index + 1, run.boss_name() if room.kind == "boss" else ROOM_LABELS[room.kind]]
 	route_board.queue_redraw()
 
 func _draw_routes() -> void:
@@ -585,8 +586,11 @@ func _render_room() -> void:
 	match state.phase:
 		"route":
 			phase_heading.text = "Choose your route"
-			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % region.boss_name \
-				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % region.boss_name
+			var boss: String = run.boss_name()
+			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % boss \
+				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % boss
+			if run.boss_encounter() == Campaign.SLUICEHEART:
+				room_description.text += "\n\nDuring Backpressure, Attack cards strengthen the Sluiceheart’s next strike."
 			if state.act == 0 and state.visited.is_empty():
 				room_description.text += "\n\n" + Characters.profile(run.character_id()).description
 		"reward":
@@ -671,7 +675,7 @@ func _render_room() -> void:
 			_action("Return to route", func(): _choose(run.continue_route))
 		"boss_reward":
 			phase_heading.text = "The passage opens"
-			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % region.boss_name
+			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()
 			_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
 				"", offers.heal > 0)
 			var cache := "Take 35 gold" if offers.relic == null else "Take " + str(relics[offers.relic].name)

@@ -7,6 +7,7 @@ const EndgameModel = preload("res://scripts/endgame_model.gd")
 const GlasswrightModel = preload("res://scripts/glasswright_model.gd")
 const MothbinderModel = preload("res://scripts/mothbinder_model.gd")
 const StarreaderModel = preload("res://scripts/starreader_model.gd")
+const SluiceheartModel = preload("res://scripts/sluiceheart_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -16,6 +17,7 @@ const SIPHON_LIGHT := Color("#cf9bff")
 const POISON_LIGHT := Color("#b1d978")
 const OMEN_LIGHT := Color("#bba6ff")
 const THREAD_LIGHT := Color("#93eed2")
+const FLOOD_LIGHT := Color("#6ee3ff")
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -35,6 +37,9 @@ var hero_character := Characters.BELLKEEPER
 var crucible_light: OmniLight3D
 var omen_light: OmniLight3D
 var omen_count := 0
+var sluiceheart: Node3D
+var reservoir_light: OmniLight3D
+var pressure_charges := 0
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
 var home: Dictionary = {}
@@ -257,6 +262,8 @@ func _show_region(encounter: String) -> void:
 				var position := Vector3(side * 4.35, 0.05, depth)
 				_box(region_details, Vector3(0.86, 0.45, 2.88), position, iron)
 				_box(region_details, Vector3(0.65, 0.025, 2.64), position + Vector3.UP * 0.24, coal)
+	elif encounter == Campaign.SLUICEHEART:
+		_show_sluice_chamber()
 	elif encounter.begins_with("hollow_"):
 		fill_light.light_color = Color("#70c6c5")
 		rim_light.light_color = Color("#ac9aff")
@@ -270,6 +277,40 @@ func _show_region(encounter: String) -> void:
 			_show_weaving_loft()
 	elif encounter == Campaign.TRIAL_ENCOUNTER:
 		_show_underworks()
+
+func _show_sluice_chamber() -> void:
+	fill_light.light_color = Color("#54b2d5")
+	rim_light.light_color = Color("#b9dfbf")
+	vault_environment.fog_light_color = Color("#233948")
+	var stone := _stone("#384e53", 0.55)
+	var iron := _material(Color("#2b3d45"), 0.52)
+	var brass := _material(Color("#a88b63"), 0.63)
+	var water := _material(Color("#175b6c"), 0.29, 0.32)
+	water.roughness = 0.24
+	var surface := _material(Color("#72c6d2"), 0.25, 0.57)
+	for side in [-1, 1]:
+		var x: float = side * 4.05
+		_box(region_details, Vector3(0.94, 0.12, 10.2), Vector3(x, 0.012, -4.45), water)
+		for edge in [-1, 1]:
+			_box(region_details, Vector3(0.18, 0.15, 10.32), Vector3(x + edge * 0.51, 0.06, -4.45), stone)
+		for current in range(8):
+			var off := (float(current % 3) - 1.0) * 0.22
+			_box(region_details, Vector3(0.035, 0.014, 0.74), Vector3(x + off, 0.078, -0.5 - current * 1.18), surface)
+		var post: float = side * 2.66
+		_box(region_details, Vector3(0.42, 3.18, 0.49), Vector3(post, 1.54, -6.18), stone)
+		_box(region_details, Vector3(0.56, 0.20, 0.60), Vector3(post, 2.90, -6.18), brass)
+	for i in range(11):
+		var theta := PI * (i + 0.5) / 11.0
+		_box(region_details, Vector3(0.66, 0.52, 0.44),
+			Vector3(cos(theta) * 2.66, 2.92 + sin(theta) * 1.72, -6.18), stone,
+			Vector3(0, 0, theta - PI * 0.5))
+	for tooth in range(7):
+		var x := (float(tooth) - 3.0) * 0.56
+		_box(region_details, Vector3(0.112, 1.65 + (1.0 - absf(x) / 2.0) * 0.74, 0.17),
+			Vector3(x, 2.52, -6.50), iron)
+	_box(region_details, Vector3(4.42, 0.16, 0.30), Vector3(0, 2.48, -6.36), brass)
+	var lamp := _lamp(Vector3(0.1, 1.06, -6.9), FLOOD_LIGHT, 3.7, 8.4)
+	lamp.reparent(region_details)
 
 func _show_weaving_loft() -> void:
 	var slate := _stone("#414d56", 0.52)
@@ -388,6 +429,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	crucible_light = null
 	omen_light = null
 	omen_count = 0
+	sluiceheart = null
+	reservoir_light = null
+	pressure_charges = 0
 	if glasswright:
 		crucible_light = OmniLight3D.new()
 		crucible_light.light_color = GLASS_LIGHT
@@ -404,10 +448,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var name: String = enemies[index].name
 		var is_carillon := encounter in ["carillon", "carillon_trial"]
 		var is_engine := encounter == Campaign.TRIAL_ENCOUNTER
-		var is_boss := is_carillon or is_engine or encounter in ["furnace_cantor", "hollow_crown"]
+		var is_sluiceheart := encounter == Campaign.SLUICEHEART
+		var is_boss := is_carillon or is_engine or is_sluiceheart or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
 		if is_engine:
 			unit = EndgameModel.still_engine()
+		elif is_sluiceheart:
+			unit = SluiceheartModel.sluiceheart()
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -416,6 +463,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		if encounter == Campaign.DUET_ENCOUNTER:
 			height = 2.30 if name == "Knellbearer" else 2.15
 		_setup_actor(unit, Vector3(x, 0.018, -0.05 - index * 0.56), -0.64, height)
+		if is_sluiceheart:
+			sluiceheart = unit
+			reservoir_light = OmniLight3D.new()
+			reservoir_light.light_color = FLOOD_LIGHT
+			reservoir_light.omni_range = 3.4
+			reservoir_light.position = Vector3(0.0, 1.73, 0.74)
+			unit.get_node("Body").add_child(reservoir_light)
 		opponents.append(unit)
 		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
@@ -440,6 +494,12 @@ func set_hero_omens(count: int) -> void:
 	omen_count = count
 	if is_instance_valid(omen_light):
 		omen_light.light_energy = 0.10 + 0.27 * mini(3, count)
+
+func set_backpressure(intent: Variant) -> void:
+	if not is_instance_valid(reservoir_light):
+		return
+	pressure_charges = int(intent.charges) if intent != null and intent.kind == "backpressure" else 0
+	reservoir_light.light_energy = 0.38 + pressure_charges * 0.47 if intent != null else 0.0
 
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
@@ -521,6 +581,8 @@ func present(command: Dictionary, events: Array) -> void:
 	var revision := presentation_revision
 	var wards: Array[Node3D] = []
 	var ward_links: Array[Dictionary] = []
+	var pressure_cue := {}
+	var pressure_strike := {}
 	var packets: Array[Dictionary] = []
 	var restored_hp := 0
 	var tempered := false
@@ -560,6 +622,10 @@ func present(command: Dictionary, events: Array) -> void:
 					wards.erase(recipient)
 					ward_links.append({"caster": caster, "recipient": recipient, "amount": event.amount,
 						"after_hits": packets.size()})
+			"pressure_rise":
+				pressure_cue = event
+			"backpressure_strike":
+				pressure_strike = {"actor": event.actor, "charges": event.charges, "after_hits": packets.size()}
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
@@ -601,6 +667,15 @@ func present(command: Dictionary, events: Array) -> void:
 		_show_temper()
 	if followed:
 		_show_follow()
+	if not pressure_cue.is_empty():
+		var reservoir := _actor_named(pressure_cue.actor)
+		if reservoir != null and not home[reservoir].defeated:
+			_show_pressure_buildup(reservoir, pressure_cue.charges, pressure_cue.limit)
+	if not pressure_strike.is_empty():
+		var source := _actor_named(pressure_strike.actor)
+		if source != null:
+			_schedule_visual(pressure_strike.after_hits * HIT_SPACING, revision,
+				_show_flood_wave.bind(source, pressure_strike.charges))
 	for link in ward_links:
 		_schedule_visual(link.after_hits * HIT_SPACING, revision,
 			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
@@ -979,6 +1054,37 @@ func _show_siphon(caster: Node3D, amount: int) -> void:
 	impact_light.light_color = SIPHON_LIGHT
 	impact_light.light_energy = 2.8
 
+func _show_pressure_buildup(actor: Node3D, charges: int, limit: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := actor.position + Vector3(0, 1.60, 0.76)
+	var glow := _material(FLOOD_LIGHT, 0.0, 1.6)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD)
+	for index in range(charges):
+		var ring := _ring(effect, 0.80 - index * 0.14, 0.024, origin + Vector3.BACK * index * 0.055, glow, PI * 0.5)
+		tween.tween_property(ring, "scale", Vector3.ONE * 0.20, 0.48).set_delay(index * 0.035)
+	_float_caption(effect, tween, "PRESSURE  %d/%d" % [charges, limit], FLOOD_LIGHT, origin + Vector3.UP * 1.14)
+	tween.chain().tween_callback(effect.queue_free)
+
+func _show_flood_wave(source: Node3D, charges: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := source.position + Vector3(-0.62, 0.34, 0.40)
+	var target := hero.position + Vector3(0.15, 0.44, 0.48)
+	var water := _material(FLOOD_LIGHT, 0.0, 1.8)
+	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var tween := effect.create_tween().set_parallel()
+	for index in range(2 + charges):
+		var wave := _ring(effect, 0.38 + 0.09 * charges, 0.034, origin, water, 0.16 + index * 0.08)
+		tween.tween_property(wave, "position", target, 0.22 + index * 0.038).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(wave, "scale", Vector3(1.90, 1.18, 1.14), 0.27 + index * 0.04)
+	var foam := Color(FLOOD_LIGHT, 0.0)
+	tween.tween_property(water, "albedo_color", foam, 0.26).set_delay(0.15)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = origin
+	impact_light.light_color = FLOOD_LIGHT
+	impact_light.light_energy = 2.5 + charges * 0.32
+
 func _show_ward_link(caster: Node3D, recipient: Node3D, amount: int, revision: int) -> void:
 	if home[caster].dead or home[recipient].dead:
 		return
@@ -1053,7 +1159,8 @@ func _process(delta: float) -> void:
 		var baseline: Dictionary = home[actor]
 		var flywheel: Node3D = baseline.flywheel
 		if flywheel != null and not reduced_motion and not baseline.defeated:
-			flywheel.rotate_z(delta * 0.72)
+			var rate := 0.72 + pressure_charges * 0.48 if actor == sluiceheart else 0.72
+			flywheel.rotate_z(delta * rate)
 		var astrolabe: Node3D = baseline.astrolabe
 		if astrolabe != null and not reduced_motion and not baseline.defeated:
 			astrolabe.rotate_y(delta * (0.66 + 0.31 * mini(3, omen_count)))

@@ -3,6 +3,13 @@ extends RefCounted
 # Original encounter loops for the later regions and the Underworks.
 static func encounters() -> Dictionary:
 	return {
+		"sluiceheart": [
+			_enemy("The Sluiceheart", 112, [
+				{"kind": "backpressure", "amount": 12, "step": 4, "limit": 3},
+				_move("block", 12), _move("attack", 8, 2),
+				{"kind": "backpressure", "amount": 16, "step": 4, "limit": 3}, _move("strength", 3)
+			])
+		],
 		"kiln_sentries": [
 			_enemy("Cinder Porter", 27, [_move("attack", 8), _move("weak", 1), _move("attack", 6)]),
 			_enemy("Kiln Warden", 33, [_move("block", 10), _move("attack", 9), _move("attack", 5, 2)])

@@ -31,6 +31,7 @@ var stillwater := false
 var ringfall := false
 var meridian := false
 var duet := false
+var sluiceheart := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -46,6 +47,7 @@ func _initialize() -> void:
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
 	meridian = "--meridian" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
+	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -109,6 +111,8 @@ func _play_showcase() -> void:
 		options["regionName"] = "Mute Belfry"
 		options["deck"] = Content.deck_presets().pressure
 		options["relics"] = ["copperLatch", "spareRatchet"]
+	if sluiceheart:
+		options["encounter"] = Campaign.SLUICEHEART
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -119,7 +123,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if duet:
+	if sluiceheart:
+		if not await _play_sluiceheart_showcase():
+			push_error("Sluiceheart showcase missed the forecast, guard or Backpressure wave.")
+			quit(1)
+			return
+	elif duet:
 		if not await _play_duet_showcase():
 			push_error("Duet showcase missed the linked ward or guarded hit.")
 			quit(1)
@@ -207,6 +216,21 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_sluiceheart_showcase() -> bool:
+	if screen.stage.opponents[0].name != "Sluiceheart" or not await _play_named("Close Shutters"):
+		return false
+	if screen.rules.view(screen.combat).enemies[0].intent.amount != 12:
+		return false
+	await _beat(0.66)
+	if not await _play_named("Hook and Brace") or screen.rules.view(screen.combat).enemies[0].intent.amount != 16:
+		return false
+	await _beat(0.75)
+	screen._end_turn()
+	await _beat(1.20)
+	if screen.combat.player.hp != 58 or screen.combat.turnAttacks != 0:
+		return false
+	return await _play_tactical_showcase(["pressure_rise", "backpressure_strike", "block"])
 
 func _play_duet_showcase() -> bool:
 	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["Knellbearer", "Veilwright"]:
