@@ -26,7 +26,7 @@ const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressur
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "area", "block", "block_exhaust", "strip_block",
-	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal", "rechart"]
+	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -83,6 +83,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return _natural(effect.get("bonus"))
 		"heat", "strip_block":
 			return effect.amount > 0
+		"quench":
+			return effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
 		"unseal", "rechart":
 			return allow_conditional and effect.amount == 1
 	return true
@@ -401,6 +403,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 				player.heat -= amount
 				_log(state, "temper", {"actor": player.name, "amount": amount})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"quench":
+			var spent := mini(amount, player.get("heat", 0))
+			if spent > 0:
+				player.heat -= spent
+				_log(state, "quench", {"actor": player.name, "amount": spent})
+				_gain_block(state, player, maxi(0, spent * Characters.QUENCH_BLOCK_PER_HEAT + player.status.dexterity))
 		"follow":
 			if state.get("lastCardType", "") == effect.after:
 				_log(state, "follow", {"actor": player.name, "after": effect.after})

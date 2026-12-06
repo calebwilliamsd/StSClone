@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Skyturn-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Skyturn-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Crucible-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Crucible-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -14,7 +14,9 @@ The game opens the route map or resumes your last autosave. The name at the top 
 
 The campaign has twenty cumulative difficulty settings. After **Rising toll**, win to unlock **Dwindling wages**, **Hollow cache**, **Flaked start** and **Final measure** in order. An older history with a full Rising toll victory already earns Dwindling wages. Select a setting and choose **New run**. Hover over the oath name to read all active rules. In `dist/Bellwrought-Final-Measure.mp4`, the Saltcoil party gains Block after the fourth card of a turn and Iron Ward plays through to victory.
 
-Select **Glasswright** before entering the first room of a new run. Start fights with 2 Heat and build up to 6. **Temper** cards spend Heat to gain their bonuses. The combat demo offers **Heatshield**, **Flashforge** and **Forgework**. Forgework includes the six new campaign rewards. Choose **Carillon · Campaign**, select **Glasswright · Forgework**, and restart at seed 42. End the first turn to try Undercut against the Carillon's 14 Block. The full encounter is recorded in `dist/Bellwrought-Forgework.mp4`.
+Select **Glasswright** before entering the first room of a new run. Start fights with 2 Heat and build up to 6. **Temper** pays its full Heat cost for a bonus. **Quench Basin** turns available Heat into extra Block. In the 3D combat demo, choose **Carillon · Campaign**, **Glasswright · Crucible** and seed 3. Play Quench Basin, then Flue Draft and Cinder Etch to rebuild 2 Heat. On the next turn, use Throughdraft to gain Heat and Temper for Energy and cards. The full fight is in `dist/Bellwrought-Crucible.mp4`.
+
+Choose **Carillon · Campaign**, **Glasswright · Forgework** and seed 42 to try Undercut. End the first turn, then use Undercut against the Carillon's 14 Block. The full fight is in `dist/Bellwrought-Forgework.mp4`.
 
 In a new campaign or the **Hollow Crown** combat demo, end a Siphon turn with at least 1 unspent Energy to start the next turn with 2 Energy. Spending your last Energy drops that forecast to 1. The intent updates as you play, and the battle log shows the drain when it lands. The full encounter is recorded in `dist/Bellwrought-Hollow-Crown.mp4`.
 
@@ -66,6 +68,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --skyturn-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-probe --glasswright-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-expansion
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crucible-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -117,14 +120,15 @@ Pass `-- --rising-toll` to watch the single potion allowance and turn-four Stren
 Pass `-- --final-measure` to watch the countdown and fourth-card Block rule through victory.
 Pass `-- --sporeweave` to watch Crossweave, Tack Stitch and a Poison-boosted Briar Piercer hit in the native Carillon fight.
 Pass `-- --skyturn` to watch Rechart change the Omen queue and Counterglow bring Energy forward against the Hollow Crown.
+Pass `-- --crucible` to watch Quench, Heat carryover and Throughdraft's Temper during the Carillon fight.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Skyturn-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Skyturn-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Crucible-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Crucible-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

@@ -168,6 +168,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					heat -= amount
 					score -= amount * 0.7
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"quench":
+				var spent := mini(amount, heat)
+				if spent > 0:
+					heat -= spent
+					block_gain += maxi(0, spent * Characters.QUENCH_BLOCK_PER_HEAT + int(player.status.dexterity))
+					score -= spent * 0.7
 			"strip_block":
 				var enemy: Dictionary = enemies[effect_target]
 				if enemy.hp <= 0:
@@ -233,7 +239,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if enemy.hp <= 0:
 						continue
 					match effect.status:
-						"poison": score += mini(enemy.hp, amount * 2) * 0.75
+						"poison", "scorch": score += mini(enemy.hp, amount * 2) * 0.75
 						"weak":
 							if enemy.status.weak == 0 and enemy.intent != null \
 								and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):

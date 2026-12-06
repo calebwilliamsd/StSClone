@@ -65,6 +65,19 @@ Heatshield banks Heat for retained Block and Dexterity. Flashforge spends it on 
 
 Campaign version 8 adds six Glasswright cards to the reward and merchant pools. Version 7 journals keep their original pools, starter relic and character. Versions 4–6 restore under their original Bellkeeper rules.
 
+Campaign version 28 adds six Crucible cards to Glasswright rewards and merchants, for thirty card definitions and twenty-eight eligible rewards. It keeps the same starting deck. Versions 8–27 use the previous pool.
+
+Quench spends up to its printed limit in available Heat and yields 2 Block per Heat spent. The base Block and the conversion each apply Dexterity once, and each is floored at zero. With no Heat, only the base Block resolves. Temper still checks for its full Heat cost at its printed position. Throughdraft gains Heat before that check, so it can use Heat it just gained.
+
+| Card | Base effect |
+|---|---|
+| Flue Draft | Gain 6 Block and 1 Heat, then draw 1. |
+| Cinder Etch | A free 4-damage Attack that gains 1 Heat and Exhausts. |
+| Quench Basin | Gain 6 Block, then Quench up to 3 Heat. |
+| Prism Edge | Deal 8 damage, then Temper 2 to gain 2 Strength. |
+| Throughdraft | Gain 3 Block and 2 Heat. Temper 3 to gain 1 Energy and draw 2. Retain. Exhaust. |
+| Sun Furnace | Deal 7 damage, then Temper 3 to apply 4 Scorch. |
+
 ## The Mothbinder
 
 The Mothbinder starts at 62 HP with three Nick, three Fold the Wings, Pinwheel, Serrated Stitch, two Silk Screen and Spindle Charm. This starting deck applies from campaign version 11. Version 10 uses four Nick, four Fold the Wings, Serrated Stitch and one Silk Screen. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.

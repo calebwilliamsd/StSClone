@@ -64,9 +64,10 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"draw": score += amount * 1.05
 			"heat": score += amount * 1.1
 			"temper": score += _effect_value(effect.effects, visible) * 0.72 - amount * 0.6
+			"quench": score += mini(amount, 2) * (Characters.QUENCH_BLOCK_PER_HEAT * defensive - 0.4)
 			"selfLoss": score -= amount * 0.85
 			"status":
-				var multiplier: float = {"poison": 1.55, "weak": 1.6, "vulnerable": 1.2,
+				var multiplier: float = {"poison": 1.55, "scorch": 1.55, "weak": 1.6, "vulnerable": 1.2,
 					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
 				score += amount * multiplier
 	return score

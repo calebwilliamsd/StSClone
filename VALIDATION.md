@@ -1,5 +1,23 @@
 # Validation
 
+## December 6, 2026 — Glasswright Crucible
+
+- Campaign version 28 adds six Glasswright cards, bringing each playable character to thirty card definitions. Glasswright rewards and merchants have twenty-eight eligible cards. Quench Basin gained base Block when cold, spent both Heat when starting at two, and left three Heat after converting three from the cap of six. The upgrade spent four. Dexterity applied separately to each Block effect. The checks also covered banked Heat, full-cost Temper and Sun Furnace's enemy-turn Scorch tick.
+- Two development comparisons found fewer clears with the first versions of the six cards. Tuning lowered Sun Furnace's cost, strengthened the common Heat enablers and made Prism Edge and Throughdraft more rewarding to Temper. The final v27 and v28 comparison used 192 complete campaigns at two oaths on fresh matched seeds with the same visible-state policy. All campaigns and combat replays restored exactly. The headless matrix and trial took 40.2 seconds on the test PC. Each table cell counts twenty-four campaigns per version.
+
+| Oath and seeds | Campaign clears, v27 → v28 | Final-boss arrivals, v27 → v28 |
+|---|---:|---:|
+| Pilgrim, 4600–4623 | 17 → 22 | 20 → 23 |
+| Pilgrim, 4700–4723 | 17 → 19 | 20 → 22 |
+| Final measure, 4600–4623 | 3 → 3 | 5 → 8 |
+| Final measure, 4700–4723 | 5 → 2 | 9 → 8 |
+
+- The policy selected Flue Draft on 78 of 124 offers, Cinder Etch on 64 of 116, Quench Basin on 34 of 88, Prism Edge on 47 of 60, Throughdraft on 38 of 59, and Sun Furnace on 20 of 30. Pilgrim cleared seven more campaigns across the two cohorts. Final measure cleared three fewer despite two more final-boss arrivals. Human draft preferences and highest-oath balance remain open.
+- On Final measure, seed 3301 cleared the Underworks on turn five with 10 HP. Its deck included Flue Draft, Cinder Etch and Prism Edge. The active trial and completed result restored exactly. The older seed 400 trial remains pinned to its v27 reward pool and cleared on Pilgrim with 53 HP. Reproduce the new campaign cohorts and trial with `test_act_run.gd -- --crucible-matrix`.
+- Four Glasswright v27 snapshots created from `d69d19e` restored exactly, including an active Kilnward fight at 2 Heat, a pending Mute Belfry reward, a stocked merchant and a completed campaign. The active save repeated its next Temper exactly. Ten control snapshots for the other characters restored, and their runs reproduced with only the version changed. Sampled new cards reached 32 of 64 rewards and 36 of 64 merchants with the same RNG consumption.
+- In `dist/Bellwrought-Crucible.mp4`, the Glasswright spends its starting 2 Heat to reach 10 Block, banks 2 Heat for the next turn, then uses Throughdraft to pay its full Temper cost. The 1440×900, 60 FPS recording ends with the Carillon falling in the native arena on turn six at 44 HP. Throughdraft and its upgrade fit their effect and keyword text in the 900×700 and 1440×900 layouts.
+- The isolated Windows preview offered Quench Basin on seed 45. The draft brought the deck to eleven cards, and relaunch preserved the choice. In the next 3D Rookery fight, the drafted card spent 2 Heat and 1 Energy for 10 Block. The ZIP contains the boot-tested executable and both Godot notices. Passed 233 combat, 22 save, 43 Bellkeeper, 44 Glasswright, 41 Mothbinder, 44 Starreader, 95 campaign, and 161 oath checks, the earlier Glasswright campaign probes, the native campaign screen checks, all twenty-six scripted showcases, and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Starreader Skyturn
 
 - Version 27 adds eight Starreader cards for thirty unique definitions and twenty-eight eligible rewards. Rechart moved the newest of three Omens to the front without changing targets or the other two positions. An empty or one-entry queue left Rechart's base Block available. Overtake Dawn Unsealed Vulnerable before its hit, producing the forecast 18 damage. Falling Arc still granted its scheduled Block after the selected enemy fell. These actions and their saved combat state replayed exactly.

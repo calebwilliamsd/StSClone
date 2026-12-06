@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Characters = preload("res://scripts/characters.gd")
+
 # Heat can be saved across turns. Temper effects trade that shared stockpile
 # for immediate advantages, so drawing two spenders creates a real choice.
 static func _effect(kind: String, amount: int) -> Dictionary:
@@ -141,6 +143,42 @@ static func cards() -> Dictionary:
 				_status("self", "dexterity", 2)])],
 			"upgrade": {"effects": [_effect("heat", 3), _temper(4, [_status("self", "strength", 2),
 				_status("self", "dexterity", 2)])]}
+		},
+		"glassFlueDraft": {
+			"name": "Flue Draft", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("heat", 1), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("heat", 1), _effect("draw", 1)]}
+		},
+		"glassCinderEtch": {
+			"name": "Cinder Etch", "type": "attack", "rarity": "common", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_hit(4), _effect("heat", 1)],
+			"upgrade": {"effects": [_hit(6), _effect("heat", 2)]}
+		},
+		"glassBasin": {
+			"name": "Quench Basin", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("quench", 3)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("quench", 4)]}
+		},
+		"glassPrismEdge": {
+			"name": "Prism Edge", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_hit(8), _temper(2, [_status("self", "strength", 2)])],
+			"upgrade": {"effects": [_hit(11), _temper(2, [_status("self", "strength", 2)])]}
+		},
+		"glassThroughdraft": {
+			"name": "Throughdraft", "type": "skill", "rarity": "uncommon", "cost": 1, "retain": true, "exhaust": true,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _effect("heat", 2), _temper(3, [_effect("energy", 1), _effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 5), _effect("heat", 2), _temper(2, [_effect("energy", 1), _effect("draw", 2)])]}
+		},
+		"glassSunFurnace": {
+			"name": "Sun Furnace", "type": "attack", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
+			"effects": [_hit(7), _temper(3, [_status("enemy", "scorch", 4)])],
+			"upgrade": {"effects": [_hit(10), _temper(3, [_status("enemy", "scorch", 5)])]}
 		}
 	}
 
@@ -167,5 +205,9 @@ static func deck_presets() -> Dictionary:
 			"glassScore", "glassScore", "glassApron", "glassApron", "glassUndercut",
 			"glassFilament", "glassAfterglow", "glassUmbrella", "glassRivetLens", "glassSetMold",
 			"glassStokeSleeve", "glassKilnTap", "glassBafflePlate"
+		],
+		"crucible": [
+			"glassFlueDraft", "glassCinderEtch", "glassBasin", "glassPrismEdge", "glassThroughdraft", "glassSunFurnace",
+			"glassScore", "glassApron", "glassStokeSleeve", "glassUndercut", "glassSetMold", "glassFilament", "glassFurnaceJet"
 		]
 	}

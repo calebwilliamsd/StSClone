@@ -29,6 +29,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible", "spareRatchet"]},
 	{"key": "forgework", "label": "Glasswright · Forgework", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "crucible", "label": "Glasswright · Crucible", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -526,6 +528,8 @@ func _render() -> void:
 			lines.append("Return Stroke turned back for %d HP" % event.amount)
 		elif event.kind == "heat":
 			lines.append("Gained %d Heat" % event.amount)
+		elif event.kind == "quench":
+			lines.append("Quenched %d Heat into Block" % event.amount)
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -727,6 +731,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "siphon" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#d9aeff")
+		elif event.kind == "quench" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#9ce7df")
 		else:
 			continue
 		tints[panel] = tint
@@ -790,9 +797,12 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"temper":
 				var bonus := effect_text(effect.effects, definitions, compact)
 				if compact and effect.effects.size() > 1:
+					bonus = bonus.replace("Gain ", "+").replace("\n", " · ")
 					parts.append("Temper %d\n%s" % [amount, bonus])
 				else:
 					parts.append("Temper %d · %s" % [amount, bonus.replace("\n", ", ")])
+			"quench":
+				parts.append("Spend up to %d Heat\n+%d Block per Heat" % [amount, Characters.QUENCH_BLOCK_PER_HEAT])
 			"follow":
 				var bonus := effect_text(effect.effects, definitions, compact)
 				if compact and effect.effects.size() > 1:
@@ -817,6 +827,8 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nUnseal resolves your first queued Omen now."
 	if card.effects.any(func(effect): return effect.kind == "rechart"):
 		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first."
+	if card.effects.any(func(effect): return effect.kind == "quench"):
+		detail += "\nQuench spends available Heat up to the listed cap. Each spent Heat gives 2 Block; Dexterity applies once to that Block gain."
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			detail += "\n" + {

@@ -678,6 +678,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.STARREADER_REWARDS_VERSION, 4000, 24)
 		_report_card_pool(Characters.STARREADER, Characters.STARREADER_REWARDS_VERSION, 4100, 24)
 		_verify_starreader_trial(Characters.STARREADER_REWARDS_VERSION, 2800, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
+	if "--crucible-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4600, 24)
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4700, 24)
+		_verify_glasswright_trial(Characters.GLASSWRIGHT_REWARDS_VERSION, 3301, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -915,20 +919,7 @@ func _report_glasswright(first_seed: int) -> void:
 			Campaign.oath(difficulty).name, first_seed, first_seed + 47, wins, deaths, winning_seed, winning_hp])
 	var rules := Rules.new()
 	if first_seed == 400:
-		var selected := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true,
-			"stop_at_trial": true}
-		var completed := _run_visible_act(400, [], false, false, 3, 0, false, Run.VERSION, selected)
-		var run: RefCounted = completed.run
-		var entered: bool = completed.actions_ok and run.choose_trial(true).ok
-		_check("Glasswright enters the Underworks with its class intact", entered)
-		if entered:
-			var options: Dictionary = run.combat_options()
-			var trial := rules.start(options)
-			var finished: bool = _play_visible_combat(rules, trial, false, true) and run.finish_combat(trial).ok
-			var restored := Snapshot.restore(Snapshot.take(run))
-			_check("Glasswright completes and restores its Underworks outcome", finished and restored.ok
-				and restored.run.state == run.state and run.state.result == "victory" and run.state.trial_result != null)
-			print("Glasswright Underworks seed 400: %s at %d HP" % [run.state.trial_result, run.state.hp])
+		_verify_glasswright_trial(Characters.STARREADER_REWARDS_VERSION, 400)
 		return
 	for key in ["heatshield", "flashforge"]:
 		var wins := 0
@@ -1066,6 +1057,33 @@ func _report_mothbinder_campaign(first_seed: int) -> void:
 		_check("Mothbinder %s campaigns end legally and restore exactly" % label, clean)
 		print("Mothbinder %s: %d/24 campaign victories, defeats by act %s, first winning seed %d." % [
 			label, wins, defeats, first_win])
+
+func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void:
+	var expanded := version >= Characters.GLASSWRIGHT_REWARDS_VERSION
+	var config := {"character": Characters.GLASSWRIGHT, "tactical": true, "adaptive": true,
+		"stop_at_trial": true, "repeat_shop_purchases": expanded}
+	var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+	var run: RefCounted = played.run
+	var entered: bool = played.actions_ok and played.replays_ok and run.choose_trial(true).ok
+	_check("Glasswright enters the Underworks with its class intact", entered)
+	if not entered:
+		return
+	var rules := Rules.new()
+	var options: Dictionary = run.combat_options()
+	var trial := rules.start(options)
+	var played_trial := _play_visible_combat(rules, trial, false, true)
+	if expanded:
+		var prefix: Array = trial.commands.slice(0, 2)
+		var active := Snapshot.restore(Snapshot.take(run, prefix))
+		_check("the expanded Glasswright deck contains Prism Edge and restores active combat exactly",
+			options.deck.any(func(entry): return run._card_id(entry) == "glassPrismEdge")
+			and active.ok and active.combat == rules.replay(options, prefix) and active.run.state == run.state)
+	var finished: bool = played_trial and run.finish_combat(trial).ok
+	var restored := Snapshot.restore(Snapshot.take(run))
+	_check("Glasswright completes and restores its Underworks outcome", finished and restored.ok
+		and restored.run.state == run.state and run.state.result == "victory"
+		and (run.state.trial_result == "victory" if expanded else run.state.trial_result != null))
+	print("Glasswright %s Underworks seed %d: %s at %d HP" % [Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
 
 func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
 	var config := {"character": character, "tactical": true, "adaptive": true,

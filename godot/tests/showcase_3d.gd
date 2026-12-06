@@ -22,6 +22,7 @@ var instant := false
 var underworks := false
 var glasswright := false
 var forgework := false
+var crucible := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -51,6 +52,7 @@ func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
+	crucible = "--crucible" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -72,7 +74,7 @@ func _initialize() -> void:
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or skyturn or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
-	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
+	glasswright = crown or forgework or crucible or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
 
@@ -87,8 +89,10 @@ func _play_showcase() -> void:
 		options["regionName"] = Campaign.TRIAL_REGION
 		options["potions"] = ["wardglass", "sparkVial", "emberTonic"]
 	if glasswright:
+		if crucible:
+			options["seed"] = 3
 		options["character"] = Characters.GLASSWRIGHT
-		var glass_deck := "forgework" if forgework else "flashforge"
+		var glass_deck := "crucible" if crucible else ("forgework" if forgework else "flashforge")
 		options["deck"] = Content.deck_presets()[glass_deck]
 		options["relics"] = ["bankedCrucible"]
 		if not underworks:
@@ -295,6 +299,11 @@ func _play_showcase() -> void:
 		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
 				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
 			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")
+			quit(1)
+			return
+	elif crucible:
+		if not await _play_crucible_showcase():
+			push_error("Crucible showcase missed partial Quench, Heat carry, Temper, or victory.")
 			quit(1)
 			return
 	elif forgework:
@@ -574,6 +583,52 @@ func _play_sporeweave_showcase() -> bool:
 				" without Poison; target had ", visible.enemies[0].status.poison, " Poison).")
 			saw_scaled_briar = true
 	return false
+
+func _play_crucible_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" or screen.combat.player.heat != 2 \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "crucible" \
+				and preset.character == Characters.GLASSWRIGHT):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand.map(func(card): return card.card)
+	if not ["glassBasin", "glassFlueDraft", "glassCinderEtch"].all(func(id): return id in opening):
+		return false
+	var before_events: int = screen.combat.events.size()
+	if not await _play_named("Quench Basin") or screen.combat.player.heat != 0:
+		return false
+	var basin_events: Array = screen.combat.events.slice(before_events)
+	var basin_base_block: int = screen.card_definitions.glassBasin.effects[0].amount
+	if not basin_events.any(func(event): return event.kind == "quench" and event.amount == 2) \
+			or basin_events.filter(func(event): return event.kind == "block" \
+				and event.actor == screen.combat.player.name).map(func(event): return event.amount) != [
+				basin_base_block, 2 * Characters.QUENCH_BLOCK_PER_HEAT] \
+			or not screen.heat_label.text.contains("HEAT  0") \
+			or not screen.event_label.text.contains("Quenched 2 Heat"):
+		return false
+	await _beat(0.55)
+	if not await _play_named("Flue Draft") or not await _play_named("Cinder Etch") \
+			or screen.combat.player.heat != 2:
+		return false
+	await _beat(0.62)
+	screen._end_turn()
+	await _beat(1.22)
+	if screen.combat.turn != 2 or screen.combat.player.heat != 2 \
+			or not screen.heat_label.text.contains("HEAT  2") \
+			or screen.stage.crucible_light.light_energy <= 0.0:
+		return false
+	var before_temper: int = screen.combat.events.size()
+	var throughdraft: Dictionary = screen.card_definitions.glassThroughdraft
+	var heat_gain: int = throughdraft.effects.filter(func(effect): return effect.kind == "heat")[0].amount
+	var temper_cost: int = throughdraft.effects.filter(func(effect): return effect.kind == "temper")[0].amount
+	if not await _play_named("Throughdraft") or screen.combat.player.heat != 2 + heat_gain - temper_cost:
+		return false
+	var temper_events: Array = screen.combat.events.slice(before_temper)
+	if not temper_events.any(func(event): return event.kind == "heat" and event.amount == heat_gain) \
+			or not temper_events.any(func(event): return event.kind == "temper" and event.amount == temper_cost):
+		return false
+	print("Crucible spent 2 starting Heat on Quench, carried 2 rebuilt Heat, then fully Tempered with ",
+		temper_cost, ".")
+	await _beat(0.58)
+	return await _play_tactical_showcase(["quench", "temper", "death"]) and screen.combat.result == "victory"
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:
