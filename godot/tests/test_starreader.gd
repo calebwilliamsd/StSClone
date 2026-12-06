@@ -38,8 +38,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers twenty-two cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 22 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers thirty cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 30 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -108,13 +108,19 @@ func _exercise() -> void:
 	rules.dispatch(silence, {"type": "end"})
 	_check("Tide Clock adds Energy after the Hollow Crown's Siphon result", silence.turn == 2 and silence.energy == 3)
 	_verify_meridian(rules)
+	_verify_rechart(rules)
+	_verify_skyturn_attacks(rules)
 
 	var invalid := cards.duplicate(true)
 	invalid.starRise.effects[-1].effects.append({"kind": "unseal", "amount": 1})
 	_check("Omens reject nested Unseal and cannot be played by other characters",
 		not Rules.new(invalid).validation_error.is_empty()
 		and not rules.setup_error(options.merged({"character": Characters.GLASSWRIGHT}, true)).is_empty())
+	invalid = cards.duplicate(true)
+	invalid.starRechart.effects[-1].amount = 2
+	_check("Rechart rejects a malformed amount", not Rules.new(invalid).validation_error.is_empty())
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.STARREADER)
+	var previous := Run.new(42, [], 3, 0, Characters.MOTHBINDER_REWARDS_VERSION, Characters.STARREADER)
 	var ringfall := Run.new(42, [], 3, 0, Run.RINGFALL_STARTER_VERSION, Characters.STARREADER)
 	var original := Run.new(42, [], 3, 0, Characters.STARREADER_VERSION, Characters.STARREADER)
 	var restored := Snapshot.restore(Snapshot.take(original))
@@ -126,14 +132,26 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 20 and run._reward_pool().all(func(id): return id in owned)
+		and run._reward_pool().size() == 28 and previous._reward_pool().size() == 20
+		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
-	var added := run._reward_pool().filter(func(id): return id not in ringfall._reward_pool())
+	var ringfall_pool: Array = ringfall._reward_pool()
+	var added := previous._reward_pool().filter(func(id): return id not in ringfall_pool)
 	var bellkeeper_pool := Run.new(42)._reward_pool()
 	_check("Meridian rewards extend only the v14 Starreader pool without changing the starter",
 		run.initial_deck == ringfall.initial_deck and ringfall._reward_pool() == original._reward_pool()
 		and added == ["starCrownward", "starHour", "starMeridian", "starVesper"]
 		and added.all(func(id): return id not in bellkeeper_pool))
+	var previous_pool: Array = previous._reward_pool()
+	var skyturn: Array = Content.deck_presets().skyturn
+	var expansion := run._reward_pool().filter(func(id): return id not in previous_pool)
+	_check("Skyturn includes the eight new v27 rewards and keeps the existing ten-card starter",
+		expansion.size() == 8 and previous.initial_deck == run.initial_deck
+		and expansion.all(func(id): return id in skyturn and cards[id].introduced_in == Characters.STARREADER_REWARDS_VERSION))
+	var current_save := Snapshot.take(Run.new(42, ["starRechart"], 3, 0, Run.VERSION, Characters.STARREADER))
+	_check("v27 can store a run built with Rechart", Snapshot.restore(current_save).ok)
+	current_save.version = Characters.MOTHBINDER_REWARDS_VERSION
+	_check("v26 rejects the new card in a starting snapshot", not Snapshot.restore(current_save).ok)
 	var unsupported := Snapshot.take(run)
 	unsupported.version = Run.TIDEWORKS_STARTER_VERSION
 	_check("pre-Starreader journals reject the new character", not Snapshot.restore(unsupported).ok)
@@ -173,6 +191,59 @@ func _verify_meridian(rules: RefCounted) -> void:
 		_play(rules, rookery, "starVesper", 0) and _play(rules, rookery, "starStrike", 0)
 		and _play(rules, rookery, "starStrike", 0) and rules.dispatch(rookery, {"type": "end"}).ok
 		and rookery.enemies[0].hp == 0 and rookery.enemies[1].status.weak == 0 and rookery.player.block == 5)
+
+func _verify_rechart(rules: RefCounted) -> void:
+	var options := _options(["starRise", "starDuskScreen", "starBorrowedNoon", "starRechart", "starCounterglow"], "hollow_crown")
+	options["reserveSiphonEnergy"] = true
+	var battle: Dictionary = rules.start(options)
+	_check("three Omens include a targeted hit, a draw, and two delayed Energy",
+		_play(rules, battle, "starRise", 0) and _play(rules, battle, "starDuskScreen")
+		and _play(rules, battle, "starBorrowedNoon") and battle.player.block == 11 and battle.energy == 1
+		and rules.view(battle).omens.map(func(omen): return omen.effects[0].kind) == ["attack", "draw", "energy"])
+	var before := battle.duplicate(true)
+	var original := before.duplicate(true)
+	var queued: Array = before.omens
+	_check("Rechart moves the newest whole Omen to the front and preserves the other two positions",
+		_play(rules, battle, "starRechart") and battle.omens == [queued[2], queued[0], queued[1]]
+		and battle.player.block == 14 and battle.energy == 1 and battle.relicUsed.dawnCompass
+		and battle.events.filter(func(event): return event.kind == "omen_rechart").size() == 1)
+	_check("Counterglow releases the promoted Energy before Siphon and keeps the earlier two Omens queued",
+		_play(rules, battle, "starCounterglow") and battle.energy == 2 and battle.player.block == 20
+		and battle.omens == queued.slice(0, 2) and rules.view(battle).enemies[0].intent.next_energy == 2)
+	var hp_before: int = battle.enemies[0].hp
+	_check("the untouched hit goes off at dawn and reserved Siphon leaves two Energy",
+		rules.dispatch(battle, {"type": "end"}).ok and battle.energy == 2 and battle.turn == 2
+		and battle.enemies[0].hp == hp_before - 6 and battle.omens.is_empty()
+		and rules.replay(options, battle.commands) == battle)
+	_check("keeping the original order releases damage immediately and yields three Energy after full Siphon",
+		_play(rules, original, "starCounterglow") and original.energy == 0 and original.enemies[0].hp == hp_before - 6
+		and rules.view(original).enemies[0].intent.next_energy == 1
+		and rules.dispatch(original, {"type": "end"}).ok and original.energy == 3)
+	var spare: Dictionary = rules.start(_options(["starRechart", "starRechart", "starSignal"]))
+	_check("Rechart still blocks with an empty or single-entry queue and triggers no reorder",
+		_play(rules, spare, "starRechart") and spare.player.block == 3 and spare.omens.is_empty()
+		and _play(rules, spare, "starSignal", 0) and _play(rules, spare, "starRechart") and spare.player.block == 6
+		and spare.omens.size() == 1 and spare.events.all(func(event): return event.kind != "omen_rechart"))
+
+func _verify_skyturn_attacks(rules: RefCounted) -> void:
+	var options := _options(["starSurveyor", "starOvertake"])
+	var fight: Dictionary = rules.start(options)
+	_play(rules, fight, "starSurveyor", 0)
+	var before := fight.duplicate(true)
+	var forecast: Array = rules.preview(fight, _hand(rules, fight, "starOvertake"), 0)
+	_check("Overtake Dawn forecasts the hit after Unsealing Vulnerable without changing live state",
+		fight == before and forecast.size() == 1 and forecast[0].amount == 18)
+	_check("Overtake Dawn gains the Omen's Block and hits for the forecast damage", _play(rules, fight, "starOvertake", 0)
+		and fight.player.block == 3 and fight.enemies[0].hp == 13 and fight.omens.is_empty()
+		and rules.replay(options, fight.commands) == fight)
+	var strike := {"card": "starStrike", "upgraded": true}
+	var group: Dictionary = rules.start(_options([strike, strike, "starFallingArc"], "rookery"))
+	_check("Falling Arc hits the full party and preserves the selected enemy for its Omen",
+		_play(rules, group, "starStrike", 0) and _play(rules, group, "starStrike", 0)
+		and _play(rules, group, "starFallingArc", 0) and group.enemies[0].hp == 0 and group.enemies[1].hp == 23
+		and group.omens.size() == 1 and group.omens[0].target == 0)
+	_check("Falling Arc still grants Block when its Weak target has fallen", rules.dispatch(group, {"type": "end"}).ok
+		and group.player.block == 3 and group.enemies[1].status.weak == 0 and group.omens.is_empty())
 
 func _exercise_screen() -> void:
 	var save_path := "user://test-starreader-%d.dat" % Time.get_ticks_usec()

@@ -50,6 +50,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"follow": score += _effect_value(effect.effects, visible) * 0.64
 			"omen": score += _effect_value(effect.effects, visible) * 0.78
 			"unseal": score += 1.85
+			"rechart": score += 1.0
 			"attack": score += amount * effect.get("hits", 1) * 0.56
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
 			"attack_poison": score += (amount + effect.bonus * 0.45) * 0.56

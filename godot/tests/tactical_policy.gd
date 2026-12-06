@@ -153,6 +153,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					var oldest: Dictionary = omens.pop_front()
 					score -= _omen_value(oldest.effects, oldest.target, enemies, player) * 0.72
 					_insert_effects(steps, cursor, oldest.effects, oldest.target)
+			"rechart":
+				if omens.size() >= 2:
+					omens.push_front(omens.pop_back())
+					if visible.hand.any(func(other): return other.uid != card.uid and other.cost <= visible.energy - card.cost \
+							and other.effects.any(func(pending): return pending.kind == "unseal")):
+						score += 0.7
 			"heat":
 				var gain := mini(amount, Characters.HEAT_LIMIT - heat)
 				heat += gain

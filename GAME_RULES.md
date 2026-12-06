@@ -92,11 +92,24 @@ Sporeweave combines Poison setup with immediate attacks, Follow defense and reco
 
 The Starreader starts at 61 HP with three Star Cut, four Quiet Ward, Dawn Needle, Shelter Star, Ringfall and Dawn Compass. Ringfall deals 3 damage to every living enemy and sets an Omen to deal 5 damage to every living enemy next turn. Campaign version 12 has a fourth Star Cut in Ringfall's slot. New campaigns use the revised deck from version 13.
 
-An Omen stores its effects and any chosen target. Pending Omens resolve oldest first after the next turn's Block reset, damage over time, Energy reset and normal draw. Targeted effects skip a fallen enemy. Self and area effects still resolve. Unseal resolves the oldest pending Omen during the current card play and removes it from the queue.
+An Omen stores its effects and any chosen target. Pending Omens resolve from the front of the queue after the next turn's Block reset, damage over time, Energy reset and normal draw. New Omens enter at the back. Targeted effects skip a fallen enemy. Self and area effects still resolve. Unseal resolves the front Omen during the current card play and removes it from the queue.
 
 Dawn Compass grants 1 Energy after the first card that sets an Omen moves out of play each fight. Eclipse Hook can strike the Carillon's newly raised guard before the player acts on turn two. Starlit Levee can bank Block for that turn. Daybreak emphasizes timed attacks and Stillwater emphasizes wards and Weak. The character and its rewards enter the campaign in version 12.
 
-Campaign version 14 adds four rewards. Crownward grants 6 Block now and 1 Energy at dawn. Vesper Edge deals 4 damage and schedules 1 Weak on the target plus 5 Block for the player. Hold the Hour costs 0, grants 4 Block and Unseals the oldest Omen. It Retains until played and Exhausts on play. True Meridian costs 2, grants 3 Block and 1 Strength now, then 2 Strength at dawn. The Hollow Crown's Siphon forecast includes Energy from pending Omens. Unsealing one early removes its Energy from that forecast and adds it to the current turn's Energy instead.
+Campaign version 14 adds four rewards. Crownward grants 6 Block now and 1 Energy at dawn. Vesper Edge deals 4 damage and schedules 1 Weak on the target plus 5 Block for the player. Hold the Hour costs 0, grants 4 Block and Unseals the front Omen. It Retains until played and Exhausts on play. True Meridian costs 2, grants 3 Block and 1 Strength now, then 2 Strength at dawn. The Hollow Crown's Siphon forecast includes Energy from pending Omens. Unsealing one early moves its Energy to the current turn, which can also help meet Siphon's reserve requirement.
+
+Campaign version 27 adds eight cards to Starreader rewards and merchants, bringing the pool to twenty-eight rewards and thirty card definitions. Skyturn gives the player control over which Omen resolves first. Rechart moves the newest whole Omen to the front when at least two are queued. Its target and effects travel together, and the other entries keep their relative positions.
+
+| Card | Base effect |
+|---|---|
+| Dawn Signal | A free 3-damage Attack. The Omen grants 3 Block. Exhaust. |
+| Counterglow | Gain 6 Block, then Unseal. |
+| Surveyor's Cut | Deal 7 damage. The Omen applies 1 Vulnerable to that enemy and grants 3 Block. |
+| Dusk Screen | Gain 7 Block. The Omen draws 1 after the normal dawn draw. |
+| Rechart | A free Skill that grants 3 Block and moves the newest Omen to the front. Exhaust. |
+| Borrowed Noon | Gain 4 Block. The Omen grants 2 Energy. Exhaust. |
+| Falling Arc | Deal 4 damage to all enemies. The Omen applies 1 Weak to the chosen enemy and grants 3 Block. |
+| Overtake Dawn | Spend 2 Energy to Unseal before dealing 12 damage to the chosen enemy. |
 
 ## The Shrouded Duet
 

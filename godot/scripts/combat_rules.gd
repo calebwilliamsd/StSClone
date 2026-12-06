@@ -26,7 +26,7 @@ const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressur
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "area", "block", "block_exhaust", "strip_block",
-	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal"]
+	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "follow", "omen", "unseal", "rechart"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -83,7 +83,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return _natural(effect.get("bonus"))
 		"heat", "strip_block":
 			return effect.amount > 0
-		"unseal":
+		"unseal", "rechart":
 			return allow_conditional and effect.amount == 1
 	return true
 
@@ -412,6 +412,10 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 				_log(state, "omen_set", {"actor": player.name, "target": target})
 		"unseal":
 			_resolve_omen(state, true)
+		"rechart":
+			if state.get("omens", []).size() >= 2:
+				state.omens.push_front(state.omens.pop_back())
+				_log(state, "omen_rechart", {"target": state.omens[0].target})
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)

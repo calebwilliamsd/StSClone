@@ -1,5 +1,22 @@
 # Validation
 
+## December 6, 2026 — Starreader Skyturn
+
+- Version 27 adds eight Starreader cards for thirty unique definitions and twenty-eight eligible rewards. Rechart moved the newest of three Omens to the front without changing targets or the other two positions. An empty or one-entry queue left Rechart's base Block available. Overtake Dawn Unsealed Vulnerable before its hit, producing the forecast 18 damage. Falling Arc still granted its scheduled Block after the selected enemy fell. These actions and their saved combat state replayed exactly.
+- Compared 192 three-act campaigns at Pilgrim and Final measure using the same adaptive policy on matched seeds. Each cell below counts 24 campaigns per version. All runs ended legally and restored exactly. Across the 96 v27 campaigns, every new card was drafted at least once. The policy chose Borrowed Noon on 41 of 48 offers and Rechart on 3 of 45. These counts describe the policy's choices. Human draft preferences and highest-oath balance remain open.
+
+| Oath and seeds | Campaign clears, v26 → v27 | Final-boss arrivals, v26 → v27 |
+|---|---:|---:|
+| Pilgrim, 4000–4023 | 20 → 20 | 21 → 21 |
+| Pilgrim, 4100–4123 | 18 → 21 | 22 → 22 |
+| Final measure, 4000–4023 | 2 → 6 | 5 → 7 |
+| Final measure, 4100–4123 | 1 → 2 | 5 → 8 |
+
+- On Final measure, seed 2800 cleared the Underworks on turn six with 12 HP. The deck included Rechart and two Surveyor's Cut. Its active and completed trials restored exactly. Reproduce the comparison and trial with `test_act_run.gd -- --skyturn-matrix`.
+- Four archived Starreader snapshots from `3641b52` matched active combat, pending reward, stocked merchant, and completed campaign. The active Hollow Crown save reproduced Siphon draining 1 Energy and then released its original Block and damage Omens in order. Nine control runs for the other characters matched when only the campaign version changed. The prior definitions and starter deck matched. In sampled v27 rooms, the additions reached 46 of 64 rewards and 43 of 64 merchants while preserving RNG consumption.
+- The standalone Windows preview offered Rechart after the first fight on seed 53. Drafting it brought the deck to eleven cards. Relaunch preserved the choice and its card text. At 900×700 the base and upgraded card faces fit, the Omen queue and both potion controls stayed reachable, and the arena kept its dimensions through reorder and release.
+- In `dist/Bellwrought-Skyturn.mp4`, the Starreader schedules a draw and 2 Energy against the Hollow Crown, moves the Energy first, and uses Counterglow to release it immediately. The Siphon forecast changes from 4 to 2 Energy and the next turn agrees. The native 1440×900 fight ends on turn eight at 32 HP. Passed 95 campaign checks, 44 Starreader checks, all 25 scripted showcases, the compact route check, the combat, save, other character and oath suites, and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Mothbinder Sporeweave
 
 - Version 26 adds twelve Mothbinder cards, bringing the pool to thirty unique definitions and twenty-eight eligible rewards. The starter keeps its ten cards. Earlier versions retain their original card pools. Briar Piercer uses the selected enemy's current Poison as a capped damage bonus, then resolves a normal hit. A separate 900×700 target check covered an unpoisoned enemy alongside a poisoned enemy, Weak, Block, and an invalid target. The forecast and the resolved hit agreed, and Poison tick and decay kept their normal timing.

@@ -657,8 +657,8 @@ func _initialize() -> void:
 		_report_mothbinder_starters(400, [2, 3])
 		_report_mothbinder_starters(600, [0, 2, 3])
 	if "--sporeweave-matrix" in OS.get_cmdline_user_args():
-		_report_mothbinder_pool(3800, 24)
-		_report_mothbinder_pool(3900, 24)
+		_report_card_pool(Characters.MOTHBINDER, Characters.MOTHBINDER_REWARDS_VERSION, 3800, 24)
+		_report_card_pool(Characters.MOTHBINDER, Characters.MOTHBINDER_REWARDS_VERSION, 3900, 24)
 		_verify_mothbinder_trial(Characters.MOTHBINDER_REWARDS_VERSION, 3200, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--starreader-probe" in OS.get_cmdline_user_args():
 		_report_starreader_decks()
@@ -674,6 +674,10 @@ func _initialize() -> void:
 		_report_starreader_meridian(200, [2, 3])
 		_report_starreader_meridian(1000, [0, 2, 3])
 		_verify_starreader_trial(Characters.MERIDIAN_REWARDS_VERSION, 42)
+	if "--skyturn-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.STARREADER_REWARDS_VERSION, 4000, 24)
+		_report_card_pool(Characters.STARREADER, Characters.STARREADER_REWARDS_VERSION, 4100, 24)
+		_verify_starreader_trial(Characters.STARREADER_REWARDS_VERSION, 2800, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1063,14 +1067,13 @@ func _report_mothbinder_campaign(first_seed: int) -> void:
 		print("Mothbinder %s: %d/24 campaign victories, defeats by act %s, first winning seed %d." % [
 			label, wins, defeats, first_win])
 
-func _report_mothbinder_pool(first_seed: int, count: int) -> void:
-	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true,
+func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
+	var config := {"character": character, "tactical": true, "adaptive": true,
 		"repeat_shop_purchases": true, "track_drafts": true}
 	var definitions := Content.cards()
-	var current := Characters.MOTHBINDER_REWARDS_VERSION
 	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
-		for version in [Campaign.OATH_FINAL_VERSION, current]:
+		for version in [current - 1, current]:
 			var counts := {"wins": 0, "arrivals": 0, "entry_hp": 0, "deck_total": 0, "card_buys": 0,
 				"drafted": 0, "offered_new": 0, "drafted_new": 0, "death_acts": [0, 0, 0]}
 			var samples := {}
@@ -1102,7 +1105,8 @@ func _report_mothbinder_pool(first_seed: int, count: int) -> void:
 							samples[id][1] += int(draft.pick == id)
 							counts.offered_new += 1
 							counts.drafted_new += int(draft.pick == id)
-			var label := "Mothbinder v%d %s %d–%d" % [version, Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
+			var label := "%s v%d %s %d–%d" % [Characters.profile(character).label, version,
+				Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
 			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current))
 			print(label, ": ", counts)
 			if version == current:
@@ -1565,9 +1569,11 @@ func _verify_belfry_trials(version := Campaign.BELFRY_BOSS_POOL_VERSION) -> void
 				and restored.run.state == run.state and Snapshot.take(restored.run) == saved)
 			print(label, " at ", run.state.hp, " HP.")
 
-func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400) -> void:
-	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true}
-	var played := _run_visible_act(seed, [], false, false, 3, 0, false, version, config)
+func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 400, difficulty := 0) -> void:
+	var expanded := version >= Characters.STARREADER_REWARDS_VERSION
+	var config := {"character": Characters.STARREADER, "tactical": true, "adaptive": true, "stop_at_trial": true,
+		"repeat_shop_purchases": expanded}
+	var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
 	var run = played.run
 	var entered: bool = played.actions_ok and played.replays_ok and run.choose_trial(true).ok
 	_check("a standard Starreader campaign reaches the optional trial", entered and run.character_id() == Characters.STARREADER)
@@ -1575,9 +1581,17 @@ func _verify_starreader_trial(version := Characters.STARREADER_VERSION, seed := 
 		var rules := Rules.new()
 		var options: Dictionary = run.combat_options()
 		var combat := rules.start(options)
-		var finished: bool = _play_visible_combat(rules, combat, false, true) and run.finish_combat(combat).ok
+		var finished: bool = _play_visible_combat(rules, combat, false, true)
+		if expanded:
+			var prefix: Array = combat.commands.slice(0, 2)
+			var active := Snapshot.restore(Snapshot.take(run, prefix))
+			_check("the expanded Starreader deck contains Rechart and restores the active trial exactly",
+				options.deck.any(func(entry): return run._card_id(entry) == "starRechart")
+				and active.ok and active.combat == rules.replay(options, prefix) and active.run.state == run.state)
+		finished = finished and run.finish_combat(combat).ok
 		var restored := Snapshot.restore(Snapshot.take(run))
 		_check("Starreader wins and restores Underworks field for field", finished
 			and rules.replay(options, combat.commands) == combat and restored.ok
 			and restored.run.state == run.state and run.state.trial_result == "victory")
-		print("Starreader v%d Underworks seed %d: %s at %d HP." % [version, seed, run.state.trial_result, run.state.hp])
+		print("Starreader v%d %s Underworks seed %d: %s at %d HP." % [
+			version, Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])

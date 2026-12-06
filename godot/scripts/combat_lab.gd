@@ -44,6 +44,8 @@ const LAB_DECKS := [
 	{"key": "stillwater", "label": "Starreader · Stillwater", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "meridian", "label": "Starreader · Meridian", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
+	{"key": "skyturn", "label": "Starreader · Skyturn", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]}
 ]
 
@@ -532,6 +534,8 @@ func _render() -> void:
 			lines.append("Omen set for next turn")
 		elif event.kind == "omen_resolve":
 			lines.append("Omen unsealed" if event.unsealed else "Omen released")
+		elif event.kind == "omen_rechart":
+			lines.append("Newest Omen moved to front")
 		elif event.kind == "status" and event.key == "strength" and event.amount > 0:
 			lines.append("%s gained %d Strength" % [event.actor, event.amount])
 		elif event.kind == "status" and event.key == "poison" and event.amount > 0:
@@ -543,14 +547,15 @@ func _render_omens(current: Dictionary) -> void:
 	if not omen_label.visible:
 		return
 	var entries: Array[String] = []
-	for omen in current.omens:
+	for index in range(current.omens.size()):
+		var omen: Dictionary = current.omens[index]
 		var text := effect_text(omen.effects, card_definitions, true).replace("\n", " · ")
 		if omen.target >= 0:
 			var enemy: Dictionary = current.enemies[omen.target]
 			text += " · %s%s" % [enemy.name, " (defeated)" if enemy.hp <= 0 else ""]
-		entries.append(text)
+		entries.append("%d. %s" % [index + 1, text])
 	omen_label.text = "OMENS  —" if entries.is_empty() else "OMENS  %d\n%s" % [entries.size(), entries[0]]
-	omen_label.tooltip_text = "Omens resolve in order at the start of your next turn."
+	omen_label.tooltip_text = "Omens resolve in listed order at the start of your next turn. Unseal resolves the first Omen now."
 	if not entries.is_empty():
 		omen_label.tooltip_text += "\n\n" + "\n".join(entries)
 	omen_label.accessibility_name = omen_label.tooltip_text
@@ -797,7 +802,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				var bonus := effect_text(effect.effects, definitions, compact)
 				parts.append("Omen\n%s" % (bonus.replace("\n", " · ") if compact else bonus))
 			"unseal":
-				parts.append("Unseal oldest Omen")
+				parts.append("Unseal front Omen")
+			"rechart":
+				parts.append("Newest Omen → front" if compact else "Move newest Omen to front")
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
@@ -807,7 +814,9 @@ func _card_tooltip(card: Dictionary) -> String:
 	if card.effects.any(func(effect): return effect.kind == "omen"):
 		detail += "\nAn Omen resolves at the start of your next turn. Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "unseal"):
-		detail += "\nUnseal resolves your oldest pending Omen now."
+		detail += "\nUnseal resolves your first queued Omen now."
+	if card.effects.any(func(effect): return effect.kind == "rechart"):
+		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first."
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			detail += "\n" + {

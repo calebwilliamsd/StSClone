@@ -31,6 +31,7 @@ var starreader := false
 var stillwater := false
 var ringfall := false
 var meridian := false
+var skyturn := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -57,6 +58,7 @@ func _initialize() -> void:
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
 	meridian = "--meridian" in OS.get_cmdline_user_args()
+	skyturn = "--skyturn" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -68,7 +70,7 @@ func _initialize() -> void:
 	heavy_draw = "--heavy-draw" in OS.get_cmdline_user_args()
 	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
-	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
+	starreader = stillwater or ringfall or meridian or skyturn or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
@@ -126,6 +128,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "hollow_crown"
 		options["regionName"] = "Mute Belfry"
 		options["deck"] = Content.deck_presets().meridian
+		options["reserveSiphonEnergy"] = true
+	if skyturn:
+		options["seed"] = 10
+		options["encounter"] = "hollow_crown"
+		options["regionName"] = "Mute Belfry"
+		options["deck"] = Content.deck_presets().skyturn
 		options["reserveSiphonEnergy"] = true
 	if duet:
 		options["encounter"] = Campaign.DUET_ENCOUNTER
@@ -235,6 +243,11 @@ func _play_showcase() -> void:
 	elif duet:
 		if not await _play_duet_showcase():
 			push_error("Duet showcase missed the linked ward or guarded hit.")
+			quit(1)
+			return
+	elif skyturn:
+		if not await _play_skyturn_showcase():
+			push_error("Skyturn showcase missed Rechart, early Omen release, Siphon forecast, or victory.")
 			quit(1)
 			return
 	elif meridian:
@@ -746,6 +759,52 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_skyturn_showcase() -> bool:
+	if screen.combat.encounter != "hollow_crown" or screen.combat.turn != 1 \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "skyturn" \
+				and preset.character == Characters.STARREADER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand.map(func(card): return card.card)
+	if not ["starDuskScreen", "starBorrowedNoon", "starRechart", "starCounterglow"].all(func(id): return id in opening):
+		return false
+	if not await _play_named("Dusk Screen") or screen.combat.omens.size() != 1 \
+			or screen.combat.omens[0].effects[0].kind != "draw":
+		return false
+	await _beat(0.52)
+	if not await _play_named("Borrowed Noon") or screen.combat.omens.size() != 2 \
+			or screen.combat.omens[1].effects[0].kind != "energy":
+		return false
+	await _beat(0.58)
+	var before: Dictionary = screen.rules.view(screen.combat)
+	var forecast_before: String = screen._intent_text(before.enemies[0].intent, before.omens)
+	if not forecast_before.contains("+2 from Omens") or not screen.omen_label.text.contains("Draw 1") \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("+2 from Omens"):
+		return false
+	if not await _play_named("Rechart") or screen.combat.omens[0].effects[0].kind != "energy" \
+			or screen.combat.omens[1].effects[0].kind != "draw" \
+			or not screen.combat.events.any(func(event): return event.kind == "omen_rechart") \
+			or not screen.omen_label.text.contains("Gain 2 Energy") \
+			or not screen.event_label.text.contains("Newest Omen moved to front"):
+		return false
+	await _beat(0.64)
+	if not await _play_named("Counterglow") or screen.combat.turn != 1 \
+			or screen.combat.omens.size() != 1 or screen.combat.omens[0].effects[0].kind != "draw" \
+			or not screen.combat.events.any(func(event): return event.kind == "omen_resolve" and event.unsealed):
+		return false
+	var after: Dictionary = screen.rules.view(screen.combat)
+	var forecast_after: String = screen._intent_text(after.enemies[0].intent, after.omens)
+	if forecast_after.contains("+2 from Omens") or after.energy != before.energy + 1 \
+			or screen.enemy_row.get_child(0).accessibility_name.contains("+2 from Omens"):
+		return false
+	print("Skyturn moved the +2 Energy Omen first and Unsealed it before the Draw Omen.")
+	await _beat(0.62)
+	screen._end_turn()
+	await _beat(1.24)
+	if screen.combat.turn != 2 or not screen.combat.omens.is_empty() \
+			or not screen.combat.events.any(func(event): return event.kind == "omen_resolve" and not event.unsealed):
+		return false
+	return await _play_tactical_showcase(["omen_rechart", "siphon", "omen_resolve"])
 
 func _play_tactical_showcase(required_events: Array, stop_on_turn := -1) -> bool:
 	for _step in range(90):

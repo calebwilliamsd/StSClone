@@ -137,6 +137,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
 			"effects": [_effect("block", 3), _status("self", "strength", 1), _omen([_status("self", "strength", 2)])],
 			"upgrade": {"effects": [_effect("block", 5), _status("self", "strength", 1), _omen([_status("self", "strength", 3)])]}
+		},
+		"starSignal": {
+			"name": "Dawn Signal", "type": "attack", "rarity": "common", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_hit(3), _omen([_effect("block", 3)])],
+			"upgrade": {"effects": [_hit(4), _omen([_effect("block", 5)])]}
+		},
+		"starCounterglow": {
+			"name": "Counterglow", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("unseal", 1)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("unseal", 1)]}
+		},
+		"starSurveyor": {
+			"name": "Surveyor's Cut", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_hit(7), _omen([_status("enemy", "vulnerable", 1), _effect("block", 3)])],
+			"upgrade": {"effects": [_hit(9), _omen([_status("enemy", "vulnerable", 1), _effect("block", 5)])]}
+		},
+		"starDuskScreen": {
+			"name": "Dusk Screen", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _omen([_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 9), _omen([_effect("draw", 1)])]}
+		},
+		"starRechart": {
+			"name": "Rechart", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _effect("rechart", 1)],
+			"upgrade": {"effects": [_effect("block", 5), _effect("rechart", 1)]}
+		},
+		"starBorrowedNoon": {
+			"name": "Borrowed Noon", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _omen([_effect("energy", 2)])],
+			"upgrade": {"effects": [_effect("block", 6), _omen([_effect("energy", 2)])]}
+		},
+		"starFallingArc": {
+			"name": "Falling Arc", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _omen([_status("enemy", "weak", 1), _effect("block", 3)])],
+			"upgrade": {"effects": [_effect("area", 6), _omen([_status("enemy", "weak", 2), _effect("block", 4)])]}
+		},
+		"starOvertake": {
+			"name": "Overtake Dawn", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
+			"effects": [_effect("unseal", 1), _hit(12)],
+			"upgrade": {"effects": [_effect("unseal", 1), _hit(16)]}
 		}
 	}
 
@@ -161,5 +209,9 @@ static func deck_presets() -> Dictionary:
 		"meridian": [
 			"starStrike", "starWard", "starRise", "starShelter", "starCrownward", "starCrownward",
 			"starVesper", "starVesper", "starHour", "starHour", "starMeridian", "starAster", "starNorthPin"
+		],
+		"skyturn": [
+			"starSignal", "starCounterglow", "starSurveyor", "starDuskScreen", "starRechart", "starBorrowedNoon",
+			"starFallingArc", "starOvertake", "starRise", "starShelter", "starMeridian", "starEclipse", "starHour"
 		]
 	}
