@@ -9,7 +9,15 @@ static func fresh() -> Dictionary:
 	return {"version": 1, "highest_oath": 0, "attempts": 0, "victories": 0, "history": []}
 
 static func restore(value: Dictionary) -> Dictionary:
-	return {"ok": true} if valid(value) else {"ok": false, "reason": "The saved run history is invalid."}
+	if not valid(value):
+		return {"ok": false, "reason": "The saved run history is invalid."}
+	var ledger := value
+	if ledger.highest_oath == Campaign.EMPTY_PURSE and ledger.history.any(func(entry):
+			return entry.difficulty == Campaign.EMPTY_PURSE and entry.result == "victory" \
+				and entry.act == Campaign.ACTS.size() - 1):
+		ledger = value.duplicate(true)
+		ledger.highest_oath += 1
+	return {"ok": true, "ledger": ledger}
 
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary or value.get("version") != 1 \

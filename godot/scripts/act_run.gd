@@ -19,10 +19,9 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.BELFRY_THIRD_BOSS_VERSION
+const VERSION := Campaign.OATH_EXPANSION_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
-const POTION_SLOTS := 3
 const REMOVE_COST := 45
 const REMOVE_COST_STEP := 10
 const SHOP_RELIC_COST := 110
@@ -40,15 +39,19 @@ var _rooms: Dictionary = {}
 var _cards: Dictionary
 var _relics: Dictionary
 var _potions: Dictionary
+var _oath_rules: Dictionary
 
 func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		version: int = VERSION, character: String = Characters.BELLKEEPER) -> void:
 	_cards = Content.cards()
 	_relics = Content.relics()
 	_potions = Content.potions()
+	_oath_rules = Campaign.oath_rules(difficulty)
 	if version < CHARACTER_VERSION or not Characters.available_in(character, version):
 		character = Characters.BELLKEEPER
 	var profile := Characters.profile(character)
+	var belt := []
+	belt.resize(_oath_rules.potion_slots)
 	initial_deck = (Content.starting_deck(character, version >= TIDEWORKS_STARTER_VERSION,
 		version >= RINGFALL_STARTER_VERSION) \
 		if deck.is_empty() else deck).duplicate(true)
@@ -56,8 +59,8 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
 		"hp": profile.max_hp, "maxHp": profile.max_hp,
-		"deck": initial_deck.duplicate(true), "gold": START_GOLD - Campaign.oath(difficulty).gold_penalty,
-		"relics": profile.relics.duplicate(), "potions": [null, null, null], "offers": {},
+		"deck": initial_deck.duplicate(true), "gold": START_GOLD - _oath_rules.gold_penalty,
+		"relics": profile.relics.duplicate(), "potions": belt, "offers": {},
 		"result": null, "roomsCleared": 0
 	}
 	if version >= ECONOMY_VERSION:
@@ -194,7 +197,8 @@ func _reward_cards(elite: bool) -> Array:
 		var id: String = pool[(_random() >> 8) % pool.size()]
 		offers.append(id)
 		available.erase(id)
-	return offers
+	# Roll all three positions so hiding the third offer does not shift future rewards.
+	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
 func _potion_drop(room: Dictionary) -> Variant:
 	var chance := 55 if room.kind == "elite" else 35
@@ -220,7 +224,7 @@ func _shop_offers(room: Dictionary) -> Dictionary:
 	var relic: Variant = _relic_offer()
 	offers["relic"] = {"id": relic, "price": SHOP_RELIC_COST} if relic != null else null
 	offers["potions"] = stock
-	offers["remove_cost"] = REMOVE_COST + state.removals * REMOVE_COST_STEP
+	offers["remove_cost"] = REMOVE_COST + _oath_rules.removal_surcharge + state.removals * REMOVE_COST_STEP
 	return offers
 
 func _relic_offer() -> Variant:
@@ -282,7 +286,7 @@ func enter(room_id: String) -> Dictionary:
 				var entry: Variant = state["deck"][index]
 				if not _upgraded(entry) and _cards[_card_id(entry)].has("upgrade"):
 					upgradable.append(index)
-			var recovery: int = 14 - Campaign.oath(state.difficulty).rest_penalty
+			var recovery: int = 14 - _oath_rules.rest_penalty
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
 		"event":
@@ -311,8 +315,10 @@ func combat_options() -> Dictionary:
 		"deck": state["deck"].duplicate(true), "hp": state["hp"],
 		"maxHp": state["maxHp"], "relics": state["relics"].duplicate(true),
 		"potions": state["potions"].duplicate(true),
-		"enemyAttackBonus": Campaign.oath(state.difficulty).attack_bonus
+		"enemyAttackBonus": _oath_rules.attack_bonus
 	}
+	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
+		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":

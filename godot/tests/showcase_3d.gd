@@ -37,6 +37,7 @@ var harp := false
 var saltcoil := false
 var dross_saint := false
 var last_witness := false
+var alarm_bells := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	saltcoil = "--saltcoil" in OS.get_cmdline_user_args()
 	dross_saint = "--dross-saint" in OS.get_cmdline_user_args()
 	last_witness = "--last-witness" in OS.get_cmdline_user_args()
+	alarm_bells = "--alarm-bells" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -140,6 +142,13 @@ func _play_showcase() -> void:
 		options["encounter"] = Campaign.LAST_WITNESS
 		options["regionName"] = "Mute Belfry"
 		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
+	if alarm_bells:
+		options["encounter"] = Campaign.SALTCOIL
+		options["regionName"] = "The Tideworks"
+		var oath := Campaign.oath_rules(7)
+		options["enemyStartBlock"] = oath.elite_boss_block
+		options["enemyAttackBonus"] = oath.attack_bonus
+		options["potions"] = ["sparkVial", "wardglass"]
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -150,7 +159,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if last_witness:
+	if alarm_bells:
+		if not await _play_alarm_bells_showcase():
+			push_error("Alarm bells showcase missed opening Block, two-slot supplies or victory.")
+			quit(1)
+			return
+	elif last_witness:
 		if not await _play_witness_showcase():
 			push_error("Last Witness showcase missed a Verdict outcome or victory.")
 			quit(1)
@@ -268,6 +282,19 @@ func _play_showcase() -> void:
 	if measure_frames and not frame_times.is_empty():
 		_report_frame_timing()
 	quit()
+
+func _play_alarm_bells_showcase() -> bool:
+	if screen.combat.potions.size() != 2 or not screen.combat.enemies.all(func(enemy): return enemy.block == 6):
+		return false
+	if not await _play_named("Hook and Brace", 1) or screen.combat.enemies[1].block != 2 \
+			or screen.combat.enemies[1].hp != 25:
+		return false
+	await _beat(0.63)
+	if not await _play_named("Hanging Weight", 1) or screen.combat.enemies[1].hp != 12:
+		return false
+	await _beat(0.65)
+	var won := await _play_tactical_showcase(["block", "sounding_strike", "death"])
+	return won and screen.combat.result == "victory"
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

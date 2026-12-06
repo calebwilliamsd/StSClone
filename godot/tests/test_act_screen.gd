@@ -132,8 +132,53 @@ func _exercise_screen() -> void:
 		return
 	if not await _exercise_glasswright(save_path):
 		return
+	if not await _exercise_oaths(save_path, ledger_path):
+		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
 	quit()
+
+func _exercise_oaths(save_path: String, ledger_path: String) -> bool:
+	var history := Ledger.fresh()
+	history.highest_oath = Campaign.EMPTY_PURSE
+	var victory := {"result": "victory", "actCount": 3, "act": 2, "difficulty": Campaign.EMPTY_PURSE,
+		"seed": 47, "roomsCleared": 24, "hp": 21, "gold": 70}
+	history = Ledger.record(history, "archived-empty-purse", victory, "2026-12-05")
+	history.highest_oath = Campaign.EMPTY_PURSE
+	if not Save.write(history, ledger_path).ok:
+		_fail("Could not prepare the old capped oath ledger.")
+		return false
+	var screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ledger_path
+	root.add_child(screen)
+	await process_frame
+	if screen.oath_picker.item_count != Campaign.OATHS.size() or screen.oath_picker.is_item_disabled(4) \
+			or not screen.oath_picker.is_item_disabled(5) or screen.ledger.history != history.history:
+		_fail("A recorded Empty purse victory should unlock only Short belt and retain history.")
+		return false
+	screen.oath_picker.select(4)
+	screen.oath_picker.item_selected.emit(4)
+	if not screen.oath_note.text.contains("Next run") or not screen.oath_note.tooltip_text.contains("24 less gold"):
+		_fail("The picker should explain the queued setting and its cumulative rules.")
+		return false
+	screen.new_run_button.pressed.emit()
+	await process_frame
+	if screen.run.state.difficulty != 4 or screen.potion_button.text != "Potions 0/2" \
+			or not screen.oath_note.text.contains("Run oath"):
+		_fail("Starting Short belt should show two potion slots and the active oath.")
+		return false
+	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
+	await process_frame
+	var reopened := Save.read(save_path, Snapshot.restore)
+	if screen.battle == null or screen.battle.combat.potions.size() != 2 or not reopened.ok \
+			or reopened.combat != screen.battle.combat or reopened.run.state != screen.run.state:
+		_fail("Short belt must reach native combat and restore the two-slot fight exactly.")
+		return false
+	Save.remove(save_path)
+	Save.remove(ledger_path)
+	screen.queue_free()
+	print("Act screen: archived oath unlock, cumulative note, two-slot belt and active reload passed.")
+	return true
 
 func _exercise_glasswright(save_path: String) -> bool:
 	var screen = ActScene.instantiate()

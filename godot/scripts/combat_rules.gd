@@ -679,6 +679,8 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid combat setup"
 	if not _natural(attack_bonus) or attack_bonus > 12:
 		return "Invalid enemy attack bonus"
+	if not _natural(options.get("enemyStartBlock", 0)):
+		return "Invalid opening enemy Block"
 	if not options.get("reserveSiphonEnergy", false) is bool:
 		return "Invalid Siphon reserve rule"
 	for entry in deck:
@@ -742,8 +744,12 @@ func start(options: Dictionary) -> Dictionary:
 		state["omens"] = []
 	for id in owned_relics:
 		state["relicUsed"][id] = false
+	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
-		state["enemies"].append(_actor(enemy["name"], enemy["hp"]))
+		var actor := _actor(enemy["name"], enemy["hp"])
+		state["enemies"].append(actor)
+		if opening_block > 0:
+			_gain_block(state, actor, opening_block)
 		if enemy.moves.any(func(move): return move.kind == "backpressure"):
 			state.turnAttacks = 0
 		if enemy.moves.any(func(move): return move.kind == "verdict"):

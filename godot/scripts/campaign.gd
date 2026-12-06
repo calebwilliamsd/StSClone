@@ -24,6 +24,8 @@ const BELFRY_BOSS_POOL_VERSION := 18
 const TIDEWORKS_THIRD_BOSS_VERSION := 19
 const KILNWARD_THIRD_BOSS_VERSION := 20
 const BELFRY_THIRD_BOSS_VERSION := 21
+const OATH_EXPANSION_VERSION := 22
+const EMPTY_PURSE := 3
 
 const ACTS := [
 	{
@@ -64,14 +66,46 @@ const ACTS := [
 	}
 ]
 const OATHS := [
-	{"name": "Pilgrim", "text": "Standard campaign.", "rest_penalty": 0, "attack_bonus": 0, "gold_penalty": 0},
-	{"name": "Dry lantern", "text": "Rest restores 4 less HP.", "rest_penalty": 4, "attack_bonus": 0, "gold_penalty": 0},
-	{"name": "Honed edges", "text": "Rest heals less. Enemy attacks deal 1 more per hit.", "rest_penalty": 4, "attack_bonus": 1, "gold_penalty": 0},
-	{"name": "Empty purse", "text": "Rest heals less and enemy attacks hit harder. Begin with 24 less gold.", "rest_penalty": 4, "attack_bonus": 1, "gold_penalty": 24}
+	{"name": "Pilgrim", "text": "Standard campaign."},
+	{"name": "Dry lantern", "text": "Rest restores 4 less HP.", "rules": {"rest_penalty": 4}},
+	{"name": "Honed edges", "text": "Enemy attacks deal 1 more damage per hit.", "rules": {"attack_bonus": 1}},
+	{"name": "Empty purse", "text": "Begin with 24 less gold.", "rules": {"gold_penalty": 24}},
+	{"name": "Short belt", "text": "Carry up to two potions.", "since": OATH_EXPANSION_VERSION,
+		"rules": {"potion_slots": 2}},
+	{"name": "Thin offerings", "text": "Normal fights offer two cards. Elites offer three.", "since": OATH_EXPANSION_VERSION,
+		"rules": {"fight_reward_cards": 2}},
+	{"name": "Costly removal", "text": "Merchants charge 15 more gold for each card removal.", "since": OATH_EXPANSION_VERSION,
+		"rules": {"removal_surcharge": 15}},
+	{"name": "Alarm bells", "text": "Elites and bosses open with 6 Block, including the Underworks.", "since": OATH_EXPANSION_VERSION,
+		"rules": {"elite_boss_block": 6}}
 ]
+const DEFAULT_OATH_RULES := {
+	"rest_penalty": 0, "attack_bonus": 0, "gold_penalty": 0, "potion_slots": 3,
+	"fight_reward_cards": 3, "removal_surcharge": 0, "elite_boss_block": 0
+}
 
 static func act(index: int) -> Dictionary:
 	return ACTS[index]
 
 static func oath(index: int) -> Dictionary:
 	return OATHS[index]
+
+static func oath_count(version: int) -> int:
+	for index in range(OATHS.size()):
+		if OATHS[index].get("since", 0) > version:
+			return index
+	return OATHS.size()
+
+static func oath_description(index: int) -> String:
+	if index == 0:
+		return OATHS[0].text
+	var lines: Array[String] = []
+	for level in range(1, index + 1):
+		lines.append(OATHS[level].text)
+	return "\n".join(lines)
+
+static func oath_rules(index: int) -> Dictionary:
+	var rules := DEFAULT_OATH_RULES.duplicate()
+	for level in range(1, index + 1):
+		rules.merge(OATHS[level].rules, true)
+	return rules

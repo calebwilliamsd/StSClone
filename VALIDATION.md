@@ -1,5 +1,22 @@
 # Validation
 
+## December 6, 2026 — Eight-oath ladder
+
+- Version 22 adds Short belt, Thin offerings, Costly removal and Alarm bells. In a standalone Windows copy using an isolated profile, the original six history entries carried forward. The full Empty purse win unlocked Short belt, and the remaining three settings stayed locked. The Short belt run showed 75 gold, two empty potion slots and the next unlock. Close Shutters gave 6 Block in its native Rookery fight. The fresh profile briefly showed a blank arena before it rendered. The compact native route test also passed at 900×700.
+- Completed 640 matched three-act runs across all four characters and five settings, from Empty purse through Alarm bells. Each table cell counts 64 runs. The legal actions, combats and terminal saves replayed exactly. Every character won on every tested setting. The adaptive policy claimed six fewer potions under Short belt in the holdout. Thin offerings produced the largest drop in held-out clears. Costly removal reduced the total number of removals by one in each cohort, with the same campaign clear counts.
+
+| Oath | Clears on seeds 2800–2815 | Clears on seeds 2900–2915 | Final-boss arrivals in the holdout |
+|---|---:|---:|---:|
+| Empty purse | 40 | 44 | 46 |
+| Short belt | 39 | 42 | 44 |
+| Thin offerings | 36 | 30 | 38 |
+| Costly removal | 36 | 30 | 38 |
+| Alarm bells | 30 | 27 | 34 |
+
+- All four characters cleared the Underworks on Alarm bells with six opening Block on the Still Engine and a two-slot belt. The winning seeds were 2800 for Bellkeeper and Mothbinder, 2801 for Glasswright, and 2901 for Starreader. The native recording `dist/Bellwrought-Alarm-Bells.mp4` shows the Saltcoil and Tide Anchor each starting with 6 Block, the first hit spending four of the Anchor's Block, and Iron Ward winning on turn ten with 56 HP.
+- Seven archived v21 saves from `62fe1c8` restored exactly, including both the recorded action and an immediate End Turn in the active Empty purse Last Witness fight with two pending Omens. Thirty-two matched pairs on the older settings reproduced their states and journals apart from version. A history with only defeat and partial victory at Empty purse stayed at the same unlock. The raw history format stays schema 1.
+- Passed 66 oath checks with `test_oath_ladder.gd -- --matrix`, 233 combat checks, 10,000 map seeds, save and native route suites, all four character suites and all 20 showcase sequences. An independent check across 512 seeds and all four characters confirmed that Thin offerings preserves later reward and merchant rolls. The Windows archive includes the boot-tested executable and both Godot notices. Human balance testing remains open.
+
 ## December 5, 2026 — The Last Witness
 
 - Version 21 previews the Last Witness and Verdict on Mute Belfry seeds 47 and 85. Seeds 42 and 44 retain the Hollow Crown and Mourning Harp. In the Windows demo an unanswered opening Verdict dealt 23 HP. Hook and Brace lit the Attack pan and narrowed the intent to the missing Skill. Close Shutters lit the second pan. The Witness then gained 14 Block while the player stayed at full HP. The native 1440×900 recording `dist/Bellwrought-Last-Witness.mp4` shows the tribunal, both Verdict outcomes, impacts and the final collapse. Iron Ward won on turn 14 with 33 HP.

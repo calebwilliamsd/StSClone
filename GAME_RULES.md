@@ -16,7 +16,20 @@ The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates 
 
 Scorch removes HP through Block at turn start, then loses one stack. Furnace Cantor opens by applying four stacks and follows with an attack for 8 damage per hit across two hits. Hollow Crown opens with Siphon, which affects the next turn only. In campaign version 9 and in the updated demo, ending a Crown Siphon turn with at least 1 Energy cuts the drain from 2 to 1, so the player starts the next turn with 2 Energy. Spending the full turn's Energy leaves 1 for the next turn. Any further unused Energy expires. The intent forecasts the result from the current Energy. Versions 4–8 use the original flat drain, and other Siphon enemies keep their existing moves. If several enemies apply Siphon, the largest drain applies.
 
-Pilgrim starts with 99 gold and can heal up to 14 HP at a rest site. The next three oaths are cumulative. Dry lantern reduces rest-site healing by 4 HP, Honed edges adds 1 base damage per enemy attack hit, and Empty purse reduces starting gold by 24. Completing the full campaign unlocks the next oath in local run history.
+Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14 HP. Oaths are cumulative. A full campaign victory on the highest unlocked oath unlocks the next. A retained full Empty purse victory from an older history earns Short belt.
+
+| Oath | Added rule |
+|---|---|
+| 0 · Pilgrim | Standard campaign. |
+| 1 · Dry lantern | Rest-site healing drops by 4 HP. |
+| 2 · Honed edges | Enemy attacks add 1 base damage per hit. |
+| 3 · Empty purse | Starting gold drops by 24. |
+| 4 · Short belt | Potion capacity drops to two slots. |
+| 5 · Thin offerings | Normal fights offer two cards. Elite rewards keep three. |
+| 6 · Costly removal | Merchants add 15 gold to removal prices. The first costs 60 and subsequent removals rise by 10 as usual. |
+| 7 · Alarm bells | Each enemy in an elite or boss fight starts with 6 Block. The Still Engine is included. The opening Block uses the normal expiry rule. |
+
+Version 22 adds oaths 4–7. Earlier run versions keep their original four options and replay rules. Thin offerings uses the original reward rolls and hides the third normal-fight offer, leaving subsequent rolls in order.
 
 In campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. Every normal combat has a 35% chance of offering a potion and elites have 55%, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
 

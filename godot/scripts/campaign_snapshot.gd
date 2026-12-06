@@ -22,7 +22,7 @@ static func restore(snapshot: Dictionary) -> Dictionary:
 		return _fail("This run uses a different campaign version.")
 	if not _range(snapshot.get("seed"), 0, Run.UINT32_MASK) \
 			or not _range(snapshot.get("act_count"), 1, Campaign.ACTS.size()) \
-			or not _range(snapshot.get("difficulty"), 0, Campaign.OATHS.size() - 1):
+			or not _range(snapshot.get("difficulty"), 0, Campaign.oath_count(version) - 1):
 		return _fail("Run settings are invalid.")
 	var deck: Variant = snapshot.get("starting_deck")
 	var character: Variant = snapshot.get("character") if version >= Run.CHARACTER_VERSION else Characters.BELLKEEPER

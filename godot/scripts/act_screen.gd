@@ -23,6 +23,7 @@ var map_layout: MarginContainer
 var route_board: Control
 var room_actions: VBoxContainer
 var resources: Label
+var oath_note: Label
 var phase_heading: Label
 var room_description: Label
 var room_message: Label
@@ -64,7 +65,7 @@ func _ready() -> void:
 	if not ledger_path.is_empty() and Save.exists(ledger_path):
 		var receipt := Save.read(ledger_path, Ledger.restore)
 		if receipt.ok:
-			ledger = receipt.snapshot
+			ledger = receipt.ledger
 			ledger_recovered = receipt.recovered
 		else:
 			history_error = "Could not load run history. " + str(receipt.reason)
@@ -90,24 +91,27 @@ func _build_screen() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	frame.add_child(header)
-	title = _label("The Tideworks", 36, GOLD)
+	title = _label("The Tideworks", 32, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	header.add_child(_label("Seed", 16))
 	seed_input = LineEdit.new()
 	seed_input.text = "42"
-	seed_input.custom_minimum_size = Vector2(124, 40)
+	seed_input.custom_minimum_size = Vector2(112, 40)
 	header.add_child(seed_input)
 	oath_picker = OptionButton.new()
-	oath_picker.custom_minimum_size = Vector2(155, 40)
+	oath_picker.custom_minimum_size = Vector2(178, 40)
+	oath_picker.fit_to_longest_item = false
+	oath_picker.clip_text = true
+	oath_picker.accessibility_name = "Campaign oath for the next run"
 	for oath in Campaign.OATHS:
 		oath_picker.add_item(oath.name)
 	_refresh_oaths()
-	oath_picker.item_selected.connect(func(index: int): oath_picker.tooltip_text = Campaign.oath(index).text)
-	oath_picker.tooltip_text = Campaign.oath(0).text
+	oath_picker.item_selected.connect(_oath_selected)
+	oath_picker.tooltip_text = Campaign.oath_description(0)
 	header.add_child(oath_picker)
 	new_run_button = _button("New run")
-	new_run_button.custom_minimum_size.x = 100
+	new_run_button.custom_minimum_size.x = 96
 	new_run_button.pressed.connect(_new_run)
 	header.add_child(new_run_button)
 	lab_button = _button("3D combat demo")
@@ -117,9 +121,16 @@ func _build_screen() -> void:
 
 	var status := HBoxContainer.new()
 	frame.add_child(status)
-	resources = _label("", 20)
-	resources.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status.add_child(resources)
+	var status_copy := VBoxContainer.new()
+	status_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_copy.add_theme_constant_override("separation", 0)
+	status.add_child(status_copy)
+	resources = _label("", 18)
+	status_copy.add_child(resources)
+	oath_note = _label("", 14, Color("#d6c5a5"))
+	oath_note.clip_text = true
+	oath_note.mouse_filter = Control.MOUSE_FILTER_PASS
+	status_copy.add_child(oath_note)
 	character_picker = OptionButton.new()
 	character_picker.custom_minimum_size = Vector2(158, 40)
 	character_picker.accessibility_name = "Playable character"
@@ -251,7 +262,7 @@ func _resume_run() -> bool:
 	seed_input.text = str(run.state.seed)
 	character_picker.select(Characters.IDS.find(run.character_id()))
 	oath_picker.select(run.state.difficulty)
-	oath_picker.tooltip_text = Campaign.oath(run.state.difficulty).text
+	oath_picker.tooltip_text = Campaign.oath_description(run.state.difficulty)
 	if run.state.phase == "combat":
 		_open_battle(restored.combat)
 	else:
@@ -314,7 +325,7 @@ func _render() -> void:
 	var profile := Characters.profile(run.character_id())
 	title.text = Campaign.act(state.act).name
 	var held: int = state.potions.filter(func(slot): return slot != null).size()
-	resources.text = "Act %d / %d    ·    %d/%d HP     %d gold     %d cards     %d relics" % [
+	resources.text = "Act %d/%d · %d/%d HP · %d gold · %d cards · %d relics" % [
 		state.act + 1, state.actCount, state.hp, state.maxHp, state.gold, state.deck.size(), state.relics.size()]
 	potion_button.text = "Potions %d/%d" % [held, state.potions.size()]
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
@@ -332,6 +343,7 @@ func _render() -> void:
 	resources.mouse_filter = Control.MOUSE_FILTER_PASS
 	seed_input.editable = can_reset
 	oath_picker.disabled = not can_reset
+	_update_oath_note()
 	new_run_button.visible = can_reset
 	lab_button.visible = can_reset
 	_render_route()
@@ -485,6 +497,7 @@ func _show_potions() -> void:
 
 func _render_potion_slots() -> void:
 	_clear(potion_slots)
+	potion_dialog.title = "Potions · %d slots" % run.state.potions.size()
 	for slot in range(run.state.potions.size()):
 		var id: Variant = run.state.potions[slot]
 		if id == null:
@@ -525,6 +538,33 @@ func _refresh_oaths() -> void:
 		var unlocked: bool = index <= ledger.highest_oath
 		oath_picker.set_item_disabled(index, not unlocked)
 		oath_picker.set_item_text(index, Campaign.oath(index).name + ("" if unlocked else " · Locked"))
+		var item_hint: String = Campaign.oath_description(index)
+		if not unlocked:
+			item_hint = "Locked. Win on %s to unlock.\n%s" % [Campaign.oath(index - 1).name, item_hint]
+		elif index == ledger.highest_oath and index + 1 < Campaign.OATHS.size():
+			item_hint += "\nWin on this oath to unlock %s." % Campaign.oath(index + 1).name
+		oath_picker.get_popup().set_item_tooltip(index, item_hint)
+	_update_oath_note()
+
+func _oath_selected(index: int) -> void:
+	oath_picker.tooltip_text = Campaign.oath_description(index)
+	_update_oath_note()
+
+func _update_oath_note() -> void:
+	if oath_note == null or oath_picker == null or oath_picker.selected < 0:
+		return
+	var index: int = oath_picker.selected
+	var oath := Campaign.oath(index)
+	var next_run: bool = run == null or index != run.state.difficulty
+	var prefix := "Next run" if next_run else "Run oath"
+	oath_note.text = "%s %d · %s · %s" % [prefix, index, oath.name, str(oath.text).trim_suffix(".")]
+	if index > 0:
+		oath_note.text += " · Earlier oaths apply"
+	if index == ledger.highest_oath and index + 1 < Campaign.OATHS.size():
+		oath_note.text += " · Win to unlock %s" % Campaign.oath(index + 1).name
+	oath_note.tooltip_text = Campaign.oath_description(index)
+	if index == ledger.highest_oath and index + 1 < Campaign.OATHS.size():
+		oath_note.tooltip_text += "\nWin on this oath to unlock %s." % Campaign.oath(index + 1).name
 
 func _record_finished_run() -> bool:
 	if ledger_path.is_empty() or run.state.result == null:
