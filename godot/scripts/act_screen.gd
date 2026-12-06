@@ -659,6 +659,11 @@ func _render_room() -> void:
 		"rest":
 			phase_heading.text = region.rest
 			room_description.text = "Rest or upgrade one card."
+			var upgrade_cost: int = offers.get("upgrade_cost", 0)
+			if upgrade_cost > 0:
+				room_description.text = "Rest or spend %d HP to upgrade one card." % upgrade_cost
+				if state.hp <= upgrade_cost:
+					room_description.text = "Upgrading requires more than %d HP." % upgrade_cost
 			_action("Rest · Recover %d HP" % offers.heal,
 				func(): _choose(run.choose_rest.bind("heal")), "", offers.heal > 0)
 			for index in offers.upgradable:
@@ -681,26 +686,30 @@ func _render_room() -> void:
 		"shop":
 			phase_heading.text = region.merchant
 			room_description.text = "Buy supplies or remove a card from your deck."
+			var can_trade: bool = offers.get("transactions_left", 1) > 0
+			if offers.has("transactions_left"):
+				room_description.text = "Choose one purchase or card removal." if can_trade \
+					else "You made your bargain at this merchant."
 			for index in range(offers.cards.size()):
 				var offer: Variant = offers.cards[index]
 				if offer != null:
 					_action("%s · %d gold" % [cards[offer.id].name, offer.price],
 						func(): _choose(run.shop_action.bind("buy_card", index)),
-						_describe_card(offer.id), state.gold >= offer.price)
+						_describe_card(offer.id), can_trade and state.gold >= offer.price)
 			for index in range(offers.potions.size()):
 				var offer: Variant = offers.potions[index]
 				if offer != null:
 					_action("Potion · %s · %d gold" % [potions[offer.id].name, offer.price],
 						func(): _choose(run.shop_action.bind("buy_potion", index)),
-						potions[offer.id].description, state.gold >= offer.price and null in state.potions)
+						potions[offer.id].description, can_trade and state.gold >= offer.price and null in state.potions)
 			var relic_offer: Variant = offers.get("relic")
 			if relic_offer != null:
 				var relic: Dictionary = relics[relic_offer.id]
 				_action("Relic · %s · %d gold" % [relic.name, relic_offer.price],
-					func(): _choose(run.shop_action.bind("buy_relic")), relic.description, state.gold >= relic_offer.price)
+					func(): _choose(run.shop_action.bind("buy_relic")), relic.description, can_trade and state.gold >= relic_offer.price)
 			if not offers.removable_indices.is_empty():
 				_action("Remove a card · %d gold" % offers.remove_cost, _show_removal,
-					"", state.gold >= offers.remove_cost)
+					"", can_trade and state.gold >= offers.remove_cost)
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")))
 		"treasure":
 			phase_heading.text = "A sealed strongbox"

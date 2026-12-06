@@ -143,7 +143,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 			var potion_slot := -1
 			for index in range(visible["potions"].size()):
 				var potion: Variant = visible.potions[index]
-				if potion == null:
+				if potion == null or visible.get("potionsRemaining", 1) == 0:
 					continue
 				if potion.id == "wardglass" and incoming - visible.player.block < 7:
 					continue
@@ -286,14 +286,20 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"shop":
-				if planner != null:
+				while planner != null:
 					var purchase := planner.shop(_observe_campaign(run), run.state.offers)
-					if not purchase.is_empty() and not run.shop_action(purchase.action, purchase.index).ok:
+					if purchase.is_empty():
+						break
+					if not run.shop_action(purchase.action, purchase.index).ok:
 						all_actions_ok = false
 						break
-					purchases += int(purchase.get("action") == "buy_card")
-					relics_bought += int(purchase.get("action") == "buy_relic")
-					supplies += int(purchase.get("action") in ["buy_potion", "remove"])
+					purchases += int(purchase.action == "buy_card")
+					relics_bought += int(purchase.action == "buy_relic")
+					supplies += int(purchase.action in ["buy_potion", "remove"])
+					if not config.get("repeat_shop_purchases", false):
+						break
+				if not all_actions_ok:
+					break
 				if buy_supplies:
 					var offers: Dictionary = run.state.offers
 					var relic: Variant = offers.get("relic")

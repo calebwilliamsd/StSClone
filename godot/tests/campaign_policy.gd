@@ -103,6 +103,8 @@ func upgrade(visible: Dictionary, indices: Array) -> int:
 	return best_index
 
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
+	if offers.get("transactions_left", 1) == 0:
+		return {}
 	var relic: Variant = offers.get("relic")
 	if relic != null and visible.gold >= relic.price:
 		return {"action": "buy_relic", "index": -1}

@@ -39,6 +39,7 @@ var dross_saint := false
 var last_witness := false
 var alarm_bells := false
 var heavy_draw := false
+var rising_toll := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -62,6 +63,7 @@ func _initialize() -> void:
 	last_witness = "--last-witness" in OS.get_cmdline_user_args()
 	alarm_bells = "--alarm-bells" in OS.get_cmdline_user_args()
 	heavy_draw = "--heavy-draw" in OS.get_cmdline_user_args()
+	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -144,16 +146,23 @@ func _play_showcase() -> void:
 		options["encounter"] = Campaign.LAST_WITNESS
 		options["regionName"] = "Mute Belfry"
 		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
-	if alarm_bells or heavy_draw:
+	if alarm_bells or heavy_draw or rising_toll:
 		options["encounter"] = Campaign.SALTCOIL
 		options["regionName"] = "The Tideworks"
-		var oath := Campaign.oath_rules(Campaign.oath_count(Campaign.OATH_PASSAGE_VERSION) - 1 \
-			if heavy_draw else Campaign.ALARM_BELLS)
+		var oath_index := Campaign.ALARM_BELLS
+		if rising_toll:
+			oath_index = Campaign.oath_count(Campaign.OATH_BARGAIN_VERSION) - 1
+		elif heavy_draw:
+			oath_index = Campaign.HEAVY_DRAW
+		var oath := Campaign.oath_rules(oath_index)
 		options["enemyStartBlock"] = oath.elite_boss_block
 		options["enemyAttackBonus"] = oath.attack_bonus
 		options["potions"] = ["sparkVial", "wardglass"]
-		if heavy_draw:
+		if heavy_draw or rising_toll:
 			options["openingHandSize"] = oath.boss_opening_hand
+		if rising_toll:
+			options["potionLimit"] = oath.boss_potion_limit
+			options["turnFourEnemyStrength"] = oath.boss_turn_four_strength
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -164,7 +173,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if heavy_draw:
+	if rising_toll:
+		if not await _play_rising_toll_showcase():
+			push_error("Rising toll showcase missed the potion limit, turn-four Strength, or victory.")
+			quit(1)
+			return
+	elif heavy_draw:
 		if not await _play_heavy_draw_showcase():
 			push_error("Heavy draw showcase missed the four-card opening, normal second draw, two-slot supplies, opening Block or victory.")
 			quit(1)
@@ -318,6 +332,46 @@ func _play_heavy_draw_showcase() -> bool:
 	await _beat(0.58)
 	var won := await _play_tactical_showcase(["block", "sounding_strike", "death"])
 	return won and screen.combat.result == "victory"
+
+func _play_rising_toll_showcase() -> bool:
+	if screen.stage.opponents[0].name != "Saltcoil" or screen.combat.turn != 1 \
+			or screen.combat.piles.hand.size() != 4 or screen.combat.potions.size() != 2 \
+			or screen.combat.potionsRemaining != 1 or screen.combat.turnFourEnemyStrength != 2 \
+			or not screen.combat.enemies.all(func(enemy): return enemy.block == 6):
+		return false
+	if not screen.oath_label.visible or not screen.oath_label.text.contains("1 LEFT") \
+			or not screen.oath_label.text.contains("TURN 4"):
+		return false
+	# Consume one potion in front of the player; the other stays visible but
+	# unusable for this fight. The rejected second use must leave state intact.
+	screen._on_potion_pressed(0)
+	await _beat(0.58)
+	if screen.combat.potionsRemaining != 0 or screen.combat.potions[0] != null \
+			or screen.combat.potions[1] != "wardglass" or screen.potion_row.get_child_count() != 1:
+		return false
+	var held_button: Button = screen.potion_row.get_child(0)
+	if not held_button.disabled or not held_button.text.contains("Held"):
+		return false
+	var unchanged: Dictionary = screen.combat.duplicate(true)
+	if screen.rules.dispatch(screen.combat, {"type": "potion", "slot": 1}).ok \
+			or screen.combat != unchanged:
+		return false
+	if not await _play_tactical_showcase([], 2) or screen.combat.piles.hand.size() != 5:
+		return false
+	if not await _play_tactical_showcase([], 4):
+		return false
+	var living: Array = screen.combat.enemies.filter(func(enemy): return enemy.hp > 0)
+	var toll_events: Array = screen.combat.events.filter(func(event):
+		return event.kind == "status" and event.get("key", "") == "strength" and event.amount == 2)
+	if living.is_empty() or toll_events.size() != living.size() \
+			or not living.all(func(enemy): return enemy.status.strength == 2) \
+			or not screen.oath_label.text.contains("APPLIED") \
+			or not screen.event_label.text.contains("Strength"):
+		return false
+	await _beat(0.64)
+	var won := await _play_tactical_showcase(["sounding_strike", "death"])
+	return won and screen.combat.result == "victory" and screen.combat.events.filter(func(event):
+		return event.kind == "status" and event.get("key", "") == "strength" and event.amount == 2).size() == toll_events.size()
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

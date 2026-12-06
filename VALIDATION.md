@@ -1,5 +1,23 @@
 # Validation
 
+## December 6, 2026 — Sixteen-oath ladder
+
+- Version 24 adds Narrow bargain, Frayed refuge, Spent supplies and Rising toll. A successful purchase or removal spends the merchant's allowance. A failed action preserves gold, stock and the journal. A rest-site upgrade from 5 HP leaves 1 HP. Boss fights keep unused potions in their slots after the allowance is spent. On turn four, surviving enemies gain 2 Strength once and their displayed intents reflect it. When lethal Scorch ends the fight at the start of turn four, the HUD shows the terminal result without an applied-toll message.
+- Compared 640 matched three-act campaigns across all four characters and five settings. Each table cell counts 64 runs. Each character won at every included setting in both cohorts. The same policy could make repeated purchases when the merchant allowed them. The number of paid actions fell from 167 to 100 in the first cohort and from 121 to 67 in the holdout at Narrow bargain. Its first cohort gained two clears and its holdout lost three. Rising toll had the largest drop in both cohorts.
+
+| Oath | Clears on seeds 3200–3215 | Clears on seeds 3300–3315 | Final-boss arrivals in the holdout |
+|---|---:|---:|---:|
+| Heavy draw | 33 | 23 | 34 |
+| Narrow bargain | 35 | 20 | 29 |
+| Frayed refuge | 36 | 19 | 29 |
+| Spent supplies | 34 | 19 | 28 |
+| Rising toll | 22 | 15 | 26 |
+
+- All four characters cleared the Underworks on Rising toll on turn nine. Bellkeeper finished at 60 HP on seed 3200. Glasswright finished at 32 HP on seed 3000, Mothbinder at 37 HP on seed 2801, and Starreader at 21 HP on seed 2901. The active turn-four saves and completed results restored exactly. Reproduce the targeted checks and comparison with `test_oath_ladder.gd -- --bargain-matrix`.
+- Fifteen v23 saves generated from `5e624e2` restored exactly in v24, including the actual next action and an immediate End Turn in the active Heavy draw Last Witness fight. Ninety-six matched pairs on the earlier settings reproduced the same journals and terminal state apart from version. The full Heavy draw victory earned Narrow bargain. The defeat and two-act victory control stayed at Heavy draw. Both kept their schema and complete saved history.
+- The standalone Windows build showed all sixteen choices and the 14 archived runs in an isolated profile. At the merchant, buying Ember Tonic spent 35 gold and disabled the remaining stock, including the affordable Spark Vial. Relaunch restored the spent bargain, 55 gold and the held potion. The potion then restored 5 HP in the next native 3D fight. At 900×700 an independent check confirmed that spending the boss potion allowance keeps the arena in the same position and size.
+- The native 1440×900 recording `dist/Bellwrought-Rising-Toll.mp4` shows the four-card opening, the spent potion allowance, the Strength increase on turn four and the Saltcoil's collapse. Iron Ward won on turn nine with 45 HP. All 152 oath checks and 22 scripted showcase sequences passed, alongside the campaign, combat, save and character suites and 10,000 map checks. Human balance and production polish remain open.
+
 ## December 6, 2026 — Twelve-oath ladder
 
 - Version 23 adds Fading passage, Watchful elites, Fewer draughts and Heavy draw. Both passage rewards cap healing at 19 HP from Fading passage onward. The Underworks gate still offers up to 18 HP. In the elite fixture, Weak reduced Bell Hammer from 7 damage to 5 and expired after the opening turn. Fewer draughts preserved elite drops and potion types with the original room rolls. Heavy draw reduced the initial boss deal to four cards, preserved the shuffle and still let Spare Ratchet draw an extra card.

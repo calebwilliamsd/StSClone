@@ -56,6 +56,7 @@ var encounter_picker: OptionButton
 var deck_picker: OptionButton
 var reduced_motion: CheckButton
 var hero_label: Label
+var oath_label: Label
 var hero_panel: PanelContainer
 var hero_hp: ProgressBar
 var hero_name: Label
@@ -192,6 +193,10 @@ func _build_interface() -> void:
 	hero_stack.add_child(hero_hp)
 	hero_label = _label("", 24, Color("#f4e7d0"))
 	hero_stack.add_child(hero_label)
+	oath_label = _label("", 16, Color("#e4bd8d"))
+	oath_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	oath_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hero_stack.add_child(oath_label)
 	heat_label = _label("", 21, Color("#91eadf"))
 	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost."
 	heat_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -204,12 +209,12 @@ func _build_interface() -> void:
 	omen_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	omen_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(omen_label)
-	relic_label = _label("", 16, Color("#d0b98c"))
-	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero_stack.add_child(relic_label)
 	potion_row = VBoxContainer.new()
 	potion_row.add_theme_constant_override("separation", 5)
 	hero_stack.add_child(potion_row)
+	relic_label = _label("", 16, Color("#d0b98c"))
+	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_stack.add_child(relic_label)
 
 	var battlefield := VBoxContainer.new()
 	battlefield.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -374,6 +379,20 @@ func _render() -> void:
 	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d%s" % [
 		player.hp, player.maxHp, player.block, current.energy, current.turn, _status_text(player.status)
 	]
+	var potion_budget: int = current.get("potionsRemaining", -1)
+	var toll_strength: int = current.get("turnFourEnemyStrength", 0)
+	var oath_lines: Array[String] = []
+	if potion_budget >= 0:
+		oath_lines.append("POTION USES  %d LEFT" % potion_budget)
+	if toll_strength > 0 and current.result == null:
+		oath_lines.append("TURN 4  +%d ENEMY STRENGTH" % toll_strength if current.turn < 4 \
+			else "TOLL APPLIED  +%d" % toll_strength)
+	oath_label.visible = not oath_lines.is_empty()
+	oath_label.text = "\n".join(oath_lines)
+	oath_label.tooltip_text = "This allowance applies to the current fight. Unused potions stay in your belt." \
+		if potion_budget >= 0 else ""
+	if toll_strength > 0:
+		oath_label.tooltip_text += "\nAt the start of your fourth turn, each living enemy gains %d Strength." % toll_strength
 	heat_label.visible = player.has("heat")
 	if heat_label.visible:
 		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
@@ -398,8 +417,13 @@ func _render() -> void:
 			continue
 		var potion_button := _button("Use %s" % potion.name, Color("#66553c"), Color("#d5ae69"))
 		potion_button.custom_minimum_size.y = 34
-		potion_button.tooltip_text = potion.description
-		potion_button.disabled = current.result != null
+		var budget_spent := potion_budget == 0
+		if budget_spent:
+			potion_button.text = "Held %s" % potion.name
+		potion_button.tooltip_text = ("No potion uses remain this fight. This potion stays in your belt.\n" \
+			if budget_spent else "") + potion.description
+		potion_button.accessibility_name = potion_button.text + ". " + potion_button.tooltip_text
+		potion_button.disabled = current.result != null or budget_spent
 		potion_button.pressed.connect(_on_potion_pressed.bind(slot))
 		potion_row.add_child(potion_button)
 	var counts: Dictionary = current.counts
@@ -497,6 +521,8 @@ func _render() -> void:
 			lines.append("Omen set for next turn")
 		elif event.kind == "omen_resolve":
 			lines.append("Omen unsealed" if event.unsealed else "Omen released")
+		elif event.kind == "status" and event.key == "strength" and event.amount > 0:
+			lines.append("%s gained %d Strength" % [event.actor, event.amount])
 		elif event.kind == "status" and event.key == "poison" and event.amount > 0:
 			lines.append("Applied %d Poison to %s" % [event.amount, event.actor])
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))

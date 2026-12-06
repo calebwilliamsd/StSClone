@@ -26,8 +26,10 @@ const KILNWARD_THIRD_BOSS_VERSION := 20
 const BELFRY_THIRD_BOSS_VERSION := 21
 const OATH_EXPANSION_VERSION := 22
 const OATH_PASSAGE_VERSION := 23
+const OATH_BARGAIN_VERSION := 24
 const EMPTY_PURSE := 3
 const ALARM_BELLS := 7
+const HEAVY_DRAW := 11
 
 const ACTS := [
 	{
@@ -87,13 +89,22 @@ const OATHS := [
 	{"name": "Fewer draughts", "text": "Normal fight potion drops fall from 35% to 25%.", "since": OATH_PASSAGE_VERSION,
 		"rules": {"normal_potion_penalty": 10}},
 	{"name": "Heavy draw", "text": "Draw 4 cards on turn one of boss fights, including the Underworks.", "since": OATH_PASSAGE_VERSION,
-		"rules": {"boss_opening_hand": 4}}
+		"rules": {"boss_opening_hand": 4}},
+	{"name": "Narrow bargain", "text": "Make one purchase or removal per merchant visit.", "since": OATH_BARGAIN_VERSION,
+		"rules": {"shop_transactions": 1}},
+	{"name": "Frayed refuge", "text": "Upgrading at a rest site costs 4 HP.", "since": OATH_BARGAIN_VERSION,
+		"rules": {"rest_upgrade_cost": 4}},
+	{"name": "Spent supplies", "text": "Use one potion per boss fight, including the Underworks.", "since": OATH_BARGAIN_VERSION,
+		"rules": {"boss_potion_limit": 1}},
+	{"name": "Rising toll", "text": "Boss encounter enemies gain 2 Strength at the start of turn 4.", "since": OATH_BARGAIN_VERSION,
+		"rules": {"boss_turn_four_strength": 2}}
 ]
 const DEFAULT_OATH_RULES := {
 	"rest_penalty": 0, "attack_bonus": 0, "gold_penalty": 0, "potion_slots": 3,
 	"fight_reward_cards": 3, "removal_surcharge": 0, "elite_boss_block": 0,
 	"passage_heal_penalty": 0, "elite_opening_weak": 0, "normal_potion_penalty": 0,
-	"boss_opening_hand": 0
+	"boss_opening_hand": 0, "shop_transactions": 0, "rest_upgrade_cost": 0,
+	"boss_potion_limit": 0, "boss_turn_four_strength": 0
 }
 
 static func act(index: int) -> Dictionary:

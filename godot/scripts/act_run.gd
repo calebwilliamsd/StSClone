@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.OATH_PASSAGE_VERSION
+const VERSION := Campaign.OATH_BARGAIN_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -225,6 +225,8 @@ func _shop_offers(room: Dictionary) -> Dictionary:
 	offers["relic"] = {"id": relic, "price": SHOP_RELIC_COST} if relic != null else null
 	offers["potions"] = stock
 	offers["remove_cost"] = REMOVE_COST + _oath_rules.removal_surcharge + state.removals * REMOVE_COST_STEP
+	if _oath_rules.shop_transactions > 0:
+		offers["transactions_left"] = _oath_rules.shop_transactions
 	return offers
 
 func _relic_offer() -> Variant:
@@ -289,6 +291,10 @@ func enter(room_id: String) -> Dictionary:
 			var recovery: int = 14 - _oath_rules.rest_penalty
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
+			if _oath_rules.rest_upgrade_cost > 0:
+				state.offers["upgrade_cost"] = _oath_rules.rest_upgrade_cost
+				if state.hp <= state.offers.upgrade_cost:
+					upgradable.clear()
 		"event":
 			state["phase"] = "event"
 			state["offers"] = {
@@ -321,8 +327,13 @@ func combat_options() -> Dictionary:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":
 		options["playerStartWeak"] = _oath_rules.elite_opening_weak
-	if _oath_rules.boss_opening_hand > 0 and state.roomKind in ["boss", "trial"]:
-		options["openingHandSize"] = _oath_rules.boss_opening_hand
+	if state.roomKind in ["boss", "trial"]:
+		if _oath_rules.boss_opening_hand > 0:
+			options["openingHandSize"] = _oath_rules.boss_opening_hand
+		if _oath_rules.boss_potion_limit > 0:
+			options["potionLimit"] = _oath_rules.boss_potion_limit
+		if _oath_rules.boss_turn_four_strength > 0:
+			options["turnFourEnemyStrength"] = _oath_rules.boss_turn_four_strength
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":
@@ -482,10 +493,14 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 				return _fail("Already at full health.")
 			state["hp"] += state["offers"]["heal"]
 		"upgrade":
+			var cost: int = state.offers.get("upgrade_cost", 0)
+			if state.hp <= cost:
+				return _fail("Upgrading requires more than %d HP." % cost)
 			if not state["offers"]["upgradable"].has(card_index):
 				return _fail("Card cannot be upgraded here.")
 			var id := _card_id(state["deck"][card_index])
 			state["deck"][card_index] = {"card": id, "upgraded": true}
+			state.hp -= cost
 		_:
 			return _fail("Unknown rest choice.")
 	_room_done()
@@ -518,6 +533,8 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 	if action == "leave":
 		_room_done()
 		return _record("shop", [action, index])
+	if state.offers.get("transactions_left", 1) == 0:
+		return _fail("You already made a bargain at this merchant.")
 	match action:
 		"buy_card":
 			var offers: Array = state["offers"]["cards"]
@@ -565,6 +582,8 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 				state.offers.removable_indices = _removable_indices()
 		_:
 			return _fail("Unknown shop action.")
+	if state.offers.has("transactions_left"):
+		state.offers.transactions_left -= 1
 	return _record("shop", [action, index])
 
 func claim_treasure() -> Dictionary:

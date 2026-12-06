@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Twelve-Oaths-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Twelve-Oaths-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Sixteen-Oaths-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Sixteen-Oaths-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -12,7 +12,7 @@ Open `dist/Bellwrought-Twelve-Oaths-Windows/Bellwrought.exe` on this machine or 
 
 The game opens the route map or resumes your last autosave. The name at the top of the route identifies the act boss from the start. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select an encounter and deck, then choose **Restart fight**. Guard Break can remove the Carillon's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. Campaign victories unlock the next oath. Use **Run history** to browse completed runs. On Windows, run and history files are stored under `%APPDATA%\Godot\app_userdata\Bellwrought` with backup copies.
 
-The campaign has twelve cumulative difficulty settings. After **Alarm bells**, win to unlock **Fading passage**, **Watchful elites**, **Fewer draughts** and **Heavy draw** in order. An older history with a full Alarm bells victory already earns Fading passage. Select a setting and choose **New run**. Hover over the oath name to read all active rules. In `dist/Bellwrought-Heavy-Draw.mp4`, Iron Ward opens the Saltcoil fight with four cards and receives the usual five on turn two.
+The campaign has sixteen cumulative difficulty settings. After **Heavy draw**, win to unlock **Narrow bargain**, **Frayed refuge**, **Spent supplies** and **Rising toll** in order. An older history with a full Heavy draw victory already earns Narrow bargain. Select a setting and choose **New run**. Hover over the oath name to read all active rules. In `dist/Bellwrought-Rising-Toll.mp4`, Iron Ward spends its single allowed potion and wins after the Saltcoil fight gains Strength on turn four.
 
 Select **Glasswright** before entering the first room of a new run. Start fights with 2 Heat and build up to 6. **Temper** cards spend Heat to gain their bonuses. The combat demo offers **Heatshield**, **Flashforge** and **Forgework**. Forgework includes the six new campaign rewards. Choose **Carillon · Campaign**, select **Glasswright · Forgework**, and restart at seed 42. End the first turn to try Undercut against the Carillon's 14 Block. The full encounter is recorded in `dist/Bellwrought-Forgework.mp4`.
 
@@ -60,6 +60,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --hard-oaths --hard-oaths-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --passage-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --bargain-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-probe --glasswright-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-expansion
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
@@ -107,15 +108,17 @@ Pass `-- --harp` to watch Aftertone update with hand size and release across the
 Pass `-- --saltcoil` to watch the Tide Anchor power Sounding and see the fight after the link breaks.
 Pass `-- --dross-saint` to watch Spill and the choice between clearing Dross and playing another card.
 Pass `-- --last-witness` to watch both Verdict outcomes in the tribunal.
-Pass `-- --alarm-bells` to watch the Saltcoil and Tide Anchor fight with the highest oath's opening Block and short belt.
+Pass `-- --alarm-bells` to watch the Saltcoil and Tide Anchor open with 6 Block and the Bellkeeper carry two potions.
+Pass `-- --heavy-draw` to watch that fight begin with four cards.
+Pass `-- --rising-toll` to watch the single potion allowance and turn-four Strength bonus in a full 3D fight.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Oaths-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Oaths-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Sixteen-Oaths-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Sixteen-Oaths-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

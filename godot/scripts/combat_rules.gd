@@ -344,6 +344,10 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW) -> void:
 	state["drainedEnergy"] = 0
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
+	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
+	if state.turn == 4 and rising_strength > 0:
+		for enemy in state.enemies:
+			_give_status(state, enemy, "strength", rising_strength)
 	if not state.get("omens", []).is_empty():
 		for _omen in state.omens:
 			state.actionQueue.append({"type": "resolve_omen"})
@@ -545,6 +549,8 @@ func _trigger_relics(state: Dictionary, trigger: String) -> void:
 func _use_potion(state: Dictionary, slot: int) -> void:
 	var id: String = state["potions"][slot]
 	state["potions"][slot] = null
+	if state.has("potionsRemaining"):
+		state.potionsRemaining -= 1
 	_log(state, "potion", {"id": id, "slot": slot})
 	_queue_item_effects(state, potion_definitions[id]["effects"], id)
 
@@ -686,6 +692,10 @@ func setup_error(options: Dictionary) -> String:
 	var opening_hand: Variant = options.get("openingHandSize", TURN_DRAW)
 	if not _natural(opening_hand) or opening_hand > HAND_LIMIT:
 		return "Invalid opening hand size"
+	if not _natural(options.get("potionLimit", 0)):
+		return "Invalid potion limit"
+	if not _natural(options.get("turnFourEnemyStrength", 0)):
+		return "Invalid turn four Strength"
 	if not options.get("reserveSiphonEnergy", false) is bool:
 		return "Invalid Siphon reserve rule"
 	for entry in deck:
@@ -737,6 +747,10 @@ func start(options: Dictionary) -> Dictionary:
 		"potions": held_potions.duplicate(true)
 	}
 	state["player"]["maxHp"] = options.get("maxHp", hp)
+	if options.has("potionLimit"):
+		state["potionsRemaining"] = options.potionLimit
+	if options.has("turnFourEnemyStrength"):
+		state["turnFourEnemyStrength"] = options.turnFourEnemyStrength
 	if options.get("reserveSiphonEnergy", false):
 		state["reserveSiphonEnergy"] = true
 	if character != Characters.BELLKEEPER:
@@ -781,6 +795,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		var slot: Variant = command.get("slot")
 		if not _natural(slot) or slot >= state["potions"].size() or state["potions"][slot] == null:
 			return "Select an occupied potion slot."
+		if state.get("potionsRemaining", 1) == 0:
+			return "This fight's potion allowance is spent."
 		return null
 	if command.get("type") != "play":
 		return "Unknown action."
@@ -924,4 +940,8 @@ func view(state: Dictionary) -> Dictionary:
 		visible["last_card_type"] = state.lastCardType
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
+	if state.has("potionsRemaining"):
+		visible["potionsRemaining"] = state.potionsRemaining
+	if state.has("turnFourEnemyStrength"):
+		visible["turnFourEnemyStrength"] = state.turnFourEnemyStrength
 	return visible

@@ -44,6 +44,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 					action["target"] = target
 	if best > 0.4:
 		return action
+	if visible.get("potionsRemaining", 1) == 0:
+		return {"type": "end"}
 
 	var incoming := _incoming(enemies, int(visible.player.block))
 	var player: Dictionary = visible.player
