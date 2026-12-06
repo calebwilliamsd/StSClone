@@ -327,7 +327,7 @@ func _tick_duration(target: Dictionary) -> void:
 		if target["status"][key] > 0:
 			target["status"][key] -= 1
 
-func _start_player(state: Dictionary) -> void:
+func _start_player(state: Dictionary, draw_count := TURN_DRAW) -> void:
 	state["turn"] += 1
 	state["player"]["block"] = 0
 	if state.has("lastCardType"):
@@ -342,7 +342,7 @@ func _start_player(state: Dictionary) -> void:
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
 	state["drainedEnergy"] = 0
-	_draw(state, TURN_DRAW)
+	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
 	if not state.get("omens", []).is_empty():
 		for _omen in state.omens:
@@ -681,6 +681,11 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid enemy attack bonus"
 	if not _natural(options.get("enemyStartBlock", 0)):
 		return "Invalid opening enemy Block"
+	if not _natural(options.get("playerStartWeak", 0)):
+		return "Invalid opening player Weak"
+	var opening_hand: Variant = options.get("openingHandSize", TURN_DRAW)
+	if not _natural(opening_hand) or opening_hand > HAND_LIMIT:
+		return "Invalid opening hand size"
 	if not options.get("reserveSiphonEnergy", false) is bool:
 		return "Invalid Siphon reserve rule"
 	for entry in deck:
@@ -758,7 +763,10 @@ func start(options: Dictionary) -> Dictionary:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
 	_shuffle(state["piles"]["draw"], state["rng"])
-	_start_player(state)
+	var opening_weak: int = options.get("playerStartWeak", 0)
+	if opening_weak > 0:
+		_give_status(state, state.player, "weak", opening_weak)
+	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")
 	return state
 

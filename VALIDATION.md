@@ -1,5 +1,23 @@
 # Validation
 
+## December 6, 2026 — Twelve-oath ladder
+
+- Version 23 adds Fading passage, Watchful elites, Fewer draughts and Heavy draw. Both passage rewards cap healing at 19 HP from Fading passage onward. The Underworks gate still offers up to 18 HP. In the elite fixture, Weak reduced Bell Hammer from 7 damage to 5 and expired after the opening turn. Fewer draughts preserved elite drops and potion types with the original room rolls. Heavy draw reduced the initial boss deal to four cards, preserved the shuffle and still let Spare Ratchet draw an extra card.
+- Completed 640 matched three-act campaigns across all four characters and five oaths. Each table cell counts 64 runs. All four characters won on every tested oath in both cohorts. Fewer draughts reduced claimed potions from 193 to 147 in the holdout. Watchful elites left the holdout clear count steady at 40. From Fewer draughts to Heavy draw, clears fell by one in each cohort while final-boss arrivals rose by three. Those results are for the fixed adaptive policy and the listed seeds.
+
+| Oath | Clears on seeds 3000–3015 | Clears on seeds 3100–3115 | Final-boss arrivals in the holdout |
+|---|---:|---:|---:|
+| Alarm bells | 39 | 45 | 50 |
+| Fading passage | 35 | 40 | 49 |
+| Watchful elites | 34 | 40 | 48 |
+| Fewer draughts | 32 | 36 | 41 |
+| Heavy draw | 31 | 35 | 44 |
+
+- All four characters cleared the Underworks on Heavy draw, with exact active and completed save recovery. The Bellkeeper used seed 2800 and finished at 54 HP. The Glasswright and Mothbinder used seed 2801 and finished at 35 and 47 HP. The Starreader used seed 2901 and finished at 24 HP. Reproduce the targeted checks and campaign comparisons with `test_oath_ladder.gd -- --passage-matrix`.
+- Eleven v22 saves generated from `010103f` restored exactly in v23. The active Alarm bells save retained both pending Omens and its Verdict evidence, and matched the recorded next action and an immediate End Turn. Sixty-four pairs on the earlier eight oaths reproduced journals and terminal state apart from version. The previous full Alarm bells win unlocked only Fading passage while preserving all ten history rows. The nine-row history containing the defeat and two-act Alarm bells victory stayed at seven. Both ledgers retained schema 1.
+- The standalone Windows build displayed all twelve choices and the archived run history in an isolated profile. Selecting Fading passage showed the healing rule and Watchful elites unlock message, then started with 75 gold and two potion slots. The Rookery rendered in the first capture after entry, and Close Shutters gave 6 Block. The compact route suite also passed at 900×700. The Windows ZIP includes the boot-tested executable and both Godot notices.
+- The native 1440×900, 60 FPS recording `dist/Bellwrought-Heavy-Draw.mp4` shows the Saltcoil and Tide Anchor with 6 opening Block, two potion slots, a four-card opening hand, a normal second deal, and the boss collapse. Iron Ward won on turn nine with 54 HP. All 108 oath checks and 21 showcase sequences passed, alongside the campaign, combat, save and character suites and 10,000 map checks. Human balance and production polish remain open.
+
 ## December 6, 2026 — Eight-oath ladder
 
 - Version 22 adds Short belt, Thin offerings, Costly removal and Alarm bells. In a standalone Windows copy using an isolated profile, the original six history entries carried forward. The full Empty purse win unlocked Short belt, and the remaining three settings stayed locked. The Short belt run showed 75 gold, two empty potion slots and the next unlock. Close Shutters gave 6 Block in its native Rookery fight. The fresh profile briefly showed a blank arena before it rendered. The compact native route test also passed at 900×700.

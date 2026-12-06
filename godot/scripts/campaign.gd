@@ -25,7 +25,9 @@ const TIDEWORKS_THIRD_BOSS_VERSION := 19
 const KILNWARD_THIRD_BOSS_VERSION := 20
 const BELFRY_THIRD_BOSS_VERSION := 21
 const OATH_EXPANSION_VERSION := 22
+const OATH_PASSAGE_VERSION := 23
 const EMPTY_PURSE := 3
+const ALARM_BELLS := 7
 
 const ACTS := [
 	{
@@ -77,11 +79,21 @@ const OATHS := [
 	{"name": "Costly removal", "text": "Merchants charge 15 more gold for each card removal.", "since": OATH_EXPANSION_VERSION,
 		"rules": {"removal_surcharge": 15}},
 	{"name": "Alarm bells", "text": "Elites and bosses open with 6 Block, including the Underworks.", "since": OATH_EXPANSION_VERSION,
-		"rules": {"elite_boss_block": 6}}
+		"rules": {"elite_boss_block": 6}},
+	{"name": "Fading passage", "text": "The first two boss rewards heal up to 19 HP instead of 24.", "since": OATH_PASSAGE_VERSION,
+		"rules": {"passage_heal_penalty": 5}},
+	{"name": "Watchful elites", "text": "Start elite fights with 1 Weak.", "since": OATH_PASSAGE_VERSION,
+		"rules": {"elite_opening_weak": 1}},
+	{"name": "Fewer draughts", "text": "Normal fight potion drops fall from 35% to 25%.", "since": OATH_PASSAGE_VERSION,
+		"rules": {"normal_potion_penalty": 10}},
+	{"name": "Heavy draw", "text": "Draw 4 cards on turn one of boss fights, including the Underworks.", "since": OATH_PASSAGE_VERSION,
+		"rules": {"boss_opening_hand": 4}}
 ]
 const DEFAULT_OATH_RULES := {
 	"rest_penalty": 0, "attack_bonus": 0, "gold_penalty": 0, "potion_slots": 3,
-	"fight_reward_cards": 3, "removal_surcharge": 0, "elite_boss_block": 0
+	"fight_reward_cards": 3, "removal_surcharge": 0, "elite_boss_block": 0,
+	"passage_heal_penalty": 0, "elite_opening_weak": 0, "normal_potion_penalty": 0,
+	"boss_opening_hand": 0
 }
 
 static func act(index: int) -> Dictionary:

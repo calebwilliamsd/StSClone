@@ -12,11 +12,11 @@ Wedge Strike checks for Block when its attack resolves. Castoff Mantle counts ca
 
 ## Campaign progression
 
-The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates its own eight-floor map from the run seed. HP, gold, deck changes, relics, and held potions carry across both crossings. The first two bosses award 35 gold and a choice of up to 24 HP or a new relic. When the relic pool is exhausted, the cache offers 35 more gold. Defeating Hollow Crown ends the campaign in victory.
+The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates its own eight-floor map from the run seed. HP, gold, deck changes, relics, and held potions carry across both crossings. The first two bosses award 35 gold and a choice between healing and a new relic. Healing restores up to 24 HP on Pilgrim. When the relic pool is exhausted, the cache offers 35 more gold. Defeating the final boss opens the optional Underworks gate.
 
 Scorch removes HP through Block at turn start, then loses one stack. Furnace Cantor opens by applying four stacks and follows with an attack for 8 damage per hit across two hits. Hollow Crown opens with Siphon, which affects the next turn only. In campaign version 9 and in the updated demo, ending a Crown Siphon turn with at least 1 Energy cuts the drain from 2 to 1, so the player starts the next turn with 2 Energy. Spending the full turn's Energy leaves 1 for the next turn. Any further unused Energy expires. The intent forecasts the result from the current Energy. Versions 4–8 use the original flat drain, and other Siphon enemies keep their existing moves. If several enemies apply Siphon, the largest drain applies.
 
-Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14 HP. Oaths are cumulative. A full campaign victory on the highest unlocked oath unlocks the next. A retained full Empty purse victory from an older history earns Short belt.
+Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14 HP. Oaths are cumulative. A full campaign victory on the highest unlocked oath unlocks the next. A retained full Empty purse victory from an older history earns Short belt. A retained full Alarm bells victory earns Fading passage.
 
 | Oath | Added rule |
 |---|---|
@@ -28,10 +28,14 @@ Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14
 | 5 · Thin offerings | Normal fights offer two cards. Elite rewards keep three. |
 | 6 · Costly removal | Merchants add 15 gold to removal prices. The first costs 60 and subsequent removals rise by 10 as usual. |
 | 7 · Alarm bells | Each enemy in an elite or boss fight starts with 6 Block. The Still Engine is included. The opening Block uses the normal expiry rule. |
+| 8 · Fading passage | The two act crossings offer up to 19 HP of healing. |
+| 9 · Watchful elites | The player begins elite fights with 1 Weak. It expires at the end of the first player turn. |
+| 10 · Fewer draughts | Normal fights offer potions on 25% of room rolls. Elites offer potions on 55%. |
+| 11 · Heavy draw | The opening deal in boss fights, including the Still Engine, draws 4 cards. Combat-start relics trigger afterward. Later turns draw 5 as usual. |
 
-Version 22 adds oaths 4–7. Earlier run versions keep their original four options and replay rules. Thin offerings uses the original reward rolls and hides the third normal-fight offer, leaving subsequent rolls in order.
+Version 23 adds oaths 8–11. Version 22 supports oaths 0–7. Earlier versions keep the original four options. Thin offerings uses the original reward rolls and hides the third normal-fight offer. Fewer draughts skips normal potion drops from rolls 25 through 34 using the existing room seed and potion type roll.
 
-In campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. Every normal combat has a 35% chance of offering a potion and elites have 55%, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
+Starting in campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. The base chance of a potion offer is 35% in normal combat and 55% in elite fights, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
 
 Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two potions priced at 35 or 40 gold, and an unowned relic for 110 gold if one is available. Removal costs 45 gold plus 10 per earlier removal in the same campaign. It works on a unique or duplicate card, once per merchant, while at least two cards remain. Wardglass grants 10 Block, Ember Tonic restores up to 8 HP, and Spark Vial grants 2 Energy and draws one card. The three-slot belt supports discarding potions between fights. Campaign version 4 uses the original reward tables, shop stock, removal and route map to keep old journals reproducible.
 

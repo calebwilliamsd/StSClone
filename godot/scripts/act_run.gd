@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.OATH_EXPANSION_VERSION
+const VERSION := Campaign.OATH_PASSAGE_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -201,7 +201,7 @@ func _reward_cards(elite: bool) -> Array:
 	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
 func _potion_drop(room: Dictionary) -> Variant:
-	var chance := 55 if room.kind == "elite" else 35
+	var chance: int = 55 if room.kind == "elite" else 35 - _oath_rules.normal_potion_penalty
 	if _room_roll(room, POTION_DROP_SALT) % 100 >= chance:
 		return null
 	var potions := _potions.keys()
@@ -319,6 +319,10 @@ func combat_options() -> Dictionary:
 	}
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
+	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":
+		options["playerStartWeak"] = _oath_rules.elite_opening_weak
+	if _oath_rules.boss_opening_hand > 0 and state.roomKind in ["boss", "trial"]:
+		options["openingHandSize"] = _oath_rules.boss_opening_hand
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":
@@ -366,7 +370,8 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 				_win_campaign()
 		else:
 			state.gold += 35
-			state["offers"] = {"relic": _relic_offer(), "heal": mini(24, state.maxHp - state.hp)}
+			var recovery: int = 24 - _oath_rules.passage_heal_penalty
+			state["offers"] = {"relic": _relic_offer(), "heal": mini(recovery, state.maxHp - state.hp)}
 			state["phase"] = "boss_reward"
 		return accepted
 	var elite: bool = state.roomKind == "elite"

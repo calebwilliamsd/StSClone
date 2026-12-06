@@ -128,7 +128,7 @@ func _build_screen() -> void:
 	resources = _label("", 18)
 	status_copy.add_child(resources)
 	oath_note = _label("", 14, Color("#d6c5a5"))
-	oath_note.clip_text = true
+	oath_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	oath_note.mouse_filter = Control.MOUSE_FILTER_PASS
 	status_copy.add_child(oath_note)
 	character_picker = OptionButton.new()
@@ -557,13 +557,13 @@ func _update_oath_note() -> void:
 	var oath := Campaign.oath(index)
 	var next_run: bool = run == null or index != run.state.difficulty
 	var prefix := "Next run" if next_run else "Run oath"
-	oath_note.text = "%s %d · %s · %s" % [prefix, index, oath.name, str(oath.text).trim_suffix(".")]
-	if index > 0:
-		oath_note.text += " · Earlier oaths apply"
-	if index == ledger.highest_oath and index + 1 < Campaign.OATHS.size():
+	var can_unlock_next: bool = index == ledger.highest_oath and index + 1 < Campaign.OATHS.size()
+	oath_note.text = "%s %d · %s" % [prefix, index, oath.name]
+	if can_unlock_next:
 		oath_note.text += " · Win to unlock %s" % Campaign.oath(index + 1).name
+	oath_note.text += " · %s" % str(oath.text).trim_suffix(".")
 	oath_note.tooltip_text = Campaign.oath_description(index)
-	if index == ledger.highest_oath and index + 1 < Campaign.OATHS.size():
+	if can_unlock_next:
 		oath_note.tooltip_text += "\nWin on this oath to unlock %s." % Campaign.oath(index + 1).name
 
 func _record_finished_run() -> bool:

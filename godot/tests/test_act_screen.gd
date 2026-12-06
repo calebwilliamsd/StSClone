@@ -158,7 +158,8 @@ func _exercise_oaths(save_path: String, ledger_path: String) -> bool:
 		return false
 	screen.oath_picker.select(4)
 	screen.oath_picker.item_selected.emit(4)
-	if not screen.oath_note.text.contains("Next run") or not screen.oath_note.tooltip_text.contains("24 less gold"):
+	if not screen.oath_note.text.begins_with("Next run 4 · Short belt · Win to unlock Thin offerings") \
+			or not screen.oath_note.tooltip_text.contains("24 less gold"):
 		_fail("The picker should explain the queued setting and its cumulative rules.")
 		return false
 	screen.new_run_button.pressed.emit()
