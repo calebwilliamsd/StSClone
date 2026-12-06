@@ -5,6 +5,7 @@ const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
+const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 
@@ -78,6 +79,7 @@ static func cards() -> Dictionary:
 	for id in starreader:
 		starreader[id]["character"] = Characters.STARREADER
 	starter.merge(starreader)
+	starter.merge(NeutralCards.cards())
 	return starter
 
 static func deck_presets() -> Dictionary:
@@ -85,6 +87,11 @@ static func deck_presets() -> Dictionary:
 	presets.merge(GlasswrightCards.deck_presets())
 	presets.merge(MothbinderCards.deck_presets())
 	presets.merge(StarreaderCards.deck_presets())
+	presets["wayfarer"] = [
+		"neutralWaypostLantern", "neutralTrailRations", "neutralRidgeLine", "neutralBulwarkLash",
+		"neutralTravelingForge", "neutralSignalFire", "bellHammer", "closeShutters", "hushCloth",
+		"wedgeStrike", "steadyRinging", "tearTheClapper", "hookAndBrace"
+	]
 	return presets
 
 static func encounters() -> Dictionary:

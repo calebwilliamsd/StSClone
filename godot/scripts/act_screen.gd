@@ -612,8 +612,8 @@ func _describe_card(id: String, upgraded := false) -> String:
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			tags.append(keyword.capitalize())
-	var details := "%d Energy · %s\n%s" % [
-		version.get("cost", card.cost), card.type.capitalize(), BattleUI.effect_text(version.effects, cards)]
+	var details := "%d Energy · %s%s\n%s" % [version.get("cost", card.cost), card.type.capitalize(),
+		" · Neutral" if card.get("character") == Characters.NEUTRAL else "", BattleUI.effect_text(version.effects, cards)]
 	if not tags.is_empty():
 		details += "\n" + " · ".join(tags)
 	return details
@@ -693,7 +693,9 @@ func _render_room() -> void:
 			for index in range(offers.cards.size()):
 				var offer: Variant = offers.cards[index]
 				if offer != null:
-					_action("%s · %d gold" % [cards[offer.id].name, offer.price],
+					var card: Dictionary = cards[offer.id]
+					var origin := " · Neutral" if card.get("character") == Characters.NEUTRAL else ""
+					_action("%s%s · %d gold" % [card.name, origin, offer.price],
 						func(): _choose(run.shop_action.bind("buy_card", index)),
 						_describe_card(offer.id), can_trade and state.gold >= offer.price)
 			for index in range(offers.potions.size()):

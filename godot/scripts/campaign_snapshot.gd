@@ -62,7 +62,7 @@ static func _valid_deck(deck: Variant, character: String, version: int) -> bool:
 	var cards := preload("res://scripts/game_content.gd").cards()
 	for entry in deck:
 		var id: Variant = entry if entry is String else entry.get("card") if entry is Dictionary else null
-		if not cards.has(id) or cards[id].get("character", Characters.BELLKEEPER) != character \
+		if not cards.has(id) or not Characters.can_use_card(cards[id], character) \
 				or cards[id].get("introduced_in", 0) > version or cards[id].get("combat_only", false):
 			return false
 		if entry is Dictionary and (not entry.get("upgraded", false) is bool \

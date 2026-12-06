@@ -4,12 +4,14 @@ const BELLKEEPER := "bellkeeper"
 const GLASSWRIGHT := "glasswright"
 const MOTHBINDER := "mothbinder"
 const STARREADER := "starreader"
+const NEUTRAL := "neutral"
 const MOTHBINDER_VERSION := 10
 const STARREADER_VERSION := 12
 const MERIDIAN_REWARDS_VERSION := 14
 const MOTHBINDER_REWARDS_VERSION := 26
 const STARREADER_REWARDS_VERSION := 27
 const GLASSWRIGHT_REWARDS_VERSION := 28
+const NEUTRAL_REWARDS_VERSION := 29
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
 const HEAT_LIMIT := 6
 const QUENCH_BLOCK_PER_HEAT := 2
@@ -44,3 +46,7 @@ static func profile(id: String) -> Dictionary:
 
 static func available_in(id: Variant, version: int) -> bool:
 	return valid(id) and PROFILES[id].get("introduced_in", 0) <= version
+
+static func can_use_card(card: Dictionary, character: String) -> bool:
+	var owner: String = card.get("character", BELLKEEPER)
+	return owner == character or owner == NEUTRAL

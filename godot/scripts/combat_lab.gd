@@ -21,6 +21,7 @@ const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
 	{"key": "bulwark", "label": "Iron Ward", "relics": ["copperLatch", "kettlePlate"]},
+	{"key": "wayfarer", "label": "Bellkeeper · Wayfarer", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -769,6 +770,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"attack_poison":
 				parts.append("Deal %d damage\n+1 per Poison%s (max %d)" % [
 					amount, "" if compact else " on target", effect.bonus])
+			"attack_own_block":
+				parts.append("Deal %d damage\n+1 per 2 of your Block (max +%d)" % [amount, effect.bonus])
 			"area":
 				parts.append("Deal %d to all" % amount)
 			"block":
@@ -819,6 +822,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
+	if card.get("character", "") == Characters.NEUTRAL:
+		detail = "Neutral card: Any character can play this.\n" + detail
 	if card.effects.any(func(effect): return effect.kind == "follow"):
 		detail += "\nFollow: The previous card you played this turn must be the listed type."
 	if card.effects.any(func(effect): return effect.kind == "omen"):
@@ -829,6 +834,12 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first."
 	if card.effects.any(func(effect): return effect.kind == "quench"):
 		detail += "\nQuench spends available Heat up to the listed cap. Each spent Heat gives 2 Block; Dexterity applies once to that Block gain."
+	if card.effects.any(func(effect): return effect.kind == "attack_own_block"):
+		detail += "\nThe damage bonus checks your current Block without spending it."
+	if card.get("character", "") == Characters.NEUTRAL \
+			and card.effects.any(func(effect): return effect.kind == "area") \
+			and card.effects.any(func(effect): return effect.kind == "status" and effect.target == "enemy"):
+		detail += "\nDamage hits all enemies; choose one enemy for the status effect."
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			detail += "\n" + {

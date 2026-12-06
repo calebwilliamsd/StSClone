@@ -49,6 +49,21 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Neutral cards
+
+Starting in campaign version 29, all four characters can take neutral cards. An elite victory offers two class cards and one neutral card, with the usual elite rarity rolls. A merchant stocks two class cards and one neutral card at the standard rarity price. The third slot uses the original number of RNG draws. Normal fight rewards and the starting decks keep their class pools. Versions through 28 keep their original offers.
+
+| Wayfarer card | Rarity | Base effect |
+|---|---|---|
+| Waypost Lantern | Common | Spend 1 Energy to gain 6 Block and apply 1 Weak to a chosen enemy. |
+| Trail Rations | Common | Spend 1 Energy to gain 5 Block and heal 2 HP. Exhaust. |
+| Ridge Line | Common | Spend 1 Energy to deal 5 damage to all enemies and draw 1. |
+| Bulwark Lash | Uncommon | Spend 1 Energy to deal 8 damage, plus 1 per 2 current Block up to 6 bonus damage. |
+| Traveling Forge | Uncommon | Spend 1 Energy to gain 7 Block and recover 1 Energy. Retain. Exhaust. |
+| Signal Fire | Rare | Spend 2 Energy to deal 10 damage to all enemies, then apply 2 Vulnerable to the selected enemy if it survives. |
+
+Bulwark Lash reads the player's current Block and leaves it available for enemy attacks. Its bonus joins base damage before Strength, Weak, Vulnerable and enemy Block. The upgrade raises base damage to 10 and the bonus cap to 8. A target forecast uses the actual damage rule.
+
 ## The Underworks trial
 
 Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.

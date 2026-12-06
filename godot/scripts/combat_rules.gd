@@ -25,7 +25,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
@@ -79,7 +79,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"create":
 			return definitions.has(effect.get("card"))
-		"attack_guard", "attack_poison":
+		"attack_guard", "attack_poison", "attack_own_block":
 			return _natural(effect.get("bonus"))
 		"heat", "strip_block":
 			return effect.amount > 0
@@ -97,7 +97,7 @@ func validate_content() -> String:
 				or not _natural(card.get("cost")) \
 				or not ["attack", "skill", "power", "status", "curse"].has(card.get("type")) \
 				or typeof(card.get("effects")) != TYPE_ARRAY \
-				or (card.has("character") and not Characters.valid(card.character)) \
+				or (card.has("character") and card.character != Characters.NEUTRAL and not Characters.valid(card.character)) \
 				or not _natural(card.get("introduced_in", 0)):
 			return "Invalid card: " + str(id)
 		if card.has("upgrade"):
@@ -216,7 +216,8 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect["kind"] in ["attack", "attack_guard", "attack_poison", "strip_block"] or effect.get("target") == "enemy":
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "strip_block"] \
+				or effect.get("target") == "enemy":
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -368,6 +369,9 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
 		"attack_poison":
 			var bonus := mini(effect.bonus, state.enemies[enemy_index].status.poison)
+			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
+		"attack_own_block":
+			var bonus := mini(effect.bonus, floori(player.block / 2.0))
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
 		"area":
 			var targets := []
@@ -730,7 +734,7 @@ func setup_error(options: Dictionary) -> String:
 	for entry in deck:
 		var item: Variant = {"card": entry} if entry is String else entry
 		if not item is Dictionary or not definitions.has(item.get("card")) \
-				or definitions[item.card].get("character", Characters.BELLKEEPER) != character \
+				or not Characters.can_use_card(definitions[item.card], character) \
 				or definitions[item.card].get("combat_only", false) \
 				or not item.get("upgraded", false) is bool \
 				or (item.get("upgraded", false) and not definitions[item.card].has("upgrade")):

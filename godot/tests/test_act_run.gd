@@ -193,6 +193,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var losses_by_encounter := {}
 	var turns_by_encounter := {}
 	var drafts := []
+	var market_drafts := []
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -291,6 +292,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"shop":
+				var stock: Array = []
+				if config.get("track_markets", false):
+					stock = run.state.offers.cards.map(func(offer): return offer.id)
 				while planner != null:
 					var purchase := planner.shop(_observe_campaign(run), run.state.offers)
 					if purchase.is_empty():
@@ -326,6 +330,12 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 							if run.shop_action("buy_card", offer_index)["ok"]:
 								purchases += 1
 							break
+				if not stock.is_empty():
+					var taken := []
+					for stock_index in range(stock.size()):
+						if run.state.offers.cards[stock_index] == null:
+							taken.append(stock[stock_index])
+					market_drafts.append({"offers": stock, "picks": taken})
 				if not run.shop_action("leave")["ok"]:
 					all_actions_ok = false
 					break
@@ -354,7 +364,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"boss_entries": boss_entries, "boss_journal_size": boss_journal_size,
 		"purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
-		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts}
+		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
+		"market_drafts": market_drafts}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -682,6 +693,9 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4600, 24)
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4700, 24)
 		_verify_glasswright_trial(Characters.GLASSWRIGHT_REWARDS_VERSION, 3301, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
+	if "--wayfarer-matrix" in OS.get_cmdline_user_args():
+		_report_wayfarer(5000, 16)
+		_report_wayfarer(5100, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1129,6 +1143,55 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 			print(label, ": ", counts)
 			if version == current:
 				print(label, " offers/selected: ", samples)
+
+func _report_wayfarer(first_seed: int, count: int) -> void:
+	var definitions := Content.cards()
+	var neutral := definitions.keys().filter(func(id): return definitions[id].get("character") == Characters.NEUTRAL)
+	var card_counts := {}
+	for id in neutral:
+		card_counts[id] = [0, 0, 0, 0]
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true,
+			"repeat_shop_purchases": true, "track_drafts": true, "track_markets": true}
+		for difficulty in [0, Campaign.oath_count(Run.VERSION) - 1]:
+			var results := {}
+			for version in [Characters.NEUTRAL_REWARDS_VERSION - 1, Characters.NEUTRAL_REWARDS_VERSION]:
+				var counts := {"wins": 0, "arrivals": 0, "reward_offers": 0, "drafts": 0, "shop_offers": 0, "buys": 0}
+				var exact := true
+				for seed in range(first_seed, first_seed + count):
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+					var run = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					counts.wins += int(run.state.result == "victory")
+					counts.arrivals += int(played.boss_entries.size() == Campaign.ACTS.size())
+					for draft in played.drafts:
+						for id in draft.offers:
+							if not card_counts.has(id):
+								continue
+							card_counts[id][0] += 1
+							card_counts[id][1] += int(draft.pick == id)
+							counts.reward_offers += 1
+							counts.drafts += int(draft.pick == id)
+					for shop in played.market_drafts:
+						for id in shop.offers:
+							if not card_counts.has(id):
+								continue
+							card_counts[id][2] += 1
+							card_counts[id][3] += int(id in shop.picks)
+							counts.shop_offers += 1
+							counts.buys += int(id in shop.picks)
+				var label := "%s %s v%d, %d–%d" % [Characters.profile(character).label,
+					Campaign.oath(difficulty).name, version, first_seed, first_seed + count - 1]
+				var with_neutral: bool = counts.reward_offers + counts.shop_offers > 0
+				_check(label + " completes, replays, restores and uses only versioned offers",
+					exact and with_neutral == (version == Characters.NEUTRAL_REWARDS_VERSION))
+				results[version] = counts
+			print("Wayfarer %s %s %d–%d: %s" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
+				first_seed, first_seed + count - 1, results])
+	print("Wayfarer %d–%d reward offers/drafts and merchant offers/buys: %s" % [first_seed, first_seed + count - 1, card_counts])
 
 func _verify_mothbinder_trial(version := Characters.MOTHBINDER_VERSION, seed := 401, difficulty := 0) -> void:
 	var expanded := version >= Characters.MOTHBINDER_REWARDS_VERSION

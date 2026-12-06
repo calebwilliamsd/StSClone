@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.GLASSWRIGHT_REWARDS_VERSION
+const VERSION := Characters.NEUTRAL_REWARDS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -158,14 +158,16 @@ func _upgraded(entry: Variant) -> bool:
 	return typeof(entry) == TYPE_DICTIONARY and entry.get("upgraded", false)
 
 func _reward_pool() -> Array:
+	return _draftable_cards(character_id())
+
+func _draftable_cards(owner: String) -> Array:
 	var pool := []
-	var character := character_id()
-	var basics: Array = Characters.profile(character).starter_basics
+	var basics: Array = [] if owner == Characters.NEUTRAL else Characters.profile(owner).starter_basics
 	for id in _cards:
 		var card: Dictionary = _cards[id]
 		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" \
 				and card.get("introduced_in", 0) <= state.version \
-				and card.get("character", Characters.BELLKEEPER) == character:
+				and card.get("character", Characters.BELLKEEPER) == owner:
 			if state.version >= ECONOMY_VERSION and id in basics:
 				continue
 			pool.append(id)
@@ -187,16 +189,18 @@ func _reward_cards(elite: bool) -> Array:
 	if state.version == LEGACY_VERSION:
 		return _pick_distinct(available, 3)
 	var offers := []
+	var neutral := _draftable_cards(Characters.NEUTRAL) if elite and state.version >= Characters.NEUTRAL_REWARDS_VERSION else []
 	var rare_cutoff := 15 if elite else 7
 	var uncommon_cutoff := 50 if elite else 37
-	for _index in range(mini(3, available.size())):
+	for index in range(mini(3, available.size())):
+		var candidates := neutral if index == 2 and not neutral.is_empty() else available
 		var roll := (_random() >> 8) % 100
 		var rarity := "rare" if roll < rare_cutoff else ("uncommon" if roll < uncommon_cutoff else "common")
-		var matching := available.filter(func(id): return _cards[id].get("rarity", "common") == rarity)
-		var pool := matching if not matching.is_empty() else available
+		var matching := candidates.filter(func(id): return _cards[id].get("rarity", "common") == rarity)
+		var pool := matching if not matching.is_empty() else candidates
 		var id: String = pool[(_random() >> 8) % pool.size()]
 		offers.append(id)
-		available.erase(id)
+		candidates.erase(id)
 	# Roll all three positions so hiding the third offer does not shift future rewards.
 	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
@@ -237,7 +241,10 @@ func _relic_offer() -> Variant:
 
 func _shop_cards() -> Array:
 	var offers := []
-	for id in _pick_distinct(_reward_pool(), 3):
+	var neutral := _draftable_cards(Characters.NEUTRAL) if state.version >= Characters.NEUTRAL_REWARDS_VERSION else []
+	var stock := _pick_distinct(_reward_pool(), 3 if neutral.is_empty() else 2)
+	stock.append_array(_pick_distinct(neutral, 1))
+	for id in stock:
 		var rarity: String = _cards[id].get("rarity", "common")
 		var price := 90 if rarity == "rare" else (65 if rarity == "uncommon" else 45)
 		offers.append({"id": id, "price": price})

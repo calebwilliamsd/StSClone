@@ -23,6 +23,7 @@ var underworks := false
 var glasswright := false
 var forgework := false
 var crucible := false
+var wayfarer := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -45,6 +46,7 @@ var heavy_draw := false
 var rising_toll := false
 var final_measure := false
 var measure_frames := false
+var reduce_motion_showcase := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
 
@@ -53,6 +55,7 @@ func _initialize() -> void:
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crucible = "--crucible" in OS.get_cmdline_user_args()
+	wayfarer = "--wayfarer" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -76,6 +79,7 @@ func _initialize() -> void:
 	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or crucible or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
+	reduce_motion_showcase = "--reduce-motion" in OS.get_cmdline_user_args()
 	call_deferred("_play_showcase")
 
 func _play_showcase() -> void:
@@ -84,6 +88,12 @@ func _play_showcase() -> void:
 		"seed": 42, "encounter": "carillon", "deck": Content.deck_presets().bulwark,
 		"relics": ["copperLatch", "kettlePlate"], "potions": ["sparkVial"]
 	}
+	if wayfarer:
+		options["seed"] = 44
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().wayfarer
+		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
 		options["regionName"] = Campaign.TRIAL_REGION
@@ -191,6 +201,12 @@ func _play_showcase() -> void:
 		push_error("3D combat stage failed to initialize.")
 		quit(1)
 		return
+	if reduce_motion_showcase:
+		screen.reduced_motion.button_pressed = true
+		if not screen.stage.reduced_motion:
+			push_error("Reduce motion did not reach the native combat stage.")
+			quit(1)
+			return
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
@@ -299,6 +315,11 @@ func _play_showcase() -> void:
 		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
 				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
 			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")
+			quit(1)
+			return
+	elif wayfarer:
+		if not await _play_wayfarer_showcase():
+			push_error("Wayfarer showcase missed its neutral guard, counter, target, or victory.")
 			quit(1)
 			return
 	elif crucible:
@@ -629,6 +650,79 @@ func _play_crucible_showcase() -> bool:
 		temper_cost, ".")
 	await _beat(0.58)
 	return await _play_tactical_showcase(["quench", "temper", "death"]) and screen.combat.result == "victory"
+
+func _play_wayfarer_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or screen.combat.get("character", Characters.BELLKEEPER) != Characters.BELLKEEPER \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "wayfarer" \
+				and preset.get("character", Characters.BELLKEEPER) == Characters.BELLKEEPER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralWaypostLantern", "neutralBulwarkLash", "neutralSignalFire", "hookAndBrace"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	for card in opening:
+		if card.card.begins_with("neutral") and (card.character != Characters.NEUTRAL \
+				or not screen._card_tooltip(card).contains("Any character can play")):
+			return false
+	var before_events: int = screen.combat.events.size()
+	if not await _play_named("Waypost Lantern"):
+		return false
+	var waypost_events: Array = screen.combat.events.slice(before_events)
+	if screen.combat.player.block != 6 or screen.combat.enemies[0].status.weak != 1 \
+			or not waypost_events.any(func(event): return event.kind == "block" \
+			and event.actor == screen.combat.player.name and event.amount == 6) \
+			or not waypost_events.any(func(event): return event.kind == "status" and event.key == "weak" \
+				and event.actor == screen.combat.enemies[0].name):
+		return false
+	await _beat(0.52)
+	if not await _play_named("Hook and Brace") or screen.combat.player.block != 10:
+		return false
+	var lash: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "neutralBulwarkLash")[0]
+	var instance: Dictionary = screen.combat.piles.hand.filter(func(item): return item.uid == lash.uid)[0]
+	var boosted: Array = screen.rules.preview(screen.combat, instance, 0)
+	var bare_state: Dictionary = screen.combat.duplicate(true)
+	bare_state.player.block = 0
+	var bare: Array = screen.rules.preview(bare_state, instance, 0)
+	if boosted.is_empty() or bare.is_empty() or boosted[0].amount != 13 or bare[0].amount != 8:
+		return false
+	before_events = screen.combat.events.size()
+	if not await _play_named("Bulwark Lash") or screen.combat.player.block != 10:
+		return false
+	var lash_events: Array = screen.combat.events.slice(before_events)
+	if not lash_events.any(func(event): return event.kind == "damage" and event.target == 0 \
+			and event.amount == boosted[0].amount):
+		return false
+	await _beat(0.59)
+	if not await _play_named("Spark Vial") or screen.combat.energy < 2:
+		return false
+	var signal_cards: Array = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "neutralSignalFire")
+	if signal_cards.size() != 1 or not signal_cards[0].target:
+		return false
+	var before_commands: int = screen.combat.commands.size()
+	before_events = screen.combat.events.size()
+	screen._on_card_pressed(signal_cards[0].uid)
+	if screen.selected_uid != signal_cards[0].uid or screen.combat.commands.size() != before_commands:
+		return false
+	await _beat(0.18)
+	screen._on_enemy_pressed(0)
+	var signal_events: Array = screen.combat.events.slice(before_events)
+	if screen.combat.commands.size() != before_commands + 1 or screen.combat.commands[-1].target != 0 \
+			or not signal_events.any(func(event): return event.kind == "damage" and event.target == 0 \
+				and event.amount > 0) \
+			or not signal_events.any(func(event): return event.kind == "status" \
+				and event.key == "vulnerable" and event.amount == 2 \
+				and event.actor == screen.combat.enemies[0].name):
+		return false
+	if reduce_motion_showcase and (not screen.stage.reduced_motion \
+			or (screen.feedback_tween != null and screen.feedback_tween.is_valid())):
+		return false
+	print("Wayfarer guard held 10 Block; Bulwark Lash dealt ", boosted[0].amount,
+		" HP versus ", bare[0].amount, " without Block; Signal Fire targeted Vulnerable.")
+	await _beat(0.65)
+	return await _play_tactical_showcase(["block", "damage", "death"]) and screen.combat.result == "victory"
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

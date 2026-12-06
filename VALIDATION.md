@@ -1,5 +1,26 @@
 # Validation
 
+## December 6, 2026 — Wayfarer neutral cards
+
+- Version 29 adds six cards that all four characters can use. The third elite reward and merchant card slots are neutral. An independent comparison of 512 paired offer streams verified identical normal rewards, first two elite and merchant slots, class prices and RNG state. Sixteen authentic v28 snapshots from `cb69780` restored exactly, covering active combat, pending elite rewards, stocked merchants and campaign victories for every character. Next commands agreed for captures including Quench, Follow and Unseal. Ownership checks also covered foreign class cards and combat-only cards.
+- In an initial 512-campaign comparison, the adaptive policy never chose Waypost Lantern or Bulwark Lash. Waypost Lantern's base Block increased from 4 to 6. Bulwark Lash's base damage increased from 5 to 8. The revised cards were both drafted and bought on two fresh cohorts, seeds 5000–5015 and 5100–5115. The final `test_act_run.gd -- --wayfarer-matrix` comparison completed in 105.2 seconds. All 512 campaigns and their combats replayed exactly and all terminal snapshots restored. Each row counts 32 campaigns per version.
+
+| Character and oath | Clears, v28 → v29 | Final-boss arrivals, v28 → v29 | Neutral drafts / offers | Neutral buys / offers |
+|---|---:|---:|---:|---:|
+| Bellkeeper · Pilgrim | 31 → 30 | 32 → 31 | 17 / 30 | 27 / 60 |
+| Glasswright · Pilgrim | 26 → 26 | 30 → 31 | 7 / 9 | 26 / 60 |
+| Mothbinder · Pilgrim | 29 → 28 | 29 → 29 | 8 / 13 | 23 / 57 |
+| Starreader · Pilgrim | 31 → 31 | 31 → 31 | 9 / 13 | 27 / 63 |
+| Bellkeeper · Final measure | 6 → 6 | 9 → 9 | 6 / 12 | 2 / 30 |
+| Glasswright · Final measure | 5 → 4 | 11 → 12 | 1 / 4 | 4 / 30 |
+| Mothbinder · Final measure | 12 → 9 | 14 → 12 | 4 / 10 | 3 / 38 |
+| Starreader · Final measure | 4 → 2 | 13 → 12 | 4 / 7 | 2 / 40 |
+
+- All six cards were drafted and five sold under the fixed visible-state policy. Waypost Lantern was drafted 9 of 16 times and bought 2 of 53 times. Bulwark Lash was drafted 4 of 7 times and bought 23 of 70 times. Trail Rations was drafted 2 of 23 times and went unsold in 70 offers. Signal Fire was drafted on all 17 elite offers. The expanded pools recorded two fewer Pilgrim clears and six fewer Final measure clears. Human draft preferences and the highest-oath balance remain open.
+- In the packaged Windows build, the seed-53 Bellkeeper drafted Ridge Line from an elite and played it in the next Kiln Choir fight. Both enemies lost 5 HP and one card was drawn. In a separate isolated copy, the merchant sold Bulwark Lash for 65 gold and the next rest site upgraded it. Both autosaves restored, including the Ridge Line combat command and Bulwark Lash+. One cold battle briefly showed a blank arena before its models rendered.
+- In `dist/Bellwrought-Wayfarer.mp4`, Waypost Lantern and Hook and Brace build 10 Block. Bulwark Lash forecasts and deals 13 damage with that guard, compared with 8 at zero Block. Signal Fire shows target selection and Vulnerable. The Carillon fell on turn six with 39 Bellkeeper HP. The replay also passed with reduced motion. The Windows ZIP includes the boot-tested executable and both Godot notices.
+- Passed 42 neutral card, 233 combat, 22 save, 43 Bellkeeper, 44 Glasswright, 41 Mothbinder, 44 Starreader, 116 campaign and 161 oath checks, the native route regression, all 27 scripted showcases and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Glasswright Crucible
 
 - Campaign version 28 adds six Glasswright cards, bringing each playable character to thirty card definitions. Glasswright rewards and merchants have twenty-eight eligible cards. Quench Basin gained base Block when cold, spent both Heat when starting at two, and left three Heat after converting three from the cap of six. The upgrade spent four. Dexterity applied separately to each Block effect. The checks also covered banked Heat, full-cost Temper and Sun Furnace's enemy-turn Scorch tick.
