@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Twenty-Oaths-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Twenty-Oaths-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Sporeweave-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Sporeweave-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -18,7 +18,7 @@ Select **Glasswright** before entering the first room of a new run. Start fights
 
 In a new campaign or the **Hollow Crown** combat demo, end a Siphon turn with at least 1 unspent Energy to start the next turn with 2 Energy. Spending your last Energy drops that forecast to 1. The intent updates as you play, and the battle log shows the drain when it lands. The full encounter is recorded in `dist/Bellwrought-Hollow-Crown.mp4`.
 
-Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. **View deck** groups cards by type and shows their current effects and copy counts. In the combat demo, choose **Bell Escort** with **Mothbinder · Starter** to try the new opening deck, or **Carillon · Campaign** with **Mothbinder · Silksteel** for guard break or **Mothbinder · Nightspore** for Poison and defense.
+Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. New campaigns can find twelve more cards in rewards and merchant stock. Choose **Carillon · Campaign**, **Mothbinder · Sporeweave** and seed 42 in the 3D combat demo to try Dustfall, Tack Stitch and Briar Piercer. Briar Piercer gains damage from the target's Poison. The complete fight is recorded in `dist/Bellwrought-Sporeweave.mp4`.
 
 Select **Starreader** to set Omens that resolve on the next turn. Hover the Omen HUD to see the queue in order. Unseal releases the oldest Omen early. To try a timed guard break, choose **Carillon · Campaign**, **Starreader · Daybreak** and seed 42. Play Eclipse Hook on the opening turn and end the turn to strike the guard as it rises. Try **Starreader · Stillwater** to prepare a defense instead.
 
@@ -62,6 +62,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --passage-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --bargain-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_oath_ladder.gd -- --full-ladder
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --sporeweave-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-probe --glasswright-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-expansion
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
@@ -113,14 +114,15 @@ Pass `-- --alarm-bells` to watch the Saltcoil and Tide Anchor open with 6 Block 
 Pass `-- --heavy-draw` to watch that fight begin with four cards.
 Pass `-- --rising-toll` to watch the single potion allowance and turn-four Strength bonus in a full 3D fight.
 Pass `-- --final-measure` to watch the countdown and fourth-card Block rule through victory.
+Pass `-- --sporeweave` to watch Crossweave, Tack Stitch and a Poison-boosted Briar Piercer hit in the native Carillon fight.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Twenty-Oaths-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Twenty-Oaths-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Sporeweave-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Sporeweave-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

@@ -35,6 +35,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "nightspore", "label": "Mothbinder · Nightspore", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "sporeweave", "label": "Mothbinder · Sporeweave", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
@@ -752,6 +754,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage" % amount if hits == 1 else "Deal %d × %d" % [amount, hits])
 			"attack_guard":
 				parts.append("Deal %d. +%d vs Block" % [amount, effect.bonus])
+			"attack_poison":
+				parts.append("Deal %d damage\n+1 per Poison%s (max %d)" % [
+					amount, "" if compact else " on target", effect.bonus])
 			"area":
 				parts.append("Deal %d to all" % amount)
 			"block":

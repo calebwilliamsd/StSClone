@@ -69,7 +69,24 @@ Campaign version 8 adds six Glasswright cards to the reward and merchant pools. 
 
 The Mothbinder starts at 62 HP with three Nick, three Fold the Wings, Pinwheel, Serrated Stitch, two Silk Screen and Spindle Charm. This starting deck applies from campaign version 11. Version 10 uses four Nick, four Fold the Wings, Serrated Stitch and one Silk Screen. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.
 
-Spindle Charm grants 1 Energy after the first matched Follow each fight, once the card moves out of play. Silksteel chains attacks and breaks guards. Nightspore uses Poison through Block and Weak and Block to survive while the Poison ticks. The character and its reward pool are available from campaign version 10.
+Spindle Charm grants 1 Energy after the first matched Follow each fight, once the card moves out of play. Silksteel chains attacks and breaks guards. Nightspore combines Poison, Weak and Block. Campaign versions 10–25 offer the sixteen original rewards. Version 26 adds twelve cards to Mothbinder rewards and merchant stock, for twenty-eight eligible rewards in total. The ten-card starter follows the existing version rules.
+
+Sporeweave combines Poison setup with immediate attacks, Follow defense and recovery. Briar Piercer adds 1 damage for each stack of Poison on the selected enemy, up to 6. Briar Piercer+ starts at 9 damage and caps its bonus at 8. The strike leaves the stacks available for their usual tick and applies Strength, Weak, Vulnerable, and Block in normal attack order.
+
+| Card | Base effect |
+|---|---|
+| Tack Stitch | A free 4-damage Attack. Follow Skill grants 2 Block. |
+| Dustfall | Apply 4 Poison. |
+| Crossweave | Gain 7 Block and draw 1. |
+| Awl Thrust | Deal 7 damage. Follow Attack applies 1 Vulnerable after the hit. |
+| Foil Wings | Spend 2 Energy for 12 Block. Follow Attack applies 1 Weak to the selected enemy. |
+| Briar Piercer | Deal 7 damage plus the capped Poison bonus. |
+| Sporefall | Apply 3 Poison. Follow Attack applies 1 Vulnerable and draws 1. |
+| Ravel | Gain 4 Block. Follow Attack refunds 1 Energy and draws 1. Retain and Exhaust. |
+| Fan Lash | Deal 5 damage to all enemies. Follow Skill grants 4 Block. |
+| Sealed Hem | Strip 7 enemy Block and gain 6 Block. |
+| Wide Loom | Gain 1 Strength and 1 Dexterity. Follow Attack grants 4 Block and draws 1. |
+| Last Cocoon | Spend 2 Energy to gain 12 Block and recover up to 5 HP. Follow Attack draws 2. Retain and Exhaust. |
 
 ## The Starreader
 

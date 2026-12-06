@@ -84,7 +84,7 @@ func _reach_kind(run: RefCounted, kind: String) -> bool:
 			return false
 	return false
 
-func _card_score(card: Dictionary, incoming: int, player_block: int, target_block: int) -> float:
+func _card_score(card: Dictionary, incoming: int, player_block: int, target_block: int, target_poison: int) -> float:
 	var score := 0.0
 	for effect in card["effects"]:
 		match effect["kind"]:
@@ -92,6 +92,8 @@ func _card_score(card: Dictionary, incoming: int, player_block: int, target_bloc
 				score += effect["amount"] * effect.get("hits", 1)
 			"attack_guard":
 				score += effect["amount"] + (effect["bonus"] if target_block > 0 else 0)
+			"attack_poison":
+				score += (effect.amount + mini(effect.bonus, target_poison)) * effect.get("hits", 1)
 			"block", "block_exhaust":
 				score += min(effect["amount"], maxi(0, incoming - player_block)) * 1.4
 			"heal":
@@ -135,7 +137,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 				selected = card
 				break
 			var score := _card_score(card, incoming, visible["player"]["block"],
-				visible["enemies"][target]["block"])
+				visible["enemies"][target]["block"], visible.enemies[target].status.poison)
 			if score > best:
 				best = score
 				selected = card
@@ -190,6 +192,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var encounters := {}
 	var losses_by_encounter := {}
 	var turns_by_encounter := {}
+	var drafts := []
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -253,6 +256,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 								best_id = id
 					else:
 						best_id = planner.reward(_observe_campaign(run), offers)
+					if config.get("track_drafts", false):
+						drafts.append({"offers": offers.duplicate(), "pick": best_id})
 					if not run.choose_reward(best_id)["ok"]:
 						all_actions_ok = false
 						break
@@ -349,7 +354,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"boss_entries": boss_entries, "boss_journal_size": boss_journal_size,
 		"purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
-		"potions_claimed": potions_claimed, "relics_bought": relics_bought}
+		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -651,6 +656,10 @@ func _initialize() -> void:
 		_report_mothbinder_starters(200, [2, 3])
 		_report_mothbinder_starters(400, [2, 3])
 		_report_mothbinder_starters(600, [0, 2, 3])
+	if "--sporeweave-matrix" in OS.get_cmdline_user_args():
+		_report_mothbinder_pool(3800, 24)
+		_report_mothbinder_pool(3900, 24)
+		_verify_mothbinder_trial(Characters.MOTHBINDER_REWARDS_VERSION, 3200, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--starreader-probe" in OS.get_cmdline_user_args():
 		_report_starreader_decks()
 		_report_starreader_campaign(200)
@@ -1054,9 +1063,56 @@ func _report_mothbinder_campaign(first_seed: int) -> void:
 		print("Mothbinder %s: %d/24 campaign victories, defeats by act %s, first winning seed %d." % [
 			label, wins, defeats, first_win])
 
-func _verify_mothbinder_trial() -> void:
-	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true, "stop_at_trial": true}
-	var reached := _run_visible_act(401, [], false, false, 3, 0, false, Characters.MOTHBINDER_VERSION, config)
+func _report_mothbinder_pool(first_seed: int, count: int) -> void:
+	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true,
+		"repeat_shop_purchases": true, "track_drafts": true}
+	var definitions := Content.cards()
+	var current := Characters.MOTHBINDER_REWARDS_VERSION
+	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		for version in [Campaign.OATH_FINAL_VERSION, current]:
+			var counts := {"wins": 0, "arrivals": 0, "entry_hp": 0, "deck_total": 0, "card_buys": 0,
+				"drafted": 0, "offered_new": 0, "drafted_new": 0, "death_acts": [0, 0, 0]}
+			var samples := {}
+			for id in added:
+				samples[id] = [0, 0]
+			var exact := true
+			for seed in range(first_seed, first_seed + count):
+				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+				var run = played.run
+				var restored := Snapshot.restore(Snapshot.take(run))
+				exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+					and restored.run.state == run.state and restored.run.journal == run.journal
+				counts.deck_total += run.state.deck.size()
+				counts.card_buys += played.purchases
+				if played.boss_entries.size() == Campaign.ACTS.size():
+					counts.arrivals += 1
+					counts.entry_hp += played.boss_entries[-1]
+				if run.state.result == "victory":
+					counts.wins += 1
+				elif run.state.result == "defeat":
+					counts.death_acts[run.state.act] += 1
+				else:
+					exact = false
+				for draft in played.drafts:
+					counts.drafted += int(draft.pick != "skip")
+					for id in draft.offers:
+						if samples.has(id):
+							samples[id][0] += 1
+							samples[id][1] += int(draft.pick == id)
+							counts.offered_new += 1
+							counts.drafted_new += int(draft.pick == id)
+			var label := "Mothbinder v%d %s %d–%d" % [version, Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
+			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current))
+			print(label, ": ", counts)
+			if version == current:
+				print(label, " offers/selected: ", samples)
+
+func _verify_mothbinder_trial(version := Characters.MOTHBINDER_VERSION, seed := 401, difficulty := 0) -> void:
+	var expanded := version >= Characters.MOTHBINDER_REWARDS_VERSION
+	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true, "stop_at_trial": true,
+		"repeat_shop_purchases": expanded}
+	var reached := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
 	var run = reached.run
 	var entered: bool = reached.actions_ok and reached.replays_ok and run.choose_trial(true).ok
 	_check("the Mothbinder's ordinary starter reaches the optional trial", entered and run.character_id() == Characters.MOTHBINDER)
@@ -1064,12 +1120,20 @@ func _verify_mothbinder_trial() -> void:
 		var rules := Rules.new()
 		var options: Dictionary = run.combat_options()
 		var combat := rules.start(options)
-		var finished: bool = _play_visible_combat(rules, combat, false, true) and run.finish_combat(combat).ok
+		var finished: bool = _play_visible_combat(rules, combat, false, true)
+		if expanded:
+			var prefix: Array = combat.commands.slice(0, 2)
+			var active := Snapshot.restore(Snapshot.take(run, prefix))
+			_check("the expanded Underworks deck has Briar Piercer and restores active combat exactly",
+				options.deck.any(func(entry): return run._card_id(entry) == "mothBriarPiercer")
+				and active.ok and active.combat == rules.replay(options, prefix) and active.run.state == run.state)
+		finished = finished and run.finish_combat(combat).ok
 		var restored := Snapshot.restore(Snapshot.take(run))
 		_check("the Mothbinder wins and restores Underworks field for field", finished
 			and rules.replay(options, combat.commands) == combat and restored.ok
 			and restored.run.state == run.state and run.state.trial_result == "victory")
-		print("Mothbinder Underworks seed 401: %s at %d HP." % [run.state.trial_result, run.state.hp])
+		print("Mothbinder %s Underworks seed %d: %s at %d HP." % [
+			Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
 
 func _report_mothbinder_starters(first_seed: int, oaths: Array) -> void:
 	var config := {"character": Characters.MOTHBINDER, "tactical": true, "adaptive": true}

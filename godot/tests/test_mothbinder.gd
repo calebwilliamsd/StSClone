@@ -4,6 +4,7 @@ const Characters = preload("res://scripts/characters.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Run = preload("res://scripts/act_run.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
@@ -34,8 +35,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER)
-	_check("18 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 18 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	_check("30 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 30 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -108,25 +109,88 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and sixteen eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 16
+	_check("campaign starts with the proper HP, relic and twenty-eight eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 28
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
 		and run.initial_deck.count("mothGuard") == 3 and run.initial_deck.count("mothPinwheel") == 1
 		and run.initial_deck.count("mothScreen") == 2 and run.initial_deck.count("mothStitch") == 1)
 	var original := Run.new(42, [], 3, 0, Characters.MOTHBINDER_VERSION, Characters.MOTHBINDER)
+	var previous := Run.new(42, [], 3, 0, Campaign.OATH_FINAL_VERSION, Characters.MOTHBINDER)
 	var original_save := Snapshot.restore(Snapshot.take(original))
-	_check("v10 keeps the original starter and both campaigns use the same rewards",
+	_check("v10 keeps the original starter and v25 still offers its sixteen original rewards",
 		original.initial_deck.count("mothNick") == 4 and original.initial_deck.count("mothGuard") == 4
-		and not original.initial_deck.has("mothPinwheel") and original._reward_pool() == run._reward_pool()
+		and not original.initial_deck.has("mothPinwheel") and original._reward_pool() == previous._reward_pool()
+		and previous._reward_pool().size() == 16 and previous.initial_deck == run.initial_deck
 		and original_save.ok and original_save.run.state == original.state)
+	var previous_pool: Array = previous._reward_pool()
+	var added := run._reward_pool().filter(func(id): return id not in previous_pool)
+	var preset: Array = Content.deck_presets().sporeweave
+	_check("the updated pool adds five commons, five uncommons and two rares at version 26",
+		added.size() == 12 and added.all(func(id): return cards[id].introduced_in == Characters.MOTHBINDER_REWARDS_VERSION)
+		and added.filter(func(id): return cards[id].rarity == "common").size() == 5
+		and added.filter(func(id): return cards[id].rarity == "uncommon").size() == 5
+		and added.filter(func(id): return cards[id].rarity == "rare").size() == 2)
+	_check("Sporeweave includes all twelve additions", added.all(func(id): return id in preset))
+	var new_save := Snapshot.take(Run.new(42, ["mothBriarPiercer", "mothGuard"], 3, 0, Run.VERSION, Characters.MOTHBINDER))
+	_check("v26 accepts a legal new card in a starting snapshot", Snapshot.restore(new_save).ok)
+	new_save.version = Campaign.OATH_FINAL_VERSION
+	_check("a v25 snapshot cannot import a new Mothbinder card", not Snapshot.restore(new_save).ok)
 	var old := Snapshot.take(run)
 	old.version = Run.SIPHON_RESERVE_VERSION
 	_check("older versions reject a Mothbinder journal", not Snapshot.restore(old).ok)
+	_verify_briar_piercer(rules)
+	_verify_sporeweave_choices(rules)
 	await _exercise_screen()
 	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
+
+func _verify_briar_piercer(rules: RefCounted) -> void:
+	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
+		"deck": ["mothBriarPiercer", "mothDustfall", "mothDustfall", "mothNick", "mothGuard"]}
+	var fight: Dictionary = rules.start(options)
+	var piercer := _hand(rules, fight, "mothBriarPiercer")
+	_check("Briar Piercer targets one enemy and deals 7 against a clean target",
+		piercer.target and rules.preview(fight, piercer, 0)[0].amount == 7)
+	_check("Dustfall raises the hit to 11 using the four visible Poison stacks",
+		_play(rules, fight, "mothDustfall", 0) and fight.enemies[0].status.poison == 4
+		and rules.preview(fight, piercer, 0)[0].amount == 11)
+	_play(rules, fight, "mothDustfall", 0)
+	var primed := fight.duplicate(true)
+	_check("the forecast caps the bonus at 6 and leaves state unchanged", rules.preview(fight, piercer, 0)[0].amount == 13
+		and not rules.dispatch(fight, {"type": "play", "uid": piercer.uid, "target": 1}).ok and fight == primed)
+	_check("Briar Piercer deals the forecast hit, keeps the Poison and replays exactly", _play(rules, fight, "mothBriarPiercer", 0)
+		and fight.enemies[0].hp == 25 and fight.enemies[0].status.poison == 8 and rules.replay(options, fight.commands) == fight)
+	var upgraded: Dictionary = rules.start(options.merged({"encounter": "saltcoil", "enemyStartBlock": 6,
+		"deck": [{"card": "mothBriarPiercer", "upgraded": true}, {"card": "mothDustfall", "upgraded": true},
+			"mothDustfall", "mothNick", "mothGuard"]}, true))
+	_play(rules, upgraded, "mothDustfall", 0)
+	_play(rules, upgraded, "mothDustfall", 0)
+	var forecast: Array = rules.preview(upgraded, _hand(rules, upgraded, "mothBriarPiercer"), 0)
+	_check("Briar Piercer+ hits for up to 17 and uses ordinary enemy Block",
+		forecast[0].amount == 11 and forecast[0].absorbed == 6 and _play(rules, upgraded, "mothBriarPiercer", 0)
+		and upgraded.enemies[0].hp == 93 and upgraded.enemies[0].status.poison == 10)
+
+func _verify_sporeweave_choices(rules: RefCounted) -> void:
+	var options := {"seed": 42, "encounter": "bell_escort", "character": Characters.MOTHBINDER,
+		"deck": Content.deck_presets().sporeweave}
+	var fight: Dictionary = rules.start(options)
+	# Resolve the exact ordering with both new actions guaranteed in hand.
+	var group: Dictionary = rules.start(options.merged({"deck": ["mothCrossweave", "mothFanlash", "mothTack"]}, true))
+	_check("Crossweave into Fan Lash deals 5 to each foe and gains a total of 11 Block",
+		_play(rules, group, "mothCrossweave") and _play(rules, group, "mothFanlash")
+		and group.enemies[0].hp == 33 and group.enemies[1].hp == 17 and group.player.block == 11)
+	var guard: Dictionary = rules.start(options.merged({"deck": ["mothTack", "mothFoilWings", "mothRavel"]}, true))
+	_check("Foil Wings gains Block before Follow is ready and can be played without a target",
+		not _hand(rules, guard, "mothFoilWings").target and _play(rules, guard, "mothFoilWings") and guard.player.block == 12)
+	rules.dispatch(guard, {"type": "end"})
+	_check("Ravel retains, and Tack Stitch readies Foil Wings' aimed Weak",
+		not _hand(rules, guard, "mothRavel").is_empty() and _play(rules, guard, "mothTack", 0)
+		and _hand(rules, guard, "mothFoilWings").target and _play(rules, guard, "mothFoilWings", 0)
+		and guard.enemies[0].status.weak == 1)
+	_check("the fifteen-card preset opens a legal fight", fight.piles.hand.size() == 5
+		and Content.deck_presets().sporeweave.size() == 15)
 
 func _exercise_screen() -> void:
 	var save_path := "user://test-mothbinder-%d.dat" % Time.get_ticks_usec()

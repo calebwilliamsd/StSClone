@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Characters = preload("res://scripts/characters.gd")
+
 # Follow asks for one immediately preceding card of the listed type. Every
 # conditional still leaves a base action, so the player can break the pattern
 # to block, change targets, or save Energy.
@@ -117,6 +119,81 @@ static func cards() -> Dictionary:
 			"name": "Moth Balm", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
 			"effects": [_effect("block", 7), _follow("attack", [_effect("heal", 4)])],
 			"upgrade": {"effects": [_effect("block", 9), _follow("attack", [_effect("heal", 5)])]}
+		},
+		"mothTack": {
+			"name": "Tack Stitch", "type": "attack", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_hit(4), _follow("skill", [_effect("block", 2)])],
+			"upgrade": {"effects": [_hit(5), _follow("skill", [_effect("block", 3)])]}
+		},
+		"mothDustfall": {
+			"name": "Dustfall", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_status("enemy", "poison", 4)],
+			"upgrade": {"effects": [_status("enemy", "poison", 6)]}
+		},
+		"mothCrossweave": {
+			"name": "Crossweave", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("block", 9), _effect("draw", 1)]}
+		},
+		"mothAwl": {
+			"name": "Awl Thrust", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_hit(7), _follow("attack", [_status("enemy", "vulnerable", 1)])],
+			"upgrade": {"effects": [_hit(9), _follow("attack", [_status("enemy", "vulnerable", 2)])]}
+		},
+		"mothFoilWings": {
+			"name": "Foil Wings", "type": "skill", "rarity": "common", "cost": 2,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("block", 12), _follow("attack", [_status("enemy", "weak", 1)])],
+			"upgrade": {"effects": [_effect("block", 15), _follow("attack", [_status("enemy", "weak", 1)])]}
+		},
+		"mothBriarPiercer": {
+			"name": "Briar Piercer", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [{"kind": "attack_poison", "amount": 7, "bonus": 6}],
+			"upgrade": {"effects": [{"kind": "attack_poison", "amount": 9, "bonus": 8}]}
+		},
+		"mothSporefall": {
+			"name": "Sporefall", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_status("enemy", "poison", 3), _follow("attack", [_status("enemy", "vulnerable", 1), _effect("draw", 1)])],
+			"upgrade": {"effects": [_status("enemy", "poison", 4),
+				_follow("attack", [_status("enemy", "vulnerable", 1), _effect("draw", 1)])]}
+		},
+		"mothRavel": {
+			"name": "Ravel", "type": "skill", "rarity": "uncommon", "cost": 1, "retain": true, "exhaust": true,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _follow("attack", [_effect("energy", 1), _effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 6), _follow("attack", [_effect("energy", 1), _effect("draw", 2)])]}
+		},
+		"mothFanlash": {
+			"name": "Fan Lash", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("area", 5), _follow("skill", [_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("area", 7), _follow("skill", [_effect("block", 6)])]}
+		},
+		"mothSealedHem": {
+			"name": "Sealed Hem", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("strip_block", 7), _effect("block", 6)],
+			"upgrade": {"effects": [_effect("strip_block", 10), _effect("block", 8)]}
+		},
+		"mothWideLoom": {
+			"name": "Wide Loom", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_status("self", "strength", 1), _status("self", "dexterity", 1),
+				_follow("attack", [_effect("block", 4), _effect("draw", 1)])],
+			"upgrade": {"effects": [_status("self", "strength", 1), _status("self", "dexterity", 2),
+				_follow("attack", [_effect("block", 4), _effect("draw", 1)])]}
+		},
+		"mothLastCocoon": {
+			"name": "Last Cocoon", "type": "skill", "rarity": "rare", "cost": 2, "retain": true, "exhaust": true,
+			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
+			"effects": [_effect("block", 12), _effect("heal", 5), _follow("attack", [_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 15), _effect("heal", 7), _follow("attack", [_effect("draw", 2)])]}
 		}
 	}
 
@@ -138,5 +215,10 @@ static func deck_presets() -> Dictionary:
 			"mothNick", "mothGuard", "mothGuard", "mothStitch", "mothScreen",
 			"mothNightDust", "mothPollen", "mothNest", "mothDarkVeil", "mothLantern",
 			"mothDrift", "mothBalm", "mothSeamRipper"
+		],
+		"sporeweave": [
+			"mothTack", "mothDustfall", "mothCrossweave", "mothAwl", "mothFoilWings", "mothBriarPiercer",
+			"mothSporefall", "mothRavel", "mothFanlash", "mothSealedHem", "mothWideLoom", "mothLastCocoon",
+			"mothStitch", "mothScreen", "mothPollen"
 		]
 	}

@@ -1,5 +1,22 @@
 # Validation
 
+## December 6, 2026 — Mothbinder Sporeweave
+
+- Version 26 adds twelve Mothbinder cards, bringing the pool to thirty unique definitions and twenty-eight eligible rewards. The starter keeps its ten cards. Earlier versions retain their original card pools. Briar Piercer uses the selected enemy's current Poison as a capped damage bonus, then resolves a normal hit. A separate 900×700 target check covered an unpoisoned enemy alongside a poisoned enemy, Weak, Block, and an invalid target. The forecast and the resolved hit agreed, and Poison tick and decay kept their normal timing.
+- In the first 192-run comparison, the expanded pool produced fewer clears at both oaths. The draft policy chose the two-Energy version of Fan Lash whenever it appeared. Tuning made Fan Lash a one-Energy group attack with less damage, increased several cheaper enablers' standalone values, and reduced Foil Wings' Block. The two fresh cohorts below compare the tuned pool against v25 on matched seeds using the same policy. Each cell counts 24 campaigns per version. Every run ended legally and recovered exactly.
+
+| Oath and seeds | Campaign clears, v25 → v26 | Final-boss arrivals, v25 → v26 |
+|---|---:|---:|
+| Pilgrim, 3800–3823 | 21 → 22 | 22 → 24 |
+| Pilgrim, 3900–3923 | 24 → 24 | 24 → 24 |
+| Final measure, 3800–3823 | 8 → 7 | 15 → 12 |
+| Final measure, 3900–3923 | 6 → 4 | 11 → 10 |
+
+- Across the 96 v26 runs in those cohorts, the policy made 393 new-card reward picks and picked every addition at least once. It took Briar Piercer on 28 of 57 offers, Sporefall on 38 of 51, and Fan Lash on 43 of 51. It still took Last Cocoon on all 30 offers. Final measure clears fell by three across 48 matched runs, leaving high-oath balance and human draft preferences open. Seed 3200 won the Underworks on Final measure at 29 HP on turn ten with five new cards in the deck, including Briar Piercer. The active and completed saves restored exactly. Reproduce the comparison and trial with `test_act_run.gd -- --sporeweave-matrix`.
+- Four archived v25 Mothbinder snapshots from `7234f0b` reproduced the active fight, pending card reward, merchant stock, and completed campaign. The active save replayed its next Follow command. The pending reward and merchant retained their next accepted choices. Nine archived control runs for the other characters matched when the campaign version alone changed. The original card definitions, starter decks and reward RNG stream matched.
+- In the standalone Windows preview, seed 46's reward offered Briar Piercer. Selecting it increased the deck to eleven cards, and relaunch preserved the pick and the remaining potion offer in the isolated profile. The native 1440×900 recording `dist/Bellwrought-Sporeweave.mp4` shows the Mothbinder use Crossweave, Follow with Tack Stitch and interrupt Double Toll. Briar Piercer dealt the forecast 14 HP with 12 Poison, compared with 8 HP against the same target state with zero Poison. The Carillon fell on turn four with the Mothbinder at 62 HP.
+- Passed 95 campaign checks in the Sporeweave matrix, 41 Mothbinder checks, the combat, save, other character and oath suites, all 24 showcase sequences, the compact native route check and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Complete twenty-oath ladder
 
 - Version 25 adds Dwindling wages, Hollow cache, Flaked start and Final measure. The event bargain pays 30 gold for 6 HP. The Tideworks strongbox gives 25 gold and preserves the subsequent RNG stream. Rust Flake replaces one elite opening draw without changing the deck or the order of the other cards. In boss encounters, the fourth played card lands before each living enemy gains 4 Block. A potion leaves the count unchanged. The fifth card can spend the new Block, and the next turn resets the count.

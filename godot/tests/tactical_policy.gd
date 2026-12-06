@@ -172,7 +172,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "area":
+			"attack", "attack_guard", "attack_poison", "area":
 				var targets: Array = range(enemies.size()) if effect.kind == "area" else [effect_target]
 				for hit in range(effect.get("hits", 1)):
 					for index in targets:
@@ -182,6 +182,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						var had_guard: bool = enemy.block > 0 and enemy.intent != null \
 							and enemy.intent.kind == "charged_attack"
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
+						if effect.kind == "attack_poison":
+							bonus = mini(effect.bonus, enemy.status.poison)
 						var damage := _attack_damage(amount + bonus, player.status, enemy.status)
 						if damage > 0 and enemy.get("glaze", {}).get("layers", 0) > 0:
 							damage -= mini(damage, enemy.glaze.absorb)

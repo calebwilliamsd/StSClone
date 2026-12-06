@@ -25,6 +25,7 @@ var forgework := false
 var crown := false
 var mothbinder := false
 var nightspore := false
+var sporeweave := false
 var tideworks := false
 var starreader := false
 var stillwater := false
@@ -51,6 +52,7 @@ func _initialize() -> void:
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
+	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
 	tideworks = "--tideworks" in OS.get_cmdline_user_args()
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
@@ -67,7 +69,7 @@ func _initialize() -> void:
 	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
-	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
+	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	call_deferred("_play_showcase")
@@ -101,7 +103,8 @@ func _play_showcase() -> void:
 		options["encounter"] = "carillon_trial"
 		options["regionName"] = "The Tideworks"
 		options["character"] = Characters.MOTHBINDER
-		options["deck"] = Content.deck_presets().nightspore if nightspore else Content.deck_presets().silksteel
+		options["deck"] = Content.deck_presets().sporeweave if sporeweave else (Content.deck_presets().nightspore \
+			if nightspore else Content.deck_presets().silksteel)
 		options["relics"] = ["spindleCharm"]
 	if tideworks:
 		options["encounter"] = "bell_escort"
@@ -259,6 +262,11 @@ func _play_showcase() -> void:
 		if not await _play_tactical_showcase(["follow"]) or not screen.combat.events.any(func(event):
 				return event.kind == "play" and event.card == "Pinwheel"):
 			push_error("Tideworks showcase missed the starter's Follow and Pinwheel.")
+			quit(1)
+			return
+	elif sporeweave:
+		if not await _play_sporeweave_showcase():
+			push_error("Sporeweave showcase missed Follow, defense, Poison scaling, or victory.")
 			quit(1)
 			return
 	elif mothbinder:
@@ -459,6 +467,99 @@ func _play_final_measure_showcase() -> bool:
 				and screen.oath_label.text.contains("TOLL APPLIED")
 			if not saw_turn_four:
 				return false
+	return false
+
+func _play_sporeweave_showcase() -> bool:
+	if screen.stage.hero.name != "Mothbinder" or screen.stage.opponents[0].name != "DrownedCarillon" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "sporeweave" \
+				and preset.character == Characters.MOTHBINDER):
+		return false
+	var saw_crossweave := false
+	var saw_tack_follow := false
+	var saw_dustfall := false
+	var saw_scaled_briar := false
+	for _step in range(85):
+		if screen.combat.result != null:
+			return screen.combat.result == "victory" and saw_crossweave and saw_tack_follow \
+				and saw_dustfall and saw_scaled_briar
+		var visible: Dictionary = screen.rules.view(screen.combat)
+		var action: Dictionary = {}
+		var preferred: Array[String] = []
+		if not saw_tack_follow and visible.get("last_card_type", "") == "skill":
+			preferred.append("mothTack")
+		if not saw_crossweave:
+			preferred.append("mothCrossweave")
+		if not saw_dustfall:
+			preferred.append("mothDustfall")
+		if not saw_scaled_briar and visible.enemies[0].status.poison > 0:
+			preferred.append("mothBriarPiercer")
+		for id in preferred:
+			for card in visible.hand:
+				if card.card == id and card.cost <= visible.energy:
+					action = {"type": "play", "uid": card.uid}
+					if card.target:
+						action["target"] = 0
+					break
+			if not action.is_empty():
+				break
+		if action.is_empty():
+			# Keep Briar for a poisoned target so the showcase can show its
+			# extra damage; the policy still chooses every other visible action.
+			var choices := visible.duplicate(true)
+			if not saw_scaled_briar:
+				choices.hand = choices.hand.filter(func(card): return card.card != "mothBriarPiercer")
+			action = TacticalPolicy.choose(choices)
+		var before_commands: int = screen.combat.commands.size()
+		var before_events: int = screen.combat.events.size()
+		var card_id := ""
+		var predicted_scaled := 0
+		var predicted_plain := 0
+		if action.type == "play":
+			for card in visible.hand:
+				if card.uid == action.uid:
+					card_id = card.card
+					break
+			if card_id == "mothBriarPiercer" and visible.enemies[0].status.poison > 0:
+				var instance: Dictionary = screen.combat.piles.hand.filter(func(item): return item.uid == action.uid)[0]
+				var plain_state: Dictionary = screen.combat.duplicate(true)
+				plain_state.enemies[0].status.poison = 0
+				var scaled_hits: Array = screen.rules.preview(screen.combat, instance, 0)
+				var plain_hits: Array = screen.rules.preview(plain_state, instance, 0)
+				if not scaled_hits.is_empty() and not plain_hits.is_empty():
+					predicted_scaled = scaled_hits[0].amount
+					predicted_plain = plain_hits[0].amount
+		match action.type:
+			"play":
+				screen._on_card_pressed(action.uid)
+				if action.has("target"):
+					await _beat(0.15)
+					screen._on_enemy_pressed(action.target)
+			"potion":
+				screen._on_potion_pressed(action.slot)
+			"end":
+				screen._end_turn()
+			_:
+				return false
+		if screen.combat.commands.size() != before_commands + 1:
+			return false
+		await _beat(0.92 if action.type == "end" else 0.36)
+		var events: Array = screen.combat.events.slice(before_events)
+		if card_id == "mothCrossweave" and events.any(func(event):
+			return event.kind == "block" and event.actor == screen.combat.player.name and event.amount >= 6):
+			saw_crossweave = true
+		if card_id == "mothTack" and events.any(func(event):
+			return event.kind == "follow" and event.after == "skill") and events.any(func(event):
+			return event.kind == "block" and event.actor == screen.combat.player.name and event.amount >= 2):
+			saw_tack_follow = true
+		if card_id == "mothDustfall" and events.any(func(event):
+			return event.kind == "status" and event.key == "poison" and event.amount == 4):
+			saw_dustfall = true
+		if card_id == "mothBriarPiercer" and predicted_scaled > predicted_plain and predicted_scaled > 0 \
+				and events.any(func(event): return event.kind == "damage" and event.target == 0 \
+					and event.amount == predicted_scaled):
+			print("Briar Piercer dealt ", predicted_scaled, " HP (", predicted_plain,
+				" without Poison; target had ", visible.enemies[0].status.poison, " Poison).")
+			saw_scaled_briar = true
 	return false
 
 func _play_witness_showcase() -> bool:
