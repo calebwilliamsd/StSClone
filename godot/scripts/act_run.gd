@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.OATH_BARGAIN_VERSION
+const VERSION := Campaign.OATH_FINAL_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -298,7 +298,7 @@ func enter(room_id: String) -> Dictionary:
 		"event":
 			state["phase"] = "event"
 			state["offers"] = {
-				"gold": {"hp_cost": 6, "gold_gain": 40, "available": state["hp"] > 6},
+				"gold": {"hp_cost": 6, "gold_gain": 40 - _oath_rules.event_gold_penalty, "available": state["hp"] > 6},
 				"heal": {"gold_cost": 15, "hp_gain": 8,
 					"available": state["gold"] >= 15 and state["hp"] < state["maxHp"]},
 				"leave": true
@@ -308,7 +308,10 @@ func enter(room_id: String) -> Dictionary:
 			state["offers"] = _shop_offers(room)
 		"treasure":
 			state["phase"] = "treasure"
-			state["offers"] = {"relic": _relic_offer(), "gold_if_no_relic": 25}
+			var relic: Variant = _relic_offer()
+			if _oath_rules.tideworks_relic_to_gold and state.act == 0:
+				relic = null
+			state["offers"] = {"relic": relic, "gold_if_no_relic": 25}
 		_:
 			return _fail("Unsupported room kind.")
 	return _record("enter", [room_id])
@@ -327,6 +330,8 @@ func combat_options() -> Dictionary:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":
 		options["playerStartWeak"] = _oath_rules.elite_opening_weak
+	if _oath_rules.elite_opening_rust and state.roomKind == "elite":
+		options["openingRustFlake"] = true
 	if state.roomKind in ["boss", "trial"]:
 		if _oath_rules.boss_opening_hand > 0:
 			options["openingHandSize"] = _oath_rules.boss_opening_hand
@@ -334,6 +339,8 @@ func combat_options() -> Dictionary:
 			options["potionLimit"] = _oath_rules.boss_potion_limit
 		if _oath_rules.boss_turn_four_strength > 0:
 			options["turnFourEnemyStrength"] = _oath_rules.boss_turn_four_strength
+		if _oath_rules.boss_fourth_card_block > 0:
+			options["bossFourthCardBlock"] = _oath_rules.boss_fourth_card_block
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":

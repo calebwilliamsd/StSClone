@@ -27,9 +27,11 @@ const BELFRY_THIRD_BOSS_VERSION := 21
 const OATH_EXPANSION_VERSION := 22
 const OATH_PASSAGE_VERSION := 23
 const OATH_BARGAIN_VERSION := 24
+const OATH_FINAL_VERSION := 25
 const EMPTY_PURSE := 3
 const ALARM_BELLS := 7
 const HEAVY_DRAW := 11
+const RISING_TOLL := 15
 
 const ACTS := [
 	{
@@ -97,14 +99,24 @@ const OATHS := [
 	{"name": "Spent supplies", "text": "Use one potion per boss fight, including the Underworks.", "since": OATH_BARGAIN_VERSION,
 		"rules": {"boss_potion_limit": 1}},
 	{"name": "Rising toll", "text": "Boss encounter enemies gain 2 Strength at the start of turn 4.", "since": OATH_BARGAIN_VERSION,
-		"rules": {"boss_turn_four_strength": 2}}
+		"rules": {"boss_turn_four_strength": 2}},
+	{"name": "Dwindling wages", "text": "The event bargain pays 30 gold for 6 HP.", "since": OATH_FINAL_VERSION,
+		"rules": {"event_gold_penalty": 10}},
+	{"name": "Hollow cache", "text": "The Tideworks strongbox holds 25 gold instead of a relic.", "since": OATH_FINAL_VERSION,
+		"rules": {"tideworks_relic_to_gold": true}},
+	{"name": "Flaked start", "text": "One card in each elite opening hand is a Rust Flake.", "since": OATH_FINAL_VERSION,
+		"rules": {"elite_opening_rust": true}},
+	{"name": "Final measure", "text": "In boss fights, enemies gain 4 Block after your fourth card each turn.", "since": OATH_FINAL_VERSION,
+		"rules": {"boss_fourth_card_block": 4}}
 ]
 const DEFAULT_OATH_RULES := {
 	"rest_penalty": 0, "attack_bonus": 0, "gold_penalty": 0, "potion_slots": 3,
 	"fight_reward_cards": 3, "removal_surcharge": 0, "elite_boss_block": 0,
 	"passage_heal_penalty": 0, "elite_opening_weak": 0, "normal_potion_penalty": 0,
 	"boss_opening_hand": 0, "shop_transactions": 0, "rest_upgrade_cost": 0,
-	"boss_potion_limit": 0, "boss_turn_four_strength": 0
+	"boss_potion_limit": 0, "boss_turn_four_strength": 0,
+	"event_gold_penalty": 0, "tideworks_relic_to_gold": false, "elite_opening_rust": false,
+	"boss_fourth_card_block": 0
 }
 
 static func act(index: int) -> Dictionary:

@@ -3,6 +3,7 @@ extends "res://tests/test_act_run.gd"
 const LADDER_VERSION := Campaign.OATH_EXPANSION_VERSION
 const PASSAGE_VERSION := Campaign.OATH_PASSAGE_VERSION
 const BARGAIN_VERSION := Campaign.OATH_BARGAIN_VERSION
+const FINAL_VERSION := Campaign.OATH_FINAL_VERSION
 const ALARM_BELLS := Campaign.ALARM_BELLS
 const FADING_PASSAGE := 8
 const WATCHFUL_ELITES := 9
@@ -11,20 +12,28 @@ const HEAVY_DRAW := Campaign.HEAVY_DRAW
 const NARROW_BARGAIN := 12
 const FRAYED_REFUGE := 13
 const SPENT_SUPPLIES := 14
-const RISING_TOLL := 15
+const RISING_TOLL := Campaign.RISING_TOLL
+const DWINDLING_WAGES := 16
+const HOLLOW_CACHE := 17
+const FLAKED_START := 18
+const FINAL_MEASURE := 19
 
 func _initialize() -> void:
 	_verify_oath_rules()
 	_verify_passage_rules()
 	_verify_bargain_rules()
+	_verify_final_oaths()
 	_verify_unlocks()
 	_verify_earlier_settings(Campaign.BELFRY_THIRD_BOSS_VERSION, LADDER_VERSION)
 	_verify_earlier_settings(LADDER_VERSION, PASSAGE_VERSION)
 	_verify_earlier_settings(PASSAGE_VERSION, BARGAIN_VERSION)
+	_verify_earlier_settings(BARGAIN_VERSION, FINAL_VERSION)
 	_verify_oath_trials(PASSAGE_VERSION, HEAVY_DRAW, {Characters.BELLKEEPER: 2800, Characters.GLASSWRIGHT: 2801,
 		Characters.MOTHBINDER: 2801, Characters.STARREADER: 2901})
 	_verify_oath_trials(BARGAIN_VERSION, RISING_TOLL, {Characters.BELLKEEPER: 3200, Characters.GLASSWRIGHT: 3000,
 		Characters.MOTHBINDER: 2801, Characters.STARREADER: 2901}, true)
+	_verify_oath_trials(FINAL_VERSION, FINAL_MEASURE, {Characters.BELLKEEPER: 3415, Characters.GLASSWRIGHT: 3000,
+		Characters.MOTHBINDER: 3200, Characters.STARREADER: 2800}, true)
 	if "--pilot" in OS.get_cmdline_user_args():
 		_report_ladder(2800, 8)
 	if "--matrix" in OS.get_cmdline_user_args():
@@ -36,6 +45,9 @@ func _initialize() -> void:
 	if "--bargain-matrix" in OS.get_cmdline_user_args():
 		_report_ladder(3200, 16, BARGAIN_VERSION, HEAVY_DRAW, true)
 		_report_ladder(3300, 16, BARGAIN_VERSION, HEAVY_DRAW, true)
+	if "--full-ladder" in OS.get_cmdline_user_args():
+		_report_ladder(3400, 8, FINAL_VERSION, 0, true)
+		_report_ladder(3500, 8, FINAL_VERSION, 0, true)
 	print("Oath ladder checks: ", checks, " total, ", failures, " failed")
 	quit(1 if failures else 0)
 
@@ -323,6 +335,105 @@ func _verify_boss_constraints() -> void:
 	_check("invalid boss options are rejected", not rules.setup_error(options.merged({"potionLimit": -1}, true)).is_empty()
 		and not rules.setup_error(options.merged({"turnFourEnemyStrength": -1}, true)).is_empty())
 
+func _verify_final_oaths() -> void:
+	_check("version 25 completes the twenty-oath ladder", Campaign.oath_count(FINAL_VERSION) == 20
+		and Campaign.oath_description(FINAL_MEASURE).split("\n").size() == 19)
+	for difficulty in range(DWINDLING_WAGES, FINAL_MEASURE + 1):
+		var snapshot := Snapshot.take(Run.new(42, [], 3, difficulty, FINAL_VERSION))
+		snapshot.version = BARGAIN_VERSION
+		_check("v24 rejects v25 setting %d" % difficulty, not Snapshot.restore(snapshot).ok)
+	_verify_wages_and_cache()
+	_verify_flaked_start()
+	_verify_final_measure()
+
+func _verify_wages_and_cache() -> void:
+	var prior := Run.new(42, [], 3, RISING_TOLL)
+	var wages := Run.new(42, [], 3, DWINDLING_WAGES)
+	_check("Dwindling wages lowers payment by 10 gold and preserves both event choices", _reach_kind(prior, "event")
+		and _reach_kind(wages, "event") and prior.state.offers.gold.gold_gain == 40
+		and wages.state.offers.gold.gold_gain == 30 and wages.state.offers.gold.hp_cost == 6
+		and wages.state.offers.heal == prior.state.offers.heal and wages.state.offers.leave)
+	var before: Dictionary = wages.state.duplicate(true)
+	_check("Dwindling wages pays exactly 30 gold for 6 HP", wages.choose_event("gold").ok
+		and wages.state.gold == before.gold + 30 and wages.state.hp == before.hp - 6)
+	for act in range(2):
+		prior = Run.new(42, [], 3, DWINDLING_WAGES)
+		var cache := Run.new(42, [], 3, HOLLOW_CACHE)
+		prior.state.act = act
+		cache.state.act = act
+		prior._open_act()
+		cache._open_act()
+		_check("the matched routes reach the strongbox in act %d" % (act + 1),
+			prior.state.map == cache.state.map and _reach_kind(prior, "treasure") and _reach_kind(cache, "treasure")
+			and prior.state.rng == cache.state.rng and prior.state.offers.relic != null)
+		if act == 0:
+			var gold: int = cache.state.gold
+			var relics: Array = cache.state.relics.duplicate()
+			_check("only the Tideworks strongbox exchanges the relic for gold", cache.state.offers.relic == null
+				and cache.claim_treasure().ok and cache.state.gold == gold + 25 and cache.state.relics == relics)
+		else:
+			_check("the second act strongbox keeps its seeded relic", cache.state.offers == prior.state.offers)
+
+func _verify_flaked_start() -> void:
+	var prior := Run.new(42, [], 3, HOLLOW_CACHE)
+	var flaked := Run.new(42, [], 3, FLAKED_START)
+	_check("Flaked start modifies only the elite opening", _reach_kind(prior, "elite") and _reach_kind(flaked, "elite")
+		and not prior.combat_options().has("openingRustFlake") and flaked.combat_options().openingRustFlake)
+	var rules := Rules.new()
+	var options: Dictionary = flaked.combat_options().merged({"relics": []}, true)
+	var normal := rules.start(prior.combat_options().merged({"relics": []}, true))
+	var fight := rules.start(options)
+	var flake: Dictionary = fight.piles.hand[0]
+	_check("Rust Flake replaces one normal draw without changing the shuffle or persistent deck",
+		flake.card == "rustFlake" and fight.piles.hand.slice(1) == normal.piles.hand.slice(0, 4)
+		and fight.rng == normal.rng and fight.piles.draw.back() == normal.piles.hand[4]
+		and flaked.state.deck == prior.state.deck and fight.player.status.weak == 1)
+	_check("Rust Flake is unplayable and exhausts at the end of the first turn", not rules.dispatch(fight,
+		{"type": "play", "uid": flake.uid}).ok and rules.dispatch(fight, {"type": "end"}).ok
+		and fight.piles.exhaust.has(flake) and fight.piles.hand[0] == normal.piles.hand[4]
+		and fight == rules.replay(options, fight.commands))
+	_check("invalid opening Rust Flake setups are rejected", not rules.setup_error(options.merged({"openingRustFlake": 1}, true)).is_empty())
+
+func _verify_final_measure() -> void:
+	var boss := Run.new(43, [], 3, FINAL_MEASURE)
+	var elite := Run.new(42, [], 3, FINAL_MEASURE)
+	var field := Run.new(42, [], 3, FINAL_MEASURE)
+	_check("Final measure applies only to boss parties", _reach_kind(boss, "boss") and _reach_kind(elite, "elite")
+		and field.enter(field.legal_rooms()[0]).ok and boss.combat_options().bossFourthCardBlock == 4
+		and not boss.combat_options().has("openingRustFlake") and not elite.combat_options().has("bossFourthCardBlock")
+		and not field.combat_options().has("bossFourthCardBlock") and not field.combat_options().has("openingRustFlake"))
+	var deck := []
+	deck.resize(12)
+	deck.fill("bellHammer")
+	var rules := Rules.new()
+	var options: Dictionary = boss.combat_options().merged({"deck": deck, "relics": [], "potions": ["sparkVial", null]}, true)
+	var fight := rules.start(options)
+	for _play in range(3):
+		rules.dispatch(fight, {"type": "play", "uid": fight.piles.hand[0].uid, "target": 0})
+	_check("potion use leaves Final measure at three cards", rules.dispatch(fight, {"type": "potion", "slot": 0}).ok
+		and rules.view(fight).cardsPlayedThisTurn == 3 and fight.enemies[0].block == 0 and fight.enemies[1].block == 6)
+	var fourth := {"type": "play", "uid": fight.piles.hand[0].uid, "target": 0}
+	var before_hp: int = fight.enemies[0].hp
+	var lethal := fight.duplicate(true)
+	lethal.enemies[0].hp = 1
+	lethal.enemies[1].hp = 0
+	_check("the fourth hit lands before both living enemies gain Block", rules.dispatch(fight, fourth).ok
+		and fight.enemies[0].hp == before_hp - 7 and fight.enemies[0].block == 4 and fight.enemies[1].block == 10
+		and rules.view(fight).cardsPlayedThisTurn == 4 and rules.view(fight).bossFourthCardBlock == 4)
+	_check("a lethal fourth card ends combat without another Block event", rules.dispatch(lethal, fourth).ok
+		and lethal.result == "victory" and lethal.events.all(func(event): return event.kind != "final_measure"))
+	_check("the fifth play spends the new Block without triggering it again", rules.dispatch(fight,
+		{"type": "play", "uid": fight.piles.hand[0].uid, "target": 0}).ok and fight.enemies[0].hp == before_hp - 10
+		and fight.enemies[0].block == 0 and fight.enemies[1].block == 10 and fight.cardsPlayedThisTurn == 5)
+	_check("Final measure resets to zero on the next turn and replays exactly", rules.dispatch(fight, {"type": "end"}).ok
+		and fight.cardsPlayedThisTurn == 0 and rules.replay(options, fight.commands) == fight)
+	var trial := Run.new(47, [], 3, FINAL_MEASURE)
+	trial.state.act = 2
+	trial._open_act()
+	_check("the Still Engine also uses Final measure", _reach_kind(trial, "boss") and _finish_fast(trial)
+		and trial.choose_trial(true).ok and trial.combat_options().bossFourthCardBlock == 4)
+	_check("invalid fourth-card Block values are rejected", not rules.setup_error(options.merged({"bossFourthCardBlock": -1}, true)).is_empty())
+
 func _verify_unlocks() -> void:
 	var history := Ledger.fresh()
 	history.highest_oath = 3
@@ -350,12 +461,12 @@ func _verify_unlocks() -> void:
 		won = Ledger.record(won, "win-%d" % difficulty, completed, date)
 		_check("%s victory unlocks one rung and remains bounded by the roster" % Campaign.oath(difficulty).name,
 			Ledger.valid(won) and won.highest_oath == mini(difficulty + 1, last_oath))
-		if difficulty in [ALARM_BELLS, HEAVY_DRAW]:
+		if difficulty in [ALARM_BELLS, HEAVY_DRAW, RISING_TOLL]:
 			var capped := won.duplicate(true)
 			capped.highest_oath = difficulty
 			_check("a retained old %s win unlocks one rung while preserving history" % Campaign.oath(difficulty).name,
 				Ledger.restore(capped).ledger == won and capped.highest_oath == difficulty)
-	for difficulty in [ALARM_BELLS, HEAVY_DRAW]:
+	for difficulty in [ALARM_BELLS, HEAVY_DRAW, RISING_TOLL]:
 		old.highest_oath = difficulty
 		partial.difficulty = difficulty
 		loss.difficulty = difficulty
@@ -407,9 +518,11 @@ func _verify_oath_trials(version: int, difficulty: int, seeds: Dictionary, repea
 		var active := Snapshot.restore(Snapshot.take(run, opening_actions))
 		var exact: bool = active.ok and active.run.state == run.state and active.run.journal == run.journal \
 			and active.combat == rules.replay(options, opening_actions)
-		if difficulty == RISING_TOLL:
+		if difficulty >= RISING_TOLL:
 			exact = exact and active.combat.turn == 4 and active.combat.enemies[0].status.strength == 2 \
 				and combat.commands.filter(func(command): return command.type == "potion").size() <= 1
+		if difficulty == FINAL_MEASURE:
+			exact = exact and active.combat.bossFourthCardBlock == 4 and active.combat.cardsPlayedThisTurn == 0
 		var accepted: bool = run.finish_combat(combat).ok
 		var completed := Snapshot.restore(Snapshot.take(run))
 		_check(label, options.openingHandSize == 4 and won and exact and accepted and run.state.trial_result == "victory"

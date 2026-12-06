@@ -40,6 +40,7 @@ var last_witness := false
 var alarm_bells := false
 var heavy_draw := false
 var rising_toll := false
+var final_measure := false
 var measure_frames := false
 var previous_frame_usec := 0
 var frame_times: Array[float] = []
@@ -64,6 +65,7 @@ func _initialize() -> void:
 	alarm_bells = "--alarm-bells" in OS.get_cmdline_user_args()
 	heavy_draw = "--heavy-draw" in OS.get_cmdline_user_args()
 	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
+	final_measure = "--final-measure" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or "--glasswright" in OS.get_cmdline_user_args()
@@ -146,11 +148,13 @@ func _play_showcase() -> void:
 		options["encounter"] = Campaign.LAST_WITNESS
 		options["regionName"] = "Mute Belfry"
 		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
-	if alarm_bells or heavy_draw or rising_toll:
+	if alarm_bells or heavy_draw or rising_toll or final_measure:
 		options["encounter"] = Campaign.SALTCOIL
 		options["regionName"] = "The Tideworks"
 		var oath_index := Campaign.ALARM_BELLS
-		if rising_toll:
+		if final_measure:
+			oath_index = Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1
+		elif rising_toll:
 			oath_index = Campaign.oath_count(Campaign.OATH_BARGAIN_VERSION) - 1
 		elif heavy_draw:
 			oath_index = Campaign.HEAVY_DRAW
@@ -158,11 +162,13 @@ func _play_showcase() -> void:
 		options["enemyStartBlock"] = oath.elite_boss_block
 		options["enemyAttackBonus"] = oath.attack_bonus
 		options["potions"] = ["sparkVial", "wardglass"]
-		if heavy_draw or rising_toll:
+		if heavy_draw or rising_toll or final_measure:
 			options["openingHandSize"] = oath.boss_opening_hand
-		if rising_toll:
+		if rising_toll or final_measure:
 			options["potionLimit"] = oath.boss_potion_limit
 			options["turnFourEnemyStrength"] = oath.boss_turn_four_strength
+		if final_measure:
+			options["bossFourthCardBlock"] = oath.boss_fourth_card_block
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -173,7 +179,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if rising_toll:
+	if final_measure:
+		if not await _play_final_measure_showcase():
+			push_error("Final measure showcase missed its fourth-card Block, earlier oaths, or victory.")
+			quit(1)
+			return
+	elif rising_toll:
 		if not await _play_rising_toll_showcase():
 			push_error("Rising toll showcase missed the potion limit, turn-four Strength, or victory.")
 			quit(1)
@@ -372,6 +383,83 @@ func _play_rising_toll_showcase() -> bool:
 	var won := await _play_tactical_showcase(["sounding_strike", "death"])
 	return won and screen.combat.result == "victory" and screen.combat.events.filter(func(event):
 		return event.kind == "status" and event.get("key", "") == "strength" and event.amount == 2).size() == toll_events.size()
+
+func _play_final_measure_showcase() -> bool:
+	if screen.stage.opponents[0].name != "Saltcoil" or screen.combat.turn != 1 \
+			or screen.combat.piles.hand.size() != 4 or screen.combat.potions.size() != 2 \
+			or screen.combat.potionsRemaining != 1 or screen.combat.turnFourEnemyStrength != 2 \
+			or screen.combat.bossFourthCardBlock != 4 or screen.combat.cardsPlayedThisTurn != 0 \
+			or not screen.combat.enemies.all(func(enemy): return enemy.block == 6) \
+			or not screen.oath_label.text.contains("Measure 0/4"):
+		return false
+	# Show that the one-use allowance leaves the second potion held in the belt.
+	screen._on_potion_pressed(0)
+	await _beat(0.52)
+	if screen.combat.potionsRemaining != 0 or screen.combat.potions[1] != "wardglass" \
+			or screen.potion_row.get_child_count() != 1 or not screen.potion_row.get_child(0).disabled:
+		return false
+	var saw_second_draw := false
+	var saw_fourth_card := false
+	var saw_turn_four := false
+	var measured_turns := {}
+	for _step in range(100):
+		if screen.combat.result != null:
+			return screen.combat.result == "victory" and saw_second_draw and saw_fourth_card and saw_turn_four
+		var visible: Dictionary = screen.rules.view(screen.combat)
+		var action: Dictionary = TacticalPolicy.choose(visible)
+		var before_turn: int = screen.combat.turn
+		var before_cards: int = screen.combat.cardsPlayedThisTurn
+		var before_commands: int = screen.combat.commands.size()
+		var before_events: int = screen.combat.events.size()
+		match action.type:
+			"play":
+				screen._on_card_pressed(action.uid)
+				if action.has("target"):
+					await _beat(0.15)
+					screen._on_enemy_pressed(action.target)
+			"end":
+				screen._end_turn()
+			_:
+				return false
+		if screen.combat.commands.size() != before_commands + 1:
+			return false
+		await _beat(0.92 if action.type == "end" else 0.36)
+		var new_events: Array = screen.combat.events.slice(before_events)
+		var measures: Array = new_events.filter(func(event): return event.kind == "final_measure")
+		if action.type == "play":
+			if screen.combat.cardsPlayedThisTurn != before_cards + 1:
+				return false
+			if before_cards == 3 and screen.combat.result == null:
+				if measures.size() != 1 or measured_turns.has(before_turn) \
+						or measures[0].amount != 4 or not screen.oath_label.text.contains("Measure done") \
+						or not screen.event_label.text.contains("Final Measure"):
+					return false
+				measured_turns[before_turn] = true
+				saw_fourth_card = true
+				var living: Array = screen.combat.enemies.filter(func(enemy): return enemy.hp > 0)
+				var measure_index: int = new_events.find(measures[0])
+				if new_events.size() != measure_index + living.size() + 1:
+					return false
+				for enemy_index in range(living.size()):
+					var block_event: Dictionary = new_events[measure_index + enemy_index + 1]
+					if block_event.kind != "block" or block_event.amount != 4 \
+							or block_event.actor != living[enemy_index].name or living[enemy_index].block < 4:
+						return false
+			elif not measures.is_empty():
+				return false
+		elif not measures.is_empty() or screen.combat.cardsPlayedThisTurn != 0 and screen.combat.result == null:
+			return false
+		if before_turn == 1 and screen.combat.turn == 2:
+			saw_second_draw = screen.combat.piles.hand.size() == 5
+			if not saw_second_draw:
+				return false
+		if before_turn == 3 and screen.combat.turn == 4:
+			var living: Array = screen.combat.enemies.filter(func(enemy): return enemy.hp > 0)
+			saw_turn_four = not living.is_empty() and living.all(func(enemy): return enemy.status.strength == 2) \
+				and screen.oath_label.text.contains("TOLL APPLIED")
+			if not saw_turn_four:
+				return false
+	return false
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

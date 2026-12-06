@@ -16,7 +16,7 @@ The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates 
 
 Scorch removes HP through Block at turn start, then loses one stack. Furnace Cantor opens by applying four stacks and follows with an attack for 8 damage per hit across two hits. Hollow Crown opens with Siphon, which affects the next turn only. In campaign version 9 and in the updated demo, ending a Crown Siphon turn with at least 1 Energy cuts the drain from 2 to 1, so the player starts the next turn with 2 Energy. Spending the full turn's Energy leaves 1 for the next turn. Any further unused Energy expires. The intent forecasts the result from the current Energy. Versions 4–8 use the original flat drain, and other Siphon enemies keep their existing moves. If several enemies apply Siphon, the largest drain applies.
 
-Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14 HP. Oaths are cumulative. A full campaign victory on the highest unlocked oath unlocks the next. Retained full victories at the earlier caps earn Short belt after Empty purse, Fading passage after Alarm bells, and Narrow bargain after Heavy draw.
+Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14 HP. Oaths are cumulative. A full campaign victory on the highest unlocked oath unlocks the next. Retained full victories at the earlier caps earn Short belt after Empty purse, Fading passage after Alarm bells, Narrow bargain after Heavy draw, and Dwindling wages after Rising toll.
 
 | Oath | Added rule |
 |---|---|
@@ -36,8 +36,12 @@ Pilgrim starts with 99 gold, three potion slots and a rest-site heal of up to 14
 | 13 · Frayed refuge | A rest-site upgrade costs 4 HP and requires at least 5 HP. Resting uses the existing heal amount. |
 | 14 · Spent supplies | Use at most one potion per boss fight, including the Still Engine. An unused potion stays in its slot. |
 | 15 · Rising toll | Each living enemy in a boss fight, including the Still Engine, gains 2 Strength at the start of the fourth player turn, before pending Omens resolve. |
+| 16 · Dwindling wages | The event bargain pays 30 gold for 6 HP in each act. The healing offer is separate. |
+| 17 · Hollow cache | The Tideworks strongbox contains 25 gold. Later acts keep their seeded strongbox relics. |
+| 18 · Flaked start | An Unplayable, Ethereal Rust Flake replaces one ordinary card in the opening deal against elites. Combat-start relic draws still resolve afterward. |
+| 19 · Final measure | In boss fights, including the Still Engine, each living enemy gains 4 Block after the fourth played card and its relic effects resolve. Only card plays advance the count, which resets each player turn. |
 
-Version 24 adds oaths 12–15. Version 23 supports oaths 0–11 and version 22 supports oaths 0–7. Earlier versions keep the original four options. Thin offerings uses the original reward rolls and hides the third normal-fight offer. Fewer draughts skips normal potion drops from rolls 25 through 34 using the existing room seed and potion type roll.
+Version 25 completes the ladder with oaths 16–19. Versions 22–24 support eight, twelve and sixteen settings respectively. Earlier versions keep the original four options. Thin offerings uses the original reward rolls and hides the third normal-fight offer. Fewer draughts skips normal potion drops from rolls 25 through 34 using the existing room seed and potion type roll. Hollow cache consumes the original relic-selection roll when one is available. Flaked start places Rust Flake on top after the ordinary deck shuffle.
 
 Starting in campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. The base chance of a potion offer is 35% in normal combat and 55% in elite fights, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
 

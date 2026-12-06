@@ -381,18 +381,25 @@ func _render() -> void:
 	]
 	var potion_budget: int = current.get("potionsRemaining", -1)
 	var toll_strength: int = current.get("turnFourEnemyStrength", 0)
+	var fourth_card_block: int = current.get("bossFourthCardBlock", 0)
+	var cards_played: int = current.get("cardsPlayedThisTurn", 0)
 	var oath_lines: Array[String] = []
 	if potion_budget >= 0:
 		oath_lines.append("POTION USES  %d LEFT" % potion_budget)
 	if toll_strength > 0 and current.result == null:
 		oath_lines.append("TURN 4  +%d ENEMY STRENGTH" % toll_strength if current.turn < 4 \
 			else "TOLL APPLIED  +%d" % toll_strength)
+	if fourth_card_block > 0 and current.result == null:
+		oath_lines.append("Measure %d/4 · +%d Block" % [cards_played, fourth_card_block] \
+			if cards_played < 4 else "Measure done · +%d" % fourth_card_block)
 	oath_label.visible = not oath_lines.is_empty()
 	oath_label.text = "\n".join(oath_lines)
 	oath_label.tooltip_text = "This allowance applies to the current fight. Unused potions stay in your belt." \
 		if potion_budget >= 0 else ""
 	if toll_strength > 0:
 		oath_label.tooltip_text += "\nAt the start of your fourth turn, each living enemy gains %d Strength." % toll_strength
+	if fourth_card_block > 0:
+		oath_label.tooltip_text += "\nAfter your fourth played card each turn finishes resolving, each living enemy gains %d Block." % fourth_card_block
 	heat_label.visible = player.has("heat")
 	if heat_label.visible:
 		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
@@ -507,6 +514,8 @@ func _render() -> void:
 			lines.append("Aftertone counted %d/%d cards" % [event.charges, event.limit])
 		elif event.kind == "sounding_strike":
 			lines.append("Tide Anchor powered Sounding" if event.linked else "Sounding struck without the Anchor")
+		elif event.kind == "final_measure":
+			lines.append("Final Measure  ·  +%d Block to living enemies" % event.amount)
 		elif event.kind == "heal":
 			lines.append("%s recovered %d HP" % [event.actor, event.amount])
 		elif event.kind == "recoil":

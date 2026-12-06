@@ -336,6 +336,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW) -> void:
 		state.turnAttacks = 0
 	if state.has("verdictEvidence"):
 		state.verdictEvidence = 0
+	if state.has("cardsPlayedThisTurn"):
+		state.cardsPlayedThisTurn = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	if state["result"] != null:
@@ -595,6 +597,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	elif state.has("omens"):
 		_trigger_play_relic(state, first_effect, "omen_set", "first_omen")
 	_settle(state)
+	if state.has("cardsPlayedThisTurn"):
+		state.cardsPlayedThisTurn += 1
+		if state.result == null and state.cardsPlayedThisTurn == 4:
+			var amount: int = state.bossFourthCardBlock
+			_log(state, "final_measure", {"amount": amount})
+			for enemy in state.enemies:
+				if enemy.hp > 0:
+					_gain_block(state, enemy, amount)
 
 func _trigger_play_relic(state: Dictionary, first_effect: int, event_kind: String, trigger: String) -> void:
 	for event_index in range(first_effect, state.events.size()):
@@ -696,6 +706,10 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid potion limit"
 	if not _natural(options.get("turnFourEnemyStrength", 0)):
 		return "Invalid turn four Strength"
+	if not _natural(options.get("bossFourthCardBlock", 0)):
+		return "Invalid fourth card Block"
+	if not options.get("openingRustFlake", false) is bool:
+		return "Invalid opening Rust Flake rule"
 	if not options.get("reserveSiphonEnergy", false) is bool:
 		return "Invalid Siphon reserve rule"
 	for entry in deck:
@@ -751,6 +765,9 @@ func start(options: Dictionary) -> Dictionary:
 		state["potionsRemaining"] = options.potionLimit
 	if options.has("turnFourEnemyStrength"):
 		state["turnFourEnemyStrength"] = options.turnFourEnemyStrength
+	if options.get("bossFourthCardBlock", 0) > 0:
+		state["bossFourthCardBlock"] = options.bossFourthCardBlock
+		state["cardsPlayedThisTurn"] = 0
 	if options.get("reserveSiphonEnergy", false):
 		state["reserveSiphonEnergy"] = true
 	if character != Characters.BELLKEEPER:
@@ -777,6 +794,8 @@ func start(options: Dictionary) -> Dictionary:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
 	_shuffle(state["piles"]["draw"], state["rng"])
+	if options.get("openingRustFlake", false):
+		state.piles.draw.append(_add_card(state, "rustFlake"))
 	var opening_weak: int = options.get("playerStartWeak", 0)
 	if opening_weak > 0:
 		_give_status(state, state.player, "weak", opening_weak)
@@ -944,4 +963,7 @@ func view(state: Dictionary) -> Dictionary:
 		visible["potionsRemaining"] = state.potionsRemaining
 	if state.has("turnFourEnemyStrength"):
 		visible["turnFourEnemyStrength"] = state.turnFourEnemyStrength
+	if state.has("bossFourthCardBlock"):
+		visible["bossFourthCardBlock"] = state.bossFourthCardBlock
+		visible["cardsPlayedThisTurn"] = state.cardsPlayedThisTurn
 	return visible

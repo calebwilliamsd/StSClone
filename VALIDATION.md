@@ -1,5 +1,38 @@
 # Validation
 
+## December 6, 2026 — Complete twenty-oath ladder
+
+- Version 25 adds Dwindling wages, Hollow cache, Flaked start and Final measure. The event bargain pays 30 gold for 6 HP. The Tideworks strongbox gives 25 gold and preserves the subsequent RNG stream. Rust Flake replaces one elite opening draw without changing the deck or the order of the other cards. In boss encounters, the fourth played card lands before each living enemy gains 4 Block. A potion leaves the count unchanged. The fifth card can spend the new Block, and the next turn resets the count.
+- Ran 1,280 matched three-act campaigns across all twenty oaths and all four characters. Each cell below counts 32 campaigns. All 321 oath checks passed. All four characters cleared Final measure across the two cohorts. Final measure clears across the sixteen seeds per character were Bellkeeper 1, Glasswright 3, Mothbinder 9 and Starreader 1. Some neighboring settings traded clears in either direction with this fixed policy. Rising toll reduced clears from 16 to 10 in the first cohort and from 11 to 6 in the holdout.
+
+| Oath | Clears on seeds 3400–3407 | Clears on seeds 3500–3507 | Final-boss arrivals in the holdout |
+|---|---:|---:|---:|
+| Pilgrim | 25 | 25 | 29 |
+| Dry lantern | 25 | 25 | 28 |
+| Honed edges | 19 | 19 | 26 |
+| Empty purse | 23 | 22 | 27 |
+| Short belt | 23 | 22 | 27 |
+| Thin offerings | 19 | 19 | 23 |
+| Costly removal | 21 | 19 | 24 |
+| Alarm bells | 19 | 20 | 23 |
+| Fading passage | 15 | 17 | 22 |
+| Watchful elites | 15 | 17 | 21 |
+| Fewer draughts | 15 | 16 | 19 |
+| Heavy draw | 16 | 12 | 13 |
+| Narrow bargain | 17 | 11 | 15 |
+| Frayed refuge | 16 | 11 | 15 |
+| Spent supplies | 16 | 11 | 15 |
+| Rising toll | 10 | 6 | 8 |
+| Dwindling wages | 10 | 6 | 8 |
+| Hollow cache | 9 | 8 | 8 |
+| Flaked start | 10 | 8 | 9 |
+| Final measure | 8 | 6 | 8 |
+
+- All four characters cleared the Underworks on Final measure with exact active and completed save recovery. Bellkeeper finished at 10 HP on seed 3415, Glasswright at 41 HP on seed 3000, Mothbinder at 6 HP on seed 3200, and Starreader at 24 HP on seed 2800. Reproduce the targeted checks, Underworks wins and 1,280 campaigns with `test_oath_ladder.gd -- --full-ladder`.
+- Nineteen v24 snapshots generated from `6eff755` restored exactly. The active Last Witness fight kept its spent potion allowance and matched the next recorded End Turn through the turn-four Strength gain. One hundred twenty-eight matched pairs at the sixteen older settings reproduced their journals and terminal states apart from version. The qualifying archive unlocked Dwindling wages only and preserved all eighteen history rows. The defeat and two-act victory control stayed at Rising toll. Both ledgers kept schema 1.
+- The standalone Windows build showed all twenty oath choices and the archived history in an isolated profile. Dwindling wages became selectable and the three later oaths stayed locked. A second fixture used three full campaign wins to unlock Final measure and a fourth at that setting to verify the cap. The packaged Sexton of Glass fight resumed on turn one with Rust Flake and 1 Weak. On turn two, Rust Flake was in Exhaust and the next ordinary card entered the hand.
+- The 1440×900 native Saltcoil recording `dist/Bellwrought-Final-Measure.mp4` shows the four-card opening, potion allowance, fourth-card Block, turn-four Strength and the boss collapse. Iron Ward won on turn ten with 44 HP. The 23 scripted encounters, campaign and save suites, all four character suites and 10,000 map checks passed. Human balance and production art remain open.
+
 ## December 6, 2026 — Sixteen-oath ladder
 
 - Version 24 adds Narrow bargain, Frayed refuge, Spent supplies and Rising toll. A successful purchase or removal spends the merchant's allowance. A failed action preserves gold, stock and the journal. A rest-site upgrade from 5 HP leaves 1 HP. Boss fights keep unused potions in their slots after the allowance is spent. On turn four, surviving enemies gain 2 Strength once and their displayed intents reflect it. When lethal Scorch ends the fight at the start of turn four, the HUD shows the terminal result without an applied-toll message.

@@ -13,7 +13,8 @@ static func restore(value: Dictionary) -> Dictionary:
 		return {"ok": false, "reason": "The saved run history is invalid."}
 	var ledger := value
 	var highest: int = ledger.highest_oath
-	if highest in [Campaign.EMPTY_PURSE, Campaign.ALARM_BELLS, Campaign.HEAVY_DRAW] and ledger.history.any(func(entry):
+	var old_caps := [Campaign.EMPTY_PURSE, Campaign.ALARM_BELLS, Campaign.HEAVY_DRAW, Campaign.RISING_TOLL]
+	if highest in old_caps and ledger.history.any(func(entry):
 			return entry.difficulty == highest and entry.result == "victory" \
 				and entry.act == Campaign.ACTS.size() - 1):
 		ledger = value.duplicate(true)
