@@ -694,8 +694,11 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4700, 24)
 		_verify_glasswright_trial(Characters.GLASSWRIGHT_REWARDS_VERSION, 3301, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--wayfarer-matrix" in OS.get_cmdline_user_args():
-		_report_wayfarer(5000, 16)
-		_report_wayfarer(5100, 16)
+		_report_neutral_pool(Characters.NEUTRAL_REWARDS_VERSION, 5000, 16)
+		_report_neutral_pool(Characters.NEUTRAL_REWARDS_VERSION, 5100, 16)
+	if "--lamplight-matrix" in OS.get_cmdline_user_args():
+		_report_neutral_pool(Characters.LAMPLIGHT_REWARDS_VERSION, 5200, 16)
+		_report_neutral_pool(Characters.LAMPLIGHT_REWARDS_VERSION, 5300, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1144,19 +1147,22 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 			if version == current:
 				print(label, " offers/selected: ", samples)
 
-func _report_wayfarer(first_seed: int, count: int) -> void:
+func _report_neutral_pool(current: int, first_seed: int, count: int) -> void:
 	var definitions := Content.cards()
 	var neutral := definitions.keys().filter(func(id): return definitions[id].get("character") == Characters.NEUTRAL)
 	var card_counts := {}
 	for id in neutral:
-		card_counts[id] = [0, 0, 0, 0]
+		if definitions[id].introduced_in == current:
+			card_counts[id] = [0, 0, 0, 0]
+	var expansion := "Wayfarer" if current == Characters.NEUTRAL_REWARDS_VERSION else "Lamplight"
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true,
 			"repeat_shop_purchases": true, "track_drafts": true, "track_markets": true}
 		for difficulty in [0, Campaign.oath_count(Run.VERSION) - 1]:
 			var results := {}
-			for version in [Characters.NEUTRAL_REWARDS_VERSION - 1, Characters.NEUTRAL_REWARDS_VERSION]:
-				var counts := {"wins": 0, "arrivals": 0, "reward_offers": 0, "drafts": 0, "shop_offers": 0, "buys": 0}
+			for version in [current - 1, current]:
+				var counts := {"wins": 0, "arrivals": 0, "reward_offers": 0, "drafts": 0, "shop_offers": 0, "buys": 0,
+					"new_offers": 0, "new_drafts": 0, "new_buys": 0}
 				var exact := true
 				for seed in range(first_seed, first_seed + count):
 					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
@@ -1169,29 +1175,35 @@ func _report_wayfarer(first_seed: int, count: int) -> void:
 					counts.arrivals += int(played.boss_entries.size() == Campaign.ACTS.size())
 					for draft in played.drafts:
 						for id in draft.offers:
-							if not card_counts.has(id):
+							if id not in neutral:
 								continue
-							card_counts[id][0] += 1
-							card_counts[id][1] += int(draft.pick == id)
 							counts.reward_offers += 1
 							counts.drafts += int(draft.pick == id)
+							if card_counts.has(id):
+								card_counts[id][0] += 1
+								card_counts[id][1] += int(draft.pick == id)
+								counts.new_offers += 1
+								counts.new_drafts += int(draft.pick == id)
 					for shop in played.market_drafts:
 						for id in shop.offers:
-							if not card_counts.has(id):
+							if id not in neutral:
 								continue
-							card_counts[id][2] += 1
-							card_counts[id][3] += int(id in shop.picks)
 							counts.shop_offers += 1
 							counts.buys += int(id in shop.picks)
+							if card_counts.has(id):
+								card_counts[id][2] += 1
+								card_counts[id][3] += int(id in shop.picks)
+								counts.new_offers += 1
+								counts.new_buys += int(id in shop.picks)
 				var label := "%s %s v%d, %d–%d" % [Characters.profile(character).label,
 					Campaign.oath(difficulty).name, version, first_seed, first_seed + count - 1]
-				var with_neutral: bool = counts.reward_offers + counts.shop_offers > 0
+				var with_new_cards: bool = counts.new_offers > 0
 				_check(label + " completes, replays, restores and uses only versioned offers",
-					exact and with_neutral == (version == Characters.NEUTRAL_REWARDS_VERSION))
+					exact and with_new_cards == (version == current))
 				results[version] = counts
-			print("Wayfarer %s %s %d–%d: %s" % [Characters.profile(character).label, Campaign.oath(difficulty).name,
+			print("%s %s %s %d–%d: %s" % [expansion, Characters.profile(character).label, Campaign.oath(difficulty).name,
 				first_seed, first_seed + count - 1, results])
-	print("Wayfarer %d–%d reward offers/drafts and merchant offers/buys: %s" % [first_seed, first_seed + count - 1, card_counts])
+	print("%s %d–%d added-card reward offers/drafts and merchant offers/buys: %s" % [expansion, first_seed, first_seed + count - 1, card_counts])
 
 func _verify_mothbinder_trial(version := Characters.MOTHBINDER_VERSION, seed := 401, difficulty := 0) -> void:
 	var expanded := version >= Characters.MOTHBINDER_REWARDS_VERSION

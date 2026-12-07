@@ -22,6 +22,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
 	{"key": "bulwark", "label": "Iron Ward", "relics": ["copperLatch", "kettlePlate"]},
 	{"key": "wayfarer", "label": "Bellkeeper · Wayfarer", "relics": ["copperLatch"]},
+	{"key": "lamplight", "label": "Bellkeeper · Lamplight", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -531,6 +532,8 @@ func _render() -> void:
 			lines.append("Gained %d Heat" % event.amount)
 		elif event.kind == "quench":
 			lines.append("Quenched %d Heat into Block" % event.amount)
+		elif event.kind == "retain_guard":
+			lines.append("Retained guard  ·  +%d Block from %d held" % [event.amount, event.retained])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -735,6 +738,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "quench" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#9ce7df")
+		elif event.kind == "retain_guard" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#ebd894")
 		else:
 			continue
 		tints[panel] = tint
@@ -818,6 +824,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Unseal front Omen")
 			"rechart":
 				parts.append("Newest Omen → front" if compact else "Move newest Omen to front")
+			"retain_guard":
+				parts.append("Turn start: %d Block\n+%d per Retained (max +%d)" % [amount, effect.bonus, effect.limit])
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
@@ -836,6 +844,8 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nQuench spends available Heat up to the listed cap. Each spent Heat gives 2 Block; Dexterity applies once to that Block gain."
 	if card.effects.any(func(effect): return effect.kind == "attack_own_block"):
 		detail += "\nThe damage bonus checks your current Block without spending it."
+	if card.effects.any(func(effect): return effect.kind == "retain_guard"):
+		detail += "\nAt the start of each of your turns, before drawing, gain the listed Block plus the bonus for each Retained card still in hand. The bonus has the listed cap."
 	if card.get("character", "") == Characters.NEUTRAL \
 			and card.effects.any(func(effect): return effect.kind == "area") \
 			and card.effects.any(func(effect): return effect.kind == "status" and effect.target == "enemy"):

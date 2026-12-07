@@ -24,6 +24,7 @@ var glasswright := false
 var forgework := false
 var crucible := false
 var wayfarer := false
+var lamplight := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -56,6 +57,7 @@ func _initialize() -> void:
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crucible = "--crucible" in OS.get_cmdline_user_args()
 	wayfarer = "--wayfarer" in OS.get_cmdline_user_args()
+	lamplight = "--lamplight" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -93,6 +95,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "carillon_trial"
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().wayfarer
+		options["relics"] = ["copperLatch"]
+	if lamplight:
+		options["seed"] = 3
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().lamplight
 		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -315,6 +323,11 @@ func _play_showcase() -> void:
 		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
 				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
 			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")
+			quit(1)
+			return
+	elif lamplight:
+		if not await _play_lamplight_showcase():
+			push_error("Lamplight showcase missed Camp Beacon, retained opening Block, or victory.")
 			quit(1)
 			return
 	elif wayfarer:
@@ -723,6 +736,54 @@ func _play_wayfarer_showcase() -> bool:
 		" HP versus ", bare[0].amount, " without Block; Signal Fire targeted Vulnerable.")
 	await _beat(0.65)
 	return await _play_tactical_showcase(["block", "damage", "death"]) and screen.combat.result == "victory"
+
+func _play_lamplight_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or screen.combat.get("character", Characters.BELLKEEPER) != Characters.BELLKEEPER \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "lamplight" \
+				and preset.get("character", Characters.BELLKEEPER) == Characters.BELLKEEPER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralCampBeacon", "neutralAnchorPin", "neutralCouriersFold"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	var beacon: Dictionary = opening.filter(func(card): return card.card == "neutralCampBeacon")[0]
+	if not screen.effect_text(beacon.effects, screen.card_definitions).contains("Turn start: 2 Block") \
+			or not screen._card_tooltip(beacon).contains("before drawing"):
+		return false
+	if not await _play_named("Camp Beacon") or screen.combat.player.block != 3 \
+			or screen.combat.piles.powers.size() != 1:
+		return false
+	await _beat(0.64)
+	if not await _play_named("Crossing Toll"):
+		return false
+	await _beat(0.66)
+	var before_events: int = screen.combat.events.size()
+	screen._end_turn()
+	await _beat(1.28)
+	var turn_events: Array = screen.combat.events.slice(before_events)
+	var guard_index := -1
+	var turn_index := -1
+	for index in range(turn_events.size()):
+		if turn_events[index].kind == "retain_guard":
+			guard_index = index
+		elif turn_events[index].kind == "turn" and turn_events[index].turn == 2:
+			turn_index = index
+	if screen.combat.turn != 2 or screen.combat.player.block != 6 \
+			or screen.combat.piles.hand.size() != 7 or guard_index < 0 or guard_index + 1 >= turn_index \
+			or turn_events[guard_index].source != "Camp Beacon" \
+			or turn_events[guard_index].amount != 6 or turn_events[guard_index].retained != 2 \
+			or turn_events[guard_index + 1].kind != "block" \
+			or turn_events[guard_index + 1].amount != 6 \
+			or not screen.event_label.text.contains("+6 Block from 2 held"):
+		return false
+	var next_hand: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralAnchorPin", "neutralCouriersFold"].all(
+			func(id): return next_hand.any(func(card): return card.card == id)):
+		return false
+	print("Camp Beacon converted two retained cards into 6 opening Block before the turn-two draw.")
+	await _beat(0.58)
+	return await _play_tactical_showcase(["retain_guard", "block", "death"]) and screen.combat.result == "victory"
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

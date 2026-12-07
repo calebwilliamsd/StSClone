@@ -11,8 +11,11 @@ var rules := Rules.new()
 
 func _initialize() -> void:
 	var neutral := Run.new(42)._draftable_cards(Characters.NEUTRAL)
-	_check("six neutral cards with upgrades are available in v29", rules.validation_error.is_empty()
-		and neutral.size() == 6 and neutral.all(func(id): return rules.definitions[id].has("upgrade")))
+	var wayfarer := Run.new(42, [], 3, 0, Characters.NEUTRAL_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
+	_check("v30 has twelve upgradable neutral cards, with the original six available in v29",
+		rules.validation_error.is_empty() and wayfarer.size() == 6 and neutral.size() == 12
+		and wayfarer.all(func(id): return id in neutral)
+		and neutral.all(func(id): return rules.definitions[id].has("upgrade")))
 	_check("neutral is a card owner and cannot be selected as a character", not Characters.valid(Characters.NEUTRAL)
 		and not rules.setup_error(_options(neutral, Characters.NEUTRAL)).is_empty())
 	for character in Characters.IDS:
@@ -21,6 +24,9 @@ func _initialize() -> void:
 	_verify_bulwark()
 	_verify_support()
 	_verify_group_attacks()
+	_verify_camp_beacon()
+	_verify_beacon_stacking_and_timing()
+	_verify_lamplight_support()
 	print("Neutral card checks: %d total, %d failed" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -47,13 +53,15 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 	var class_card: String = Characters.profile(character).starter_basics[0]
 	var deck := [class_card, {"card": "neutralBulwarkLash", "upgraded": true}, "neutralTravelingForge"]
 	var run := Run.new(42, deck, 3, 0, Run.VERSION, character)
-	var old_run := Run.new(42, deck, 3, 0, Run.VERSION - 1, character)
+	var old_run := Run.new(42, deck, 3, 0, Characters.NEUTRAL_REWARDS_VERSION - 1, character)
 	_check(character + " receives no neutrals in its starter or normal class pool",
 		not Run.new(42, [], 3, 0, Run.VERSION, character).initial_deck.any(func(id): return id in neutral)
 		and not run._reward_pool().any(func(id): return id in neutral) and old_run._draftable_cards(Characters.NEUTRAL).is_empty())
 	_check(character + " starts combat with each neutral card",
 		rules.setup_error(_options(neutral, character)).is_empty())
 	_check(character + " rejects neutral cards in a v28 saved starting deck", not Snapshot.restore(Snapshot.take(old_run)).ok)
+	var v29 := Run.new(42, [class_card, "neutralCampBeacon"], 3, 0, Characters.NEUTRAL_REWARDS_VERSION, character)
+	_check(character + " rejects Lamplight cards from v29 saves", not Snapshot.restore(Snapshot.take(v29)).ok)
 	var other := "glassScore" if character == Characters.BELLKEEPER else "bellHammer"
 	var foreign := Run.new(42, [other], 3, 0, Run.VERSION, character)
 	_check(character + " still rejects foreign class cards in combat and saves",
@@ -66,16 +74,17 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 		played and restored.ok and restored.run.state == run.state and restored.combat == state)
 
 func _verify_offers(character: String) -> void:
-	var prior := Run.new(47, [], 3, 19, Run.VERSION - 1, character)
+	var prior := Run.new(47, [], 3, 19, Characters.NEUTRAL_REWARDS_VERSION, character)
 	var latest := Run.new(47, [], 3, 19, Run.VERSION, character)
 	var neutral := latest._draftable_cards(Characters.NEUTRAL)
-	_check(character + " normal Thin offerings reward and RNG are identical to v28",
+	_check(character + " normal Thin offerings reward and RNG are identical to v29",
 		prior._reward_cards(false) == latest._reward_cards(false) and prior.state.rng == latest.state.rng)
 	var old_elite := prior._reward_cards(true)
 	var new_elite := latest._reward_cards(true)
 	_check(character + " elite third slot is neutral and keeps the first two picks and draw count",
 		new_elite.size() == 3 and old_elite.slice(0, 2) == new_elite.slice(0, 2)
-		and new_elite[2] in neutral and prior.state.rng == latest.state.rng)
+		and old_elite[2] in prior._draftable_cards(Characters.NEUTRAL) and new_elite[2] in neutral
+		and prior.state.rng == latest.state.rng)
 	var old_stock := prior._shop_cards()
 	var new_stock := latest._shop_cards()
 	var card: Dictionary = rules.definitions[new_stock[2].id]
@@ -135,3 +144,79 @@ func _verify_group_attacks() -> void:
 		not _play(flare, "neutralSignalFire") and _play(flare, "neutralSignalFire", 0) and flare.energy == 1
 		and flare.enemies[0].hp == 9 and flare.enemies[1].hp == 14
 		and flare.enemies[0].status.vulnerable == 3 and flare.enemies[1].status.vulnerable == 0)
+
+func _beacon_events(state: Dictionary) -> Array:
+	return state.events.filter(func(event): return event.kind == "retain_guard")
+
+func _verify_camp_beacon() -> void:
+	var options := _options(["neutralCampBeacon", "neutralAnchorPin", "neutralCouriersFold", "neutralTrailRations"])
+	var state := rules.start(options)
+	_check("Camp Beacon grants immediate Block and enters the power pile once",
+		_play(state, "neutralCampBeacon") and state.player.block == 3 and state.piles.powers.size() == 1
+		and state.energy == 2 and _beacon_events(state).is_empty())
+	rules.dispatch(state, {"type": "end"})
+	var fired := _beacon_events(state)
+	_check("Beacon gives six starting Block with two retained cards and replays exactly",
+		state.turn == 2 and state.player.block == 6 and fired.size() == 1 and fired[0].retained == 2
+		and fired[0].amount == 6 and state.piles.hand[0].card in ["neutralAnchorPin", "neutralCouriersFold"]
+		and rules.replay(options, state.commands) == state)
+	var fresh := rules.start(_options(["neutralCampBeacon", "neutralAnchorPin"]))
+	_play(fresh, "neutralAnchorPin", 0)
+	_play(fresh, "neutralCampBeacon")
+	rules.dispatch(fresh, {"type": "end"})
+	fired = _beacon_events(fresh)
+	_check("a newly drawn Retain card grants no turn-start bonus",
+		fresh.player.block == 2 and not _hand(fresh, "neutralAnchorPin").is_empty()
+		and fired.size() == 1 and fired[0].retained == 0)
+	var campaign := Run.new(42, ["neutralCampBeacon", "neutralAnchorPin"])
+	campaign.enter(campaign.legal_rooms()[0])
+	var battle := rules.start(campaign.combat_options())
+	_play(battle, "neutralCampBeacon")
+	rules.dispatch(battle, {"type": "end"})
+	var reopened := Snapshot.restore(Snapshot.take(campaign, battle.commands))
+	_check("the active campaign restores Camp Beacon and the retained bonus exactly",
+		reopened.ok and reopened.run.state == campaign.state and reopened.combat == battle
+		and battle.player.block == 4 and _beacon_events(battle).size() == 1)
+
+func _verify_beacon_stacking_and_timing() -> void:
+	var active := rules.start(_options(["neutralCampBeacon", {"card": "neutralCampBeacon", "upgraded": true},
+		"steadyRinging", "neutralAnchorPin", "neutralAnchorPin", "neutralAnchorPin",
+		"neutralCouriersFold", "neutralCouriersFold"]).merged({"openingHandSize": 8}))
+	_play(active, "steadyRinging")
+	_play(active, "neutralCampBeacon")
+	_play(active, "neutralCampBeacon")
+	rules.dispatch(active, {"type": "end"})
+	var fired := _beacon_events(active)
+	var amounts := fired.map(func(event): return event.amount)
+	amounts.sort()
+	_check("two Beacons stack in play order with a capped Retain bonus and Dexterity per grant",
+		active.player.block == 19 and amounts == [9, 10] and fired.all(func(event): return event.retained == 5)
+		and fired.map(func(event): return event.source) == active.piles.powers.slice(1).map(
+			func(instance): return "Camp Beacon+" if instance.upgraded else "Camp Beacon"))
+	var lethal := rules.start(_options(["neutralCampBeacon", "neutralAnchorPin"], Characters.BELLKEEPER, "carillon_trial"))
+	_play(lethal, "neutralCampBeacon")
+	lethal.player.status.scorch = lethal.player.hp
+	rules.dispatch(lethal, {"type": "end"})
+	_check("lethal Scorch settles before the power or draw",
+		lethal.result == "defeat" and lethal.player.block == 0 and _beacon_events(lethal).is_empty())
+	var malformed := rules.definitions.duplicate(true)
+	malformed.neutralCampBeacon.type = "skill"
+	_check("an opening Block trigger is rejected on a non-Power", not Rules.new(malformed).validation_error.is_empty())
+	malformed.neutralCampBeacon.type = "power"
+	malformed.neutralCampBeacon.effects[-1].limit = 1
+	_check("an opening Block trigger requires a valid cap", not Rules.new(malformed).validation_error.is_empty())
+
+func _verify_lamplight_support() -> void:
+	var options := _options(["neutralPassageWedge", "neutralCrossingToll"]).merged({"enemyStartBlock": 8})
+	var wedge := rules.start(options)
+	_check("Passage Wedge strips the target's guard, then Exhausts with no Energy spent",
+		_play(wedge, "neutralPassageWedge", 0) and wedge.enemies[0].block == 0 and wedge.enemies[0].hp == 38
+		and wedge.piles.exhaust.size() == 1 and wedge.energy == 3)
+	_check("Crossing Toll gains Block from the exhausted card before its strike",
+		_play(wedge, "neutralCrossingToll", 0) and wedge.player.block == 4 and wedge.enemies[0].hp == 33
+		and rules.replay(options, wedge.commands) == wedge)
+	var coal := rules.start(_options([{"card": "neutralCoalMark", "upgraded": true}]))
+	_play(coal, "neutralCoalMark", 0)
+	rules.dispatch(coal, {"type": "end"})
+	_check("Coal Mark+ deals nine on the hit and ticks three Scorch before decay",
+		coal.enemies[0].hp == 26 and coal.enemies[0].status.scorch == 2)

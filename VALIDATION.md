@@ -1,5 +1,27 @@
 # Validation
 
+## December 6, 2026 — Lamplight neutral cards
+
+- Version 30 expands the neutral pool from six to twelve cards in the same elite and merchant slots. Camp Beacon grants Block after start-of-turn Poison and Scorch, before the draw or Omens. Tested its flat fallback, the capped bonus from cards that survived Retain, separate stacked grants with Dexterity, a lethal Scorch tick and exact active save restoration. Crossing Toll counted a Passage Wedge in Exhaust before dealing damage. Coal Mark+ dealt nine on hit and applied a three-point Scorch tick.
+- Sixteen authentic v29 saves from `38e6fa8` restored exactly. The four characters each had active combat, pending elite reward, stocked merchant and completed campaign captures. The active continuations included original neutral cards. Across 512 paired offer streams, normal rewards, the first two elite and merchant picks, class card prices and RNG agreed. New cards appeared in 256 elite slots and 256 merchant slots.
+- Compared 512 three-act campaigns on seeds 5200–5215 and 5300–5315 at Pilgrim and Final measure with the same visible-state policy. All fights replayed exactly. All campaigns ended legally and restored the same state and journal. The headless matrix took 97.5 seconds on the test PC. Each row counts 32 campaigns per version.
+
+| Character and oath | Clears, v29 → v30 | Final-boss arrivals, v29 → v30 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Bellkeeper · Pilgrim | 32 → 31 | 32 → 31 | 6 / 13 |
+| Glasswright · Pilgrim | 26 → 28 | 28 → 28 | 3 / 7 |
+| Mothbinder · Pilgrim | 28 → 28 | 29 → 29 | 1 / 6 |
+| Starreader · Pilgrim | 30 → 30 | 32 → 32 | 4 / 5 |
+| Bellkeeper · Final measure | 2 → 2 | 9 → 9 | 3 / 0 |
+| Glasswright · Final measure | 4 → 5 | 8 → 8 | 2 / 1 |
+| Mothbinder · Final measure | 10 → 12 | 16 → 16 | 2 / 1 |
+| Starreader · Final measure | 8 → 9 | 15 → 15 | 2 / 0 |
+
+- Neutral drafts across both versions fell from 68 to 55, and neutral buys from 124 to 104. The v30 policy took 23 Lamplight cards from elites and bought 33. Coal Mark led the new elite picks with 11 of 19 offers. Camp Beacon was drafted 6 of 16 times and bought 3 of 33 times. Courier's Fold went unpicked in 14 elite offers and 36 merchant offers. Human preferences and the value of retaining a defensive card for a later turn remain open. Reproduce the comparison with `test_act_run.gd -- --lamplight-matrix`.
+- In the packaged Windows preview, the seed-53 Bellkeeper drafted Anchor Pin, held it through turn one of Kiln Choir, then clicked the Vent Canticle model for the forecast 8 damage. Another isolated copy bought Passage Wedge for 45 gold and upgraded it at the following rest site. Both saved states replayed exactly. The cold Kiln Choir instance briefly showed a blank arena before its first rendered frame.
+- In `dist/Bellwrought-Lamplight.mp4`, Camp Beacon and two held cards give six Block before the draw on turn two. The turn-opening pulse, attacks, guard break and Carillon defeat resolved in the native 3D arena. The 1440×900, 60 FPS recording ends on turn five with 64 Bellkeeper HP. The 900×700 reduced-motion replay reached the same result. The Windows ZIP includes the boot-tested executable and both Godot notices.
+- Passed 57 neutral card, 233 combat, 22 save, 43 Bellkeeper, 44 Glasswright, 41 Mothbinder, 44 Starreader, 116 campaign and 161 oath checks, the native route checks, all 28 scripted showcases and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Wayfarer neutral cards
 
 - Version 29 adds six cards that all four characters can use. The third elite reward and merchant card slots are neutral. An independent comparison of 512 paired offer streams verified identical normal rewards, first two elite and merchant slots, class prices and RNG state. Sixteen authentic v28 snapshots from `cb69780` restored exactly, covering active combat, pending elite rewards, stocked merchants and campaign victories for every character. Next commands agreed for captures including Quench, Follow and Unseal. Ownership checks also covered foreign class cards and combat-only cards.

@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Wayfarer-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Wayfarer-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Lamplight-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Lamplight-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -15,6 +15,8 @@ The game opens the route map or resumes your last autosave. The name at the top 
 The campaign has twenty cumulative difficulty settings. After **Rising toll**, win to unlock **Dwindling wages**, **Hollow cache**, **Flaked start** and **Final measure** in order. An older history with a full Rising toll victory already earns Dwindling wages. Select a setting and choose **New run**. Hover over the oath name to read all active rules. In `dist/Bellwrought-Final-Measure.mp4`, the Saltcoil party gains Block after the fourth card of a turn and Iron Ward plays through to victory.
 
 All four characters can draft **Neutral** cards after elite fights or buy them at merchants in new campaigns. In the 3D combat demo, choose **Carillon · Campaign**, **Bellkeeper · Wayfarer** and seed 44. Play Waypost Lantern and Hook and Brace to reach 10 Block, then use Bulwark Lash to deal 13 damage. The attack leaves your Block available. The full fight is recorded in `dist/Bellwrought-Wayfarer.mp4`.
+
+Choose **Carillon · Campaign**, **Bellkeeper · Lamplight** and seed 3 to try Camp Beacon. Play Camp Beacon and Crossing Toll, then end the turn with Anchor Pin and Courier's Fold in hand. The Power gives you 6 Block before the next draw. The full fight is recorded in `dist/Bellwrought-Lamplight.mp4`.
 
 Select **Glasswright** before entering the first room of a new run. Start fights with 2 Heat and build up to 6. **Temper** pays its full Heat cost for a bonus. **Quench Basin** turns available Heat into extra Block. In the 3D combat demo, choose **Carillon · Campaign**, **Glasswright · Crucible** and seed 3. Play Quench Basin, then Flue Draft and Cinder Etch to rebuild 2 Heat. On the next turn, use Throughdraft to gain Heat and Temper for Energy and cards. The full fight is in `dist/Bellwrought-Crucible.mp4`.
 
@@ -72,6 +74,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --glasswright-expansion
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crucible-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --wayfarer-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --lamplight-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -126,14 +129,15 @@ Pass `-- --sporeweave` to watch Crossweave, Tack Stitch and a Poison-boosted Bri
 Pass `-- --skyturn` to watch Rechart change the Omen queue and Counterglow bring Energy forward against the Hollow Crown.
 Pass `-- --crucible` to watch Quench, Heat carryover and Throughdraft's Temper during the Carillon fight.
 Pass `-- --wayfarer` to watch the Block-powered Bulwark Lash counter and Signal Fire against the Carillon.
+Pass `-- --lamplight` to watch Camp Beacon turn retained cards into opening Block against the Carillon.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Wayfarer-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Wayfarer-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Lamplight-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Lamplight-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

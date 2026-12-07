@@ -59,6 +59,14 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
+			"retain_guard":
+				var retainers := 0
+				for entry in visible.deck:
+					var id: String = entry if entry is String else entry.card
+					if cards[id].get("retain", false) and not cards[id].get("ethereal", false):
+						retainers += 1
+				var expected_bonus := minf(effect.limit, 0.5 * effect.bonus * retainers)
+				score += (amount + expected_bonus) * 1.25
 			"heal": score += amount * 0.9
 			"create": score += amount * 1.72
 			"energy": score += amount * 2.8

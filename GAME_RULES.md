@@ -64,6 +64,19 @@ Starting in campaign version 29, all four characters can take neutral cards. An 
 
 Bulwark Lash reads the player's current Block and leaves it available for enemy attacks. Its bonus joins base damage before Strength, Weak, Vulnerable and enemy Block. The upgrade raises base damage to 10 and the bonus cap to 8. A target forecast uses the actual damage rule.
 
+Campaign version 30 adds Lamplight to the same shared elite and merchant slot, bringing the neutral pool to twelve. Version 29 keeps the six Wayfarer choices.
+
+| Lamplight card | Rarity | Base effect |
+|---|---|---|
+| Anchor Pin | Common | Spend 1 Energy to deal 8 damage. Retain. |
+| Courier's Fold | Common | Spend 1 Energy to gain 5 Block and draw 1. Retain. |
+| Passage Wedge | Common | Remove up to 8 Block from a chosen enemy and draw 1 without spending Energy. Exhaust. |
+| Crossing Toll | Uncommon | Spend 1 Energy to gain 3 Block plus 1 per exhausted card, then deal 5 damage. |
+| Coal Mark | Uncommon | Spend 1 Energy to deal 6 damage, then apply 2 Scorch. |
+| Camp Beacon | Rare | Spend 1 Energy to gain 3 Block and put the Power into play. Start later turns with 2 Block plus 2 per card retained from the prior turn, up to 6 bonus Block. |
+
+Camp Beacon counts cards that survived the previous turn's hand cleanup. The trigger runs after Poison and Scorch, before drawing or resolving Omens. Each Beacon grants Block separately and applies Dexterity once. The upgrade gives 5 immediate Block and raises the recurring base to 3.
+
 ## The Underworks trial
 
 Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.
