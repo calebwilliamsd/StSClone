@@ -1,5 +1,32 @@
 # Validation
 
+## December 7, 2026 — Kiln Reserve Glasswright cards
+
+- Campaign version 35 adds six cards, bringing the Glasswright pool from 28 to 34 draftable cards. All 63 Glasswright checks and 20 independent edge checks passed. Heat Sink kept its banked Heat. Waterline spent up to 3 Heat, drew at the 2-Heat threshold after granting Block and handled an empty draw. Kiln Reserve stacked and respected the Heat cap, opening damage and draw order.
+- All 17 archived v34 saves from `416a25f` restored exactly, including Ash Ledger and Tempered Bearing continuations. All 512 live v34 offer streams matched their archived equivalents. In paired v35 streams the starter decks, neutral slots, draw counts and non-card shop stock matched. All 384 streams from the other three classes matched in full.
+- In the pilot, Prism Quake was drafted in all 59 appearances. Tuning reduced its untempered area damage and raised the base Block on Heat Sink and Waterline. The final holdout used 192 matched runs at 7000–7023 and 7100–7123. Every combat replayed and every terminal state restored exactly. The policy took Prism Quake in all 41 holdout offers. It recorded fewer clears on Pilgrim and Final measure, and human balance remains open.
+
+| Oath and seeds | Clears, v34 → v35 | Final boss arrivals, v34 → v35 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Pilgrim 7000–7023 | 22 → 20 | 23 → 21 | 49 / 4 |
+| Pilgrim 7100–7123 | 23 → 20 | 24 → 20 | 52 / 2 |
+| Final measure 7000–7023 | 5 → 5 | 7 → 6 | 35 / 0 |
+| Final measure 7100–7123 | 8 → 1 | 10 → 3 | 30 / 0 |
+
+| New card | Drafts / reward offers | Purchases / merchant offers |
+|---|---:|---:|
+| Heat Sink | 23/85 | 0/9 |
+| Waterline | 16/56 | 1/11 |
+| Kiln Reserve | 27/30 | 3/9 |
+| Running Bead | 16/78 | 0/7 |
+| Bellows Pin | 43/63 | 1/6 |
+| Prism Quake | 41/41 | 1/2 |
+
+- A recheck at the pilot seeds, 6800–6823 and 6900–6923, compared the final tuning to both the pilot and v34. Pilgrim clears were 39/48 on both v34 and final v35, with 37/48 in the initial v35 pilot. Final measure clears were 7/48 on v34 and the pilot and 8/48 on final v35. The holdout decline and the original-seed recheck differed, and the policy still favored Prism Quake. This warrants further balance testing.
+- The native 3D Carillon demo on seed 3 won on turn 7 with 34 HP. Heat Sink gave 9 Block and kept 3 Heat. Waterline converted that Heat into 6 additional Block and drew one card. Kiln Reserve restored Heat before the next two draws, and a later Temper spent 2 regenerated Heat. The 20.2-second recording shows the lit arena, defense and damage feedback, and the defeated Carillon at 1440×900 and 60 FPS. All 33 instant combat showcases passed.
+- The Windows build drafted Heat Sink, entered the Sexton fight and gained 8 Block while holding 2 Heat. The merchant charged 65 gold for Waterline. A resumed 900×700 Hollow Crown fight spent 3 Heat to gain 11 Block and draw a card. The resulting saves replayed exactly. A cold resume showed a black stage briefly before the arena rendered. The ZIP contains the tested executable and both Godot notices.
+- Combat, campaign, saves, neutral cards, all four characters, the oath ladder, and 10,000 act maps passed. The graphical act screen suite and reduced-motion Kiln Reserve showcase passed at 900×700.
+
 ## December 7, 2026 — Cinderwork Bellkeeper cards
 
 - Campaign version 34 added six draftable Bellkeeper cards, bringing the class pool from 26 to 32. All 63 Bellkeeper checks and 11 independent edge checks passed. Bellows Ram paid back Energy on exact ordinary or charged guard breaks. Ash Ledger kept the exhausted Basic's UID and upgrade and moved it before the draw could reshuffle. Tempered Bearing fired once per copy per turn after the played card moved to Exhaust. Cinder Maul counted earlier Exhausts and used its freshly gained Block for damage.

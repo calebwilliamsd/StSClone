@@ -34,8 +34,8 @@ func _initialize() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
-	_check("30 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
-		and glass_cards.size() == 30 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
+	_check("36 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
+		and glass_cards.size() == 36 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
 		not rules.setup_error(_options(["bellHammer"])).is_empty()
 		and not rules.setup_error({"seed": 42, "encounter": "corroded", "deck": ["bellHammer"],
@@ -121,6 +121,10 @@ func _initialize() -> void:
 		and mold.player.block == 8 and mold.player.heat == 0 and mold.enemies[0].hp == 23)
 	_verify_quench(rules)
 	_verify_crucible_cards(rules)
+	_verify_banked_heat(rules)
+	_verify_waterline(rules)
+	_verify_kiln_reserve(rules)
+	_verify_kiln_reserve_attacks(rules)
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
 	_check("campaign selects the character deck, relic and HP", campaign.character_id() == Characters.GLASSWRIGHT
@@ -128,7 +132,7 @@ func _initialize() -> void:
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 28 and campaign._reward_pool().all(func(id): return id in glass_cards)
+		campaign._reward_pool().size() == 34 and campaign._reward_pool().all(func(id): return id in glass_cards)
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
@@ -136,11 +140,13 @@ func _initialize() -> void:
 			== older._reward_pool())
 	var previous := Run.new(42, [], 3, 0, Characters.STARREADER_REWARDS_VERSION, Characters.GLASSWRIGHT)
 	var original_pool: Array = previous._reward_pool()
-	var additions := campaign._reward_pool().filter(func(id): return id not in original_pool)
+	var crucible_run := Run.new(42, [], 3, 0, Characters.GLASSWRIGHT_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var additions := crucible_run._reward_pool().filter(func(id): return id not in original_pool)
 	var crucible: Array = Content.deck_presets().crucible
 	_check("v27 keeps 22 rewards while v28 adds six pool cards and keeps the same starter",
 		original_pool.size() == 22 and additions.size() == 6 and previous.initial_deck == campaign.initial_deck
 		and additions.all(func(id): return cards[id].introduced_in == Characters.GLASSWRIGHT_REWARDS_VERSION and id in crucible))
+	_verify_reserve_campaign(campaign)
 	var basin_snapshot := Snapshot.take(Run.new(42, ["glassBasin"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT))
 	_check("v28 accepts a campaign with Quench Basin", Snapshot.restore(basin_snapshot).ok)
 	basin_snapshot.version = Characters.STARREADER_REWARDS_VERSION
@@ -206,3 +212,133 @@ func _verify_crucible_cards(rules: RefCounted) -> void:
 	_check("cold Throughdraft grants Block and Heat and pays no partial Temper",
 		_play(rules, draft, "glassThroughdraft") and draft.energy == 2 and draft.player.heat == 2 and draft.player.block == 3
 		and draft.events.all(func(event): return event.kind != "temper"))
+
+func _verify_banked_heat(rules: RefCounted) -> void:
+	var cold: Dictionary = rules.start(_options(["glassHeatSink"]).merged({"relics": []}, true))
+	cold.player.status.dexterity = 2
+	_check("Cold Heat Sink gains its base Block with Dexterity and gives no Heat bonus",
+		_play(rules, cold, "glassHeatSink") and cold.player.block == 8 and cold.player.heat == 0
+		and cold.events.all(func(event): return event.kind != "banked_heat"))
+	var hot: Dictionary = rules.start(_options([{"card": "glassHeatSink", "upgraded": true},
+		{"card": "glassStokeSleeve", "upgraded": true}, "glassBellowsPin", "glassKilnTap"]))
+	_play(rules, hot, "glassStokeSleeve")
+	_play(rules, hot, "glassBellowsPin")
+	var block_before: int = hot.player.block
+	hot.player.status.dexterity = 2
+	_check("Heat Sink+ uses all six stored Heat without spending any and applies Dexterity once",
+		_play(rules, hot, "glassHeatSink") and hot.player.block == block_before + 17 and hot.player.heat == 6
+		and hot.events.any(func(event): return event.kind == "banked_heat" and event.amount == 6))
+	_check("The preserved Heat remains available for a subsequent Temper",
+		_play(rules, hot, "glassKilnTap", 0) and hot.enemies[0].hp == 28 and hot.player.heat == 4)
+
+func _verify_waterline(rules: RefCounted) -> void:
+	var options := _options(["glassWaterline", "glassHeatSink"])
+	var cold: Dictionary = rules.start(options.merged({"relics": []}, true))
+	_check("A cold Waterline gives five Block and neither spends nor draws",
+		_play(rules, cold, "glassWaterline") and cold.player.block == 5
+		and cold.events.all(func(event): return event.kind not in ["quench", "quench_draw"]))
+	var partial: Dictionary = rules.start(options)
+	partial.player.heat = 1
+	_check("Waterline spends one Heat for two extra Block and skips its draw",
+		_play(rules, partial, "glassWaterline") and partial.player.block == 7 and partial.player.heat == 0
+		and partial.events.any(func(event): return event.kind == "quench" and event.amount == 1)
+		and partial.events.all(func(event): return event.kind != "quench_draw"))
+	var ready: Dictionary = rules.start(options)
+	var sink: Dictionary = _hand(rules, ready, "glassHeatSink")
+	_play(rules, ready, "glassHeatSink")
+	var first_event: int = ready.events.size()
+	var played := _play(rules, ready, "glassWaterline")
+	var events: Array = ready.events.slice(first_event)
+	_check("Waterline spends two Heat and draws the same Heat Sink after awarding Quench Block",
+		played and ready.player.block == 17 and ready.player.heat == 0
+		and _hand(rules, ready, "glassHeatSink").uid == sink.uid
+		and events.map(func(event): return event.kind) == ["play", "block", "quench", "block", "quench_draw", "move"]
+		and events[-2].amount == 1 and rules.replay(options, ready.commands) == ready)
+	var hot: Dictionary = rules.start(_options([{"card": "glassWaterline", "upgraded": true},
+		{"card": "glassStokeSleeve", "upgraded": true}, "glassBellowsPin"]))
+	_play(rules, hot, "glassStokeSleeve")
+	_play(rules, hot, "glassBellowsPin")
+	hot.player.status.dexterity = 2
+	_check("Waterline+ caps spending at three, applies Dexterity twice, and cannot draw itself",
+		_play(rules, hot, "glassWaterline") and hot.player.block == 22 and hot.player.heat == 3
+		and hot.events[-2].kind == "quench_draw" and hot.events[-2].amount == 0 and hot.piles.hand.is_empty())
+
+func _verify_kiln_reserve(rules: RefCounted) -> void:
+	var deck := ["glassKilnReserve", {"card": "glassKilnReserve", "upgraded": true}, "glassWaterline"]
+	var options := _options(deck, "carillon_trial")
+	var state: Dictionary = rules.start(options)
+	var played := _play(rules, state, "glassKilnReserve") and _play(rules, state, "glassKilnReserve")
+	_check("Kiln Reserve and its upgrade grant four Block apiece and no Heat on play",
+		played and state.player.block == 8 and state.player.heat == 2
+		and state.events.all(func(event): return event.kind != "opening_heat"))
+	rules.dispatch(state, {"type": "end"})
+	var opening: Array = state.events.filter(func(event): return event.kind == "opening_heat")
+	_check("Two copies stack their gains before the first following turn is presented",
+		state.player.heat == 5 and opening.size() == 2 and opening[0].amount + opening[1].amount == 3
+		and state.events[-2].kind == "opening_heat" and state.events[-1].kind == "turn")
+	rules.dispatch(state, {"type": "end"})
+	rules.dispatch(state, {"type": "end"})
+	opening = state.events.filter(func(event): return event.kind == "opening_heat")
+	_check("Only real opening Heat increases are logged as stacking reaches the six-Heat cap",
+		state.player.heat == 6 and opening.size() == 3 and opening[-1].amount == 1
+		and state.result == null and rules.replay(options, state.commands) == state)
+	var lethal: Dictionary = rules.start(_options(["glassKilnReserve"], "carillon_trial"))
+	_play(rules, lethal, "glassKilnReserve")
+	lethal.player.hp = 1
+	lethal.player.status.poison = 1
+	rules.dispatch(lethal, {"type": "end"})
+	_check("Opening Poison can end combat before Kiln Reserve grants Heat",
+		lethal.result == "defeat" and lethal.player.heat == 2
+		and lethal.events.all(func(event): return event.kind != "opening_heat"))
+	var definitions := Content.cards()
+	definitions.glassWaterline.effects[1].draw_at = 4
+	_check("Quench rejects a draw threshold above the amount it can spend", not Rules.new(definitions).validation_error.is_empty())
+	definitions = Content.cards()
+	definitions.glassHeatSink.effects[0].kind = "opening_heat"
+	_check("Opening Heat requires a Power", not Rules.new(definitions).validation_error.is_empty())
+
+func _verify_kiln_reserve_attacks(rules: RefCounted) -> void:
+	var cold: Dictionary = rules.start(_options(["glassRunningBead"]).merged({"relics": []}, true))
+	_check("Running Bead builds one Heat at zero and hits only once",
+		_play(rules, cold, "glassRunningBead", 0) and cold.enemies[0].hp == 33 and cold.player.heat == 1)
+	var ready: Dictionary = rules.start(_options(["glassRunningBead", "glassBellowsPin"]).merged({"relics": []}, true))
+	var pin: Dictionary = _hand(rules, ready, "glassBellowsPin")
+	rules.dispatch(ready, {"type": "end"})
+	var played := _play(rules, ready, "glassBellowsPin")
+	var forecast: Array = rules.preview(ready, _hand(rules, ready, "glassRunningBead"), 0)
+	_check("Retained Bellows Pin costs no Energy, Exhausts, and primes Running Bead's two-hit preview",
+		played and ready.energy == 3 and ready.player.block == 4 and ready.piles.exhaust[0].uid == pin.uid
+		and forecast.map(func(hit): return hit.amount) == [5, 3] and _play(rules, ready, "glassRunningBead", 0)
+		and ready.enemies[0].hp == 30 and ready.player.heat == 0)
+	var group: Dictionary = rules.start(_options(["glassPrismQuake", "glassBellowsPin"], "rookery"))
+	_play(rules, group, "glassBellowsPin")
+	group.enemies[0].hp = 4
+	forecast = rules.preview(group, _hand(rules, group, "glassPrismQuake"))
+	_check("Prism Quake applies Vulnerable to survivors between its area hits",
+		forecast.map(func(hit): return hit.amount) == [4, 5, 10] and _play(rules, group, "glassPrismQuake")
+		and group.enemies[0].hp == 0 and group.enemies[0].status.vulnerable == 0
+		and group.enemies[1].hp == 12 and group.enemies[1].status.vulnerable == 1 and group.player.heat == 0)
+
+func _verify_reserve_campaign(campaign: RefCounted) -> void:
+	var prior := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var old_pool: Array = prior._reward_pool()
+	var presets := Content.deck_presets()
+	var added: Array = campaign._reward_pool().filter(func(id): return id not in old_pool)
+	var cards := Content.cards()
+	_check("v35 adds six Glasswright offers beside the same starter and complete neutral pool",
+		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == campaign.initial_deck
+		and added.all(func(id): return id in presets.kilnreserve and cards[id].introduced_in == Run.VERSION)
+		and prior._draftable_cards(Characters.NEUTRAL) == campaign._draftable_cards(Characters.NEUTRAL))
+	var replayed := Run.new(42, ["glassKilnReserve", "glassHeatSink", "glassWaterline"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	var legacy := Snapshot.take(replayed)
+	legacy.version = Characters.CINDERWORK_REWARDS_VERSION
+	_check("v34 rejects a version 35 card in its starter journal", not Snapshot.restore(legacy).ok)
+	replayed.enter(replayed.legal_rooms()[0])
+	var rules := Rules.new()
+	var combat := rules.start(replayed.combat_options())
+	var played := _play(rules, combat, "glassKilnReserve") and _play(rules, combat, "glassHeatSink") \
+		and _play(rules, combat, "glassWaterline")
+	rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(replayed, combat.commands))
+	_check("A v35 campaign restores both the powers pile and its exact Heat and Quench events",
+		played and combat.player.heat == 1 and restored.ok and restored.run.state == replayed.state and restored.combat == combat)

@@ -28,9 +28,9 @@ const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
-	"breach_bonus", "exhaust_basic", "exhaust_strength"]
+	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
-const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength"]
+const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -95,10 +95,14 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"block_deep_draw":
 			return effect.amount > 0 and _natural(effect.get("step")) and effect.step > 0 \
 				and _natural(effect.get("limit")) and effect.limit > 0
-		"heat", "strip_block":
+		"heat", "strip_block", "block_heat":
 			return effect.amount > 0
+		"opening_heat":
+			return allow_conditional and effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
 		"quench":
-			return effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
+			var draw_at: Variant = effect.get("draw_at", 0)
+			return effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT and _natural(draw_at) \
+				and draw_at <= effect.amount and (not effect.has("draw_at") or draw_at > 0)
 		"return_discard":
 			return effect.amount == 1 and effect.get("card_type") in ["attack", "skill"]
 		"breach_bonus":
@@ -374,7 +378,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
 	state["drainedEnergy"] = 0
-	_apply_opening_guard(state, retained_count)
+	_apply_opening_powers(state, retained_count)
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
@@ -386,12 +390,15 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			state.actionQueue.append({"type": "resolve_omen"})
 		_drain_action_queue(state)
 
-func _apply_opening_guard(state: Dictionary, retained_count: int) -> void:
+func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 	var player: Dictionary = state.player
 	var exhaust_count: int = state.piles.exhaust.size()
 	for instance in state.piles.powers:
 		var card := _card_of(instance)
 		for effect in card.effects:
+			if effect.kind == "opening_heat":
+				_gain_heat(state, effect.amount, card.name)
+				continue
 			if effect.kind not in OPENING_GUARD_EFFECTS:
 				continue
 			var by_retain: bool = effect.kind == "retain_guard"
@@ -402,6 +409,18 @@ func _apply_opening_guard(state: Dictionary, retained_count: int) -> void:
 			event["retained" if by_retain else "exhausted"] = count
 			_log(state, effect.kind, event)
 			_gain_block(state, player, amount)
+
+func _gain_heat(state: Dictionary, amount: int, power_name := "") -> void:
+	var player: Dictionary = state.player
+	if not player.has("heat"):
+		return
+	var gained := mini(amount, Characters.HEAT_LIMIT - int(player.heat))
+	if gained > 0:
+		player.heat += gained
+		var event := {"actor": player.name, "amount": gained}
+		if not power_name.is_empty():
+			event["source"] = power_name
+		_log(state, "heat" if power_name.is_empty() else "opening_heat", event)
 
 func _return_from_discard(state: Dictionary, card_type: String) -> void:
 	var hand: Array = state.piles.hand
@@ -492,7 +511,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			for index in range(state["enemies"].size()):
 				targets.append(index)
 			_strike(state, player, targets, amount, effect.get("hits", 1))
-		"block", "block_deep_draw":
+		"block", "block_deep_draw", "block_heat":
+			if effect.kind == "block_heat":
+				var bonus: int = player.get("heat", 0)
+				amount += bonus
+				if bonus > 0:
+					_log(state, "banked_heat", {"actor": player.name, "amount": bonus})
 			_gain_block(state, player, maxi(0, amount + int(player["status"]["dexterity"])))
 		"block_exhaust":
 			var exhausted: int = state["piles"]["exhaust"].size()
@@ -523,11 +547,7 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			if restored > 0:
 				_log(state, "heal", {"actor": player["name"], "amount": restored})
 		"heat":
-			if player.has("heat"):
-				var gained := mini(amount, Characters.HEAT_LIMIT - int(player.heat))
-				if gained > 0:
-					player.heat += gained
-					_log(state, "heat", {"actor": player.name, "amount": gained})
+			_gain_heat(state, amount)
 		"temper":
 			if player.get("heat", 0) >= amount:
 				player.heat -= amount
@@ -539,6 +559,11 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				player.heat -= spent
 				_log(state, "quench", {"actor": player.name, "amount": spent})
 				_gain_block(state, player, maxi(0, spent * Characters.QUENCH_BLOCK_PER_HEAT + player.status.dexterity))
+				var draw_at: int = effect.get("draw_at", 0)
+				if draw_at > 0 and spent >= draw_at:
+					var before: int = state.piles.hand.size()
+					_draw(state, 1)
+					_log(state, "quench_draw", {"actor": player.name, "amount": state.piles.hand.size() - before})
 		"follow":
 			if state.get("lastCardType", "") == effect.after:
 				_log(state, "follow", {"actor": player.name, "after": effect.after})

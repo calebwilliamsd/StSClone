@@ -160,6 +160,19 @@ Quench spends up to its printed limit in available Heat and yields 2 Block per H
 | Throughdraft | Gain 3 Block and 2 Heat. Temper 3 to gain 1 Energy and draw 2. Retain. Exhaust. |
 | Sun Furnace | Deal 7 damage, then Temper 3 to apply 4 Scorch. |
 
+Campaign version 35 adds six Kiln Reserve cards to Glasswright rewards and merchants, bringing the class to thirty-six card definitions and thirty-four draftable cards. Versions 28 through 34 keep the Crucible pool.
+
+| Kiln Reserve card | Rarity | Cost | Base effect |
+|---|---|---:|---|
+| Heat Sink | Common | 1 | Gain 6 Block plus 1 per stored Heat. Keep that Heat available. |
+| Waterline | Uncommon | 1 | Gain 5 Block. Quench up to 3 Heat, then draw 1 if at least 2 Heat was spent. |
+| Kiln Reserve | Rare | 1 | Gain 4 Block. At the start of later turns, gain 1 Heat before drawing. |
+| Running Bead | Common | 1 | Deal 5 damage and gain 1 Heat. Temper 2 to deal 3 more damage and draw 1. |
+| Bellows Pin | Common | 0 | Gain 4 Block and 1 Heat. Retain. Exhaust. |
+| Prism Quake | Uncommon | 2 | Deal 5 damage to all enemies. Temper 3 to apply 1 Vulnerable to all survivors, then deal 7 more to all. |
+
+Heat Sink applies Dexterity once. Waterline applies it to both its base and Quench Block gains. Waterline checks the amount it spent, and draws after Quench resolves and before moving to discard. Kiln Reserve and its upgrade grant 1 or 2 Heat per copy on later turns. Poison and Scorch resolve first. Heat caps at six. Running Bead can use the Heat it just gained for Temper.
+
 ## The Mothbinder
 
 The Mothbinder starts at 62 HP with three Nick, three Fold the Wings, Pinwheel, Serrated Stitch, two Silk Screen and Spindle Charm. This starting deck applies from campaign version 11. Version 10 uses four Nick, four Fold the Wings, Serrated Stitch and one Silk Screen. Follow checks the immediately preceding card played this turn. A card's base effects resolve in printed order, and the listed Follow bonuses resolve at their printed position when the previous card has the matching type. A Power becomes the previous card after it resolves. Potions preserve the previous card and the next turn starts with no previous card. A conditional-only enemy target is required when its Follow bonus is ready.

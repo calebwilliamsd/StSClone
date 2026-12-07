@@ -84,6 +84,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"block_heat":
+				var stored_heat := maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))
+				score += (amount + stored_heat) * defensive
 			"retain_guard", "exhaust_guard":
 				var count := 0
 				for entry in visible.deck:
@@ -106,14 +109,23 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"energy": score += amount * 2.8
 			"draw": score += amount * 1.05
 			"heat": score += amount * 1.1
+			"opening_heat": score += minf(6.5, amount * (2.8 + 0.42 * _heat_spenders(visible.deck)))
 			"temper": score += _effect_value(effect.effects, visible) * 0.72 - amount * 0.6
-			"quench": score += mini(amount, 2) * (Characters.QUENCH_BLOCK_PER_HEAT * defensive - 0.4)
+			"quench":
+				score += mini(amount, 2) * (Characters.QUENCH_BLOCK_PER_HEAT * defensive - 0.4)
+				if effect.has("draw_at"):
+					score += 1.05 * minf(1.0, 1.4 / effect.draw_at)
 			"selfLoss": score -= amount * 0.85
 			"status":
 				var multiplier: float = {"poison": 1.55, "scorch": 1.55, "weak": 1.6, "vulnerable": 1.2,
 					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
 				score += amount * multiplier
 	return score
+
+func _heat_spenders(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind in ["temper", "quench"])).size()
 
 func card_value(id: String, visible: Dictionary) -> float:
 	var card: Dictionary = cards[id]

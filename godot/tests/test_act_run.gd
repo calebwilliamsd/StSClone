@@ -714,6 +714,9 @@ func _initialize() -> void:
 	if "--cinderwork-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.CINDERWORK_REWARDS_VERSION, 6400, 24)
 		_report_card_pool(Characters.BELLKEEPER, Characters.CINDERWORK_REWARDS_VERSION, 6500, 24)
+	if "--kiln-reserve-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.KILN_RESERVE_REWARDS_VERSION, 7000, 24)
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.KILN_RESERVE_REWARDS_VERSION, 7100, 24)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)

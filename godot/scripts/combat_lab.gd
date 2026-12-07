@@ -37,6 +37,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible"]},
 	{"key": "crucible", "label": "Glasswright · Crucible", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "kilnreserve", "label": "Glasswright · Kiln Reserve", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -536,6 +538,12 @@ func _render() -> void:
 			lines.append("Gained %d Heat" % event.amount)
 		elif event.kind == "quench":
 			lines.append("Quenched %d Heat into Block" % event.amount)
+		elif event.kind == "quench_draw":
+			lines.append("Quench drew %d card%s" % [event.amount, "" if event.amount == 1 else "s"])
+		elif event.kind == "banked_heat":
+			lines.append("Held Heat  ·  +%d Block" % event.amount)
+		elif event.kind == "opening_heat":
+			lines.append("%s  ·  +%d Heat before draw" % [event.source, event.amount])
 		elif event.kind == "retain_guard":
 			lines.append("Retained guard  ·  +%d Block from %d held" % [event.amount, event.retained])
 		elif event.kind == "energy_burst":
@@ -670,6 +678,17 @@ func _render_hand(current: Dictionary) -> void:
 					var bonus: int = card.get("draw_bonus", 0)
 					button.tooltip_text = "Draw pile now: %d cards, +%d Block before drawing.\n" % [
 						current.counts.draw, bonus] + button.tooltip_text
+				elif effect.kind == "block_heat":
+					button.tooltip_text = "Current Heat adds %d Block and stays available.\n" % [
+						current.player.get("heat", 0)] + button.tooltip_text
+				elif effect.kind == "quench" and effect.get("draw_at", 0) > 0:
+					var spend: int = mini(effect.amount, current.player.get("heat", 0))
+					var draw_hint := "Draw needs %d+ Heat spent." % effect.draw_at
+					if spend >= effect.draw_at:
+						draw_hint = "Draw 1 after Block." if current.counts.draw + current.counts.discard > 0 \
+							else "No card available to draw."
+					button.tooltip_text = "Now: spend %d Heat, +%d Block.\n%s\n" % [
+						spend, spend * Characters.QUENCH_BLOCK_PER_HEAT, draw_hint] + button.tooltip_text
 			if not ready.is_empty():
 				button.tooltip_text = "%s ready\n" % ready + button.tooltip_text
 			if card.get("unplayable", false):
@@ -777,6 +796,15 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "quench" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#9ce7df")
+		elif event.kind == "quench_draw" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#b9e8f0")
+		elif event.kind == "banked_heat" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#f1bd94")
+		elif event.kind == "opening_heat" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#eab98c")
 		elif event.kind == "retain_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#ebd894")
@@ -843,6 +871,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Apply %d %s to all" % [amount, str(effect.status).capitalize()])
 			"block":
 				parts.append("Gain %d Block" % amount)
+			"block_heat":
+				parts.append("Gain %d Block\n+1 per held Heat" % amount)
 			"block_exhaust":
 				parts.append("%d Block +1 per Exhaust" % amount)
 			"block_deep_draw":
@@ -870,15 +900,25 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Recover %d HP" % amount)
 			"heat":
 				parts.append("Gain %d Heat" % amount)
+			"opening_heat":
+				parts.append("Later turns: +%d Heat\nbefore draw" % amount)
 			"temper":
 				var bonus := effect_text(effect.effects, definitions, compact)
 				if compact and effect.effects.size() > 1:
-					bonus = bonus.replace("Gain ", "+").replace("\n", " · ")
+					bonus = bonus.replace("Gain ", "+")
+					if effect.effects.any(func(item): return item.kind == "area_status"):
+						bonus = bonus.replace("Apply ", "")
+					else:
+						bonus = bonus.replace("\n", " · ")
 					parts.append("Temper %d\n%s" % [amount, bonus])
 				else:
 					parts.append("Temper %d · %s" % [amount, bonus.replace("\n", ", ")])
 			"quench":
-				parts.append("Spend up to %d Heat\n+%d Block per Heat" % [amount, Characters.QUENCH_BLOCK_PER_HEAT])
+				if effect.get("draw_at", 0) > 0:
+					parts.append("Quench up to %d Heat\n+%d Block/Heat\nDraw 1 at %d+ spent" % [
+						amount, Characters.QUENCH_BLOCK_PER_HEAT, effect.draw_at])
+				else:
+					parts.append("Spend up to %d Heat\n+%d Block per Heat" % [amount, Characters.QUENCH_BLOCK_PER_HEAT])
 			"follow":
 				var bonus := effect_text(effect.effects, definitions, compact)
 				if compact and effect.effects.size() > 1:
@@ -913,7 +953,13 @@ func _card_tooltip(card: Dictionary) -> String:
 	if card.effects.any(func(effect): return effect.kind == "rechart"):
 		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first."
 	if card.effects.any(func(effect): return effect.kind == "quench"):
-		detail += "\nQuench spends available Heat up to the listed cap. Each spent Heat gives 2 Block; Dexterity applies once to that Block gain."
+		detail += "\nQuench spends available Heat up to its cap.\nEach spent Heat gives 2 Block; Dexterity applies once."
+	if card.effects.any(func(effect): return effect.kind == "quench" and effect.get("draw_at", 0) > 0):
+		detail += "\nAt the listed Heat threshold, draw 1 after the Block gain.\nAn empty draw and discard pile yields no card."
+	if card.effects.any(func(effect): return effect.kind == "block_heat"):
+		detail += "\nAdds your current Heat to Block without spending it.\nDexterity applies normally."
+	if card.effects.any(func(effect): return effect.kind == "opening_heat"):
+		detail += "\nEach later turn, gain the listed Heat before drawing.\nHeat cannot exceed the cap."
 	if card.effects.any(func(effect): return effect.kind == "attack_own_block"):
 		detail += "\nThe damage bonus checks your current Block without spending it."
 	if card.effects.any(func(effect): return effect.kind == "retain_guard"):

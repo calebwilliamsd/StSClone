@@ -23,6 +23,7 @@ var underworks := false
 var glasswright := false
 var forgework := false
 var crucible := false
+var kiln_reserve := false
 var wayfarer := false
 var lamplight := false
 var stormbreak := false
@@ -60,6 +61,7 @@ func _initialize() -> void:
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crucible = "--crucible" in OS.get_cmdline_user_args()
+	kiln_reserve = "--kiln-reserve" in OS.get_cmdline_user_args()
 	wayfarer = "--wayfarer" in OS.get_cmdline_user_args()
 	lamplight = "--lamplight" in OS.get_cmdline_user_args()
 	stormbreak = "--stormbreak" in OS.get_cmdline_user_args()
@@ -87,7 +89,7 @@ func _initialize() -> void:
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or skyturn or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
-	glasswright = crown or forgework or crucible or "--glasswright" in OS.get_cmdline_user_args()
+	glasswright = crown or forgework or crucible or kiln_reserve or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	reduce_motion_showcase = "--reduce-motion" in OS.get_cmdline_user_args()
 	call_deferred("_play_showcase")
@@ -139,14 +141,15 @@ func _play_showcase() -> void:
 		options["regionName"] = Campaign.TRIAL_REGION
 		options["potions"] = ["wardglass", "sparkVial", "emberTonic"]
 	if glasswright:
-		if crucible:
+		if crucible or kiln_reserve:
 			options["seed"] = 3
 		options["character"] = Characters.GLASSWRIGHT
-		var glass_deck := "crucible" if crucible else ("forgework" if forgework else "flashforge")
+		var glass_deck := "kilnreserve" if kiln_reserve else ("crucible" if crucible \
+			else ("forgework" if forgework else "flashforge"))
 		options["deck"] = Content.deck_presets()[glass_deck]
 		options["relics"] = ["bankedCrucible"]
 		if not underworks:
-			options["encounter"] = "carillon_trial"
+			options["encounter"] = "carillon" if kiln_reserve else "carillon_trial"
 			options["regionName"] = "The Tideworks"
 	if crown:
 		options["encounter"] = "hollow_crown"
@@ -390,6 +393,11 @@ func _play_showcase() -> void:
 	elif crucible:
 		if not await _play_crucible_showcase():
 			push_error("Crucible showcase missed partial Quench, Heat carry, Temper, or victory.")
+			quit(1)
+			return
+	elif kiln_reserve:
+		if not await _play_kiln_reserve_showcase():
+			push_error("Kiln Reserve showcase missed banked Heat, Waterline draw, opening Heat, or victory.")
 			quit(1)
 			return
 	elif forgework:
@@ -669,6 +677,136 @@ func _play_sporeweave_showcase() -> bool:
 				" without Poison; target had ", visible.enemies[0].status.poison, " Poison).")
 			saw_scaled_briar = true
 	return false
+
+func _play_kiln_reserve_showcase() -> bool:
+	if screen.combat.encounter != "carillon" or screen.combat.player.heat != 2 \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "kilnreserve" \
+				and preset.character == Characters.GLASSWRIGHT):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["glassKilnReserve", "glassBellowsPin", "glassHeatSink", "glassWaterline"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	var sink: Dictionary = opening.filter(func(card): return card.card == "glassHeatSink")[0]
+	var waterline: Dictionary = opening.filter(func(card): return card.card == "glassWaterline")[0]
+	var water_face: String = screen.effect_text(waterline.effects, screen.card_definitions)
+	var quake_face: String = screen.effect_text(screen.card_definitions.glassPrismQuake.effects,
+		screen.card_definitions, true)
+	var compact_faces := true
+	for line in water_face.split("\n"):
+		if line.length() > 25:
+			compact_faces = false
+	for line in quake_face.split("\n"):
+		if line.length() > 25:
+			compact_faces = false
+	if not screen.effect_text(sink.effects, screen.card_definitions).contains("+1 per held Heat") \
+			or not water_face.contains("Draw 1 at 2+") \
+			or water_face.split("\n").size() != 4 or quake_face.split("\n").size() != 4 \
+			or not compact_faces \
+			or not screen._card_tooltip(waterline).contains("after the Block gain"):
+		return false
+	var empty_draw_view: Dictionary = screen.rules.view(screen.combat).duplicate(true)
+	empty_draw_view.counts.draw = 0
+	empty_draw_view.counts.discard = 0
+	screen._render_hand(empty_draw_view)
+	var empty_draw_hint := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == waterline.uid:
+			empty_draw_hint = button.tooltip_text.contains("No card available to draw")
+	screen._render_hand(screen.rules.view(screen.combat))
+	if not empty_draw_hint:
+		return false
+	if not await _play_named("Kiln Reserve") or screen.combat.player.block != 4 \
+			or screen.combat.piles.powers.size() != 1 \
+			or screen.combat.events.any(func(event): return event.kind == "opening_heat"):
+		return false
+	await _beat(0.58)
+	if not await _play_named("Bellows Pin") or screen.combat.player.heat != 3 \
+			or screen.combat.player.block != 8:
+		return false
+	await _beat(0.58)
+	var sink_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == sink.uid:
+			sink_tip = button.tooltip_text.contains("Current Heat adds 3 Block and stays available")
+	if not sink_tip:
+		return false
+	var before_sink: int = screen.combat.events.size()
+	if not await _play_named("Heat Sink") or screen.combat.player.heat != 3 \
+			or screen.combat.player.block != 17:
+		return false
+	var sink_events: Array = screen.combat.events.slice(before_sink)
+	var bank_index := -1
+	for index in range(sink_events.size()):
+		if sink_events[index].kind == "banked_heat":
+			bank_index = index
+	if bank_index < 0 or bank_index + 1 >= sink_events.size() \
+			or sink_events[bank_index].amount != 3 \
+			or sink_events[bank_index + 1].kind != "block" \
+			or sink_events[bank_index + 1].amount != 9 \
+			or not screen.event_label.text.contains("Held Heat  ·  +3 Block"):
+		return false
+	await _beat(0.60)
+	var waterline_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == waterline.uid:
+			waterline_tip = button.tooltip_text.contains("Now: spend 3 Heat, +6 Block") \
+				and button.tooltip_text.contains("Draw 1 after Block")
+	if not waterline_tip:
+		return false
+	var hand_before: int = screen.combat.piles.hand.size()
+	var draw_before: int = screen.combat.piles.draw.size()
+	var before_waterline: int = screen.combat.events.size()
+	if not await _play_named("Waterline") or screen.combat.player.heat != 0 \
+			or screen.combat.player.block != 28 \
+			or screen.combat.piles.hand.size() != hand_before \
+			or screen.combat.piles.draw.size() != draw_before - 1:
+		return false
+	var water_events: Array = screen.combat.events.slice(before_waterline)
+	var quench_index := -1
+	for index in range(water_events.size()):
+		if water_events[index].kind == "quench":
+			quench_index = index
+	if quench_index < 1 or quench_index + 2 >= water_events.size() \
+			or water_events[quench_index - 1].kind != "block" \
+			or water_events[quench_index - 1].amount != 5 \
+			or water_events[quench_index].amount != 3 \
+			or water_events[quench_index + 1].kind != "block" \
+			or water_events[quench_index + 1].amount != 6 \
+			or water_events[quench_index + 2].kind != "quench_draw" \
+			or water_events[quench_index + 2].amount != 1 \
+			or not screen.event_label.text.contains("Quench drew 1 card"):
+		return false
+	await _beat(0.62)
+	for expected_turn in [2, 3]:
+		var before_turn: int = screen.combat.events.size()
+		var heat_before: int = screen.combat.player.heat
+		screen._end_turn()
+		await _beat(1.18)
+		var turn_events: Array = screen.combat.events.slice(before_turn)
+		var heat_index := -1
+		var turn_index := -1
+		for index in range(turn_events.size()):
+			if turn_events[index].kind == "opening_heat":
+				heat_index = index
+			elif turn_events[index].kind == "turn" and turn_events[index].turn == expected_turn:
+				turn_index = index
+		if screen.combat.turn != expected_turn or screen.combat.player.heat != heat_before + 1 \
+				or heat_index < 0 or heat_index >= turn_index \
+				or turn_events[heat_index].source != "Kiln Reserve" \
+				or turn_events[heat_index].amount != 1 \
+				or not screen.event_label.text.contains("+1 Heat before draw"):
+			return false
+	print("Kiln Reserve kept 3 Heat for +3 Heat Sink Block, spent 3 for Waterline's draw, then gained opening Heat on turns 2 and 3.")
+	await _beat(0.64)
+	var before_policy: int = screen.combat.events.size()
+	var won := await _play_tactical_showcase(["banked_heat", "quench_draw", "opening_heat", "temper", "death"])
+	var later_tempers: Array = screen.combat.events.slice(before_policy).filter(
+		func(event): return event.kind == "temper")
+	if not won or screen.combat.result != "victory" or later_tempers.is_empty():
+		return false
+	print("Later Temper spent %d regenerated Heat before victory." % later_tempers[0].amount)
+	return true
 
 func _play_crucible_showcase() -> bool:
 	if screen.combat.encounter != "carillon_trial" or screen.combat.player.heat != 2 \

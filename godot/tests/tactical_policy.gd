@@ -170,6 +170,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var gain := mini(amount, Characters.HEAT_LIMIT - heat)
 				heat += gain
 				score += gain * 1.35
+			"opening_heat":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (4.4 if longer_fight else 0.85)
 			"temper":
 				if heat >= amount:
 					heat -= amount
@@ -181,6 +184,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					heat -= spent
 					block_gain += maxi(0, spent * Characters.QUENCH_BLOCK_PER_HEAT + int(player.status.dexterity))
 					score -= spent * 0.7
+					var draw_at: int = effect.get("draw_at", 0)
+					if draw_at > 0 and spent >= draw_at:
+						_insert_effects(steps, cursor, [{"kind": "draw", "amount": 1}], effect_target)
 			"strip_block":
 				var enemy: Dictionary = enemies[effect_target]
 				if enemy.hp <= 0:
@@ -233,6 +239,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				block_gain += maxi(0, amount + int(player.status.dexterity)
 					+ (exhaust_count if effect.kind == "block_exhaust" else 0)
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
+			"block_heat":
+				block_gain += maxi(0, amount + heat + int(player.status.dexterity))
 			"exhaust_strength":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				var has_exhaust: bool = visible.hand.any(func(other): return other.get("exhaust", false) and other.cost <= remaining_energy)

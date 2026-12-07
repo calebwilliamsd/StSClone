@@ -179,6 +179,44 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
 			"effects": [_hit(7), _temper(3, [_status("enemy", "scorch", 4)])],
 			"upgrade": {"effects": [_hit(10), _temper(3, [_status("enemy", "scorch", 5)])]}
+		},
+		"glassHeatSink": {
+			"name": "Heat Sink", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_effect("block_heat", 6)],
+			"upgrade": {"effects": [_effect("block_heat", 9)]}
+		},
+		"glassWaterline": {
+			"name": "Waterline", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_effect("block", 5), {"kind": "quench", "amount": 3, "draw_at": 2}],
+			"upgrade": {"effects": [_effect("block", 8), {"kind": "quench", "amount": 3, "draw_at": 2}]}
+		},
+		"glassKilnReserve": {
+			"name": "Kiln Reserve", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("opening_heat", 1)],
+			"upgrade": {"effects": [_effect("block", 4), _effect("opening_heat", 2)]}
+		},
+		"glassRunningBead": {
+			"name": "Running Bead", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_hit(5), _effect("heat", 1), _temper(2, [_hit(3), _effect("draw", 1)])],
+			"upgrade": {"effects": [_hit(7), _effect("heat", 1), _temper(2, [_hit(4), _effect("draw", 1)])]}
+		},
+		"glassBellowsPin": {
+			"name": "Bellows Pin", "type": "skill", "rarity": "common", "cost": 0, "retain": true, "exhaust": true,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("heat", 1)],
+			"upgrade": {"effects": [_effect("block", 5), _effect("heat", 2)]}
+		},
+		"glassPrismQuake": {
+			"name": "Prism Quake", "type": "attack", "rarity": "uncommon", "cost": 2,
+			"introduced_in": Characters.KILN_RESERVE_REWARDS_VERSION,
+			"effects": [_effect("area", 5), _temper(3, [
+				{"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("area", 7)])],
+			"upgrade": {"effects": [_effect("area", 7), _temper(3, [
+				{"kind": "area_status", "status": "vulnerable", "amount": 2}, _effect("area", 8)])]}
 		}
 	}
 
@@ -209,5 +247,10 @@ static func deck_presets() -> Dictionary:
 		"crucible": [
 			"glassFlueDraft", "glassCinderEtch", "glassBasin", "glassPrismEdge", "glassThroughdraft", "glassSunFurnace",
 			"glassScore", "glassApron", "glassStokeSleeve", "glassUndercut", "glassSetMold", "glassFilament", "glassFurnaceJet"
+		],
+		"kilnreserve": [
+			"glassHeatSink", "glassWaterline", "glassKilnReserve", "glassRunningBead", "glassBellowsPin", "glassPrismQuake",
+			"glassScore", "glassApron", "glassKilnTap", "glassUndercut", "glassBafflePlate", "glassSunFurnace",
+			"glassStokeSleeve", "glassPrismEdge"
 		]
 	}
