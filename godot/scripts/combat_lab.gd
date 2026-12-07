@@ -26,6 +26,7 @@ const LAB_DECKS := [
 	{"key": "stormbreak", "label": "Bellkeeper · Stormbreak", "relics": ["copperLatch"]},
 	{"key": "secondwatch", "label": "Bellkeeper · Second Watch", "relics": ["copperLatch"]},
 	{"key": "lastlight", "label": "Bellkeeper · Last Light", "relics": ["copperLatch"]},
+	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -546,6 +547,12 @@ func _render() -> void:
 		elif event.kind == "draw_bonus":
 			var payoff := "damage" if event.effect == "attack_empty_draw" else "Block"
 			lines.append("Draw pile %d  ·  +%d %s" % [event.remaining, event.amount, payoff])
+		elif event.kind == "breach_bonus":
+			lines.append("Block breached  ·  +1 Energy, draw 1")
+		elif event.kind == "exhaust_basic":
+			lines.append("Exhausted %s from discard" % event.card)
+		elif event.kind == "exhaust_strength":
+			lines.append("%s  ·  +%d Strength from Exhaust" % [event.source, event.amount])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -645,6 +652,11 @@ func _render_hand(current: Dictionary) -> void:
 			button.tooltip_text = _card_tooltip(card)
 			if card.get("return_candidate", "") != "":
 				button.tooltip_text = "Can return now: %s\n" % card.return_candidate + button.tooltip_text
+			if card.get("exhaust_candidate", "") != "":
+				button.tooltip_text = "Can exhaust now: %s\n" % card.exhaust_candidate + button.tooltip_text
+			if card.get("exhaust", false) and current.get("exhaust_strength", 0) > 0:
+				button.tooltip_text = "Tempered Bearing ready: +%d Strength after play.\n" % [
+					current.exhaust_strength] + button.tooltip_text
 			for effect in card.effects:
 				if effect.kind == "area_energy":
 					var extra: int = mini(effect.limit, maxi(0, current.energy - card.cost))
@@ -777,6 +789,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "draw_bonus" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#f4d9a2")
+		elif event.kind in ["breach_bonus", "exhaust_basic", "exhaust_strength"]:
+			panel = hero_panel
+			tint = Color("#f0c99d")
 		else:
 			continue
 		tints[panel] = tint
@@ -816,6 +831,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage\n+1 per 2 of your Block (max +%d)" % [amount, effect.bonus])
 			"attack_empty_draw":
 				parts.append("Deal %d damage\n+%d if draw pile empty" % [amount, effect.bonus])
+			"breach_bonus":
+				parts.append("If this card breaks Block:\n%s" % effect_text(effect.effects, definitions, true).replace("\n", " · "))
 			"area":
 				var hits: int = effect.get("hits", 1)
 				parts.append("Deal %d to all" % amount if hits == 1 else "Deal %d × %d to all" % [amount, hits])
@@ -830,6 +847,10 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("%d Block +1 per Exhaust" % amount)
 			"block_deep_draw":
 				parts.append("Gain %d Block\n+1 per %d in draw (max +%d)" % [amount, effect.step, effect.limit])
+			"exhaust_basic":
+				parts.append("Exhaust newest Basic\nin discard")
+			"exhaust_strength":
+				parts.append("First played Exhaust each turn:\nGain %d Strength" % amount)
 			"strip_block":
 				parts.append("Remove %d Block" % amount)
 			"draw":
@@ -905,6 +926,12 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nChecks the draw pile when this attack resolves. Gain the damage bonus only if it is empty."
 	if card.effects.any(func(effect): return effect.kind == "block_deep_draw"):
 		detail += "\nGain the bonus Block before drawing, even if the draw reshuffles your discard pile."
+	if card.effects.any(func(effect): return effect.kind == "breach_bonus"):
+		detail += "\nThe bonus follows the hit if it removes the target's last Block."
+	if card.effects.any(func(effect): return effect.kind == "exhaust_basic"):
+		detail += "\nBasics are Bell Hammer and Close Shutters.\nUpgraded copies count."
+	if card.effects.any(func(effect): return effect.kind == "exhaust_strength"):
+		detail += "\nWhile active, grants Strength after that card moves to Exhaust."
 	if card.effects.any(func(effect): return effect.kind == "area_energy"):
 		detail += "\nAfter the card's cost, spend up to the listed extra Energy. Each spent Energy adds the listed damage to every living enemy. No target choice."
 	if card.effects.any(func(effect): return effect.kind == "area_status"):

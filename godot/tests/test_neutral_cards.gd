@@ -94,7 +94,7 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 
 func _verify_offers(character: String) -> void:
 	var prior := Run.new(47, [], 3, 19, Characters.SECOND_WATCH_REWARDS_VERSION, character)
-	var latest := Run.new(47, [], 3, 19, Run.VERSION, character)
+	var latest := Run.new(47, [], 3, 19, Characters.LAST_LIGHT_REWARDS_VERSION, character)
 	var neutral := latest._draftable_cards(Characters.NEUTRAL)
 	_check(character + " normal Thin offerings reward and RNG are identical to v32",
 		prior._reward_cards(false) == latest._reward_cards(false) and prior.state.rng == latest.state.rng)

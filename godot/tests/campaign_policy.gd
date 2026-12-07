@@ -49,6 +49,19 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
 			"follow": score += _effect_value(effect.effects, visible) * 0.64
+			"breach_bonus": score += _effect_value(effect.effects, visible) * 0.27
+			"exhaust_basic":
+				var basics: Array = Characters.profile(visible.character).starter_basics
+				var count: int = visible.deck.filter(func(entry):
+					return (entry if entry is String else entry.card) in basics).size()
+				score += minf(1.85, count * 0.48)
+			"exhaust_strength":
+				var sources: int = visible.deck.filter(func(entry):
+					var id: String = entry if entry is String else entry.card
+					var definition: Dictionary = cards[id]
+					return definition.get("exhaust", false) or definition.effects.any(
+						func(source): return source.kind == "create" and source.card == "copperSplinter")).size()
+				score += amount * minf(6.0, 1.0 + sources * 1.25)
 			"omen": score += _effect_value(effect.effects, visible) * 0.78
 			"unseal": score += 1.85
 			"rechart": score += 1.0

@@ -1,5 +1,31 @@
 # Validation
 
+## December 7, 2026 — Cinderwork Bellkeeper cards
+
+- Campaign version 34 added six draftable Bellkeeper cards, bringing the class pool from 26 to 32. All 63 Bellkeeper checks and 11 independent edge checks passed. Bellows Ram paid back Energy on exact ordinary or charged guard breaks. Ash Ledger kept the exhausted Basic's UID and upgrade and moved it before the draw could reshuffle. Tempered Bearing fired once per copy per turn after the played card moved to Exhaust. Cinder Maul counted earlier Exhausts and used its freshly gained Block for damage.
+- All 17 archived v33 saves from `efa0a53` restored exactly, including an active Last Light play at empty draw. Across 512 paired offer streams, all 384 streams from the other classes matched. In 128 Bellkeeper streams, the neutral slots, draw counts, shop non-card stock and starter decks matched. Bellkeeper class offers changed in 126 normal reward samples and all 128 elite and merchant samples.
+- The visible-state campaign policy completed 192 Bellkeeper runs on 6400–6423 and 6500–6523. All combat actions replayed and every final state restored exactly. Pilgrim clears were 45/48 in both versions. Final measure clears rose from 7/48 to 12/48. The two versions each reached the final boss 14 times on Final measure. These are results for one policy and two seed cohorts. Human balance remains open.
+
+| Oath and seeds | Clears, v33 → v34 | Final boss arrivals, v33 → v34 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Pilgrim 6400–6423 | 21 → 22 | 22 → 24 | 80 / 8 |
+| Pilgrim 6500–6523 | 24 → 23 | 24 → 23 | 71 / 9 |
+| Final measure 6400–6423 | 2 → 5 | 4 → 6 | 51 / 0 |
+| Final measure 6500–6523 | 5 → 7 | 10 → 8 | 38 / 2 |
+
+| New card | Drafts / reward offers | Purchases / merchant offers |
+|---|---:|---:|
+| Breach Plate | 21/70 | 0/9 |
+| Bellows Ram | 32/73 | 0/5 |
+| Ash Ledger | 45/81 | 4/11 |
+| Tempered Bearing | 44/47 | 4/12 |
+| Cinder Maul | 59/65 | 4/9 |
+| Spare Casting | 39/60 | 7/11 |
+
+- The native 3D Carillon demo on seed 642 won on turn 6 with 37 HP. Breach Plate and Bellows Ram removed all 14 Block and interrupted Double Toll. The Energy refund and draw followed the hit. Cinder Maul forecast 11 damage with two Exhausts and 10 without them. The recording shows the lit arena, guard reactions, hit effects, and the defeated Carillon at 1440×900 and 60 FPS. The graphical 900×700 reduced-motion run passed, along with all 32 instant combat showcases.
+- In the Windows export, Ash Ledger was drafted from a Tideworks reward. The build reopened the Rookery fight at 900×700, exhausted the discarded Close Shutters, increased Block from 6 to 11 and drew one card. A second Windows save bought Spare Casting for 45 gold in Kilnward. Both saves and the intermediate route state replayed exactly. The ZIP contains the tested executable and both Godot notices.
+- The combat, campaign, save, neutral, four character, oath, 10,000-seed map and 900×700 graphical act screen suites passed.
+
 ## December 7, 2026 — Last Light neutral cards
 
 - Version 33 completes the thirty-card neutral pool. All 102 neutral card checks passed. Last Light dealt 7 damage with one card left in draw and 13 with an empty pile. Its Retain preserved the card UID and forecasts matched resolution. Packframe checked the pile before drawing or reshuffling, reached its six-point cap, and applied Dexterity once. The new active combat replay restored exactly.

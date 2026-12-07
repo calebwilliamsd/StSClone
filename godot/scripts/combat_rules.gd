@@ -10,9 +10,9 @@ extends RefCounted
 #   Block, takes Poison, checks for a terminal result, resolves one queued move,
 #   ticks durations, advances intent, and checks the result again.
 # - A dispatch drains the queue synchronously before another command is legal.
-# - After an exhausted played card moves, the first-exhaust relic queues its
-#   Energy effect. A potion consumes its slot, logs use, then queues its listed
-#   effects in order. Both finish before another command can be accepted.
+# - After a played card moves to Exhaust, the first-exhaust relic resolves
+#   before active Exhaust powers. A potion consumes its slot, logs use, then
+#   queues its listed effects in order. Both finish before another command.
 # No arbitrary action cap is imposed on separate player-controlled commands.
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
@@ -27,8 +27,10 @@ const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
-	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw"]
+	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
+	"breach_bonus", "exhaust_basic", "exhaust_strength"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
+const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -99,6 +101,14 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
 		"return_discard":
 			return effect.amount == 1 and effect.get("card_type") in ["attack", "skill"]
+		"breach_bonus":
+			return allow_conditional and effect.amount == 1 and effect.get("effects") is Array and not effect.effects.is_empty() \
+				and effect.effects.all(func(bonus):
+					return _valid_card_effect(bonus, status_names, false) and bonus.kind in ["energy", "draw"] and bonus.amount > 0)
+		"exhaust_basic":
+			return effect.amount == 1
+		"exhaust_strength":
+			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
@@ -126,7 +136,7 @@ func validate_content() -> String:
 		if card.has("upgrade"):
 			effects.append_array(card["upgrade"]["effects"])
 		for effect in effects:
-			if not _valid_card_effect(effect, status_names) or (effect.kind in OPENING_GUARD_EFFECTS and card.type != "power"):
+			if not _valid_card_effect(effect, status_names) or (effect.kind in PASSIVE_POWER_EFFECTS and card.type != "power"):
 				return "Invalid card effect: " + str(id)
 	for id in fights:
 		var enemies: Variant = fights[id]
@@ -233,7 +243,7 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "strip_block"] \
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "strip_block", "breach_bonus"] \
 				or effect.get("target") == "enemy":
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
@@ -410,6 +420,36 @@ func _last_discard_index(discard: Array, card_type: String) -> int:
 			return index
 	return -1
 
+func _last_basic_discard_index(state: Dictionary) -> int:
+	var basics: Array = Characters.profile(state.get("character", Characters.BELLKEEPER)).starter_basics
+	var discard: Array = state.piles.discard
+	for index in range(discard.size() - 1, -1, -1):
+		if discard[index].card in basics:
+			return index
+	return -1
+
+func _ready_exhaust_strength(state: Dictionary) -> Array:
+	var ready := []
+	for instance in state.piles.powers:
+		if instance.get("exhaustStrengthTurn", 0) == state.turn:
+			continue
+		var card := _card_of(instance)
+		var amount := 0
+		for effect in card.effects:
+			if effect.kind == "exhaust_strength":
+				amount += int(effect.amount)
+		if amount > 0:
+			ready.append({"instance": instance, "source": card.name, "amount": amount})
+	return ready
+
+func _trigger_exhaust_strength(state: Dictionary) -> void:
+	if state.player.hp <= 0:
+		return
+	for power in _ready_exhaust_strength(state):
+		power.instance["exhaustStrengthTurn"] = state.turn
+		_log(state, "exhaust_strength", {"actor": state.player.name, "source": power.source, "amount": power.amount})
+		_give_status(state, state.player, "strength", power.amount)
+
 static func draw_pile_bonus(effect: Dictionary, remaining: int) -> int:
 	match effect.kind:
 		"attack_empty_draw":
@@ -419,7 +459,7 @@ static func draw_pile_bonus(effect: Dictionary, remaining: int) -> int:
 			return mini(effect.limit, remaining / int(effect.step))
 	return 0
 
-func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block_before_play := 0) -> void:
 	var player: Dictionary = state["player"]
 	var amount: int = effect.get("amount", 0)
 	if effect.kind in ["attack_empty_draw", "block_deep_draw"]:
@@ -459,10 +499,20 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			_gain_block(state, player, maxi(0, amount + exhausted + int(player["status"]["dexterity"])))
 		"strip_block":
 			_strip_block(state, enemy_index, amount)
+		"breach_bonus":
+			if block_before_play > 0 and state.enemies[enemy_index].block == 0:
+				_log(state, "breach_bonus", {"actor": player.name, "target": enemy_index})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"draw":
 			_draw(state, amount)
 		"return_discard":
 			_return_from_discard(state, effect.card_type)
+		"exhaust_basic":
+			var index := _last_basic_discard_index(state)
+			if index >= 0:
+				var exhausted: Dictionary = state.piles.discard.pop_at(index)
+				state.piles.exhaust.append(exhausted)
+				_log(state, "exhaust_basic", {"actor": player.name, "card": _card_of(exhausted).name, "uid": exhausted.uid})
 		"energy":
 			state["energy"] += amount
 		"selfLoss":
@@ -624,7 +674,7 @@ func _drain_action_queue(state: Dictionary) -> void:
 		match action["type"]:
 			"card_effect":
 				if state["player"]["hp"] > 0:
-					_card_effect(state, action["effect"], action["target"])
+					_card_effect(state, action["effect"], action["target"], action.get("block_before_play", 0))
 			"enemy_move":
 				if state["result"] == null and state["enemies"][action["index"]]["hp"] > 0:
 					_apply_enemy_move(state, action["index"], action["move"])
@@ -679,8 +729,12 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var first_effect: int = state.events.size()
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
-		if effect.kind not in OPENING_GUARD_EFFECTS:
-			state["actionQueue"].append({"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index})
+		if effect.kind in PASSIVE_POWER_EFFECTS:
+			continue
+		var action := {"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index}
+		if effect.kind == "breach_bonus":
+			action["block_before_play"] = state.enemies[enemy_index].block
+		state["actionQueue"].append(action)
 	_drain_action_queue(state)
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
 	state["piles"][destination].append(instance)
@@ -688,6 +742,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	match destination:
 		"exhaust":
 			_trigger_relics(state, "first_played_exhaust")
+			_trigger_exhaust_strength(state)
 		"powers":
 			_trigger_relics(state, "first_played_power")
 	if state.has("lastCardType"):
@@ -998,6 +1053,9 @@ func view(state: Dictionary) -> Dictionary:
 				break
 			elif effect.kind in ["attack_empty_draw", "block_deep_draw"]:
 				card["draw_bonus"] = draw_pile_bonus(effect, state.piles.draw.size())
+			elif effect.kind == "exhaust_basic":
+				var index := _last_basic_discard_index(state)
+				card["exhaust_candidate"] = _card_of(state.piles.discard[index]).name if index >= 0 else ""
 		hand.append(card)
 	var counts := {}
 	for pile_name in state["piles"]:
@@ -1062,6 +1120,11 @@ func view(state: Dictionary) -> Dictionary:
 		"counts": counts, "relics": relics, "potions": potions, "enemies": enemies,
 		"events": state["events"].slice(maxi(0, state["events"].size() - 12)).duplicate(true)
 	}
+	var ready_strength := 0
+	for power in _ready_exhaust_strength(state):
+		ready_strength += int(power.amount)
+	if ready_strength > 0:
+		visible["exhaust_strength"] = ready_strength
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
 	if state.has("omens"):

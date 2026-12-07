@@ -10,6 +10,21 @@ The demonstration Carillon cycles through Brace (12 Block), Double Toll (13 dama
 
 Wedge Strike checks for Block when its attack resolves. Castoff Mantle counts cards already in Exhaust and adds Dexterity once. Verdigris Poultice caps healing at maximum HP. Spare Ratchet draws after the opening hand. Kettle Plate grants 8 Block after the first Power enters the powers pile and receives no Dexterity bonus.
 
+Campaign version 34 adds six Cinderwork cards to Bellkeeper rewards and merchant stock, for 32 draftable Bellkeeper cards. Each costs 1 Energy.
+
+| Cinderwork card | Rarity | Base effect |
+|---|---|---|
+| Breach Plate | Common | Remove up to 7 Block from the selected enemy, then gain 5 Block. |
+| Bellows Ram | Uncommon | Deal 8 damage. If the hit removes the target's last Block, gain 1 Energy and draw 1. |
+| Ash Ledger | Common | Gain 5 Block, Exhaust the newest Bell Hammer or Close Shutters in discard, then draw 1. |
+| Tempered Bearing | Rare | Gain 4 Block. While the Power is in play, gain 1 Strength on the first played card that moves to Exhaust each turn. |
+| Cinder Maul | Uncommon | Gain 3 Block plus 1 per exhausted card. Then deal 5 damage plus 1 per two of your Block, up to 5 bonus damage. |
+| Spare Casting | Common | Gain 4 Block and add two Copper Splinters to hand. Retain. Exhaust. |
+
+Bellows Ram checks the target's Block immediately before the play and after the hit. Ordinary shields and charged guards both qualify, including when the last Block absorbs the full hit. Ash Ledger moves the existing Basic card instance, keeping its UID and upgrade, before the draw can reshuffle. Cinder Maul counts it for Block and uses the new Block in its own damage calculation.
+
+Tempered Bearing grants Strength after the triggering card's effects finish and the card moves to Exhaust. Copper Latch resolves first when it is ready. Each copy of the Power can trigger once per turn after entering play. Ash Ledger's discard removal and end-turn Ethereal cards feed the Exhaust pile without setting off played-card effects.
+
 ## Campaign progression
 
 The Tideworks leads to Kilnward and then the Mute Belfry. Each region generates its own eight-floor map from the run seed. HP, gold, deck changes, relics, and held potions carry across both crossings. The first two bosses award 35 gold and a choice between healing and a new relic. Healing restores up to 24 HP on Pilgrim. When the relic pool is exhausted, the cache offers 35 more gold. Defeating the final boss opens the optional Underworks gate.

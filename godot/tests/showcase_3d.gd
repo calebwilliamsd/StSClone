@@ -28,6 +28,7 @@ var lamplight := false
 var stormbreak := false
 var second_watch := false
 var last_light := false
+var cinderwork := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -64,6 +65,7 @@ func _initialize() -> void:
 	stormbreak = "--stormbreak" in OS.get_cmdline_user_args()
 	second_watch = "--second-watch" in OS.get_cmdline_user_args()
 	last_light = "--last-light" in OS.get_cmdline_user_args()
+	cinderwork = "--cinderwork" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -125,6 +127,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "carillon_trial"
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().lastlight
+		options["relics"] = ["copperLatch"]
+	if cinderwork:
+		options["seed"] = 642
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -362,6 +370,11 @@ func _play_showcase() -> void:
 	elif last_light:
 		if not await _play_last_light_showcase():
 			push_error("Last Light showcase missed draw-pile payoffs or victory.")
+			quit(1)
+			return
+	elif cinderwork:
+		if not await _play_cinderwork_showcase():
+			push_error("Cinderwork showcase missed Breach, Exhaust, or victory.")
 			quit(1)
 			return
 	elif lamplight:
@@ -823,6 +836,140 @@ func _play_lamplight_showcase() -> bool:
 	print("Camp Beacon converted two retained cards into 6 opening Block before the turn-two draw.")
 	await _beat(0.58)
 	return await _play_tactical_showcase(["retain_guard", "block", "death"]) and screen.combat.result == "victory"
+
+func _play_cinderwork_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "cinderwork"):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["temperedBearing", "spareCasting", "bellHammer", "closeShutters"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	var shutters: Dictionary = opening.filter(func(card): return card.card == "closeShutters")[0]
+	var bearing: Dictionary = opening.filter(func(card): return card.card == "temperedBearing")[0]
+	if not screen.effect_text(bearing.effects, screen.card_definitions).contains(
+			"First played Exhaust each turn") \
+			or not screen._card_tooltip(bearing).contains("after that card moves"):
+		return false
+	if not await _play_named("Tempered Bearing") or screen.combat.player.block != 4 \
+			or screen.rules.view(screen.combat).get("exhaust_strength", 0) != 1:
+		return false
+	await _beat(0.55)
+	var hammer: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "bellHammer")[0]
+	if not await _play_named("Bell Hammer") \
+			or not screen.combat.piles.discard.any(func(card): return card.uid == hammer.uid):
+		return false
+	await _beat(0.50)
+	var casting: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "spareCasting")[0]
+	var ready_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == casting.uid:
+			ready_tip = button.tooltip_text.contains("Tempered Bearing ready: +1 Strength after play")
+	if not ready_tip:
+		return false
+	var before_cast: int = screen.combat.events.size()
+	if not await _play_named("Spare Casting") or screen.combat.piles.exhaust.size() != 1 \
+			or screen.combat.player.status.strength != 1 \
+			or screen.combat.energy != 1:
+		return false
+	var cast_events: Array = screen.combat.events.slice(before_cast)
+	var strength_index := -1
+	var move_index := -1
+	for index in range(cast_events.size()):
+		if cast_events[index].kind == "exhaust_strength":
+			strength_index = index
+		elif cast_events[index].kind == "move" and cast_events[index].uid == casting.uid:
+			move_index = index
+	if move_index < 0 or strength_index <= move_index or strength_index + 1 >= cast_events.size() \
+			or cast_events[strength_index].source != "Tempered Bearing" \
+			or cast_events[strength_index].amount != 1 \
+			or cast_events[strength_index + 1].kind != "status" \
+			or not screen.event_label.text.contains("+1 Strength from Exhaust"):
+		return false
+	await _beat(0.60)
+	var splinters: Array = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "copperSplinter")
+	if splinters.size() != 2 or not await _play_named("Copper Splinter") \
+			or screen.combat.piles.exhaust.size() != 2 \
+			or screen.combat.player.status.strength != 1 \
+			or screen.combat.events.filter(func(event): return event.kind == "exhaust_strength").size() != 1:
+		return false
+	await _beat(0.62)
+	screen._end_turn()
+	await _beat(1.18)
+	var next_hand: Array = screen.rules.view(screen.combat).hand
+	if screen.combat.turn != 2 or screen.combat.enemies[0].block != 14 \
+			or not ["breachPlate", "bellowsRam", "cinderMaul", "ashLedger"].all(
+				func(id): return next_hand.any(func(card): return card.card == id)):
+		return false
+	var ram: Dictionary = next_hand.filter(func(card): return card.card == "bellowsRam")[0]
+	if not screen.effect_text(ram.effects, screen.card_definitions).contains(
+			"If this card breaks Block") \
+			or not screen._card_tooltip(ram).contains("last Block"):
+		return false
+	if not await _play_named("Breach Plate") or screen.combat.enemies[0].block != 7 \
+			or screen.combat.player.block != 5 or screen.combat.energy != 2:
+		return false
+	await _beat(0.62)
+	var draw_before_ram: int = screen.combat.piles.draw.size()
+	var events_before_ram: int = screen.combat.events.size()
+	if not await _play_named("Bellows Ram") or screen.combat.enemies[0].block != 0 \
+			or screen.combat.energy != 2 or screen.combat.piles.draw.size() != draw_before_ram - 1:
+		return false
+	var ram_events: Array = screen.combat.events.slice(events_before_ram)
+	var burst_index := -1
+	var damage_index := -1
+	for index in range(ram_events.size()):
+		if ram_events[index].kind == "breach_bonus":
+			burst_index = index
+		elif ram_events[index].kind == "damage":
+			damage_index = index
+	if damage_index < 0 or burst_index <= damage_index \
+			or ram_events[burst_index].target != 0 \
+			or not screen.event_label.text.contains("Block breached  ·  +1 Energy, draw 1"):
+		return false
+	await _beat(0.65)
+	var maul: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "cinderMaul")[0]
+	var instance: Dictionary = screen.combat.piles.hand.filter(func(card): return card.uid == maul.uid)[0]
+	var boosted: Array = screen.rules.preview(screen.combat, instance, 0)
+	var bare_state: Dictionary = screen.combat.duplicate(true)
+	bare_state.piles.exhaust.clear()
+	var bare: Array = screen.rules.preview(bare_state, instance, 0)
+	if boosted.size() != 1 or bare.size() != 1 or boosted[0].amount <= bare[0].amount:
+		return false
+	var block_before_maul: int = screen.combat.player.block
+	if not await _play_named("Cinder Maul") or screen.combat.player.block != block_before_maul + 5 \
+			or screen.combat.energy != 1:
+		return false
+	await _beat(0.64)
+	var ledger: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "ashLedger")[0]
+	if ledger.exhaust_candidate != "Close Shutters":
+		return false
+	var ledger_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == ledger.uid:
+			ledger_tip = button.tooltip_text.contains("Can exhaust now: Close Shutters")
+	if not ledger_tip:
+		return false
+	var before_ledger: int = screen.combat.events.size()
+	if not await _play_named("Ash Ledger") or screen.combat.player.status.strength != 1 \
+			or screen.combat.piles.exhaust.size() != 3:
+		return false
+	var ledger_events: Array = screen.combat.events.slice(before_ledger).filter(
+		func(event): return event.kind == "exhaust_basic")
+	if ledger_events.size() != 1 or ledger_events[0].card != "Close Shutters" \
+			or ledger_events[0].uid != shutters.uid \
+			or not screen.event_label.text.contains("Exhausted Close Shutters from discard"):
+		return false
+	print("Cinderwork broke 14 Block for Bellows Ram refill, gained Strength from Spare Casting, and made Cinder Maul %d vs %d damage with 2 Exhaust." % [
+		boosted[0].amount, bare[0].amount])
+	await _beat(0.62)
+	return await _play_tactical_showcase(["breach_bonus", "exhaust_strength", "exhaust_basic", "death"]) \
+		and screen.combat.result == "victory"
 
 func _play_last_light_showcase() -> bool:
 	if screen.combat.encounter != "carillon_trial" \

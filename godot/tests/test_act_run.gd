@@ -711,6 +711,9 @@ func _initialize() -> void:
 			"neutralRepriseStrike", "neutralNightwatchStandard"]
 		_report_neutral_pool("Last Light", Characters.LAST_LIGHT_REWARDS_VERSION, 6000, 16, watch)
 		_report_neutral_pool("Last Light", Characters.LAST_LIGHT_REWARDS_VERSION, 6100, 16, watch)
+	if "--cinderwork-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.CINDERWORK_REWARDS_VERSION, 6400, 24)
+		_report_card_pool(Characters.BELLKEEPER, Characters.CINDERWORK_REWARDS_VERSION, 6500, 24)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1116,16 +1119,16 @@ func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void
 
 func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
 	var config := {"character": character, "tactical": true, "adaptive": true,
-		"repeat_shop_purchases": true, "track_drafts": true}
+		"repeat_shop_purchases": true, "track_drafts": true, "track_markets": true}
 	var definitions := Content.cards()
 	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
 		for version in [current - 1, current]:
 			var counts := {"wins": 0, "arrivals": 0, "entry_hp": 0, "deck_total": 0, "card_buys": 0,
-				"drafted": 0, "offered_new": 0, "drafted_new": 0, "death_acts": [0, 0, 0]}
+				"drafted": 0, "offered_new": 0, "drafted_new": 0, "stocked_new": 0, "bought_new": 0, "death_acts": [0, 0, 0]}
 			var samples := {}
 			for id in added:
-				samples[id] = [0, 0]
+				samples[id] = [0, 0, 0, 0]
 			var exact := true
 			for seed in range(first_seed, first_seed + count):
 				var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
@@ -1152,12 +1155,20 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 							samples[id][1] += int(draft.pick == id)
 							counts.offered_new += 1
 							counts.drafted_new += int(draft.pick == id)
+				for shop in played.market_drafts:
+					for id in shop.offers:
+						if samples.has(id):
+							samples[id][2] += 1
+							samples[id][3] += int(id in shop.picks)
+							counts.stocked_new += 1
+							counts.bought_new += int(id in shop.picks)
 			var label := "%s v%d %s %d–%d" % [Characters.profile(character).label, version,
 				Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
-			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current))
+			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current)
+				and (version == current or counts.stocked_new == 0))
 			print(label, ": ", counts)
 			if version == current:
-				print(label, " offers/selected: ", samples)
+				print(label, " reward offers/drafts, merchant offers/buys: ", samples)
 
 func _report_neutral_pool(expansion: String, current: int, first_seed: int, count: int, watch := []) -> void:
 	var definitions := Content.cards()

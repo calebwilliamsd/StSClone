@@ -127,6 +127,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
+	var draw_available: int = visible.counts.draw + visible.counts.discard
+	var exhaust_count: int = visible.counts.exhaust
 	var steps: Array = card.effects.map(func(effect): return {"effect": effect, "target": target})
 	var omens: Array = visible.get("omens", []).duplicate()
 	var compass: bool = visible.relics.any(func(relic): return relic.id == "dawnCompass" and not relic.used)
@@ -139,6 +141,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		cursor += 1
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"breach_bonus":
+				if visible.enemies[effect_target].block > 0 and enemies[effect_target].block == 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"follow":
 				if visible.get("last_card_type", "") == effect.after:
 					if visible.relics.any(func(relic): return relic.id == "spindleCharm" and not relic.used):
@@ -226,8 +231,17 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 							enemy.intent = {"kind": "recover", "amount": 0}
 			"block", "block_exhaust", "block_deep_draw":
 				block_gain += maxi(0, amount + int(player.status.dexterity)
-					+ (int(visible.counts.exhaust) if effect.kind == "block_exhaust" else 0)
+					+ (exhaust_count if effect.kind == "block_exhaust" else 0)
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
+			"exhaust_strength":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var has_exhaust: bool = visible.hand.any(func(other): return other.get("exhaust", false) and other.cost <= remaining_energy)
+				score += amount * ((4.2 if longer_fight else 0.8) + (2.2 if has_exhaust else 0.0))
+			"exhaust_basic":
+				if not card.get("exhaust_candidate", "").is_empty():
+					draw_available -= 1
+					exhaust_count += 1
+					score += 0.9 if draw_available >= 4 else 0.2
 			"retain_guard", "exhaust_guard":
 				var projected_count: int = visible.counts.exhaust
 				if effect.kind == "retain_guard":
@@ -251,7 +265,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				remaining_energy += amount
 				score += amount * (3.0 if visible.energy <= card.cost else 1.8)
 			"draw":
-				var drawn := mini(amount, mini(hand_space, int(visible.counts.draw) + int(visible.counts.discard)))
+				var drawn := mini(amount, mini(hand_space, draw_available))
 				adds_to_hand = adds_to_hand or drawn > 0
 				score += drawn * 2.0
 			"create":
@@ -321,6 +335,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		score -= maxi(0, resulting_gap - prior_gap) * 1.6
 	if card.card == "dross" and visible.counts.draw < 5:
 		score += 2.4
+	if card.get("exhaust", false):
+		score += float(visible.get("exhaust_strength", 0)) * 2.3
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
 	return score

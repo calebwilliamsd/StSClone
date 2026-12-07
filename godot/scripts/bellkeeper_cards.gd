@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Bellkeeper rewards. The demo decks let the combat lab exercise these cards
-# before there is a reward screen.
+const Characters = preload("res://scripts/characters.gd")
+
 static func _effect(kind: String, amount: int) -> Dictionary:
 	return {"kind": kind, "amount": amount}
 
@@ -10,6 +10,9 @@ static func _splinters(amount: int) -> Dictionary:
 
 static func _status(target: String, status: String, amount: int) -> Dictionary:
 	return {"kind": "status", "target": target, "status": status, "amount": amount}
+
+static func _breach_payoff() -> Dictionary:
+	return {"kind": "breach_bonus", "amount": 1, "effects": [_effect("energy", 1), _effect("draw", 1)]}
 
 static func cards() -> Dictionary:
 	return {
@@ -93,6 +96,43 @@ static func cards() -> Dictionary:
 			"retain": true, "exhaust": true,
 			"effects": [{"kind": "attack", "amount": 2, "hits": 2}],
 			"upgrade": {"effects": [{"kind": "attack", "amount": 3, "hits": 2}]}
+		},
+		"breachPlate": {
+			"name": "Breach Plate", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"effects": [_effect("strip_block", 7), _effect("block", 5)],
+			"upgrade": {"effects": [_effect("strip_block", 9), _effect("block", 8)]}
+		},
+		"bellowsRam": {
+			"name": "Bellows Ram", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"effects": [_effect("attack", 8), _breach_payoff()],
+			"upgrade": {"effects": [_effect("attack", 11), _breach_payoff()]}
+		},
+		"ashLedger": {
+			"name": "Ash Ledger", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _effect("exhaust_basic", 1), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("exhaust_basic", 1), _effect("draw", 1)]}
+		},
+		"temperedBearing": {
+			"name": "Tempered Bearing", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("exhaust_strength", 1)],
+			"upgrade": {"effects": [_effect("block", 7), _effect("exhaust_strength", 1)]}
+		},
+		"cinderMaul": {
+			"name": "Cinder Maul", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"effects": [_effect("block_exhaust", 3), {"kind": "attack_own_block", "amount": 5, "bonus": 5}],
+			"upgrade": {"effects": [_effect("block_exhaust", 4), {"kind": "attack_own_block", "amount": 7, "bonus": 6}]}
+		},
+		"spareCasting": {
+			"name": "Spare Casting", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.CINDERWORK_REWARDS_VERSION,
+			"retain": true, "exhaust": true,
+			"effects": [_effect("block", 4), _splinters(2)],
+			"upgrade": {"effects": [_effect("block", 6), _splinters(2)]}
 		}
 	}
 
@@ -107,5 +147,9 @@ static func deck_presets() -> Dictionary:
 			"bellHammer", "closeShutters", "hookAndBrace", "tearTheClapper", "wedgeStrike",
 			"backwash", "moltenGasket", "castoffMantle", "sootFilter", "rivercoat",
 			"bankTheEmbers", "quietTheRoom", "hangingWeight"
+		],
+		"cinderwork": [
+			"breachPlate", "bellowsRam", "ashLedger", "temperedBearing", "cinderMaul", "spareCasting", "wedgeStrike",
+			"closeShutters", "hangingWeight", "sootFilter", "castoffMantle", "tearTheClapper", "quietTheRoom", "bellHammer"
 		]
 	}

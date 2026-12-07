@@ -3,6 +3,9 @@ extends SceneTree
 const Rules = preload("res://scripts/combat_rules.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rewards = preload("res://scripts/bellkeeper_cards.gd")
+const Characters = preload("res://scripts/characters.gd")
+const Run = preload("res://scripts/act_run.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 
 var rules := Rules.new()
 var checks := 0
@@ -256,6 +259,134 @@ func _boss_probe() -> void:
 				print("%s seed 42 turn sequence: %s" % [id, str(outcome["turns"])])
 		print("%s boss probe: %s" % [id, str(results)])
 
+func _test_breach() -> void:
+	var options := {"seed": 42, "encounter": "carillon_trial", "deck": ["breachPlate", "bellowsRam", "closeShutters"]}
+	var state := rules.start(options)
+	rules.dispatch(state, {"type": "end"})
+	_check("Breach Plate strips seven and gives five Block with Double Toll still charged",
+		_play(state, "breachPlate") and state.player.block == 5 and state.enemies[0].block == 7
+		and rules.view(state).enemies[0].intent.kind == "charged_attack")
+	var forecast := rules.preview(state, _find(state, "bellowsRam"), 0)
+	var first_event: int = state.events.size()
+	var ram_played := _play(state, "bellowsRam")
+	var events: Array = state.events.slice(first_event)
+	_check("Bellows Ram breaks the charge, refunds its cost and draws the discarded Breach Plate",
+		ram_played and state.energy == 2 and state.enemies[0].hp == 107 and state.enemies[0].block == 0
+		and rules.view(state).enemies[0].intent.kind == "recover" and not _find(state, "breachPlate").is_empty()
+		and events.map(func(event): return event.kind) == ["play", "damage", "guard_break", "breach_bonus", "move"]
+		and forecast == [events[1]] and rules.replay(options, state.commands) == state)
+	var unguarded := _start(["bellowsRam"])
+	_check("Bellows Ram retains its base hit against a target with zero starting Block",
+		_play(unguarded, "bellowsRam") and unguarded.energy == 2 and unguarded.enemies[0].hp == 30
+		and unguarded.events.all(func(event): return event.kind != "breach_bonus"))
+	var blocked := _start(["bellowsRam"], "rookery")
+	blocked.enemies[0].block = 9
+	blocked.enemies[1].block = 2
+	_check("The refund requires dropping the selected enemy's Block to zero",
+		_play(blocked, "bellowsRam", 0) and blocked.energy == 2
+		and blocked.enemies[0].block == 1 and blocked.enemies[1].block == 2)
+	var upgraded := _start([_copy("bellowsRam", true)])
+	upgraded.enemies[0].block = 11
+	_check("Bellows Ram+ can break ordinary Block and refund without dealing HP damage",
+		_play(upgraded, "bellowsRam") and upgraded.energy == 3 and upgraded.enemies[0].hp == 38
+		and upgraded.events.any(func(event): return event.kind == "breach_bonus")
+		and upgraded.events.all(func(event): return event.kind != "guard_break"))
+
+func _test_ledger() -> void:
+	var campaign := Run.new(42, ["bellHammer", _copy("closeShutters", true), "ashLedger"])
+	campaign.enter(campaign.legal_rooms()[0])
+	var state := rules.start(campaign.combat_options())
+	var basic := _find(state, "closeShutters")
+	_play(state, "bellHammer")
+	_play(state, "closeShutters")
+	_check("Ash Ledger shows the newest eligible discard with its upgrade",
+		_find(state, "ashLedger").exhaust_candidate == "Close Shutters+")
+	var ledger_played := _play(state, "ashLedger")
+	var restored := Snapshot.restore(Snapshot.take(campaign, state.commands))
+	_check("Ash Ledger Exhausts that same basic before its draw reshuffles the discard",
+		ledger_played and state.player.block == 14 and _find(state, "closeShutters").is_empty()
+		and state.piles.exhaust[0].uid == basic.uid and state.piles.exhaust[0].upgraded
+		and not _find(state, "bellHammer").is_empty() and restored.ok and restored.combat == state)
+	var powered := _start(["temperedBearing", "closeShutters", "ashLedger"], "corroded", ["copperLatch"])
+	_play(powered, "temperedBearing")
+	_play(powered, "closeShutters")
+	_check("Exhausting a basic from discard leaves both played-Exhaust triggers ready",
+		_play(powered, "ashLedger") and powered.energy == 0 and powered.piles.exhaust.size() == 1
+		and rules.view(powered).exhaust_strength == 1 and not powered.relicUsed.copperLatch
+		and powered.player.status.strength == 0)
+	var no_basics := _start(["ashLedger", "hookAndBrace"])
+	_play(no_basics, "hookAndBrace")
+	_check("Ash Ledger still blocks and draws if the only discard is a nonbasic starter card",
+		_find(no_basics, "ashLedger").exhaust_candidate.is_empty() and _play(no_basics, "ashLedger")
+		and no_basics.player.block == 9 and no_basics.piles.exhaust.is_empty() and not _find(no_basics, "hookAndBrace").is_empty())
+
+func _test_exhaust_power() -> void:
+	var options := {"seed": 42, "encounter": "carillon_trial", "relics": ["copperLatch"],
+		"deck": ["temperedBearing", "spareCasting", "tearTheClapper"]}
+	var state := rules.start(options)
+	_check("Tempered Bearing arms on entering play and grants immediate Block",
+		_play(state, "temperedBearing") and state.player.block == 4 and rules.view(state).exhaust_strength == 1)
+	_check("Spare Casting Exhausts, creates two Splinters, and fires Copper Latch and Tempered Bearing",
+		_play(state, "spareCasting") and state.energy == 2 and state.player.status.strength == 1
+		and state.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2
+		and rules.view(state).get("exhaust_strength", 0) == 0 and state.relicUsed.copperLatch)
+	_play(state, "copperSplinter")
+	_play(state, "copperSplinter")
+	_check("Extra same-turn Exhausts do not repeat the Strength trigger",
+		state.enemies[0].hp == 100 and state.player.status.strength == 1 and state.piles.exhaust.size() == 3)
+	rules.dispatch(state, {"type": "end"})
+	_play(state, "tearTheClapper")
+	var after_attack: int = state.enemies[0].block
+	_check("On the next turn the first Exhausting hit uses prior Strength, then grants the new point",
+		rules.view(state).exhaust_strength == 1 and _play(state, "copperSplinter")
+		and state.enemies[0].block == after_attack - 4 and state.player.status.strength == 2
+		and state.events.filter(func(event): return event.kind == "exhaust_strength").size() == 2
+		and rules.replay(options, state.commands) == state)
+	var stacked := _start(["temperedBearing", _copy("temperedBearing", true), "spareCasting"])
+	_play(stacked, "temperedBearing")
+	_play(stacked, "temperedBearing")
+	_check("Two active copies stack their Strength independently on the same Exhaust",
+		stacked.player.block == 11 and rules.view(stacked).exhaust_strength == 2
+		and _play(stacked, "spareCasting") and stacked.player.status.strength == 2
+		and stacked.events.filter(func(event): return event.kind == "exhaust_strength").size() == 2)
+
+func _test_cinder_maul() -> void:
+	var state := _start(["spareCasting", "cinderMaul"])
+	_play(state, "spareCasting")
+	_play(state, "copperSplinter")
+	var maul := _find(state, "cinderMaul")
+	var forecast := rules.preview(state, maul, 0)
+	_check("Cinder Maul counts both exhausted cards, then uses the new Block for its attack",
+		forecast[0].amount == 9 and _play(state, "cinderMaul") and state.player.block == 9 and state.enemies[0].hp == 26)
+	var upgraded := _start([_copy("cinderMaul", true)])
+	upgraded.player.block = 40
+	upgraded.player.status.dexterity = 1
+	_check("Cinder Maul+ caps the damage bonus and keeps all Block available",
+		_play(upgraded, "cinderMaul") and upgraded.player.block == 45 and upgraded.enemies[0].hp == 25)
+
+func _test_cinderwork_campaign() -> void:
+	var legacy := Run.new(42, [], 3, 0, Characters.LAST_LIGHT_REWARDS_VERSION)
+	var expanded := Run.new(42)
+	var old_pool := legacy._reward_pool()
+	var new_pool := expanded._reward_pool()
+	_check("v34 adds six draftable Bellkeeper cards beside the same starter and neutral pool",
+		old_pool.size() == 26 and new_pool.size() == 32 and old_pool.all(func(id): return id in new_pool)
+		and expanded.initial_deck == legacy.initial_deck
+		and expanded._draftable_cards(Characters.NEUTRAL) == legacy._draftable_cards(Characters.NEUTRAL))
+	var newer_card_in_old_save := Run.new(42, ["ashLedger"], 3, 0, Characters.LAST_LIGHT_REWARDS_VERSION)
+	_check("v33 saves and other classes reject Cinderwork cards",
+		not Snapshot.restore(Snapshot.take(newer_card_in_old_save)).ok and not rules.setup_error({"seed": 42,
+			"deck": ["ashLedger"], "encounter": "corroded", "character": Characters.GLASSWRIGHT}).is_empty())
+	var normal_old := legacy._reward_cards(false)
+	var normal_new := expanded._reward_cards(false)
+	var elite_old := legacy._reward_cards(true)
+	var elite_new := expanded._reward_cards(true)
+	var shop_old := legacy._shop_cards()
+	var shop_new := expanded._shop_cards()
+	_check("The class expansion shares draw counts and neutral offers with the legacy pool",
+		normal_old.size() == normal_new.size() and elite_old[2] == elite_new[2]
+		and shop_old[2] == shop_new[2] and legacy.state.rng == expanded.state.rng)
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -265,8 +396,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all sixteen added cards are included in integrated content",
-		rewards.size() == 16 and bell_cards.size() == 30
+	_check("all twenty-two added cards are included in the thirty-six Bellkeeper definitions",
+		rewards.size() == 22 and bell_cards.size() == 36
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -278,8 +409,13 @@ func _initialize() -> void:
 	for id in Rewards.deck_presets():
 		var deck: Array = Rewards.deck_presets()[id]
 		var demo := _start(deck)
-		_check(id + " preset starts with thirteen valid cards",
-			not demo.is_empty() and demo["nextUid"] == 14 and demo["piles"]["hand"].size() == 5)
+		_check(id + " preset starts with the complete deck and five cards in hand",
+			not demo.is_empty() and demo["nextUid"] == deck.size() + 1 and demo["piles"]["hand"].size() == 5)
+	_test_breach()
+	_test_ledger()
+	_test_exhaust_power()
+	_test_cinder_maul()
+	_test_cinderwork_campaign()
 	if OS.get_cmdline_user_args().has("--boss-probe"):
 		_boss_probe()
 	print("Bellkeeper reward checks: %d total, %d failed" % [checks, failures])
