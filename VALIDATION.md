@@ -1,5 +1,32 @@
 # Validation
 
+## December 7, 2026 — Astral Vigil Starreader cards
+
+- Campaign version 37 adds six draftable Starreader cards, bringing the class pool from 28 to 34. All 61 Starreader checks and 11 independent edge checks passed. Far Seal resolved the last queued Omen and respected Rechart and saved targets. Vigil Mantle used two Block per Omen up to six bonus Block. Astral Vigil applied Dexterity per copy after the first natural Omen each turn.
+- All 17 archived v36 saves from `2d96c5a` restored exactly, including the active Silken Rhythm and Spindle Charm continuation. All 512 v36-gated streams matched the archive. The 384 v37 streams from the other three classes matched in full. Starreader streams kept starter decks, neutral offers, non-card stock and RNG draw counts.
+- Raising Far Seal from 5 to 6 Block, and from 8 to 9 upgraded, changed its draft rate from 2/26 to 8/26 on the original seeds. Pilgrim clears there were 42/48 in v36 and 47/48 in both v37 passes. Final measure clears were 9/48 in v36, 11/48 in the pilot and 10/48 with the tuning.
+- On 192 fresh matched campaigns, all combats and terminal saves replayed exactly. Pilgrim clears rose from 43/48 to 45/48, and Final measure clears went from 9/48 to 11/48. All six new cards were drafted. Human balance remains open.
+
+| Oath and seeds | Clears, v36 → v37 | Final boss arrivals, v36 → v37 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Pilgrim 8200–8223 | 22 → 23 | 23 → 24 | 74 / 6 |
+| Pilgrim 8300–8323 | 21 → 22 | 22 → 23 | 68 / 4 |
+| Final measure 8200–8223 | 6 → 4 | 8 → 11 | 41 / 0 |
+| Final measure 8300–8323 | 3 → 7 | 7 → 8 | 31 / 0 |
+
+| New card | Drafts / reward offers | Purchases / merchant offers |
+|---|---:|---:|
+| Vigil Mantle | 37/113 | 0/4 |
+| Parallax Edge | 41/105 | 5/11 |
+| Pale Wick | 65/99 | 2/4 |
+| Far Seal | 30/43 | 1/11 |
+| Ecliptic Sweep | 26/54 | 0/9 |
+| Astral Vigil | 15/17 | 2/8 |
+
+- The native Campaign Carillon showcase on seed 6810 won on turn 5 with 61 HP. Vigil Mantle turned two queued Omens into 4 bonus Block. Far Seal gave 1 Energy immediately and left Parallax Edge queued. Parallax resolved at dawn and Astral Vigil supplied 4 Block. The 17.92-second recording shows the lit arena, Omen release, guard and defeated model at 1440×900 and 60 FPS. All 35 instant showcase replays passed.
+- The Windows package drafted Far Seal and bought Astral Vigil for 90 gold. The compact Saltcoil fight added 6 Block, dealt 6 HP damage from the last Omen and kept one queued. The Kiln Sentries fight gained 6 Block from Shelter Star and 4 more from Astral Vigil at dawn. All four saves matched exact replays and reopened in the final executable. The ZIP contains that executable and both Godot notices.
+- The combat, campaign, save, neutral, four character, oath and 10,000-seed map suites passed. The graphical act screen and reduced-motion showcase passed at 900×700. The Omen release and Block captions briefly overlapped in one dawn animation.
+
 ## December 7, 2026 — Silken Rhythm Mothbinder cards
 
 - Campaign version 36 adds six draftable Mothbinder cards, bringing the class pool from 28 to 34. All 58 Mothbinder checks and 10 independent boundary checks passed. Spore Relay copied Poison from the chosen enemy without reducing its stacks and skipped defeated recipients. Each Silken Rhythm granted Block once per turn, after Spindle Charm. Tests covered conditional targeting, preview isolation, Dexterity, a charged guard break and exact active replay.

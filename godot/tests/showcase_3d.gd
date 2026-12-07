@@ -41,6 +41,7 @@ var stillwater := false
 var ringfall := false
 var meridian := false
 var skyturn := false
+var astral_vigil := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -78,6 +79,7 @@ func _initialize() -> void:
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
 	meridian = "--meridian" in OS.get_cmdline_user_args()
 	skyturn = "--skyturn" in OS.get_cmdline_user_args()
+	astral_vigil = "--astral-vigil" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -89,7 +91,8 @@ func _initialize() -> void:
 	heavy_draw = "--heavy-draw" in OS.get_cmdline_user_args()
 	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
-	starreader = stillwater or ringfall or meridian or skyturn or "--starreader" in OS.get_cmdline_user_args()
+	starreader = stillwater or ringfall or meridian or skyturn or astral_vigil \
+		or "--starreader" in OS.get_cmdline_user_args()
 	mothbinder = tideworks or nightspore or sporeweave or silken_rhythm or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or crucible or kiln_reserve or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
@@ -197,6 +200,11 @@ func _play_showcase() -> void:
 		options["regionName"] = "Mute Belfry"
 		options["deck"] = Content.deck_presets().skyturn
 		options["reserveSiphonEnergy"] = true
+	if astral_vigil:
+		options["seed"] = 6810
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().astralvigil
 	if duet:
 		options["encounter"] = Campaign.DUET_ENCOUNTER
 		options["regionName"] = "Mute Belfry"
@@ -321,6 +329,11 @@ func _play_showcase() -> void:
 	elif meridian:
 		if not await _play_meridian_showcase():
 			push_error("Meridian showcase missed the Energy reserve or defensive Unseal.")
+			quit(1)
+			return
+	elif astral_vigil:
+		if not await _play_astral_vigil_showcase():
+			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1682,6 +1695,103 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_astral_vigil_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "astralvigil" \
+				and preset.character == Characters.STARREADER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["starAstralVigil", "starParallaxEdge", "starPaleWick", "starVigilMantle",
+			"starFarSeal"].all(func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	for id in ["starVigilMantle", "starParallaxEdge", "starPaleWick",
+			"starFarSeal", "starEclipticSweep", "starAstralVigil"]:
+		var face: String = screen.effect_text(screen.card_definitions[id].effects,
+			screen.card_definitions, id in ["starParallaxEdge", "starPaleWick", "starEclipticSweep"])
+		if face.split("\n").size() > 4:
+			return false
+		for line in face.split("\n"):
+			if line.length() > 31:
+				return false
+	var mantle: Dictionary = opening.filter(func(card): return card.card == "starVigilMantle")[0]
+	var seal: Dictionary = opening.filter(func(card): return card.card == "starFarSeal")[0]
+	var vigil: Dictionary = opening.filter(func(card): return card.card == "starAstralVigil")[0]
+	if not screen.effect_text(mantle.effects, screen.card_definitions).contains("+2 per Omen") \
+			or not screen.effect_text(seal.effects, screen.card_definitions).contains("Unseal last Omen") \
+			or not screen.effect_text(vigil.effects, screen.card_definitions).contains("First natural Omen") \
+			or not screen._card_tooltip(vigil).contains("released at dawn"):
+		return false
+	if not await _play_named("Astral Vigil") or screen.combat.player.block != 4 \
+			or screen.combat.piles.powers.size() != 1:
+		return false
+	await _beat(0.58)
+	if not await _play_named("Parallax Edge") or screen.combat.omens.size() != 1 \
+			or screen.combat.omens[0].effects[0].kind != "status" \
+			or screen.combat.energy != 2:
+		return false
+	await _beat(0.61)
+	if not await _play_named("Pale Wick") or screen.combat.omens.size() != 2 \
+			or screen.combat.omens[1].effects[0].kind != "energy" \
+			or screen.combat.player.block != 7:
+		return false
+	await _beat(0.56)
+	var mantle_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == mantle.uid:
+			mantle_tip = button.tooltip_text.contains("2 queued Omens: +4 Block now")
+	if not mantle_tip:
+		return false
+	var before_mantle: int = screen.combat.events.size()
+	if not await _play_named("Vigil Mantle") or screen.combat.player.block != 16 \
+			or screen.combat.omens.size() != 2:
+		return false
+	var mantle_events: Array = screen.combat.events.slice(before_mantle)
+	var queued_index := -1
+	for index in range(mantle_events.size()):
+		if mantle_events[index].kind == "queued_guard":
+			queued_index = index
+	if queued_index < 0 or queued_index + 1 >= mantle_events.size() \
+			or mantle_events[queued_index].amount != 4 or mantle_events[queued_index].pending != 2 \
+			or mantle_events[queued_index + 1].kind != "block" \
+			or mantle_events[queued_index + 1].amount != 9 \
+			or not screen.event_label.text.contains("2 queued Omens  ·  +4 Block"):
+		return false
+	await _beat(0.61)
+	var before_seal: int = screen.combat.events.size()
+	if not await _play_named("Far Seal") or screen.combat.player.block != 22 \
+			or screen.combat.energy != 1 or screen.combat.omens.size() != 1 \
+			or screen.combat.omens[0].effects[0].kind != "status":
+		return false
+	var seal_events: Array = screen.combat.events.slice(before_seal)
+	if seal_events.filter(func(event): return event.kind == "omen_resolve" \
+			and event.unsealed and event.get("latest", false)).size() != 1 \
+			or seal_events.any(func(event): return event.kind == "omen_guard") \
+			or not screen.event_label.text.contains("Last queued Omen unsealed"):
+		return false
+	await _beat(0.65)
+	var before_turn: int = screen.combat.events.size()
+	screen._end_turn()
+	await _beat(1.19)
+	var turn_events: Array = screen.combat.events.slice(before_turn)
+	var natural_index := -1
+	var guard_index := -1
+	for index in range(turn_events.size()):
+		if turn_events[index].kind == "omen_resolve" and not turn_events[index].unsealed:
+			natural_index = index
+		elif turn_events[index].kind == "omen_guard":
+			guard_index = index
+	if screen.combat.turn != 2 or screen.combat.omens.size() != 0 \
+			or screen.combat.player.block != 4 or natural_index < 0 or guard_index <= natural_index \
+			or turn_events[natural_index].get("latest", false) \
+			or turn_events[guard_index].source != "Astral Vigil" \
+			or turn_events[guard_index].amount != 4 \
+			or not screen.event_label.text.contains("+4 Block after Omen"):
+		return false
+	print("Far Seal released Pale Wick's last queued Energy Omen while Parallax stayed queued. Two Omens gave Mantle +4 Block, then dawn gave Astral Vigil +4 Block.")
+	await _beat(0.66)
+	return await _play_tactical_showcase(["queued_guard", "omen_guard", "death"]) \
+		and screen.combat.result == "victory"
 
 func _play_skyturn_showcase() -> bool:
 	if screen.combat.encounter != "hollow_crown" or screen.combat.turn != 1 \

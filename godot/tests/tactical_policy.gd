@@ -157,11 +157,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					score += 2.8
 					compass = false
 				omens.append({"effects": effect.effects, "target": effect_target})
-			"unseal":
+			"unseal", "unseal_latest":
 				if not omens.is_empty():
-					var oldest: Dictionary = omens.pop_front()
-					score -= _omen_value(oldest.effects, oldest.target, enemies, player) * 0.72
-					_insert_effects(steps, cursor, oldest.effects, oldest.target)
+					var released: Dictionary = omens.pop_back() if effect.kind == "unseal_latest" else omens.pop_front()
+					score -= _omen_value(released.effects, released.target, enemies, player) * 0.72
+					if omens.is_empty():
+						score -= float(visible.get("dawn_guard", 0)) * 0.5
+					_insert_effects(steps, cursor, released.effects, released.target)
 			"rechart":
 				if omens.size() >= 2:
 					omens.push_front(omens.pop_back())
@@ -243,6 +245,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
 			"block_heat":
 				block_gain += maxi(0, amount + heat + int(player.status.dexterity))
+			"block_omens":
+				block_gain += maxi(0, amount + mini(effect.limit, effect.bonus * omens.size()) + int(player.status.dexterity))
 			"exhaust_strength":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				var has_exhaust: bool = visible.hand.any(func(other): return other.get("exhaust", false) and other.cost <= remaining_energy)
@@ -264,6 +268,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				var guard := maxi(0, amount + int(player.status.dexterity))
 				score += guard * (1.55 if longer_fight else 0.45)
+			"omen_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var guard := maxi(0, amount + int(player.status.dexterity))
+				score += guard * (1.55 if longer_fight else 0.35)
 			"return_discard":
 				if hand_space > 0 and not card.get("return_candidate", "").is_empty():
 					hand_space -= 1
@@ -408,6 +416,9 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 				if effect.target == "self" or living:
 					score += amount * float({"strength": 3.1, "dexterity": 2.7, "weak": 2.4 if brace else 1.5,
 						"vulnerable": 2.2, "poison": 1.4}.get(effect.status, 0.0))
+			"area_status":
+				var status_value: float = {"weak": 1.5, "vulnerable": 2.2, "poison": 1.4}.get(effect.status, 0.0)
+				score += amount * status_value * enemies.filter(func(unit): return unit.hp > 0).size()
 	return score
 
 static func _scheduled_glaze(enemy: Dictionary, damage: int, hits: int) -> int:

@@ -64,6 +64,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 				score += amount * minf(6.0, 1.0 + sources * 1.25)
 			"omen": score += _effect_value(effect.effects, visible) * 0.78
 			"unseal": score += 1.85
+			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
 			"attack": score += amount * effect.get("hits", 1) * 0.56
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
@@ -88,6 +89,11 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_heat":
 				var stored_heat := maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))
 				score += (amount + stored_heat) * defensive
+			"block_omens":
+				var projected := minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.28)
+				score += (amount + projected) * defensive
+			"omen_guard":
+				score += amount * minf(1.4, _omen_cards(visible.deck) * 0.35)
 			"retain_guard", "exhaust_guard":
 				var count := 0
 				for entry in visible.deck:
@@ -132,6 +138,11 @@ func _heat_spenders(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind in ["temper", "quench"])).size()
+
+func _omen_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind == "omen")).size()
 
 func card_value(id: String, visible: Dictionary) -> float:
 	var card: Dictionary = cards[id]

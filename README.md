@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Silken-Rhythm-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Silken-Rhythm-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Astral-Vigil-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Astral-Vigil-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -39,6 +39,8 @@ Select **Mothbinder** before entering the first room of a new run. Follow requir
 Choose **Kiln Choir**, **Mothbinder · Silken Rhythm** and seed 79. Play Silken Rhythm, attack with Tack Stitch, then target the Vent Canticle with Spore Relay to give both enemies 2 Poison. The Power gives 3 Block after Spindle Charm. Darning Lunge activates a second Follow. On the next turn the Power can grant Block again. The full fight is recorded in `dist/Bellwrought-Silken-Rhythm.mp4`.
 
 Select **Starreader** to queue Omens for the next turn. Hover over the Omen HUD to inspect their order. Rechart moves the newest Omen to the front, and Unseal releases the front Omen early. In the 3D combat demo, choose **Hollow Crown**, **Starreader · Skyturn** and seed 10. Play Dusk Screen and Borrowed Noon, use Rechart, then play Counterglow to take the Energy immediately and update the Crown's Siphon forecast. The full fight is in `dist/Bellwrought-Skyturn.mp4`.
+
+Choose **Carillon · Campaign**, **Starreader · Astral Vigil** and seed 6810. Play Astral Vigil, then Parallax Edge and Pale Wick to queue two Omens. Vigil Mantle gives 9 Block. Far Seal releases the last queued Omen for 1 Energy, leaving Parallax Edge to resolve at dawn and trigger the Power's extra 4 Block. The full fight is recorded in `dist/Bellwrought-Astral-Vigil.mp4`.
 
 Choose **Rookery**, **Starreader · Starter** and seed 47 in the combat demo, then select **Restart fight**. Play Ringfall to hit both enemies and Shelter Star to set a Block Omen. End the turn to see the damage and Block resolve in order. The complete fight is recorded in `dist/Bellwrought-Ringfall-Rookery.mp4`.
 
@@ -93,6 +95,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --cinderwork-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --kiln-reserve-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --silken-rhythm-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --astral-vigil-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -154,14 +157,15 @@ Pass `-- --last-light` to watch Packframe and Last Light play off the draw pile 
 Pass `-- --cinderwork` to watch Bellows Ram break Double Toll and Tempered Bearing build Strength from Exhaust.
 Pass `-- --kiln-reserve` to watch Heat Sink, Waterline and Kiln Reserve cycle Heat against the Carillon.
 Pass `-- --silken-rhythm` to watch Spore Relay and the once-per-turn Follow defense against Kiln Choir.
+Pass `-- --astral-vigil` to watch Far Seal release the last queued Omen and Astral Vigil add Block at dawn against the Carillon.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Silken-Rhythm-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Silken-Rhythm-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Astral-Vigil-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Astral-Vigil-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

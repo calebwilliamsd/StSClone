@@ -232,6 +232,19 @@ Campaign version 27 adds eight cards to Starreader rewards and merchants, bringi
 | Falling Arc | Deal 4 damage to all enemies. The Omen applies 1 Weak to the chosen enemy and grants 3 Block. |
 | Overtake Dawn | Spend 2 Energy to Unseal before dealing 12 damage to the chosen enemy. |
 
+Campaign version 37 adds six Astral Vigil cards to Starreader rewards and merchants, bringing the class to thirty-six card definitions and thirty-four draftable cards. Versions 27 through 36 use the Skyturn pool.
+
+| Astral Vigil card | Rarity | Cost | Base effect |
+|---|---|---:|---|
+| Vigil Mantle | Common | 1 | Gain 5 Block plus 2 per queued Omen, up to 6 bonus Block. |
+| Parallax Edge | Common | 1 | Deal 5 damage. Queue an Omen to apply 1 Vulnerable and deal 4 damage to the chosen enemy. |
+| Pale Wick | Common | 0 | Gain 3 Block. Queue an Omen to gain 1 Energy. Retain. Exhaust. |
+| Far Seal | Uncommon | 1 | Gain 6 Block and resolve the Omen at the back of the current queue. |
+| Ecliptic Sweep | Uncommon | 1 | Deal 4 damage to all enemies. Queue an Omen to apply 1 Weak to all living enemies. |
+| Astral Vigil | Rare | 1 | Gain 4 Block. After the first Omen that resolves naturally each turn, gain 4 more Block. |
+
+Vigil Mantle leaves pending Omens in place. Far Seal checks the order at play time, so Rechart can change which Omen it releases. The queued target follows its Omen. At dawn, the first natural Omen completes all its effects before Astral Vigil adds Block. Copies stack once each per turn and apply Dexterity separately. The Astral Vigil upgrade raises the immediate Block to 6 and the dawn Block to 5.
+
 ## The Shrouded Duet
 
 From version 15, a late normal Mute Belfry room selects the Shrouded Duet when its seeded encounter roll is divisible by three. The Knellbearer has 42 HP and cycles through an 11-damage attack, 1 Vulnerable and two 5-damage hits. The Veilwright has 32 HP and cycles through Thread Ward for 11 Block, an 8-damage attack, Thread Ward for 9 Block and a 7-damage attack. The Knellbearer acts first, so Thread Ward applies after its Block reset and persists through the next player turn. If it falls, including from lethal Poison before the ward, the Veilwright applies the Block to itself. The intent announces the expected recipient.

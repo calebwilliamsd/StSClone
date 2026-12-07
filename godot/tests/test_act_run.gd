@@ -720,6 +720,9 @@ func _initialize() -> void:
 	if "--silken-rhythm-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.SILKEN_RHYTHM_REWARDS_VERSION, 7600, 24)
 		_report_card_pool(Characters.MOTHBINDER, Characters.SILKEN_RHYTHM_REWARDS_VERSION, 7700, 24)
+	if "--astral-vigil-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8200, 24)
+		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)

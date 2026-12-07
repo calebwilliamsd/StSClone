@@ -38,8 +38,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers thirty cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 30 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers thirty-six cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 36 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -110,6 +110,9 @@ func _exercise() -> void:
 	_verify_meridian(rules)
 	_verify_rechart(rules)
 	_verify_skyturn_attacks(rules)
+	_verify_wait_or_unseal(rules)
+	_verify_vigil_stacking(rules)
+	_verify_queued_guard_and_sweep(rules)
 
 	var invalid := cards.duplicate(true)
 	invalid.starRise.effects[-1].effects.append({"kind": "unseal", "amount": 1})
@@ -132,7 +135,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 28 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 34 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -144,7 +147,8 @@ func _exercise() -> void:
 		and added.all(func(id): return id not in bellkeeper_pool))
 	var previous_pool: Array = previous._reward_pool()
 	var skyturn: Array = Content.deck_presets().skyturn
-	var expansion := run._reward_pool().filter(func(id): return id not in previous_pool)
+	var skyturn_run := Run.new(42, [], 3, 0, Characters.STARREADER_REWARDS_VERSION, Characters.STARREADER)
+	var expansion := skyturn_run._reward_pool().filter(func(id): return id not in previous_pool)
 	_check("Skyturn includes the eight new v27 rewards and keeps the existing ten-card starter",
 		expansion.size() == 8 and previous.initial_deck == run.initial_deck
 		and expansion.all(func(id): return id in skyturn and cards[id].introduced_in == Characters.STARREADER_REWARDS_VERSION))
@@ -155,6 +159,7 @@ func _exercise() -> void:
 	var unsupported := Snapshot.take(run)
 	unsupported.version = Run.TIDEWORKS_STARTER_VERSION
 	_check("pre-Starreader journals reject the new character", not Snapshot.restore(unsupported).ok)
+	_verify_vigil_campaign(run, rules)
 	await _exercise_screen()
 	print("Starreader checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -244,6 +249,111 @@ func _verify_skyturn_attacks(rules: RefCounted) -> void:
 		and group.omens.size() == 1 and group.omens[0].target == 0)
 	_check("Falling Arc still grants Block when its Weak target has fallen", rules.dispatch(group, {"type": "end"}).ok
 		and group.player.block == 3 and group.enemies[1].status.weak == 0 and group.omens.is_empty())
+
+func _verify_wait_or_unseal(rules: RefCounted) -> void:
+	var options := _options(["starAstralVigil", "starParallaxEdge", "starPaleWick", "starVigilMantle", "starFarSeal"], "carillon_trial")
+	var state: Dictionary = rules.start(options)
+	_check("Astral Vigil enters play and advertises its next dawn Block",
+		_play(rules, state, "starAstralVigil") and state.player.block == 4 and rules.view(state).dawn_guard == 4)
+	var played := _play(rules, state, "starParallaxEdge", 0) and _play(rules, state, "starPaleWick")
+	var pending: Array = state.omens.duplicate(true)
+	_check("Parallax queues its chosen target before Pale Wick's free Energy Omen",
+		played and state.enemies[0].hp == 103 and state.energy == 2 and pending.size() == 2
+		and pending[0].target == 0 and pending[1].target == -1 and state.piles.exhaust[0].card == "starPaleWick")
+	_check("Mantle counts both queued Omens for nine Block without consuming them",
+		_play(rules, state, "starVigilMantle") and state.omens == pending and state.player.block == 16
+		and state.events.any(func(event): return event.kind == "queued_guard" and event.pending == 2 and event.amount == 4))
+	_check("Far Seal resolves the newest Omen while keeping the earlier target and leaving Vigil inactive",
+		_play(rules, state, "starFarSeal") and state.energy == 1 and state.player.block == 22 and state.omens == pending.slice(0, 1)
+		and state.events.any(func(event): return event.kind == "omen_resolve" and event.unsealed and event.latest)
+		and state.events.all(func(event): return event.kind != "omen_guard"))
+	var before: int = state.events.size()
+	rules.dispatch(state, {"type": "end"})
+	var dawn: Array = state.events.slice(before)
+	var kinds: Array = dawn.map(func(event): return event.kind)
+	_check("Parallax applies Vulnerable before hitting the new guard, then Vigil adds Block after dawn",
+		state.turn == 2 and state.omens.is_empty() and state.enemies[0].block == 8 and state.enemies[0].status.vulnerable == 1
+		and state.player.block == 4 and kinds.find("turn") < kinds.find("omen_resolve")
+		and kinds.find("omen_resolve") < kinds.find("damage") and kinds.find("damage") < kinds.find("omen_guard")
+		and rules.replay(options, state.commands) == state)
+	var cold: Dictionary = rules.start(_options(["starFarSeal"]))
+	_check("Far Seal still grants six Block with no queued Omen", _play(rules, cold, "starFarSeal")
+		and cold.player.block == 6 and cold.events.all(func(event): return event.kind != "omen_resolve"))
+	var moved: Dictionary = rules.start(_options(["starParallaxEdge", "starPaleWick", "starRechart", "starFarSeal"]))
+	_play(rules, moved, "starParallaxEdge", 0)
+	_play(rules, moved, "starPaleWick")
+	_play(rules, moved, "starRechart")
+	_check("Far Seal reads the current queue order after Rechart",
+		_play(rules, moved, "starFarSeal") and moved.enemies[0].hp == 27 and moved.enemies[0].status.vulnerable == 1
+		and moved.omens.size() == 1 and moved.omens[0].effects[0].kind == "energy")
+
+func _verify_vigil_stacking(rules: RefCounted) -> void:
+	var options := _options(["starAstralVigil", {"card": "starAstralVigil", "upgraded": true},
+		"starShelter", "starPaleWick"], "carillon_trial")
+	var state: Dictionary = rules.start(options)
+	state.player.status.dexterity = 2
+	_play(rules, state, "starAstralVigil")
+	_play(rules, state, "starAstralVigil")
+	_play(rules, state, "starShelter")
+	_play(rules, state, "starPaleWick")
+	rules.dispatch(state, {"type": "end"})
+	var guards: Array = state.events.filter(func(event): return event.kind == "omen_guard")
+	_check("Two Vigils stack once each after two natural Omens and each apply Dexterity",
+		state.player.block == 21 and state.energy == 4 and guards.size() == 2 and guards[0].amount + guards[1].amount == 13)
+	_play(rules, state, "starShelter")
+	rules.dispatch(state, {"type": "end"})
+	_check("Each equipped Vigil rearms for another natural Omen on a later turn",
+		state.turn == 3 and state.player.block == 21 and state.events.filter(func(event): return event.kind == "omen_guard").size() == 4)
+
+func _verify_queued_guard_and_sweep(rules: RefCounted) -> void:
+	var deck := ["starPaleWick", "starPaleWick", "starPaleWick", "starPaleWick", {"card": "starVigilMantle", "upgraded": true}]
+	var state: Dictionary = rules.start(_options(deck))
+	for _index in range(4):
+		_play(rules, state, "starPaleWick")
+	state.player.status.dexterity = 2
+	_check("Mantle+ caps the bonus at six across four queued Omens and applies Dexterity once",
+		_play(rules, state, "starVigilMantle") and state.player.block == 28 and state.omens.size() == 4
+		and state.events.any(func(event): return event.kind == "queued_guard" and event.pending == 4 and event.amount == 6))
+	var group: Dictionary = rules.start(_options(["starEclipticSweep", "starPaleWick"], "rookery"))
+	var wick := _hand(rules, group, "starPaleWick")
+	group.enemies[0].hp = 4
+	_check("Ecliptic Sweep deals immediate group damage and queues group Weak without a target",
+		_play(rules, group, "starEclipticSweep") and group.enemies[0].hp == 0 and group.enemies[1].hp == 23
+		and group.enemies[1].status.weak == 0 and group.omens[0].target == -1)
+	rules.dispatch(group, {"type": "end"})
+	_check("The group Omen Weakens survivors and leaves the retained Wick available",
+		group.enemies[0].status.weak == 0 and group.enemies[1].status.weak == 1 and group.omens.is_empty()
+		and _hand(rules, group, "starPaleWick").uid == wick.uid)
+	var malformed := Content.cards()
+	malformed.starAstralVigil.type = "skill"
+	_check("An Omen guard effect requires a Power", not Rules.new(malformed).validation_error.is_empty())
+	malformed = Content.cards()
+	malformed.starVigilMantle.effects[0].limit = 1
+	_check("Queued guard rejects a cap below the per-Omen bonus", not Rules.new(malformed).validation_error.is_empty())
+
+func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
+	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var cards := Content.cards()
+	var deck: Array = Content.deck_presets().astralvigil
+	var added: Array = run._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v37 adds six Starreader offers and keeps the starter and neutrals",
+		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == run.initial_deck
+		and added.all(func(id): return id in deck and cards[id].introduced_in == Characters.ASTRAL_VIGIL_REWARDS_VERSION)
+		and prior._draftable_cards(Characters.NEUTRAL) == run._draftable_cards(Characters.NEUTRAL))
+	var campaign := Run.new(42, ["starAstralVigil", "starPaleWick"], 3, 0, Run.VERSION, Characters.STARREADER)
+	var old := Snapshot.take(campaign)
+	old.version = Characters.SILKEN_RHYTHM_REWARDS_VERSION
+	_check("v36 rejects a v37 card in its starter journal", not Snapshot.restore(old).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var fight: Dictionary = rules.start(campaign.combat_options())
+	_play(rules, fight, "starAstralVigil")
+	_play(rules, fight, "starPaleWick")
+	rules.dispatch(fight, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, fight.commands))
+	_check("The active campaign restores Vigil's exact guard, turn and Omen events",
+		fight.player.block == 4 and fight.energy == 4 and fight.piles.powers[0].omenGuardTurn == fight.turn
+		and restored.ok and restored.run.state == campaign.state and restored.combat == fight)
 
 func _exercise_screen() -> void:
 	var save_path := "user://test-starreader-%d.dat" % Time.get_ticks_usec()

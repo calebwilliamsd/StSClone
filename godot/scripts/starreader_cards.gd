@@ -185,6 +185,42 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
 			"effects": [_effect("unseal", 1), _hit(12)],
 			"upgrade": {"effects": [_effect("unseal", 1), _hit(16)]}
+		},
+		"starVigilMantle": {
+			"name": "Vigil Mantle", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [{"kind": "block_omens", "amount": 5, "bonus": 2, "limit": 6}],
+			"upgrade": {"effects": [{"kind": "block_omens", "amount": 8, "bonus": 2, "limit": 6}]}
+		},
+		"starParallaxEdge": {
+			"name": "Parallax Edge", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [_hit(5), _omen([_status("enemy", "vulnerable", 1), _hit(4)])],
+			"upgrade": {"effects": [_hit(7), _omen([_status("enemy", "vulnerable", 1), _hit(6)])]}
+		},
+		"starPaleWick": {
+			"name": "Pale Wick", "type": "skill", "rarity": "common", "cost": 0, "retain": true, "exhaust": true,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _omen([_effect("energy", 1)])],
+			"upgrade": {"effects": [_effect("block", 5), _omen([_effect("energy", 1)])]}
+		},
+		"starFarSeal": {
+			"name": "Far Seal", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("unseal_latest", 1)],
+			"upgrade": {"effects": [_effect("block", 9), _effect("unseal_latest", 1)]}
+		},
+		"starEclipticSweep": {
+			"name": "Ecliptic Sweep", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])],
+			"upgrade": {"effects": [_effect("area", 6), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])]}
+		},
+		"starAstralVigil": {
+			"name": "Astral Vigil", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("omen_guard", 4)],
+			"upgrade": {"effects": [_effect("block", 6), _effect("omen_guard", 5)]}
 		}
 	}
 
@@ -213,5 +249,9 @@ static func deck_presets() -> Dictionary:
 		"skyturn": [
 			"starSignal", "starCounterglow", "starSurveyor", "starDuskScreen", "starRechart", "starBorrowedNoon",
 			"starFallingArc", "starOvertake", "starRise", "starShelter", "starMeridian", "starEclipse", "starHour"
+		],
+		"astralvigil": [
+			"starVigilMantle", "starParallaxEdge", "starPaleWick", "starFarSeal", "starEclipticSweep", "starAstralVigil",
+			"starRing", "starHour", "starSurveyor", "starCrownward", "starRise", "starShelter", "starVesper", "starEclipse"
 		]
 	}
