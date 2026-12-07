@@ -694,11 +694,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.GLASSWRIGHT_REWARDS_VERSION, 4700, 24)
 		_verify_glasswright_trial(Characters.GLASSWRIGHT_REWARDS_VERSION, 3301, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1)
 	if "--wayfarer-matrix" in OS.get_cmdline_user_args():
-		_report_neutral_pool(Characters.NEUTRAL_REWARDS_VERSION, 5000, 16)
-		_report_neutral_pool(Characters.NEUTRAL_REWARDS_VERSION, 5100, 16)
+		_report_neutral_pool("Wayfarer", Characters.NEUTRAL_REWARDS_VERSION, 5000, 16)
+		_report_neutral_pool("Wayfarer", Characters.NEUTRAL_REWARDS_VERSION, 5100, 16)
 	if "--lamplight-matrix" in OS.get_cmdline_user_args():
-		_report_neutral_pool(Characters.LAMPLIGHT_REWARDS_VERSION, 5200, 16)
-		_report_neutral_pool(Characters.LAMPLIGHT_REWARDS_VERSION, 5300, 16)
+		_report_neutral_pool("Lamplight", Characters.LAMPLIGHT_REWARDS_VERSION, 5200, 16)
+		_report_neutral_pool("Lamplight", Characters.LAMPLIGHT_REWARDS_VERSION, 5300, 16)
+	if "--stormbreak-matrix" in OS.get_cmdline_user_args():
+		_report_neutral_pool("Stormbreak", Characters.STORMBREAK_REWARDS_VERSION, 5400, 16)
+		_report_neutral_pool("Stormbreak", Characters.STORMBREAK_REWARDS_VERSION, 5500, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1147,14 +1150,13 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 			if version == current:
 				print(label, " offers/selected: ", samples)
 
-func _report_neutral_pool(current: int, first_seed: int, count: int) -> void:
+func _report_neutral_pool(expansion: String, current: int, first_seed: int, count: int) -> void:
 	var definitions := Content.cards()
 	var neutral := definitions.keys().filter(func(id): return definitions[id].get("character") == Characters.NEUTRAL)
 	var card_counts := {}
 	for id in neutral:
 		if definitions[id].introduced_in == current:
 			card_counts[id] = [0, 0, 0, 0]
-	var expansion := "Wayfarer" if current == Characters.NEUTRAL_REWARDS_VERSION else "Lamplight"
 	for character in Characters.IDS:
 		var config := {"character": character, "tactical": true, "adaptive": true,
 			"repeat_shop_purchases": true, "track_drafts": true, "track_markets": true}
@@ -1162,7 +1164,7 @@ func _report_neutral_pool(current: int, first_seed: int, count: int) -> void:
 			var results := {}
 			for version in [current - 1, current]:
 				var counts := {"wins": 0, "arrivals": 0, "reward_offers": 0, "drafts": 0, "shop_offers": 0, "buys": 0,
-					"new_offers": 0, "new_drafts": 0, "new_buys": 0}
+					"new_offers": 0, "new_drafts": 0, "new_buys": 0, "class_drafts": 0, "class_buys": 0}
 				var exact := true
 				for seed in range(first_seed, first_seed + count):
 					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
@@ -1174,6 +1176,7 @@ func _report_neutral_pool(current: int, first_seed: int, count: int) -> void:
 					counts.wins += int(run.state.result == "victory")
 					counts.arrivals += int(played.boss_entries.size() == Campaign.ACTS.size())
 					for draft in played.drafts:
+						counts.class_drafts += int(draft.pick != "skip" and draft.pick not in neutral)
 						for id in draft.offers:
 							if id not in neutral:
 								continue
@@ -1185,6 +1188,7 @@ func _report_neutral_pool(current: int, first_seed: int, count: int) -> void:
 								counts.new_offers += 1
 								counts.new_drafts += int(draft.pick == id)
 					for shop in played.market_drafts:
+						counts.class_buys += shop.picks.filter(func(id): return id not in neutral).size()
 						for id in shop.offers:
 							if id not in neutral:
 								continue

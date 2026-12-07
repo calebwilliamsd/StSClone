@@ -27,7 +27,7 @@ const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
-	"retain_guard"]
+	"retain_guard", "area_energy", "area_status"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -78,6 +78,11 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	match effect.kind:
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
+		"area_status":
+			return effect.get("status") in status_names and effect.amount > 0
+		"area_energy":
+			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
+				and _natural(effect.get("limit")) and effect.limit > 0
 		"create":
 			return definitions.has(effect.get("card"))
 		"attack_guard", "attack_poison", "attack_own_block":
@@ -390,7 +395,14 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 		"attack_own_block":
 			var bonus := mini(effect.bonus, floori(player.block / 2.0))
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
-		"area":
+		"area", "area_energy":
+			if effect.kind == "area_energy":
+				var spent := mini(state.energy, effect.limit)
+				if spent > 0:
+					state.energy -= spent
+					var bonus: int = spent * effect.bonus
+					amount += bonus
+					_log(state, "energy_burst", {"actor": player.name, "amount": spent, "bonus": bonus})
 			var targets := []
 			for index in range(state["enemies"].size()):
 				targets.append(index)
@@ -448,6 +460,9 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 		"status":
 			var target: Dictionary = player if effect["target"] == "self" else state["enemies"][enemy_index]
 			_give_status(state, target, effect["status"], amount)
+		"area_status":
+			for target in state.enemies:
+				_give_status(state, target, effect.status, amount)
 		"create":
 			for _index in range(amount):
 				var pile: Array = state["piles"]["hand"] if state["piles"]["hand"].size() < HAND_LIMIT else state["piles"]["discard"]

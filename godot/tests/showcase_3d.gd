@@ -25,6 +25,7 @@ var forgework := false
 var crucible := false
 var wayfarer := false
 var lamplight := false
+var stormbreak := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	crucible = "--crucible" in OS.get_cmdline_user_args()
 	wayfarer = "--wayfarer" in OS.get_cmdline_user_args()
 	lamplight = "--lamplight" in OS.get_cmdline_user_args()
+	stormbreak = "--stormbreak" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -101,6 +103,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "carillon_trial"
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().lamplight
+		options["relics"] = ["copperLatch"]
+	if stormbreak:
+		options["seed"] = 942
+		options["encounter"] = "kiln_choir"
+		options["regionName"] = "Kilnward"
+		options["deck"] = Content.deck_presets().stormbreak
 		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -323,6 +331,11 @@ func _play_showcase() -> void:
 		if not await _play_tactical_showcase(["siphon"]) or not [1, 2].all(func(amount):
 				return screen.combat.events.any(func(event): return event.kind == "siphon" and event.amount == amount)):
 			push_error("Hollow Crown showcase did not exercise both Siphon outcomes.")
+			quit(1)
+			return
+	elif stormbreak:
+		if not await _play_stormbreak_showcase():
+			push_error("Stormbreak showcase missed all-enemy Vulnerable, Energy burst, or victory.")
 			quit(1)
 			return
 	elif lamplight:
@@ -784,6 +797,85 @@ func _play_lamplight_showcase() -> bool:
 	print("Camp Beacon converted two retained cards into 6 opening Block before the turn-two draw.")
 	await _beat(0.58)
 	return await _play_tactical_showcase(["retain_guard", "block", "death"]) and screen.combat.result == "victory"
+
+func _play_stormbreak_showcase() -> bool:
+	if screen.combat.encounter != "kiln_choir" or screen.combat.enemies.size() != 2 \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "stormbreak" \
+				and preset.get("character", Characters.BELLKEEPER) == Characters.BELLKEEPER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralCloudbrace", "neutralFuseCoil", "neutralSplinterArc", "neutralStormmark",
+			"neutralSparksplitter"].all(
+			func(id): return opening.any(func(card): return card.card == id)) \
+			or screen.effect_text(screen.card_definitions.neutralSplinterArc.effects,
+				screen.card_definitions) != "Deal 3 × 2 to all":
+		return false
+	var stormmark: Dictionary = opening.filter(func(card): return card.card == "neutralStormmark")[0]
+	if stormmark.target or not await _play_named("Stormmark") \
+			or not screen.combat.enemies.all(func(enemy): return enemy.status.vulnerable == 1) \
+			or screen.combat.energy != 3:
+		return false
+	await _beat(0.55)
+	var cloudbrace: Array = screen.rules.view(screen.combat).hand.filter(func(card): return card.card == "neutralCloudbrace")
+	if cloudbrace.size() != 1 or cloudbrace[0].target or not await _play_named("Cloudbrace") \
+			or screen.combat.player.block != 5 \
+			or not screen.combat.enemies.all(func(enemy): return enemy.status.weak == 1) \
+			or screen.combat.energy != 2:
+		return false
+	await _beat(0.58)
+	if not await _play_named("Fuse Coil") or screen.combat.energy != 3 \
+			or screen.combat.piles.exhaust.filter(func(card): return card.card == "neutralFuseCoil").size() != 1:
+		return false
+	await _beat(0.50)
+	var hand_before_potion: int = screen.combat.piles.hand.size()
+	if not await _play_named("Spark Vial") or screen.combat.energy != 5 \
+			or screen.combat.piles.hand.size() != hand_before_potion + 1 \
+			or screen.combat.potions[0] != null:
+		return false
+	await _beat(0.48)
+	var before_arc: int = screen.combat.events.size()
+	if not await _play_named("Splinter Arc") or screen.combat.energy != 4:
+		return false
+	var arc_hits: Array = screen.combat.events.slice(before_arc).filter(func(event): return event.kind == "damage")
+	if arc_hits.size() != 4 or not [0, 1].all(func(index):
+		return arc_hits.filter(func(event): return event.target == index).size() == 2):
+		return false
+	await _beat(0.60)
+	var splitter: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "neutralSparksplitter")[0]
+	if splitter.target or not screen.effect_text(splitter.effects, screen.card_definitions).contains(
+			"Spend up to 2 extra Energy"):
+		return false
+	var tooltip_ready := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == splitter.uid:
+			tooltip_ready = button.tooltip_text.contains("spend 2 extra for +8 damage")
+	if not tooltip_ready:
+		return false
+	var before_commands: int = screen.combat.commands.size()
+	var before_events: int = screen.combat.events.size()
+	screen._on_card_pressed(splitter.uid)
+	var burst_events: Array = screen.combat.events.slice(before_events)
+	var burst_index := -1
+	for index in range(burst_events.size()):
+		if burst_events[index].kind == "energy_burst":
+			burst_index = index
+	if screen.combat.commands.size() != before_commands + 1 \
+			or screen.combat.commands[-1].target != null or screen.combat.energy != 1 \
+			or burst_index < 0 or burst_events[burst_index].amount != 2 \
+			or burst_events[burst_index].bonus != 8 \
+			or burst_events.filter(func(event): return event.kind == "damage" and event.target >= 0).size() != 2 \
+			or not screen.event_label.text.contains("Spent 2 extra Energy"):
+		return false
+	for index in range(2):
+		if burst_events[burst_index + 1 + index].kind != "damage" \
+				or burst_events[burst_index + 1 + index].target != index \
+				or burst_events[burst_index + 1 + index].amount <= 0:
+			return false
+	print("Stormmark exposed both Choir members; Fuse Coil and Spark Vial funded +8 Sparksplitter after Splinter Arc's twin hits.")
+	await _beat(0.63)
+	return await _play_tactical_showcase(["energy_burst", "death"]) and screen.combat.result == "victory" \
+		and screen.combat.events.filter(func(event): return event.kind == "death").size() == 2
 
 func _play_witness_showcase() -> bool:
 	if screen.stage.opponents[0].name != "LastWitness" or screen.stage.verdict_pans.size() != 2:

@@ -1,5 +1,27 @@
 # Validation
 
+## December 6, 2026 — Stormbreak neutral cards
+
+- Version 31 adds six neutral cards in the existing elite and merchant slots. Tests covered Sparksplitter at zero, one and two extra Energy, with excess Energy left available. The upgraded burst forecast 20 damage after 4 enemy Block against each Vulnerable target. Both hits matched the forecast and the save replayed exactly. The new group effects also covered Weak, defeated enemies, separate hits and chosen-target damage after a group attack.
+- Seventeen authentic version-30 snapshots from `ad7fa21` restored exactly. They covered all four characters, upgraded Coal Mark, Passage Wedge and an active Camp Beacon whose next turn granted 4 Block. In 512 matched offer streams, starters, normal rewards, the first two class slots, prices, total slot counts and RNG matched. New cards reached 216 elite and 176 merchant third slots.
+- The `test_act_run.gd -- --stormbreak-matrix` comparison used the same visible-state policy for 512 campaigns on seeds 5400–5415 and 5500–5515. Each row counts 32 campaigns per version. Every campaign finished and restored its journal and state exactly. The headless matrix took 110.5 seconds on the test machine.
+
+| Character and oath | Clears, v30 → v31 | Final-boss arrivals, v30 → v31 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Bellkeeper · Pilgrim | 30 → 28 | 31 → 31 | 6 / 10 |
+| Glasswright · Pilgrim | 28 → 28 | 29 → 29 | 3 / 11 |
+| Mothbinder · Pilgrim | 27 → 30 | 29 → 30 | 3 / 11 |
+| Starreader · Pilgrim | 30 → 30 | 31 → 31 | 2 / 9 |
+| Bellkeeper · Final measure | 3 → 3 | 5 → 4 | 3 / 0 |
+| Glasswright · Final measure | 6 → 4 | 13 → 13 | 4 / 1 |
+| Mothbinder · Final measure | 14 → 12 | 17 → 16 | 4 / 2 |
+| Starreader · Final measure | 8 → 8 | 14 → 14 | 4 / 0 |
+
+- Across the two oaths, the policy took 29 new elite cards and bought 44. Total neutral drafts went from 52 to 54 and neutral purchases from 71 to 79. Class drafts went from 2,114 to 2,110 and class card buys from 75 to 83. Sparksplitter was drafted on 9 of 10 offers, and Fuse Coil was bought on 20 of 33 merchant offers. Stormmark was unpicked across 4 elite and 25 shop offers. The highest oath recorded four fewer clears, with the reduction concentrated in Glasswright and Mothbinder. Human draft preferences, group-fight pacing and highest-oath balance remain open.
+- The packaged seed-86 Bellkeeper drafted Forked Gust after an elite, then clicked the Gutter Chime in the 3D Rookery. The selected enemy lost 9 HP, and the other lost 4. Another isolated save bought Cloudbrace for 45 gold and upgraded it at the Belfry rest site. Both exported-game autosaves restored exactly. The cold Rookery instance briefly showed its combat panels before the arena's first rendered frame.
+- The 1440×900 recording `dist/Bellwrought-Stormbreak.mp4` shows both Kiln Choir members become Vulnerable and Weak, then take two Splinter Arc hits each. Sparksplitter turns 2 extra Energy into 8 more base damage per enemy. The Bellkeeper wins on turn one with 64 HP, and both defeat poses finish in the scene. The 900×700 reduced-motion replay reached the same result. The Windows ZIP contains the verified executable and both Godot notices.
+- Passed 72 neutral, 233 combat, 22 save, 43 Bellkeeper, 44 Glasswright, 41 Mothbinder, 44 Starreader, 116 campaign and 161 oath checks, the native route regressions, all 29 showcases and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Lamplight neutral cards
 
 - Version 30 expands the neutral pool from six to twelve cards in the same elite and merchant slots. Camp Beacon grants Block after start-of-turn Poison and Scorch, before the draw or Omens. Tested its flat fallback, the capped bonus from cards that survived Retain, separate stacked grants with Dexterity, a lethal Scorch tick and exact active save restoration. Crossing Toll counted a Passage Wedge in Exhaust before dealing damage. Coal Mark+ dealt nine on hit and applied a three-point Scorch tick.

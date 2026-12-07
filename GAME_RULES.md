@@ -77,6 +77,19 @@ Campaign version 30 adds Lamplight to the same shared elite and merchant slot, b
 
 Camp Beacon counts cards that survived the previous turn's hand cleanup. The trigger runs after Poison and Scorch, before drawing or resolving Omens. Each Beacon grants Block separately and applies Dexterity once. The upgrade gives 5 immediate Block and raises the recurring base to 3.
 
+Campaign version 31 adds Stormbreak to the same shared slot, bringing the neutral pool to eighteen. Older campaigns keep the pool for their save version.
+
+| Stormbreak card | Rarity | Base effect |
+|---|---|---|
+| Cloudbrace | Common | Spend 1 Energy to gain 5 Block and apply 1 Weak to all living enemies. |
+| Splinter Arc | Common | Spend 1 Energy to hit all enemies twice for 3 damage each time. |
+| Fuse Coil | Common | Spend 1 Energy to gain 2 Energy. Retain. Exhaust. |
+| Forked Gust | Uncommon | Spend 1 Energy to deal 4 damage to all enemies, then 5 damage to the selected enemy. |
+| Stormmark | Uncommon | Spend 1 Energy to apply 1 Vulnerable to all living enemies and draw 1. Exhaust. |
+| Sparksplitter | Rare | Pay 1 Energy for 6 damage to all enemies. Automatically spend up to 2 more Energy for 4 additional damage per Energy to each enemy. |
+
+Sparksplitter checks remaining Energy after paying its cost. It can be played at 1 Energy for its base damage and leaves any Energy above the extra spend cap available. At 3 Energy the base card hits each enemy for 14 before modifiers. The upgrade starts at 8 base damage. Strength, Weak, Vulnerable and enemy Block apply to each hit through the usual attack rules.
+
 ## The Underworks trial
 
 Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.

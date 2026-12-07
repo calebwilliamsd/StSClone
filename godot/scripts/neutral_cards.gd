@@ -70,6 +70,42 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.LAMPLIGHT_REWARDS_VERSION,
 			"effects": [_effect("block", 3), _retain_guard(2)],
 			"upgrade": {"effects": [_effect("block", 5), _retain_guard(3)]}
+		},
+		"neutralCloudbrace": {
+			"name": "Cloudbrace", "type": "skill", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _afflict_all("weak", 1)],
+			"upgrade": {"effects": [_effect("block", 7), _afflict_all("weak", 1)]}
+		},
+		"neutralSplinterArc": {
+			"name": "Splinter Arc", "type": "attack", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [{"kind": "area", "amount": 3, "hits": 2}],
+			"upgrade": {"effects": [{"kind": "area", "amount": 4, "hits": 2}]}
+		},
+		"neutralFuseCoil": {
+			"name": "Fuse Coil", "type": "skill", "cost": 1, "rarity": "common", "retain": true, "exhaust": true,
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [_effect("energy", 2)],
+			"upgrade": {"effects": [_effect("energy", 2), _effect("draw", 1)]}
+		},
+		"neutralForkedGust": {
+			"name": "Forked Gust", "type": "attack", "cost": 1, "rarity": "uncommon",
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _effect("attack", 5)],
+			"upgrade": {"effects": [_effect("area", 6), _effect("attack", 6)]}
+		},
+		"neutralStormmark": {
+			"name": "Stormmark", "type": "skill", "cost": 1, "rarity": "uncommon", "exhaust": true,
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [_afflict_all("vulnerable", 1), _effect("draw", 1)],
+			"upgrade": {"effects": [_afflict_all("vulnerable", 2), _effect("draw", 1)]}
+		},
+		"neutralSparksplitter": {
+			"name": "Sparksplitter", "type": "attack", "cost": 1, "rarity": "rare",
+			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
+			"effects": [{"kind": "area_energy", "amount": 6, "bonus": 4, "limit": 2}],
+			"upgrade": {"effects": [{"kind": "area_energy", "amount": 8, "bonus": 4, "limit": 2}]}
 		}
 	}
 	for card: Dictionary in definitions.values():
@@ -82,6 +118,9 @@ static func _effect(kind: String, amount: int) -> Dictionary:
 
 static func _afflict(status: String, amount: int) -> Dictionary:
 	return {"kind": "status", "target": "enemy", "status": status, "amount": amount}
+
+static func _afflict_all(status: String, amount: int) -> Dictionary:
+	return {"kind": "area_status", "status": status, "amount": amount}
 
 static func _retain_guard(amount: int) -> Dictionary:
 	return {"kind": "retain_guard", "amount": amount, "bonus": 2, "limit": 6}

@@ -12,9 +12,10 @@ var rules := Rules.new()
 func _initialize() -> void:
 	var neutral := Run.new(42)._draftable_cards(Characters.NEUTRAL)
 	var wayfarer := Run.new(42, [], 3, 0, Characters.NEUTRAL_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
-	_check("v30 has twelve upgradable neutral cards, with the original six available in v29",
-		rules.validation_error.is_empty() and wayfarer.size() == 6 and neutral.size() == 12
-		and wayfarer.all(func(id): return id in neutral)
+	var lamplight := Run.new(42, [], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
+	_check("v31 has eighteen upgradable neutral cards and older versions keep their smaller pools",
+		rules.validation_error.is_empty() and wayfarer.size() == 6 and lamplight.size() == 12 and neutral.size() == 18
+		and wayfarer.all(func(id): return id in lamplight) and lamplight.all(func(id): return id in neutral)
 		and neutral.all(func(id): return rules.definitions[id].has("upgrade")))
 	_check("neutral is a card owner and cannot be selected as a character", not Characters.valid(Characters.NEUTRAL)
 		and not rules.setup_error(_options(neutral, Characters.NEUTRAL)).is_empty())
@@ -27,6 +28,8 @@ func _initialize() -> void:
 	_verify_camp_beacon()
 	_verify_beacon_stacking_and_timing()
 	_verify_lamplight_support()
+	_verify_sparksplitter()
+	_verify_stormbreak_targets()
 	print("Neutral card checks: %d total, %d failed" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -62,6 +65,8 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 	_check(character + " rejects neutral cards in a v28 saved starting deck", not Snapshot.restore(Snapshot.take(old_run)).ok)
 	var v29 := Run.new(42, [class_card, "neutralCampBeacon"], 3, 0, Characters.NEUTRAL_REWARDS_VERSION, character)
 	_check(character + " rejects Lamplight cards from v29 saves", not Snapshot.restore(Snapshot.take(v29)).ok)
+	var v30 := Run.new(42, [class_card, "neutralSparksplitter"], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION, character)
+	_check(character + " rejects Stormbreak cards from v30 saves", not Snapshot.restore(Snapshot.take(v30)).ok)
 	var other := "glassScore" if character == Characters.BELLKEEPER else "bellHammer"
 	var foreign := Run.new(42, [other], 3, 0, Run.VERSION, character)
 	_check(character + " still rejects foreign class cards in combat and saves",
@@ -74,10 +79,10 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 		played and restored.ok and restored.run.state == run.state and restored.combat == state)
 
 func _verify_offers(character: String) -> void:
-	var prior := Run.new(47, [], 3, 19, Characters.NEUTRAL_REWARDS_VERSION, character)
+	var prior := Run.new(47, [], 3, 19, Characters.LAMPLIGHT_REWARDS_VERSION, character)
 	var latest := Run.new(47, [], 3, 19, Run.VERSION, character)
 	var neutral := latest._draftable_cards(Characters.NEUTRAL)
-	_check(character + " normal Thin offerings reward and RNG are identical to v29",
+	_check(character + " normal Thin offerings reward and RNG are identical to v30",
 		prior._reward_cards(false) == latest._reward_cards(false) and prior.state.rng == latest.state.rng)
 	var old_elite := prior._reward_cards(true)
 	var new_elite := latest._reward_cards(true)
@@ -220,3 +225,70 @@ func _verify_lamplight_support() -> void:
 	rules.dispatch(coal, {"type": "end"})
 	_check("Coal Mark+ deals nine on the hit and ticks three Scorch before decay",
 		coal.enemies[0].hp == 26 and coal.enemies[0].status.scorch == 2)
+
+func _verify_sparksplitter() -> void:
+	var card_id := "neutralSparksplitter"
+	var options := _options(["closeShutters", "closeShutters", card_id], Characters.BELLKEEPER, "rookery")
+	var base := rules.start(options)
+	_play(base, "closeShutters")
+	_play(base, "closeShutters")
+	_check("Sparksplitter deals six to all with only its printed Energy and emits no burst",
+		_play(base, card_id) and base.energy == 0 and base.enemies[0].hp == 16 and base.enemies[1].hp == 21
+		and base.events.all(func(event): return event.kind != "energy_burst"))
+	var partial := rules.start(options)
+	_play(partial, "closeShutters")
+	_check("one remaining Energy buys four extra damage per enemy",
+		_play(partial, card_id) and partial.energy == 0 and partial.enemies[0].hp == 12 and partial.enemies[1].hp == 17
+		and partial.events.any(func(event): return event.kind == "energy_burst" and event.amount == 1 and event.bonus == 4))
+	var boosted := _options(["neutralStormmark", "neutralFuseCoil", {"card": card_id, "upgraded": true}],
+		Characters.BELLKEEPER, "rookery").merged({"enemyStartBlock": 4, "potions": ["sparkVial"]})
+	var fight := rules.start(boosted)
+	_play(fight, "neutralStormmark")
+	rules.dispatch(fight, {"type": "potion", "slot": 0})
+	_play(fight, "neutralFuseCoil")
+	var instance := _hand(fight, card_id)
+	var before := fight.duplicate(true)
+	var forecast := rules.preview(fight, instance)
+	_check("burst preview accounts for Vulnerable, Block and Energy while leaving state unchanged",
+		fight == before and fight.energy == 5 and forecast.map(func(hit): return hit.amount) == [20, 20]
+		and forecast.map(func(hit): return hit.absorbed) == [4, 4])
+	_check("upgraded burst leaves excess Energy and broadcasts one event for the entire group",
+		_play(fight, card_id) and fight.energy == 2 and fight.enemies[0].hp == 2 and fight.enemies[1].hp == 7
+		and fight.piles.exhaust.size() == 2 and fight.events.filter(func(event):
+			return event.kind == "energy_burst").map(func(event): return event.amount) == [2]
+		and rules.replay(boosted, fight.commands) == fight)
+	var campaign := Run.new(43, ["neutralFuseCoil", card_id])
+	campaign.enter(campaign.legal_rooms()[0])
+	var active := rules.start(campaign.combat_options())
+	_play(active, "neutralFuseCoil")
+	_play(active, card_id)
+	var restored := Snapshot.restore(Snapshot.take(campaign, active.commands))
+	_check("campaign save restores the extra Energy spend and its full damage sequence",
+		restored.ok and restored.run.state == campaign.state and restored.combat == active
+		and active.energy == 1 and active.events.any(func(event): return event.kind == "energy_burst"))
+
+func _verify_stormbreak_targets() -> void:
+	var options := _options(["neutralCloudbrace", "neutralForkedGust", "neutralSplinterArc"], Characters.BELLKEEPER, "rookery")
+	var state := rules.start(options)
+	_check("Cloudbrace blocks and Weakens both enemies without a selected target",
+		_play(state, "neutralCloudbrace") and state.player.block == 5
+		and state.enemies.all(func(enemy): return enemy.status.weak == 1)
+		and rules.view(state).enemies[0].intent.amount == 3)
+	_check("Forked Gust requires a living target and only its second effect is concentrated",
+		not _play(state, "neutralForkedGust") and _play(state, "neutralForkedGust", 1)
+		and state.enemies[0].hp == 18 and state.enemies[1].hp == 18)
+	var event_index: int = state.events.size()
+	state.player.status.strength = 2
+	_check("Splinter Arc applies Strength to each of two hits on each enemy",
+		_play(state, "neutralSplinterArc") and state.enemies[0].hp == 8 and state.enemies[1].hp == 8
+		and state.events.slice(event_index).filter(func(event): return event.kind == "damage").size() == 4)
+	var fallen := rules.start(options)
+	fallen.enemies[0].hp = 0
+	_check("group status skips enemies that already fell",
+		_play(fallen, "neutralCloudbrace") and fallen.enemies[0].status.weak == 0 and fallen.enemies[1].status.weak == 1)
+	var invalid := rules.definitions.duplicate(true)
+	invalid.neutralSparksplitter.effects[0].limit = -1
+	_check("energy bursts reject a negative spend cap", not Rules.new(invalid).validation_error.is_empty())
+	invalid = rules.definitions.duplicate(true)
+	invalid.neutralStormmark.effects[0].status = "unlisted_status"
+	_check("group status rejects unknown statuses", not Rules.new(invalid).validation_error.is_empty())

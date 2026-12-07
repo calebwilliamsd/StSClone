@@ -123,6 +123,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				raises_pressure = true
 	var score := 0.0
 	var block_gain := 0
+	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
 	var steps: Array = card.effects.map(func(effect): return {"effect": effect, "target": target})
@@ -184,8 +185,16 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "area":
-				var targets: Array = range(enemies.size()) if effect.kind == "area" else [effect_target]
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "area", "area_energy":
+				if effect.kind == "area_energy":
+					var spent := mini(remaining_energy, effect.limit)
+					remaining_energy -= spent
+					amount += spent * int(effect.bonus)
+					score -= spent * 1.6
+					if spent > 0 and remaining_energy == 0 and enemies.any(
+							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
+						score -= 7.0
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy"] else [effect_target]
 				for hit in range(effect.get("hits", 1)):
 					for index in targets:
 						var enemy: Dictionary = enemies[index]
@@ -229,6 +238,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					return -1000000.0
 				score -= amount * 1.5
 			"energy":
+				remaining_energy += amount
 				score += amount * (3.0 if visible.energy <= card.cost else 1.8)
 			"draw":
 				var drawn := mini(amount, mini(hand_space, int(visible.counts.draw) + int(visible.counts.discard)))
@@ -237,24 +247,26 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"create":
 				adds_to_hand = adds_to_hand or mini(amount, hand_space) > 0
 				score += mini(amount, hand_space) * 2.5
-			"status":
-				if effect.target == "self":
+			"status", "area_status":
+				if effect.get("target") == "self":
 					match effect.status:
 						"strength": score += amount * 3.3
 						"dexterity": score += amount * 2.8
 				else:
-					var enemy: Dictionary = enemies[effect_target]
-					if enemy.hp <= 0:
-						continue
-					match effect.status:
-						"poison", "scorch": score += mini(enemy.hp, amount * 2) * 0.75
-						"weak":
-							if enemy.status.weak == 0 and enemy.intent != null \
-								and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):
-								enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
-							score += amount * 1.5
-						"vulnerable": score += amount * 2.1
-					enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+					var targets: Array = range(enemies.size()) if effect.kind == "area_status" else [effect_target]
+					for index in targets:
+						var enemy: Dictionary = enemies[index]
+						if enemy.hp <= 0:
+							continue
+						match effect.status:
+							"poison", "scorch": score += mini(enemy.hp, amount * 2) * 0.75
+							"weak":
+								if enemy.status.weak == 0 and enemy.intent != null \
+										and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):
+									enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
+								score += amount * 1.5
+							"vulnerable": score += amount * 2.1
+						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
 	if not adds_to_hand:
 		for index in range(enemies.size()):
 			var enemy: Dictionary = enemies[index]

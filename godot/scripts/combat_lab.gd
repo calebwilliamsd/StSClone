@@ -12,17 +12,18 @@ const Characters = preload("res://scripts/characters.gd")
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS]
+	Campaign.LAST_WITNESS, "kiln_choir"]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
-	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME]
+	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir"]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
 	{"key": "bulwark", "label": "Iron Ward", "relics": ["copperLatch", "kettlePlate"]},
 	{"key": "wayfarer", "label": "Bellkeeper · Wayfarer", "relics": ["copperLatch"]},
 	{"key": "lamplight", "label": "Bellkeeper · Lamplight", "relics": ["copperLatch"]},
+	{"key": "stormbreak", "label": "Bellkeeper · Stormbreak", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -534,6 +535,8 @@ func _render() -> void:
 			lines.append("Quenched %d Heat into Block" % event.amount)
 		elif event.kind == "retain_guard":
 			lines.append("Retained guard  ·  +%d Block from %d held" % [event.amount, event.retained])
+		elif event.kind == "energy_burst":
+			lines.append("Spent %d extra Energy  ·  +%d to all" % [event.amount, event.bonus])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -631,6 +634,11 @@ func _render_hand(current: Dictionary) -> void:
 		button.set_meta("card_uid", card.uid)
 		if card.uid != selected_uid:
 			button.tooltip_text = _card_tooltip(card)
+			for effect in card.effects:
+				if effect.kind == "area_energy":
+					var extra: int = mini(effect.limit, maxi(0, current.energy - card.cost))
+					button.tooltip_text = "At current Energy: spend %d extra for +%d damage to each enemy.\n" % [
+						extra, extra * effect.bonus] + button.tooltip_text
 			if not ready.is_empty():
 				button.tooltip_text = "%s ready\n" % ready + button.tooltip_text
 			if card.get("unplayable", false):
@@ -741,6 +749,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "retain_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#ebd894")
+		elif event.kind == "energy_burst" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#aad7f4")
 		else:
 			continue
 		tints[panel] = tint
@@ -779,7 +790,13 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"attack_own_block":
 				parts.append("Deal %d damage\n+1 per 2 of your Block (max +%d)" % [amount, effect.bonus])
 			"area":
-				parts.append("Deal %d to all" % amount)
+				var hits: int = effect.get("hits", 1)
+				parts.append("Deal %d to all" % amount if hits == 1 else "Deal %d × %d to all" % [amount, hits])
+			"area_energy":
+				parts.append("Deal %d to all\nSpend up to %d extra Energy\n+%d per extra Energy" % [
+					amount, effect.limit, effect.bonus])
+			"area_status":
+				parts.append("Apply %d %s to all" % [amount, str(effect.status).capitalize()])
 			"block":
 				parts.append("Gain %d Block" % amount)
 			"block_exhaust":
@@ -846,6 +863,10 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nThe damage bonus checks your current Block without spending it."
 	if card.effects.any(func(effect): return effect.kind == "retain_guard"):
 		detail += "\nAt the start of each of your turns, before drawing, gain the listed Block plus the bonus for each Retained card still in hand. The bonus has the listed cap."
+	if card.effects.any(func(effect): return effect.kind == "area_energy"):
+		detail += "\nAfter the card's cost, spend up to the listed extra Energy. Each spent Energy adds the listed damage to every living enemy. No target choice."
+	if card.effects.any(func(effect): return effect.kind == "area_status"):
+		detail += "\nApplies this status to every living enemy without choosing a target."
 	if card.get("character", "") == Characters.NEUTRAL \
 			and card.effects.any(func(effect): return effect.kind == "area") \
 			and card.effects.any(func(effect): return effect.kind == "status" and effect.target == "enemy"):
