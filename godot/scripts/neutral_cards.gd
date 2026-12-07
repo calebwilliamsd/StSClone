@@ -106,6 +106,42 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.STORMBREAK_REWARDS_VERSION,
 			"effects": [{"kind": "area_energy", "amount": 6, "bonus": 4, "limit": 2}],
 			"upgrade": {"effects": [{"kind": "area_energy", "amount": 8, "bonus": 4, "limit": 2}]}
+		},
+		"neutralInkknife": {
+			"name": "Inkknife", "type": "attack", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("attack", 8), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("attack", 10), _effect("draw", 2)]}
+		},
+		"neutralBriarScreen": {
+			"name": "Briar Screen", "type": "skill", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _afflict("vulnerable", 1)],
+			"upgrade": {"effects": [_effect("block", 10), _afflict("vulnerable", 1)]}
+		},
+		"neutralHookline": {
+			"name": "Hookline", "type": "skill", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _return_card("attack")],
+			"upgrade": {"effects": [_effect("block", 7), _return_card("attack")]}
+		},
+		"neutralRepriseStrike": {
+			"name": "Reprise Strike", "type": "attack", "cost": 1, "rarity": "uncommon",
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("attack", 6), _return_card("skill")],
+			"upgrade": {"effects": [_effect("attack", 9), _return_card("skill")]}
+		},
+		"neutralShelterRoll": {
+			"name": "Shelter Roll", "type": "skill", "cost": 1, "rarity": "uncommon", "exhaust": true,
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _effect("draw", 2)],
+			"upgrade": {"effects": [_effect("block", 10), _effect("draw", 2)]}
+		},
+		"neutralNightwatchStandard": {
+			"name": "Nightwatch Standard", "type": "power", "cost": 1, "rarity": "rare",
+			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 5), {"kind": "exhaust_guard", "amount": 1, "bonus": 1, "limit": 6}],
+			"upgrade": {"effects": [_effect("block", 7), {"kind": "exhaust_guard", "amount": 2, "bonus": 1, "limit": 6}]}
 		}
 	}
 	for card: Dictionary in definitions.values():
@@ -124,3 +160,6 @@ static func _afflict_all(status: String, amount: int) -> Dictionary:
 
 static func _retain_guard(amount: int) -> Dictionary:
 	return {"kind": "retain_guard", "amount": amount, "bonus": 2, "limit": 6}
+
+static func _return_card(card_type: String) -> Dictionary:
+	return {"kind": "return_discard", "amount": 1, "card_type": card_type}

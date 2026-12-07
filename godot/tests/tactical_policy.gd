@@ -225,12 +225,19 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"block", "block_exhaust":
 				block_gain += maxi(0, amount + int(player.status.dexterity)
 					+ (int(visible.counts.exhaust) if effect.kind == "block_exhaust" else 0))
-			"retain_guard":
-				var held: int = visible.hand.filter(func(other): return other.uid != card.uid \
-					and other.get("retain", false) and not other.get("ethereal", false)).size()
-				var guard := maxi(0, amount + mini(effect.limit, effect.bonus * held) + player.status.dexterity)
+			"retain_guard", "exhaust_guard":
+				var projected_count: int = visible.counts.exhaust
+				if effect.kind == "retain_guard":
+					projected_count = visible.hand.filter(func(other): return other.uid != card.uid \
+						and other.get("retain", false) and not other.get("ethereal", false)).size()
+				var guard := maxi(0, amount + mini(effect.limit, effect.bonus * projected_count) + player.status.dexterity)
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += guard * (1.55 if longer_fight else 0.55)
+			"return_discard":
+				if hand_space > 0 and not card.get("return_candidate", "").is_empty():
+					hand_space -= 1
+					adds_to_hand = true
+					score += 2.7
 			"heal":
 				score += mini(amount, player.maxHp - player.hp) * 1.15
 			"selfLoss":

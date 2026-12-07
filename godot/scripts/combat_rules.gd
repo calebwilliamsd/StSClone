@@ -27,7 +27,8 @@ const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
-	"retain_guard", "area_energy", "area_status"]
+	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard"]
+const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -91,7 +92,9 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0
 		"quench":
 			return effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
-		"retain_guard":
+		"return_discard":
+			return effect.amount == 1 and effect.get("card_type") in ["attack", "skill"]
+		"retain_guard", "exhaust_guard":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "rechart":
@@ -118,7 +121,7 @@ func validate_content() -> String:
 		if card.has("upgrade"):
 			effects.append_array(card["upgrade"]["effects"])
 		for effect in effects:
-			if not _valid_card_effect(effect, status_names) or (effect.kind == "retain_guard" and card.type != "power"):
+			if not _valid_card_effect(effect, status_names) or (effect.kind in OPENING_GUARD_EFFECTS and card.type != "power"):
 				return "Invalid card effect: " + str(id)
 	for id in fights:
 		var enemies: Variant = fights[id]
@@ -356,7 +359,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
 	state["drainedEnergy"] = 0
-	_apply_retained_guard(state, retained_count)
+	_apply_opening_guard(state, retained_count)
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
@@ -368,17 +371,39 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			state.actionQueue.append({"type": "resolve_omen"})
 		_drain_action_queue(state)
 
-func _apply_retained_guard(state: Dictionary, retained_count: int) -> void:
+func _apply_opening_guard(state: Dictionary, retained_count: int) -> void:
 	var player: Dictionary = state.player
+	var exhaust_count: int = state.piles.exhaust.size()
 	for instance in state.piles.powers:
 		var card := _card_of(instance)
 		for effect in card.effects:
-			if effect.kind != "retain_guard":
+			if effect.kind not in OPENING_GUARD_EFFECTS:
 				continue
-			var bonus := mini(effect.limit, effect.bonus * retained_count)
+			var by_retain: bool = effect.kind == "retain_guard"
+			var count := retained_count if by_retain else exhaust_count
+			var bonus := mini(effect.limit, effect.bonus * count)
 			var amount := maxi(0, effect.amount + bonus + player.status.dexterity)
-			_log(state, "retain_guard", {"actor": player.name, "source": card.name, "amount": amount, "retained": retained_count})
+			var event := {"actor": player.name, "source": card.name, "amount": amount}
+			event["retained" if by_retain else "exhausted"] = count
+			_log(state, effect.kind, event)
 			_gain_block(state, player, amount)
+
+func _return_from_discard(state: Dictionary, card_type: String) -> void:
+	var hand: Array = state.piles.hand
+	if hand.size() >= HAND_LIMIT:
+		return
+	var discard: Array = state.piles.discard
+	var index := _last_discard_index(discard, card_type)
+	if index >= 0:
+		var returned: Dictionary = discard.pop_at(index)
+		hand.append(returned)
+		_log(state, "return_discard", {"actor": state.player.name, "card": _card_of(returned).name, "uid": returned.uid})
+
+func _last_discard_index(discard: Array, card_type: String) -> int:
+	for index in range(discard.size() - 1, -1, -1):
+		if _card_of(discard[index]).type == card_type:
+			return index
+	return -1
 
 func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
 	var player: Dictionary = state["player"]
@@ -416,6 +441,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			_strip_block(state, enemy_index, amount)
 		"draw":
 			_draw(state, amount)
+		"return_discard":
+			_return_from_discard(state, effect.card_type)
 		"energy":
 			state["energy"] += amount
 		"selfLoss":
@@ -632,7 +659,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var first_effect: int = state.events.size()
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
-		if effect.kind != "retain_guard":
+		if effect.kind not in OPENING_GUARD_EFFECTS:
 			state["actionQueue"].append({"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index})
 	_drain_action_queue(state)
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
@@ -944,6 +971,11 @@ func view(state: Dictionary) -> Dictionary:
 		var card := _card_of(instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		for effect in card.effects:
+			if effect.kind == "return_discard":
+				var index := _last_discard_index(state.piles.discard, effect.card_type)
+				card["return_candidate"] = _card_of(state.piles.discard[index]).name if index >= 0 else ""
+				break
 		hand.append(card)
 	var counts := {}
 	for pile_name in state["piles"]:

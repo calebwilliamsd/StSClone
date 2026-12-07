@@ -13,9 +13,12 @@ func _initialize() -> void:
 	var neutral := Run.new(42)._draftable_cards(Characters.NEUTRAL)
 	var wayfarer := Run.new(42, [], 3, 0, Characters.NEUTRAL_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var lamplight := Run.new(42, [], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
-	_check("v31 has eighteen upgradable neutral cards and older versions keep their smaller pools",
-		rules.validation_error.is_empty() and wayfarer.size() == 6 and lamplight.size() == 12 and neutral.size() == 18
-		and wayfarer.all(func(id): return id in lamplight) and lamplight.all(func(id): return id in neutral)
+	var stormbreak := Run.new(42, [], 3, 0, Characters.STORMBREAK_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
+	_check("v32 has twenty-four upgradable neutral cards and older versions keep their smaller pools",
+		rules.validation_error.is_empty() and wayfarer.size() == 6 and lamplight.size() == 12
+		and stormbreak.size() == 18 and neutral.size() == 24
+		and wayfarer.all(func(id): return id in lamplight) and lamplight.all(func(id): return id in stormbreak)
+		and stormbreak.all(func(id): return id in neutral)
 		and neutral.all(func(id): return rules.definitions[id].has("upgrade")))
 	_check("neutral is a card owner and cannot be selected as a character", not Characters.valid(Characters.NEUTRAL)
 		and not rules.setup_error(_options(neutral, Characters.NEUTRAL)).is_empty())
@@ -30,6 +33,9 @@ func _initialize() -> void:
 	_verify_lamplight_support()
 	_verify_sparksplitter()
 	_verify_stormbreak_targets()
+	_verify_returns()
+	_verify_return_limits()
+	_verify_nightwatch()
 	print("Neutral card checks: %d total, %d failed" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -67,6 +73,8 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 	_check(character + " rejects Lamplight cards from v29 saves", not Snapshot.restore(Snapshot.take(v29)).ok)
 	var v30 := Run.new(42, [class_card, "neutralSparksplitter"], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION, character)
 	_check(character + " rejects Stormbreak cards from v30 saves", not Snapshot.restore(Snapshot.take(v30)).ok)
+	var v31 := Run.new(42, [class_card, "neutralHookline"], 3, 0, Characters.STORMBREAK_REWARDS_VERSION, character)
+	_check(character + " rejects Second Watch cards from v31 saves", not Snapshot.restore(Snapshot.take(v31)).ok)
 	var other := "glassScore" if character == Characters.BELLKEEPER else "bellHammer"
 	var foreign := Run.new(42, [other], 3, 0, Run.VERSION, character)
 	_check(character + " still rejects foreign class cards in combat and saves",
@@ -79,10 +87,10 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 		played and restored.ok and restored.run.state == run.state and restored.combat == state)
 
 func _verify_offers(character: String) -> void:
-	var prior := Run.new(47, [], 3, 19, Characters.LAMPLIGHT_REWARDS_VERSION, character)
+	var prior := Run.new(47, [], 3, 19, Characters.STORMBREAK_REWARDS_VERSION, character)
 	var latest := Run.new(47, [], 3, 19, Run.VERSION, character)
 	var neutral := latest._draftable_cards(Characters.NEUTRAL)
-	_check(character + " normal Thin offerings reward and RNG are identical to v30",
+	_check(character + " normal Thin offerings reward and RNG are identical to v31",
 		prior._reward_cards(false) == latest._reward_cards(false) and prior.state.rng == latest.state.rng)
 	var old_elite := prior._reward_cards(true)
 	var new_elite := latest._reward_cards(true)
@@ -292,3 +300,87 @@ func _verify_stormbreak_targets() -> void:
 	invalid = rules.definitions.duplicate(true)
 	invalid.neutralStormmark.effects[0].status = "unlisted_status"
 	_check("group status rejects unknown statuses", not Rules.new(invalid).validation_error.is_empty())
+
+func _verify_returns() -> void:
+	var lash := {"card": "neutralBulwarkLash", "upgraded": true}
+	var options := _options(["neutralAnchorPin", lash, "closeShutters", "neutralHookline"]).merged({"potions": ["sparkVial"]})
+	var state := rules.start(options)
+	var uid: int = _hand(state, lash.card).uid
+	rules.dispatch(state, {"type": "potion", "slot": 0})
+	_play(state, "neutralAnchorPin", 0)
+	_play(state, lash.card, 0)
+	_play(state, "closeShutters")
+	var visible: Dictionary = rules.view(state).hand.filter(func(card): return card.card == "neutralHookline")[0]
+	var before: Dictionary = state.rng.duplicate()
+	_check("Hookline previews and returns the most recent Attack past a newer Skill",
+		visible.return_candidate == "Bulwark Lash+" and _play(state, "neutralHookline")
+		and state.player.block == 11 and _hand(state, lash.card).uid == uid and _hand(state, lash.card).upgraded
+		and state.piles.discard.any(func(card): return card.card == "neutralAnchorPin")
+		and not state.piles.discard.any(func(card): return card.uid == uid) and state.rng == before)
+	_check("the same upgraded Attack uses its new Block bonus on replay",
+		_play(state, lash.card, 0) and state.enemies[0].hp == 5 and state.energy == 0
+		and rules.replay(options, state.commands) == state)
+	var cycle := rules.start(_options(["closeShutters", "neutralRepriseStrike", "neutralShelterRoll"]))
+	_play(cycle, "neutralShelterRoll")
+	_play(cycle, "closeShutters")
+	_check("Reprise Strike returns a Skill from discard while leaving Exhaust alone",
+		_play(cycle, "neutralRepriseStrike", 0) and cycle.enemies[0].hp == 32
+		and not _hand(cycle, "closeShutters").is_empty() and _hand(cycle, "neutralShelterRoll").is_empty()
+		and cycle.piles.exhaust.size() == 1)
+	var campaign := Run.new(42, ["neutralAnchorPin", "neutralHookline"])
+	campaign.enter(campaign.legal_rooms()[0])
+	var active := rules.start(campaign.combat_options())
+	_play(active, "neutralAnchorPin", 0)
+	_play(active, "neutralHookline")
+	var restored := Snapshot.restore(Snapshot.take(campaign, active.commands))
+	_check("an active campaign restores the recovered card instance and full event history",
+		restored.ok and restored.run.state == campaign.state and restored.combat == active
+		and active.events.any(func(event): return event.kind == "return_discard" and event.card == "Anchor Pin"))
+
+func _verify_return_limits() -> void:
+	var empty := rules.start(_options(["neutralHookline"]))
+	_check("Hookline keeps its base Block when no matching card can be returned",
+		rules.view(empty).hand[0].return_candidate.is_empty() and _play(empty, "neutralHookline")
+		and empty.player.block == 5 and empty.events.all(func(event): return event.kind != "return_discard"))
+	var definitions := rules.definitions.duplicate(true)
+	definitions.neutralHookline.effects.push_front({"kind": "draw", "amount": 1})
+	var test_rules := Rules.new(definitions)
+	var deck := ["neutralHookline"]
+	for _index in range(9):
+		deck.append("closeShutters")
+	var full := test_rules.start(_options(deck).merged({"openingHandSize": 10}))
+	var candidate := test_rules._add_card(full, "neutralAnchorPin")
+	full.piles.discard.append(candidate)
+	full.piles.draw.append(test_rules._add_card(full, "closeShutters"))
+	var receipt := test_rules.dispatch(full, {"type": "play", "uid": _hand(full, "neutralHookline").uid})
+	_check("a full hand leaves the matching card in discard after an earlier draw effect",
+		receipt.ok and full.piles.hand.size() == 10 and full.piles.discard[0] == candidate
+		and full.events.all(func(event): return event.kind != "return_discard"))
+	definitions.neutralHookline.effects[-1].card_type = "power"
+	_check("card recovery validates the printed card type", not Rules.new(definitions).validation_error.is_empty())
+
+func _verify_nightwatch() -> void:
+	var standard := "neutralNightwatchStandard"
+	var options := _options([standard, "neutralShelterRoll", "neutralPassageWedge"], Characters.BELLKEEPER, "carillon_trial")
+	var watch := rules.start(options)
+	_check("Nightwatch Standard gives immediate Block and enters the Power pile",
+		_play(watch, standard) and watch.player.block == 5 and watch.piles.powers.size() == 1)
+	_play(watch, "neutralShelterRoll")
+	_play(watch, "neutralPassageWedge", 0)
+	rules.dispatch(watch, {"type": "end"})
+	_check("two exhausted cards give three Nightwatch Block on the next turn",
+		watch.player.block == 3 and watch.events.any(func(event):
+			return event.kind == "exhaust_guard" and event.exhausted == 2 and event.amount == 3)
+		and rules.replay(options, watch.commands) == watch)
+	var deck := [{"card": standard, "upgraded": true}, "steadyRinging"]
+	for _index in range(7):
+		deck.append("neutralPassageWedge")
+	var veteran := rules.start(_options(deck, Characters.BELLKEEPER, "carillon_trial").merged({"openingHandSize": 9}))
+	_play(veteran, "steadyRinging")
+	_play(veteran, standard)
+	for _index in range(7):
+		_play(veteran, "neutralPassageWedge", 0)
+	rules.dispatch(veteran, {"type": "end"})
+	_check("Nightwatch+ caps its bonus and applies Dexterity once to the grant",
+		veteran.player.block == 9 and veteran.events.any(func(event):
+			return event.kind == "exhaust_guard" and event.exhausted == 7 and event.amount == 9))

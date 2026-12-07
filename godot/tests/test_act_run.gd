@@ -702,6 +702,10 @@ func _initialize() -> void:
 	if "--stormbreak-matrix" in OS.get_cmdline_user_args():
 		_report_neutral_pool("Stormbreak", Characters.STORMBREAK_REWARDS_VERSION, 5400, 16)
 		_report_neutral_pool("Stormbreak", Characters.STORMBREAK_REWARDS_VERSION, 5500, 16)
+	if "--second-watch-matrix" in OS.get_cmdline_user_args():
+		var watch := ["neutralSparksplitter", "neutralFuseCoil", "neutralStormmark", "neutralCouriersFold"]
+		_report_neutral_pool("Second Watch", Characters.SECOND_WATCH_REWARDS_VERSION, 5800, 16, watch)
+		_report_neutral_pool("Second Watch", Characters.SECOND_WATCH_REWARDS_VERSION, 5900, 16, watch)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1150,10 +1154,15 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 			if version == current:
 				print(label, " offers/selected: ", samples)
 
-func _report_neutral_pool(expansion: String, current: int, first_seed: int, count: int) -> void:
+func _report_neutral_pool(expansion: String, current: int, first_seed: int, count: int, watch := []) -> void:
 	var definitions := Content.cards()
 	var neutral := definitions.keys().filter(func(id): return definitions[id].get("character") == Characters.NEUTRAL)
 	var card_counts := {}
+	var observed := {}
+	for version in [current - 1, current]:
+		observed[version] = {}
+		for id in watch:
+			observed[version][id] = [0, 0, 0, 0]
 	for id in neutral:
 		if definitions[id].introduced_in == current:
 			card_counts[id] = [0, 0, 0, 0]
@@ -1187,6 +1196,9 @@ func _report_neutral_pool(expansion: String, current: int, first_seed: int, coun
 								card_counts[id][1] += int(draft.pick == id)
 								counts.new_offers += 1
 								counts.new_drafts += int(draft.pick == id)
+							if id in watch:
+								observed[version][id][0] += 1
+								observed[version][id][1] += int(draft.pick == id)
 					for shop in played.market_drafts:
 						counts.class_buys += shop.picks.filter(func(id): return id not in neutral).size()
 						for id in shop.offers:
@@ -1199,6 +1211,9 @@ func _report_neutral_pool(expansion: String, current: int, first_seed: int, coun
 								card_counts[id][3] += int(id in shop.picks)
 								counts.new_offers += 1
 								counts.new_buys += int(id in shop.picks)
+							if id in watch:
+								observed[version][id][2] += 1
+								observed[version][id][3] += int(id in shop.picks)
 				var label := "%s %s v%d, %d–%d" % [Characters.profile(character).label,
 					Campaign.oath(difficulty).name, version, first_seed, first_seed + count - 1]
 				var with_new_cards: bool = counts.new_offers > 0
@@ -1208,6 +1223,9 @@ func _report_neutral_pool(expansion: String, current: int, first_seed: int, coun
 			print("%s %s %s %d–%d: %s" % [expansion, Characters.profile(character).label, Campaign.oath(difficulty).name,
 				first_seed, first_seed + count - 1, results])
 	print("%s %d–%d added-card reward offers/drafts and merchant offers/buys: %s" % [expansion, first_seed, first_seed + count - 1, card_counts])
+	if not watch.is_empty():
+		print("%s %d–%d tracked existing neutral cards (elite offers/drafts, shop offers/buys): %s" % [
+			expansion, first_seed, first_seed + count - 1, observed])
 
 func _verify_mothbinder_trial(version := Characters.MOTHBINDER_VERSION, seed := 401, difficulty := 0) -> void:
 	var expanded := version >= Characters.MOTHBINDER_REWARDS_VERSION

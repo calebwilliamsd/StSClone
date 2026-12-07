@@ -24,6 +24,7 @@ const LAB_DECKS := [
 	{"key": "wayfarer", "label": "Bellkeeper · Wayfarer", "relics": ["copperLatch"]},
 	{"key": "lamplight", "label": "Bellkeeper · Lamplight", "relics": ["copperLatch"]},
 	{"key": "stormbreak", "label": "Bellkeeper · Stormbreak", "relics": ["copperLatch"]},
+	{"key": "secondwatch", "label": "Bellkeeper · Second Watch", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -537,6 +538,10 @@ func _render() -> void:
 			lines.append("Retained guard  ·  +%d Block from %d held" % [event.amount, event.retained])
 		elif event.kind == "energy_burst":
 			lines.append("Spent %d extra Energy  ·  +%d to all" % [event.amount, event.bonus])
+		elif event.kind == "return_discard":
+			lines.append("Returned %s to hand" % rules.definitions.get(event.card, {}).get("name", event.card))
+		elif event.kind == "exhaust_guard":
+			lines.append("%s  ·  +%d Block from %d Exhaust" % [event.source, event.amount, event.exhausted])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -634,6 +639,8 @@ func _render_hand(current: Dictionary) -> void:
 		button.set_meta("card_uid", card.uid)
 		if card.uid != selected_uid:
 			button.tooltip_text = _card_tooltip(card)
+			if card.get("return_candidate", "") != "":
+				button.tooltip_text = "Can return now: %s\n" % card.return_candidate + button.tooltip_text
 			for effect in card.effects:
 				if effect.kind == "area_energy":
 					var extra: int = mini(effect.limit, maxi(0, current.energy - card.cost))
@@ -752,6 +759,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "energy_burst" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#aad7f4")
+		elif event.kind == "return_discard" or (event.kind == "exhaust_guard" and event.amount > 0):
+			panel = hero_panel
+			tint = Color("#e4c7f4")
 		else:
 			continue
 		tints[panel] = tint
@@ -843,6 +853,11 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Newest Omen → front" if compact else "Move newest Omen to front")
 			"retain_guard":
 				parts.append("Turn start: %d Block\n+%d per Retained (max +%d)" % [amount, effect.bonus, effect.limit])
+			"return_discard":
+				parts.append("Return latest discarded %s" % str(effect.card_type).capitalize())
+			"exhaust_guard":
+				parts.append("Turn start: %d Block\n+%d per Exhaust (max +%d)" % [
+					amount, effect.bonus, effect.limit])
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
@@ -863,6 +878,10 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nThe damage bonus checks your current Block without spending it."
 	if card.effects.any(func(effect): return effect.kind == "retain_guard"):
 		detail += "\nAt the start of each of your turns, before drawing, gain the listed Block plus the bonus for each Retained card still in hand. The bonus has the listed cap."
+	if card.effects.any(func(effect): return effect.kind == "return_discard"):
+		detail += "\nReturn the newest matching card in your discard pile to hand. It keeps its upgrade and can be played again."
+	if card.effects.any(func(effect): return effect.kind == "exhaust_guard"):
+		detail += "\nAt the start of each later turn, before drawing, gain the listed Block plus the bonus for cards in your Exhaust pile. The bonus has the listed cap."
 	if card.effects.any(func(effect): return effect.kind == "area_energy"):
 		detail += "\nAfter the card's cost, spend up to the listed extra Energy. Each spent Energy adds the listed damage to every living enemy. No target choice."
 	if card.effects.any(func(effect): return effect.kind == "area_status"):

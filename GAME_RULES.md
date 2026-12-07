@@ -90,6 +90,19 @@ Campaign version 31 adds Stormbreak to the same shared slot, bringing the neutra
 
 Sparksplitter checks remaining Energy after paying its cost. It can be played at 1 Energy for its base damage and leaves any Energy above the extra spend cap available. At 3 Energy the base card hits each enemy for 14 before modifiers. The upgrade starts at 8 base damage. Strength, Weak, Vulnerable and enemy Block apply to each hit through the usual attack rules.
 
+Campaign version 32 adds Second Watch, bringing the shared neutral pool to twenty-four cards. The elite and merchant slot counts stay the same.
+
+| Second Watch card | Rarity | Base effect |
+|---|---|---|
+| Inkknife | Common | Spend 1 Energy to deal 8 damage and draw 1. |
+| Briar Screen | Common | Spend 1 Energy to gain 7 Block and apply 1 Vulnerable to the selected enemy. |
+| Hookline | Common | Spend 1 Energy to gain 5 Block and return the newest Attack in discard to hand. |
+| Reprise Strike | Uncommon | Spend 1 Energy to deal 6 damage and return the newest Skill in discard to hand. |
+| Shelter Roll | Uncommon | Spend 1 Energy to gain 7 Block and draw 2. Exhaust. |
+| Nightwatch Standard | Rare | Spend 1 Energy to gain 5 Block and put the Power into play. On later turns gain 1 Block plus 1 per exhausted card, up to 6 bonus Block. |
+
+Returning a card moves the same instance from discard, including any upgrade. The return is skipped when the discard has no eligible card or the hand is full. Nightwatch Standard triggers after Poison and Scorch, before the draw or Omens, with Dexterity applied once per copy of the Power. The upgrade gives 7 immediate Block and raises the recurring base to 2.
+
 ## The Underworks trial
 
 Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.

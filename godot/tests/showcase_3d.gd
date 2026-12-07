@@ -26,6 +26,7 @@ var crucible := false
 var wayfarer := false
 var lamplight := false
 var stormbreak := false
+var second_watch := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -60,6 +61,7 @@ func _initialize() -> void:
 	wayfarer = "--wayfarer" in OS.get_cmdline_user_args()
 	lamplight = "--lamplight" in OS.get_cmdline_user_args()
 	stormbreak = "--stormbreak" in OS.get_cmdline_user_args()
+	second_watch = "--second-watch" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -109,6 +111,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "kiln_choir"
 		options["regionName"] = "Kilnward"
 		options["deck"] = Content.deck_presets().stormbreak
+		options["relics"] = ["copperLatch"]
+	if second_watch:
+		options["seed"] = 450
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().secondwatch
 		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -336,6 +344,11 @@ func _play_showcase() -> void:
 	elif stormbreak:
 		if not await _play_stormbreak_showcase():
 			push_error("Stormbreak showcase missed all-enemy Vulnerable, Energy burst, or victory.")
+			quit(1)
+			return
+	elif second_watch:
+		if not await _play_second_watch_showcase():
+			push_error("Second Watch showcase missed discarded-card return, Nightwatch Block, or victory.")
 			quit(1)
 			return
 	elif lamplight:
@@ -797,6 +810,97 @@ func _play_lamplight_showcase() -> bool:
 	print("Camp Beacon converted two retained cards into 6 opening Block before the turn-two draw.")
 	await _beat(0.58)
 	return await _play_tactical_showcase(["retain_guard", "block", "death"]) and screen.combat.result == "victory"
+
+func _play_second_watch_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "secondwatch"):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralInkknife", "neutralHookline", "neutralRepriseStrike",
+			"neutralShelterRoll", "neutralNightwatchStandard"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	var ink_uid: int = opening.filter(func(card): return card.card == "neutralInkknife")[0].uid
+	var hook_uid: int = opening.filter(func(card): return card.card == "neutralHookline")[0].uid
+	var standard: Dictionary = opening.filter(func(card): return card.card == "neutralNightwatchStandard")[0]
+	if not screen.effect_text(standard.effects, screen.card_definitions).contains(
+			"Turn start: 1 Block") or not screen._card_tooltip(standard).contains("before drawing"):
+		return false
+	if not await _play_named("Nightwatch Standard") or screen.combat.player.block != 5 \
+			or screen.combat.piles.powers.size() != 1:
+		return false
+	await _beat(0.55)
+	if not await _play_named("Inkknife") \
+			or not screen.combat.piles.discard.any(func(card): return card.uid == ink_uid):
+		return false
+	await _beat(0.50)
+	var hookline: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "neutralHookline")[0]
+	if hookline.return_candidate != "Inkknife":
+		return false
+	var candidate_tooltip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == hook_uid:
+			candidate_tooltip = button.tooltip_text.contains("Can return now: Inkknife")
+	if not candidate_tooltip:
+		return false
+	var before_return: int = screen.combat.events.size()
+	if not await _play_named("Hookline"):
+		return false
+	var returned: Array = screen.combat.events.slice(before_return).filter(
+		func(event): return event.kind == "return_discard")
+	if returned.size() != 1 or returned[0].uid != ink_uid or returned[0].card != "Inkknife" \
+			or not screen.rules.view(screen.combat).hand.any(func(card): return card.uid == ink_uid) \
+			or screen.combat.piles.discard.any(func(card): return card.uid == ink_uid) \
+			or not screen.event_label.text.contains("Returned Inkknife to hand"):
+		return false
+	await _beat(0.58)
+	if not await _play_named("Spark Vial") or screen.combat.potions[0] != null:
+		return false
+	await _beat(0.45)
+	if not await _play_named("Inkknife") or screen.combat.commands[-1].uid != ink_uid \
+			or not screen.combat.piles.discard.any(func(card): return card.uid == ink_uid):
+		return false
+	await _beat(0.55)
+	if not await _play_named("Shelter Roll") \
+			or screen.combat.piles.exhaust.filter(func(card): return card.card == "neutralShelterRoll").size() != 1:
+		return false
+	await _beat(0.55)
+	var reprise: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "neutralRepriseStrike")[0]
+	if reprise.return_candidate != "Hookline":
+		return false
+	before_return = screen.combat.events.size()
+	if not await _play_named("Reprise Strike"):
+		return false
+	returned = screen.combat.events.slice(before_return).filter(
+		func(event): return event.kind == "return_discard")
+	if returned.size() != 1 or returned[0].uid != hook_uid or returned[0].card != "Hookline" \
+			or not screen.rules.view(screen.combat).hand.any(func(card): return card.uid == hook_uid):
+		return false
+	await _beat(0.60)
+	var before_turn: int = screen.combat.events.size()
+	screen._end_turn()
+	await _beat(1.18)
+	var turn_events: Array = screen.combat.events.slice(before_turn)
+	var guard_index := -1
+	var turn_index := -1
+	for index in range(turn_events.size()):
+		if turn_events[index].kind == "exhaust_guard":
+			guard_index = index
+		elif turn_events[index].kind == "turn" and turn_events[index].turn == 2:
+			turn_index = index
+	if screen.combat.turn != 2 or screen.combat.player.block != 2 \
+			or guard_index < 0 or guard_index + 1 >= turn_index \
+			or turn_events[guard_index].source != "Nightwatch Standard" \
+			or turn_events[guard_index].amount != 2 or turn_events[guard_index].exhausted != 1 \
+			or turn_events[guard_index + 1].kind != "block" \
+			or not screen.event_label.text.contains("+2 Block from 1 Exhaust"):
+		return false
+	print("Second Watch returned and replayed Inkknife UID %d, then Nightwatch gained 2 Block from Shelter Roll in Exhaust." % ink_uid)
+	await _beat(0.60)
+	return await _play_tactical_showcase(["return_discard", "exhaust_guard", "death"]) \
+		and screen.combat.result == "victory"
 
 func _play_stormbreak_showcase() -> bool:
 	if screen.combat.encounter != "kiln_choir" or screen.combat.enemies.size() != 2 \

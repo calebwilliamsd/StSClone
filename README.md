@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Stormbreak-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Stormbreak-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Second-Watch-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Second-Watch-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -19,6 +19,8 @@ All four characters can draft **Neutral** cards after elite fights or buy them a
 Choose **Carillon · Campaign**, **Bellkeeper · Lamplight** and seed 3 to try Camp Beacon. Play Camp Beacon and Crossing Toll, then end the turn with Anchor Pin and Courier's Fold in hand. The Power gives you 6 Block before the next draw. The full fight is recorded in `dist/Bellwrought-Lamplight.mp4`.
 
 Choose **Kiln Choir**, **Bellkeeper · Stormbreak** and seed 942 in the 3D combat demo. Play Stormmark, Cloudbrace and Fuse Coil, use Spark Vial, then play Splinter Arc and Sparksplitter. Hover over Sparksplitter before playing it to see how much extra Energy it will spend. Finish the Vent Canticle with Wedge Strike. The full fight is recorded in `dist/Bellwrought-Stormbreak.mp4`.
+
+Choose **Carillon · Campaign**, **Bellkeeper · Second Watch** and seed 450. Play Nightwatch Standard, Inkknife and Hookline, then use Spark Vial. Replay the recovered Inkknife, Exhaust Shelter Roll and use Reprise Strike to return Hookline. End the turn to see Nightwatch give 2 Block before the draw. The full fight is recorded in `dist/Bellwrought-Second-Watch.mp4`.
 
 Select **Glasswright** before entering the first room of a new run. Start fights with 2 Heat and build up to 6. **Temper** pays its full Heat cost for a bonus. **Quench Basin** turns available Heat into extra Block. In the 3D combat demo, choose **Carillon · Campaign**, **Glasswright · Crucible** and seed 3. Play Quench Basin, then Flue Draft and Cinder Etch to rebuild 2 Heat. On the next turn, use Throughdraft to gain Heat and Temper for Energy and cards. The full fight is in `dist/Bellwrought-Crucible.mp4`.
 
@@ -78,6 +80,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --wayfarer-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --lamplight-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --stormbreak-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --second-watch-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -134,14 +137,15 @@ Pass `-- --crucible` to watch Quench, Heat carryover and Throughdraft's Temper d
 Pass `-- --wayfarer` to watch the Block-powered Bulwark Lash counter and Signal Fire against the Carillon.
 Pass `-- --lamplight` to watch Camp Beacon turn retained cards into opening Block against the Carillon.
 Pass `-- --stormbreak` to watch Sparksplitter spend extra Energy against a group in the native arena.
+Pass `-- --second-watch` to watch discard recovery and Nightwatch Standard against the Carillon.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Stormbreak-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Stormbreak-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Second-Watch-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Second-Watch-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

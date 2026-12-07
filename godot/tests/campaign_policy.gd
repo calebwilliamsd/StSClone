@@ -63,14 +63,23 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
-			"retain_guard":
-				var retainers := 0
+			"retain_guard", "exhaust_guard":
+				var count := 0
 				for entry in visible.deck:
 					var id: String = entry if entry is String else entry.card
-					if cards[id].get("retain", false) and not cards[id].get("ethereal", false):
-						retainers += 1
-				var expected_bonus := minf(effect.limit, 0.5 * effect.bonus * retainers)
+					var card: Dictionary = cards[id]
+					var ethereal: bool = card.get("ethereal", false)
+					if effect.kind == "exhaust_guard":
+						count += int(card.get("exhaust", false) or ethereal)
+					else:
+						count += int(card.get("retain", false) and not ethereal)
+				var expected_bonus := minf(effect.limit, 0.5 * effect.bonus * count)
 				score += (amount + expected_bonus) * 1.25
+			"return_discard":
+				var matching: int = visible.deck.filter(func(entry):
+					var id: String = entry if entry is String else entry.card
+					return cards[id].type == effect.card_type and not cards[id].get("exhaust", false)).size()
+				score += minf(3.1, 0.6 * matching)
 			"heal": score += amount * 0.9
 			"create": score += amount * 1.72
 			"energy": score += amount * 2.8

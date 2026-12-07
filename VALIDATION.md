@@ -1,5 +1,36 @@
 # Validation
 
+## December 6, 2026 — Second Watch neutral cards
+
+- Version 32 adds six neutral cards in the shared elite and merchant slots. Tests covered the newest matching discard, an upgraded card returning with its original UID, an empty eligible discard and a full hand. Nightwatch Standard's base and upgraded triggers passed, including the cap, Dexterity and exact campaign replays. Camp Beacon kept its recorded behavior.
+- Seventeen authentic v31 snapshots from `6890497` restored exactly. The four characters each had active combat, pending elite reward, stocked merchant and completed campaign captures. An additional Bellkeeper capture repeated a Sparksplitter action that spent 2 extra Energy for +8 damage. Across 512 paired offer streams, the two class choices, prices, normal rewards, slot counts and RNG matched. Second Watch appeared in 144 elite and 104 merchant slots.
+- The first 512 campaigns saw picks for three of six new cards. The final tuning raised Inkknife and Reprise Strike's damage and Briar Screen and Shelter Roll's Block. The `test_act_run.gd -- --second-watch-matrix` comparison used fresh seeds 5800–5815 and 5900–5915, the same visible-state policy and 512 complete campaigns. Every fight replayed and every campaign journal restored. The headless matrix took 105.9 seconds. Each row counts 32 campaigns per version.
+
+| Character and oath | Clears, v31 → v32 | Final-boss arrivals, v31 → v32 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Bellkeeper · Pilgrim | 31 → 30 | 31 → 31 | 4 / 8 |
+| Glasswright · Pilgrim | 28 → 30 | 31 → 30 | 2 / 14 |
+| Mothbinder · Pilgrim | 28 → 28 | 29 → 29 | 1 / 8 |
+| Starreader · Pilgrim | 30 → 28 | 31 → 31 | 1 / 5 |
+| Bellkeeper · Final measure | 4 → 4 | 7 → 7 | 1 / 0 |
+| Glasswright · Final measure | 4 → 5 | 8 → 8 | 1 / 0 |
+| Mothbinder · Final measure | 10 → 9 | 14 → 14 | 0 / 0 |
+| Starreader · Final measure | 7 → 6 | 14 → 13 | 1 / 0 |
+
+- Every new card was acquired at least once across the fresh cohorts. The policy drafted 11 new cards and bought 35. Reprise Strike was drafted 6 of 11 times and bought 9 of 11 times. Inkknife was bought 15 of 21 times. Total neutral drafts rose from 64 to 71 and buys from 109 to 114. Class drafts fell from 2,089 to 2,074, and class buys rose from 83 to 91. Pilgrim and Final measure each recorded one fewer victory.
+
+| Existing neutral card | Elite drafts / offers, v31 → v32 | Merchant buys / offers, v31 → v32 |
+|---|---:|---:|
+| Sparksplitter | 4 / 4 → 0 / 0 | 8 / 35 → 6 / 21 |
+| Fuse Coil | 0 / 0 → 3 / 5 | 13 / 24 → 13 / 21 |
+| Stormmark | 0 / 11 → 0 / 0 | 0 / 27 → 0 / 9 |
+| Courier's Fold | 4 / 12 → 0 / 2 | 0 / 14 → 0 / 26 |
+
+- The tracked counts show differences in exposure as well as selection. Stormmark and Courier's Fold remain candidates for human draft testing. Nightwatch Standard was drafted twice in four elite offers and went unsold in seventeen shop offers.
+- In isolated Windows saves, the seed-86 Bellkeeper drafted Shelter Roll, then gained 7 Block, drew two cards and Exhausted it in the next Rookery fight. The seed-5401 Bellkeeper bought Reprise Strike for 65 gold and had 82 left. Both exported-game autosaves restored exactly. The cold Rookery showed its combat panels briefly before the arena rendered.
+- The 1440×900 recording `dist/Bellwrought-Second-Watch.mp4` shows Hookline return Inkknife for a second hit and Reprise Strike return Hookline. Nightwatch grants 2 Block before the turn-two draw, with Shelter Roll in Exhaust. The Carillon falls on turn six at 47 Bellkeeper HP. The 900×700 reduced-motion replay reached the same result. The verified Windows ZIP includes the executable and both Godot notices.
+- Passed 86 neutral, 233 combat, 22 save, 43 Bellkeeper, 44 Glasswright, 41 Mothbinder, 44 Starreader, 116 campaign and 161 oath checks, the native route tests, all 30 scripted showcases and 10,000 map checks. Production art and audio remain open.
+
 ## December 6, 2026 — Stormbreak neutral cards
 
 - Version 31 adds six neutral cards in the existing elite and merchant slots. Tests covered Sparksplitter at zero, one and two extra Energy, with excess Energy left available. The upgraded burst forecast 20 damage after 4 enemy Block against each Vulnerable target. Both hits matched the forecast and the save replayed exactly. The new group effects also covered Weak, defeated enemies, separate hits and chosen-target damage after a group attack.
