@@ -27,7 +27,7 @@ const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
-	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard"]
+	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
@@ -88,6 +88,11 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return definitions.has(effect.get("card"))
 		"attack_guard", "attack_poison", "attack_own_block":
 			return _natural(effect.get("bonus"))
+		"attack_empty_draw":
+			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
+		"block_deep_draw":
+			return effect.amount > 0 and _natural(effect.get("step")) and effect.step > 0 \
+				and _natural(effect.get("limit")) and effect.limit > 0
 		"heat", "strip_block":
 			return effect.amount > 0
 		"quench":
@@ -228,7 +233,7 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "strip_block"] \
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "strip_block"] \
 				or effect.get("target") == "enemy":
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
@@ -405,11 +410,26 @@ func _last_discard_index(discard: Array, card_type: String) -> int:
 			return index
 	return -1
 
+static func draw_pile_bonus(effect: Dictionary, remaining: int) -> int:
+	match effect.kind:
+		"attack_empty_draw":
+			return effect.bonus if remaining == 0 else 0
+		"block_deep_draw":
+			@warning_ignore("integer_division")
+			return mini(effect.limit, remaining / int(effect.step))
+	return 0
+
 func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
 	var player: Dictionary = state["player"]
 	var amount: int = effect.get("amount", 0)
+	if effect.kind in ["attack_empty_draw", "block_deep_draw"]:
+		var remaining: int = state.piles.draw.size()
+		var bonus := draw_pile_bonus(effect, remaining)
+		if bonus > 0:
+			amount += bonus
+			_log(state, "draw_bonus", {"actor": player.name, "amount": bonus, "remaining": remaining, "effect": effect.kind})
 	match effect["kind"]:
-		"attack":
+		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
 			var bonus: int = effect["bonus"] if state["enemies"][enemy_index]["block"] > 0 else 0
@@ -432,7 +452,7 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> vo
 			for index in range(state["enemies"].size()):
 				targets.append(index)
 			_strike(state, player, targets, amount, effect.get("hits", 1))
-		"block":
+		"block", "block_deep_draw":
 			_gain_block(state, player, maxi(0, amount + int(player["status"]["dexterity"])))
 		"block_exhaust":
 			var exhausted: int = state["piles"]["exhaust"].size()
@@ -976,6 +996,8 @@ func view(state: Dictionary) -> Dictionary:
 				var index := _last_discard_index(state.piles.discard, effect.card_type)
 				card["return_candidate"] = _card_of(state.piles.discard[index]).name if index >= 0 else ""
 				break
+			elif effect.kind in ["attack_empty_draw", "block_deep_draw"]:
+				card["draw_bonus"] = draw_pile_bonus(effect, state.piles.draw.size())
 		hand.append(card)
 	var counts := {}
 	for pile_name in state["piles"]:

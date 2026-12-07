@@ -1,5 +1,37 @@
 # Validation
 
+## December 7, 2026 — Last Light neutral cards
+
+- Version 33 completes the thirty-card neutral pool. All 102 neutral card checks passed. Last Light dealt 7 damage with one card left in draw and 13 with an empty pile. Its Retain preserved the card UID and forecasts matched resolution. Packframe checked the pile before drawing or reshuffling, reached its six-point cap, and applied Dexterity once. The new active combat replay restored exactly.
+- Seventeen authentic v32 snapshots from `eaca597` restored exactly. The captures cover active combat, elite rewards, stocked merchants and completed campaigns for all four characters. An additional Bellkeeper save retained a Reprise Strike action that returned Tear the Clapper with UID 12. Across 512 paired offer streams, class choices, prices, normal rewards, slot counts and RNG matched. Last Light cards appeared in 120 elite slots and 104 merchant slots in the offer probe.
+- The campaign matrix used the same visible-state policies at Pilgrim and Final measure for seeds 6000–6015 and 6100–6115. All 512 campaigns completed with exact combat replays and final snapshot restores. Each row below contains 32 runs per version. Pilgrim clears moved from 116/128 to 113/128, and Final measure clears from 27/128 to 23/128. The changed third slot can alter drafting, shopping and eventually routes. The comparison measures the result with this policy and sample.
+
+| Character and oath | Clears, v32 → v33 | Final-boss arrivals, v32 → v33 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Bellkeeper, Pilgrim | 29 → 31 | 30 → 31 | 5 / 8 |
+| Bellkeeper, Final measure | 3 → 2 | 7 → 7 | 1 / 2 |
+| Glasswright, Pilgrim | 29 → 28 | 29 → 29 | 3 / 4 |
+| Glasswright, Final measure | 6 → 6 | 9 → 9 | 1 / 0 |
+| Mothbinder, Pilgrim | 27 → 26 | 27 → 27 | 0 / 4 |
+| Mothbinder, Final measure | 11 → 9 | 16 → 15 | 0 / 0 |
+| Starreader, Pilgrim | 31 → 28 | 31 → 28 | 2 / 6 |
+| Starreader, Final measure | 7 → 6 | 12 → 12 | 0 / 0 |
+
+All six new cards were acquired, with 12 elite drafts and 24 purchases. Packframe was drafted on five of eight offers and bought on seven of eleven. Last Light was drafted on two of seven offers and bought on one of four. Fallow Ward was bought in all eleven merchant appearances, while the policy drafted Rivet Burst on three of nine offers and passed on it in all thirteen merchant appearances. The table below records the earlier cards retested. Human balance remains open.
+
+| Existing neutral card | Elite drafts / offers, v32 → v33 | Merchant buys / offers, v32 → v33 |
+|---|---:|---:|
+| Sparksplitter | 8/8 → 10/10 | 6/13 → 4/18 |
+| Fuse Coil | 4/7 → 1/1 | 5/12 → 4/13 |
+| Stormmark | 0/15 → 0/9 | 0/14 → 0/17 |
+| Courier's Fold | 2/12 → 0/2 | 0/8 → 0/8 |
+| Reprise Strike | 4/5 → 4/6 | 9/20 → 5/17 |
+| Nightwatch Standard | 4/12 → 6/12 | 0/25 → 0/9 |
+
+- The native Carillon showcase on seed 134 won on turn 6 with 61 HP. Packframe gained 9 Block with eight cards in draw, before drawing one. After Hanging Weight broke the guard, Spark Vial emptied the draw pile and changed Last Light's live forecast from 8 to 14 HP damage. The hit and combat log matched. Inspected frames show the lit arena, guard break, target highlight, impact and defeated model. The recording is 19.6 seconds at 1440×900 and 60 FPS. The 900×700 reduced-motion run and all 31 instant showcases passed.
+- The standalone Windows executable ran both isolated QA saves. The elite reward added Last Light to the deck, and the next Kiln Sentries fight accepted it against the Cinder Porter for 7 HP damage. The merchant removed Packframe from stock, added it to the deck and charged 45 gold. Both resulting saves and the intermediate route state restored exactly. The first combat briefly showed a black stage while the native arena loaded. The packaged ZIP contains the verified executable and both Godot notices.
+- The combat, run save, four character, campaign, oath and 10,000-seed act map suites passed. The graphical act screen suite passed at 900×700. Independent review passed fourteen extra boundary checks covering draw-pile bonus limits, targeted action rejection, malformed content and play order across a reshuffle.
+
 ## December 6, 2026 — Second Watch neutral cards
 
 - Version 32 adds six neutral cards in the shared elite and merchant slots. Tests covered the newest matching discard, an upgraded card returning with its original UID, an empty eligible discard and a full hand. Nightwatch Standard's base and upgraded triggers passed, including the cap, Dexterity and exact campaign replays. Camp Beacon kept its recorded behavior.

@@ -142,6 +142,42 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.SECOND_WATCH_REWARDS_VERSION,
 			"effects": [_effect("block", 5), {"kind": "exhaust_guard", "amount": 1, "bonus": 1, "limit": 6}],
 			"upgrade": {"effects": [_effect("block", 7), {"kind": "exhaust_guard", "amount": 2, "bonus": 1, "limit": 6}]}
+		},
+		"neutralLastLight": {
+			"name": "Last Light", "type": "attack", "cost": 1, "rarity": "uncommon", "retain": true,
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [{"kind": "attack_empty_draw", "amount": 7, "bonus": 6}],
+			"upgrade": {"effects": [{"kind": "attack_empty_draw", "amount": 10, "bonus": 6}]}
+		},
+		"neutralPackframe": {
+			"name": "Packframe", "type": "skill", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [{"kind": "block_deep_draw", "amount": 5, "step": 2, "limit": 6}, _effect("draw", 1)],
+			"upgrade": {"effects": [{"kind": "block_deep_draw", "amount": 8, "step": 2, "limit": 6}, _effect("draw", 1)]}
+		},
+		"neutralWaystone": {
+			"name": "Waystone", "type": "power", "cost": 1, "rarity": "rare",
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _boon("dexterity"), _boon("strength")],
+			"upgrade": {"effects": [_effect("block", 7), _boon("dexterity"), _boon("strength")]}
+		},
+		"neutralFallowWard": {
+			"name": "Fallow Ward", "type": "skill", "cost": 1, "rarity": "common",
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _afflict("poison", 2)],
+			"upgrade": {"effects": [_effect("block", 8), _afflict("poison", 3)]}
+		},
+		"neutralRivetBurst": {
+			"name": "Rivet Burst", "type": "attack", "cost": 1, "rarity": "uncommon",
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [_effect("strip_block", 6), _effect("attack", 7)],
+			"upgrade": {"effects": [_effect("strip_block", 9), _effect("attack", 10)]}
+		},
+		"neutralPilgrimsFlask": {
+			"name": "Pilgrim's Flask", "type": "skill", "cost": 0, "rarity": "common", "exhaust": true,
+			"introduced_in": Characters.LAST_LIGHT_REWARDS_VERSION,
+			"effects": [_effect("heal", 3)],
+			"upgrade": {"effects": [_effect("heal", 5)]}
 		}
 	}
 	for card: Dictionary in definitions.values():
@@ -154,6 +190,9 @@ static func _effect(kind: String, amount: int) -> Dictionary:
 
 static func _afflict(status: String, amount: int) -> Dictionary:
 	return {"kind": "status", "target": "enemy", "status": status, "amount": amount}
+
+static func _boon(status: String) -> Dictionary:
+	return {"kind": "status", "target": "self", "status": status, "amount": 1}
 
 static func _afflict_all(status: String, amount: int) -> Dictionary:
 	return {"kind": "area_status", "status": status, "amount": amount}

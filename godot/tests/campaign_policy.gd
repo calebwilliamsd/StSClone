@@ -2,6 +2,7 @@ extends RefCounted
 
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
 
 var cards := Content.cards()
 
@@ -55,6 +56,10 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"attack_guard": score += (amount + effect.bonus * 0.47) * 0.56
 			"attack_poison": score += (amount + effect.bonus * 0.45) * 0.56
 			"attack_own_block": score += (amount + effect.bonus * 0.45) * 0.56
+			"attack_empty_draw":
+				var deck_size: int = visible.deck.size() + 1
+				var empty_chance := clampf(10.0 / deck_size - 0.1, 0.2, 0.85)
+				score += (amount + effect.bonus * empty_chance) * 0.56
 			"area": score += amount * effect.get("hits", 1)
 			"area_energy": score += amount + minf(1.0, effect.limit) * (effect.bonus - 1.9)
 			"area_status":
@@ -63,6 +68,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
+			"block_deep_draw":
+				var typical_draw_pile := floori(visible.deck.size() / 2.0)
+				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
 			"retain_guard", "exhaust_guard":
 				var count := 0
 				for entry in visible.deck:

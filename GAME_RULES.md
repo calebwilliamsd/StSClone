@@ -103,6 +103,19 @@ Campaign version 32 adds Second Watch, bringing the shared neutral pool to twent
 
 Returning a card moves the same instance from discard, including any upgrade. The return is skipped when the discard has no eligible card or the hand is full. Nightwatch Standard triggers after Poison and Scorch, before the draw or Omens, with Dexterity applied once per copy of the Power. The upgrade gives 7 immediate Block and raises the recurring base to 2.
 
+Campaign version 33 completes the thirty-card neutral pool with Last Light. The third elite reward and merchant slots keep the same rules and RNG draw count. Version 32 saves keep the twenty-four-card pool.
+
+| Last Light card | Rarity | Base effect |
+|---|---|---|
+| Last Light | Uncommon | Spend 1 Energy to deal 7 damage, plus 6 when the draw pile is empty. Retain. |
+| Packframe | Common | Spend 1 Energy to gain 5 Block plus 1 per two cards in the draw pile, up to 6 bonus Block. Then draw 1. |
+| Waystone | Rare | Spend 1 Energy to gain 4 Block, then gain 1 Dexterity and 1 Strength. |
+| Fallow Ward | Common | Spend 1 Energy to gain 6 Block and apply 2 Poison to the selected enemy. |
+| Rivet Burst | Uncommon | Spend 1 Energy to remove up to 6 Block from the selected enemy, then deal 7 damage. |
+| Pilgrim's Flask | Common | Heal 3 HP for 0 Energy. Exhaust. |
+
+Last Light and Packframe count the current draw pile when their effects resolve. Packframe calculates Block before drawing, including when its draw causes a reshuffle. Discarded cards count toward these effects after they return to the draw pile. Last Light+ raises base damage to 10. Packframe+ raises base Block to 8. Their bonuses use the normal damage and Block modifiers.
+
 ## The Underworks trial
 
 Campaign version 6 offers the Underworks after Hollow Crown. Finishing at the gate records the three-act victory. Descending restores up to 18 HP and carries the deck, relics and potions into a separate seeded boss encounter. Either trial outcome retains the campaign victory and records the trial result in history. Winning the trial clears the 25th room. Versions 4 and 5 replay through their original endings.

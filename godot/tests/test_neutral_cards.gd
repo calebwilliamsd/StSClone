@@ -14,11 +14,12 @@ func _initialize() -> void:
 	var wayfarer := Run.new(42, [], 3, 0, Characters.NEUTRAL_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var lamplight := Run.new(42, [], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var stormbreak := Run.new(42, [], 3, 0, Characters.STORMBREAK_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
-	_check("v32 has twenty-four upgradable neutral cards and older versions keep their smaller pools",
+	var second_watch := Run.new(42, [], 3, 0, Characters.SECOND_WATCH_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
+	_check("v33 has thirty upgradable neutral cards and older versions keep their smaller pools",
 		rules.validation_error.is_empty() and wayfarer.size() == 6 and lamplight.size() == 12
-		and stormbreak.size() == 18 and neutral.size() == 24
+		and stormbreak.size() == 18 and second_watch.size() == 24 and neutral.size() == 30
 		and wayfarer.all(func(id): return id in lamplight) and lamplight.all(func(id): return id in stormbreak)
-		and stormbreak.all(func(id): return id in neutral)
+		and stormbreak.all(func(id): return id in second_watch) and second_watch.all(func(id): return id in neutral)
 		and neutral.all(func(id): return rules.definitions[id].has("upgrade")))
 	_check("neutral is a card owner and cannot be selected as a character", not Characters.valid(Characters.NEUTRAL)
 		and not rules.setup_error(_options(neutral, Characters.NEUTRAL)).is_empty())
@@ -36,6 +37,9 @@ func _initialize() -> void:
 	_verify_returns()
 	_verify_return_limits()
 	_verify_nightwatch()
+	_verify_last_light()
+	_verify_packframe()
+	_verify_last_light_support()
 	print("Neutral card checks: %d total, %d failed" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -75,6 +79,8 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 	_check(character + " rejects Stormbreak cards from v30 saves", not Snapshot.restore(Snapshot.take(v30)).ok)
 	var v31 := Run.new(42, [class_card, "neutralHookline"], 3, 0, Characters.STORMBREAK_REWARDS_VERSION, character)
 	_check(character + " rejects Second Watch cards from v31 saves", not Snapshot.restore(Snapshot.take(v31)).ok)
+	var v32 := Run.new(42, [class_card, "neutralPackframe"], 3, 0, Characters.SECOND_WATCH_REWARDS_VERSION, character)
+	_check(character + " rejects Last Light cards from v32 saves", not Snapshot.restore(Snapshot.take(v32)).ok)
 	var other := "glassScore" if character == Characters.BELLKEEPER else "bellHammer"
 	var foreign := Run.new(42, [other], 3, 0, Run.VERSION, character)
 	_check(character + " still rejects foreign class cards in combat and saves",
@@ -87,10 +93,10 @@ func _verify_ownership(character: String, neutral: Array) -> void:
 		played and restored.ok and restored.run.state == run.state and restored.combat == state)
 
 func _verify_offers(character: String) -> void:
-	var prior := Run.new(47, [], 3, 19, Characters.STORMBREAK_REWARDS_VERSION, character)
+	var prior := Run.new(47, [], 3, 19, Characters.SECOND_WATCH_REWARDS_VERSION, character)
 	var latest := Run.new(47, [], 3, 19, Run.VERSION, character)
 	var neutral := latest._draftable_cards(Characters.NEUTRAL)
-	_check(character + " normal Thin offerings reward and RNG are identical to v31",
+	_check(character + " normal Thin offerings reward and RNG are identical to v32",
 		prior._reward_cards(false) == latest._reward_cards(false) and prior.state.rng == latest.state.rng)
 	var old_elite := prior._reward_cards(true)
 	var new_elite := latest._reward_cards(true)
@@ -384,3 +390,86 @@ func _verify_nightwatch() -> void:
 	_check("Nightwatch+ caps its bonus and applies Dexterity once to the grant",
 		veteran.player.block == 9 and veteran.events.any(func(event):
 			return event.kind == "exhaust_guard" and event.exhausted == 7 and event.amount == 9))
+
+func _verify_last_light() -> void:
+	var id := "neutralLastLight"
+	var deck := []
+	deck.resize(6)
+	deck.fill(id)
+	var options := _options(deck)
+	var state := rules.start(options)
+	var card: Dictionary = rules.view(state).hand[0]
+	var hit := rules.preview(state, card, 0)
+	_check("Last Light requires a target and deals seven while one card remains in draw",
+		card.target and card.draw_bonus == 0 and hit.size() == 1 and hit[0].amount == 7
+		and not _play(state, id) and state.piles.draw.size() == 1)
+	var retained_uid: int = card.uid
+	rules.dispatch(state, {"type": "end"})
+	card = rules.view(state).hand[0]
+	var before := state.duplicate(true)
+	hit = rules.preview(state, card, 0)
+	_check("Last Light Retains its UID and forecasts thirteen once draw is empty",
+		card.uid == retained_uid and card.draw_bonus == 6 and hit.size() == 1 and hit[0].amount == 13 and state == before)
+	_check("Last Light logs the empty-pile bonus before the exact attack resolves and replays",
+		_play(state, id, 0) and state.events[-3].kind == "draw_bonus" and state.events[-3].remaining == 0
+		and state.events[-3].effect == "attack_empty_draw" and state.events[-3].amount == 6
+		and state.events[-2] == hit[0] and rules.replay(options, state.commands) == state)
+	var upgraded := rules.start(_options([{"card": id, "upgraded": true}]))
+	upgraded.player.status.strength = 2
+	upgraded.enemies[0].status.vulnerable = 1
+	upgraded.enemies[0].block = 4
+	_check("Last Light+ applies Strength, Vulnerable and enemy Block after its six bonus damage",
+		_play(upgraded, id, 0) and upgraded.events[-2].absorbed == 4 and upgraded.events[-2].amount == 23)
+
+func _verify_packframe() -> void:
+	var id := "neutralPackframe"
+	var deck := []
+	deck.resize(9)
+	deck.fill(id)
+	var state := rules.start(_options(deck))
+	state.player.status.dexterity = 2
+	_check("Packframe checks four cards before drawing and applies Dexterity once",
+		rules.view(state).hand[0].draw_bonus == 2 and _play(state, id) and state.player.block == 9
+		and state.piles.draw.size() == 3 and state.piles.hand.size() == 5
+		and state.events[-3].kind == "draw_bonus" and state.events[-3].effect == "block_deep_draw"
+		and state.events[-3].remaining == 4 and state.events[-3].amount == 2)
+	deck.resize(18)
+	deck.fill({"card": id, "upgraded": true})
+	var capped := rules.start(_options(deck))
+	_check("Packframe+ caps an opening draw pile of thirteen at six bonus Block",
+		rules.view(capped).hand[0].draw_bonus == 6 and _play(capped, id)
+		and capped.player.block == 14 and capped.events[-3].remaining == 13 and capped.piles.draw.size() == 12)
+	var campaign := Run.new(42, [id, "neutralLastLight"])
+	campaign.enter(campaign.legal_rooms()[0])
+	var cycling := rules.start(campaign.combat_options())
+	var initial_uid: int = _hand(cycling, "neutralLastLight").uid
+	var played := _play(cycling, "neutralLastLight", 0) and _play(cycling, id)
+	var restored := Snapshot.restore(Snapshot.take(campaign, cycling.commands))
+	_check("Packframe gets base Block before reshuffling and the active save replays exactly",
+		played and cycling.player.block == 5 and _hand(cycling, "neutralLastLight").uid == initial_uid
+		and cycling.events.filter(func(event): return event.kind == "draw_bonus").size() == 1
+		and restored.ok and restored.run.state == campaign.state and restored.combat == cycling)
+	var definitions := rules.definitions.duplicate(true)
+	definitions[id].effects[0].step = 0
+	_check("Packframe validates a positive draw step", not Rules.new(definitions).validation_error.is_empty())
+
+func _verify_last_light_support() -> void:
+	var options := _options(["neutralWaystone", "neutralFallowWard", "neutralRivetBurst",
+		{"card": "neutralPilgrimsFlask", "upgraded": true}], Characters.STARREADER, "rookery")
+	options.hp = 57
+	options.maxHp = 60
+	var state := rules.start(options)
+	_check("Waystone gives its base Block before applying Dexterity and Strength",
+		_play(state, "neutralWaystone") and state.player.block == 4 and state.player.status.dexterity == 1
+		and state.player.status.strength == 1 and state.piles.powers.size() == 1)
+	_check("Fallow Ward gains seven with Dexterity and poisons only the selected enemy",
+		_play(state, "neutralFallowWard", 1) and state.player.block == 11
+		and state.enemies[0].status.poison == 0 and state.enemies[1].status.poison == 2)
+	state.enemies[0].block = 7
+	var expected := rules.preview(state, _hand(state, "neutralRivetBurst"), 0)
+	_check("Rivet Burst removes six Block before the Strength-modified hit",
+		expected.size() == 2 and expected[0].absorbed == 6 and expected[1].amount == 7
+		and _play(state, "neutralRivetBurst", 0) and state.enemies[0].hp == 15 and state.enemies[0].block == 0)
+	_check("Pilgrim's Flask+ can heal at zero Energy, caps at max HP and Exhausts",
+		state.energy == 0 and _play(state, "neutralPilgrimsFlask") and state.player.hp == 60
+		and state.energy == 0 and state.piles.exhaust[0].card == "neutralPilgrimsFlask")

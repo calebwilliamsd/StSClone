@@ -107,6 +107,11 @@ static func deck_presets() -> Dictionary:
 		"neutralShelterRoll", "neutralNightwatchStandard", "neutralAnchorPin", "neutralPassageWedge",
 		"closeShutters", "hookAndBrace", "tearTheClapper", "wedgeStrike", "neutralBulwarkLash"
 	]
+	presets["lastlight"] = [
+		"neutralLastLight", "neutralPackframe", "neutralWaystone", "neutralFallowWard", "neutralRivetBurst",
+		"neutralPilgrimsFlask", "neutralInkknife", "neutralCloudbrace",
+		"neutralBulwarkLash", "neutralFuseCoil", "hangingWeight", "wedgeStrike", "hookAndBrace"
+	]
 	return presets
 
 static func encounters() -> Dictionary:

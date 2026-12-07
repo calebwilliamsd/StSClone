@@ -706,6 +706,11 @@ func _initialize() -> void:
 		var watch := ["neutralSparksplitter", "neutralFuseCoil", "neutralStormmark", "neutralCouriersFold"]
 		_report_neutral_pool("Second Watch", Characters.SECOND_WATCH_REWARDS_VERSION, 5800, 16, watch)
 		_report_neutral_pool("Second Watch", Characters.SECOND_WATCH_REWARDS_VERSION, 5900, 16, watch)
+	if "--last-light-matrix" in OS.get_cmdline_user_args():
+		var watch := ["neutralSparksplitter", "neutralFuseCoil", "neutralStormmark", "neutralCouriersFold",
+			"neutralRepriseStrike", "neutralNightwatchStandard"]
+		_report_neutral_pool("Last Light", Characters.LAST_LIGHT_REWARDS_VERSION, 6000, 16, watch)
+		_report_neutral_pool("Last Light", Characters.LAST_LIGHT_REWARDS_VERSION, 6100, 16, watch)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)

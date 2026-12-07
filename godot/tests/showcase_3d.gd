@@ -27,6 +27,7 @@ var wayfarer := false
 var lamplight := false
 var stormbreak := false
 var second_watch := false
+var last_light := false
 var crown := false
 var mothbinder := false
 var nightspore := false
@@ -62,6 +63,7 @@ func _initialize() -> void:
 	lamplight = "--lamplight" in OS.get_cmdline_user_args()
 	stormbreak = "--stormbreak" in OS.get_cmdline_user_args()
 	second_watch = "--second-watch" in OS.get_cmdline_user_args()
+	last_light = "--last-light" in OS.get_cmdline_user_args()
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
@@ -117,6 +119,12 @@ func _play_showcase() -> void:
 		options["encounter"] = "carillon_trial"
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().secondwatch
+		options["relics"] = ["copperLatch"]
+	if last_light:
+		options["seed"] = 134
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().lastlight
 		options["relics"] = ["copperLatch"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -349,6 +357,11 @@ func _play_showcase() -> void:
 	elif second_watch:
 		if not await _play_second_watch_showcase():
 			push_error("Second Watch showcase missed discarded-card return, Nightwatch Block, or victory.")
+			quit(1)
+			return
+	elif last_light:
+		if not await _play_last_light_showcase():
+			push_error("Last Light showcase missed draw-pile payoffs or victory.")
 			quit(1)
 			return
 	elif lamplight:
@@ -810,6 +823,107 @@ func _play_lamplight_showcase() -> bool:
 	print("Camp Beacon converted two retained cards into 6 opening Block before the turn-two draw.")
 	await _beat(0.58)
 	return await _play_tactical_showcase(["retain_guard", "block", "death"]) and screen.combat.result == "victory"
+
+func _play_last_light_showcase() -> bool:
+	if screen.combat.encounter != "carillon_trial" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "lastlight"):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["neutralLastLight", "neutralPackframe", "neutralInkknife", "neutralWaystone"].all(
+			func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	var packframe: Dictionary = opening.filter(func(card): return card.card == "neutralPackframe")[0]
+	var last_light_card: Dictionary = opening.filter(func(card): return card.card == "neutralLastLight")[0]
+	if packframe.draw_bonus != 4 or last_light_card.draw_bonus != 0 \
+			or not screen.effect_text(packframe.effects, screen.card_definitions).contains(
+				"+1 per 2 in draw (max +6)") \
+			or not screen.effect_text(last_light_card.effects, screen.card_definitions).contains(
+				"+6 if draw pile empty"):
+		return false
+	var pack_tooltip := false
+	var light_tooltip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == packframe.uid:
+			pack_tooltip = button.tooltip_text.contains("8 cards, +4 Block before drawing")
+		elif button.get_meta("card_uid", -1) == last_light_card.uid:
+			light_tooltip = button.tooltip_text.contains("8 cards, +0 damage")
+	if not pack_tooltip or not light_tooltip or screen.combat.piles.draw.size() != 8:
+		return false
+	var before_pack: int = screen.combat.events.size()
+	if not await _play_named("Packframe") or screen.combat.player.block != 9 \
+			or screen.combat.piles.draw.size() != 7:
+		return false
+	var pack_events: Array = screen.combat.events.slice(before_pack)
+	var pack_index := -1
+	for index in range(pack_events.size()):
+		if pack_events[index].kind == "draw_bonus":
+			pack_index = index
+	if pack_index < 0 or pack_index + 1 >= pack_events.size() \
+			or pack_events[pack_index].effect != "block_deep_draw" \
+			or pack_events[pack_index].remaining != 8 or pack_events[pack_index].amount != 4 \
+			or pack_events[pack_index + 1].kind != "block" \
+			or pack_events[pack_index + 1].amount != 9 \
+			or not screen.event_label.text.contains("Draw pile 8  ·  +4 Block"):
+		return false
+	await _beat(0.60)
+	if not await _play_named("Waystone") or screen.combat.player.block != 13 \
+			or screen.combat.player.status.strength != 1 or screen.combat.player.status.dexterity != 1:
+		return false
+	await _beat(0.55)
+	if not await _play_named("Inkknife") or screen.combat.piles.draw.size() != 6:
+		return false
+	await _beat(0.58)
+	screen._end_turn()
+	await _beat(1.15)
+	var turn_two: Array = screen.rules.view(screen.combat).hand
+	if screen.combat.turn != 2 or screen.combat.piles.draw.size() != 1 \
+			or not turn_two.any(func(card): return card.uid == last_light_card.uid and card.draw_bonus == 0) \
+			or not turn_two.any(func(card): return card.card == "hangingWeight"):
+		return false
+	if not await _play_named("Hanging Weight") or screen.combat.enemies[0].block != 0:
+		return false
+	await _beat(0.58)
+	var instance: Dictionary = screen.combat.piles.hand.filter(
+		func(card): return card.uid == last_light_card.uid)[0]
+	var base_hits: Array = screen.rules.preview(screen.combat, instance, 0)
+	if base_hits.size() != 1 or base_hits[0].amount != 8:
+		return false
+	if not await _play_named("Spark Vial") or screen.combat.piles.draw.size() != 0:
+		return false
+	var ready: Array = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.uid == last_light_card.uid)
+	if ready.size() != 1 or ready[0].draw_bonus != 6:
+		return false
+	light_tooltip = false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == last_light_card.uid:
+			light_tooltip = button.tooltip_text.contains("0 cards, +6 damage")
+	if not light_tooltip:
+		return false
+	var bonus_hits: Array = screen.rules.preview(screen.combat, instance, 0)
+	if bonus_hits.size() != 1 or bonus_hits[0].amount != 14 \
+			or bonus_hits[0].amount != base_hits[0].amount + 6:
+		return false
+	await _beat(0.64)
+	var before_light: int = screen.combat.events.size()
+	if not await _play_named("Last Light"):
+		return false
+	var light_events: Array = screen.combat.events.slice(before_light)
+	var bonus_index := -1
+	for index in range(light_events.size()):
+		if light_events[index].kind == "draw_bonus":
+			bonus_index = index
+	if bonus_index < 0 or bonus_index + 1 >= light_events.size() \
+			or light_events[bonus_index].effect != "attack_empty_draw" \
+			or light_events[bonus_index].remaining != 0 or light_events[bonus_index].amount != 6 \
+			or light_events[bonus_index + 1].kind != "damage" \
+			or light_events[bonus_index + 1].amount != bonus_hits[0].amount \
+			or not screen.event_label.text.contains("Draw pile 0  ·  +6 damage"):
+		return false
+	print("Packframe gained 9 Block from 8 cards before drawing; Last Light rose from %d to %d damage at empty draw." % [
+		base_hits[0].amount, bonus_hits[0].amount])
+	await _beat(0.64)
+	return await _play_tactical_showcase(["draw_bonus", "death"]) and screen.combat.result == "victory"
 
 func _play_second_watch_showcase() -> bool:
 	if screen.combat.encounter != "carillon_trial" \

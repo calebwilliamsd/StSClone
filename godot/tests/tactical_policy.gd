@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
 const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
@@ -185,7 +186,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "area", "area_energy":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy":
+				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "area_energy":
 					var spent := mini(remaining_energy, effect.limit)
 					remaining_energy -= spent
@@ -222,9 +224,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 							score += 5.0
 						elif had_guard and enemy.block == 0:
 							enemy.intent = {"kind": "recover", "amount": 0}
-			"block", "block_exhaust":
+			"block", "block_exhaust", "block_deep_draw":
 				block_gain += maxi(0, amount + int(player.status.dexterity)
-					+ (int(visible.counts.exhaust) if effect.kind == "block_exhaust" else 0))
+					+ (int(visible.counts.exhaust) if effect.kind == "block_exhaust" else 0)
+					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
 			"retain_guard", "exhaust_guard":
 				var projected_count: int = visible.counts.exhaust
 				if effect.kind == "retain_guard":
