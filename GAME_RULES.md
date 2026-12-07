@@ -196,6 +196,19 @@ Sporeweave combines Poison setup with immediate attacks, Follow defense and reco
 | Wide Loom | Gain 1 Strength and 1 Dexterity. Follow Attack grants 4 Block and draws 1. |
 | Last Cocoon | Spend 2 Energy to gain 12 Block and recover up to 5 HP. Follow Attack draws 2. Retain and Exhaust. |
 
+Campaign version 36 adds six Silken Rhythm cards to Mothbinder rewards and merchants, bringing the class to thirty-six card definitions and thirty-four draftable cards. Versions 26 through 35 use the Sporeweave pool.
+
+| Silken Rhythm card | Rarity | Cost | Base effect |
+|---|---|---:|---|
+| Darning Lunge | Common | 1 | Deal 7 damage. Follow Skill strips up to 5 enemy Block before the hit. |
+| Gossamer Guard | Common | 1 | Gain 7 Block. Follow Attack applies 1 Weak to all living enemies. |
+| Spore Relay | Uncommon | 1 | Gain 4 Block and apply 2 Poison to a chosen enemy. Follow Attack copies up to 3 of its Poison to each other living enemy. |
+| Soft Landing | Common | 0 | Gain 3 Block. Follow Attack applies 2 Poison to a chosen enemy. Retain. Exhaust. |
+| Widowcut | Uncommon | 1 | Deal 6 damage. Follow Skill adds a second hit for 3 damage plus up to 4 from the target's Poison. |
+| Silken Rhythm | Rare | 1 | Gain 4 Block. While this Power is in play, the first activated Follow each turn grants 3 Block. |
+
+Spore Relay copies from the target's Poison after its own Poison applies. The original stacks remain on the target. The upgrade raises the copy cap to 4. The copy affects living recipients, and a solo fight still allows the card to activate Follow. Silken Rhythm resolves after the card moves and after Spindle Charm. Each copy grants Block once per turn after entering play, with Dexterity applied to that copy's Block. The upgrade grants 6 Block on play and 4 Block on a matched Follow.
+
 ## The Starreader
 
 The Starreader starts at 61 HP with three Star Cut, four Quiet Ward, Dawn Needle, Shelter Star, Ringfall and Dawn Compass. Ringfall deals 3 damage to every living enemy and sets an Omen to deal 5 damage to every living enemy next turn. Campaign version 12 has a fourth Star Cut in Ringfall's slot. New campaigns use the revised deck from version 13.

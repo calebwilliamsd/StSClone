@@ -78,6 +78,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"area_status":
 				var value: float = {"weak": 2.2, "vulnerable": 1.9}.get(effect.status, 0.0)
 				score += amount * value
+			"copy_poison": score += amount * 0.62
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
@@ -99,6 +100,11 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 						count += int(card.get("retain", false) and not ethereal)
 				var expected_bonus := minf(effect.limit, 0.5 * effect.bonus * count)
 				score += (amount + expected_bonus) * 1.25
+			"follow_guard":
+				var follow_cards: int = visible.deck.filter(func(entry):
+					var id: String = entry if entry is String else entry.card
+					return cards[id].effects.any(func(part): return part.kind == "follow")).size()
+				score += amount * (0.65 + minf(0.85, follow_cards / 6.0))
 			"return_discard":
 				var matching: int = visible.deck.filter(func(entry):
 					var id: String = entry if entry is String else entry.card

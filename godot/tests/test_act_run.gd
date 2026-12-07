@@ -717,6 +717,9 @@ func _initialize() -> void:
 	if "--kiln-reserve-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.KILN_RESERVE_REWARDS_VERSION, 7000, 24)
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.KILN_RESERVE_REWARDS_VERSION, 7100, 24)
+	if "--silken-rhythm-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.SILKEN_RHYTHM_REWARDS_VERSION, 7600, 24)
+		_report_card_pool(Characters.MOTHBINDER, Characters.SILKEN_RHYTHM_REWARDS_VERSION, 7700, 24)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)

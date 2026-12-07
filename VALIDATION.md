@@ -1,5 +1,32 @@
 # Validation
 
+## December 7, 2026 — Silken Rhythm Mothbinder cards
+
+- Campaign version 36 adds six draftable Mothbinder cards, bringing the class pool from 28 to 34. All 58 Mothbinder checks and 10 independent boundary checks passed. Spore Relay copied Poison from the chosen enemy without reducing its stacks and skipped defeated recipients. Each Silken Rhythm granted Block once per turn, after Spindle Charm. Tests covered conditional targeting, preview isolation, Dexterity, a charged guard break and exact active replay.
+- All 17 archived v35 saves from `33d40e0` restored exactly, including an active Kiln Reserve continuation. All 512 v35-gated offer streams matched the archive. The 384 v36 streams from the other three characters matched in full. Mothbinder streams kept starter decks, neutral offers, non-card shop stock and RNG draw counts.
+- Raising Gossamer Guard's base and upgraded Block by one changed its drafts from 5/92 to 24/93 on the original seeds. Final measure clears there moved from 10/48 in v35 to 9/48 in the pilot and 11/48 with the tuning. Pilgrim on those seeds moved from 42/48 to 41/48 in both v36 versions.
+- The final holdout used 192 matched runs and all combat and terminal saves replayed exactly. Pilgrim clears rose from 44/48 to 45/48. Final measure clears fell from 13/48 to 6/48. The two seed samples showed different results at the highest oath. Human balance remains open.
+
+| Oath and seeds | Clears, v35 → v36 | Final boss arrivals, v35 → v36 | New cards drafted / bought |
+|---|---:|---:|---:|
+| Pilgrim 7600–7623 | 23 → 24 | 23 → 24 | 55 / 4 |
+| Pilgrim 7700–7723 | 21 → 21 | 22 → 23 | 44 / 9 |
+| Final measure 7600–7623 | 5 → 3 | 9 → 7 | 30 / 1 |
+| Final measure 7700–7723 | 8 → 3 | 12 → 8 | 31 / 1 |
+
+| New card | Drafts / reward offers | Purchases / merchant offers |
+|---|---:|---:|
+| Darning Lunge | 19/106 | 0/11 |
+| Gossamer Guard | 26/83 | 1/6 |
+| Spore Relay | 28/32 | 5/8 |
+| Soft Landing | 68/109 | 9/12 |
+| Widowcut | 10/47 | 0/12 |
+| Silken Rhythm | 9/11 | 0/7 |
+
+- The native Kiln Choir showcase on seed 79 won on turn 2 with 60 HP. Spore Relay copied 2 Poison to the Ash Mendicant and kept the Vent Canticle's 2 Poison. Tack Stitch, Spore Relay and Darning Lunge activated the planned sequence. Rhythm gave 3 Block once after multiple Follows on turn one and gave 3 again on turn two. Inspected footage shows the native arena, targeting, combat effects and both defeated models. The recording runs for 11.65 seconds at 1440×900 and 60 FPS. All 34 instant showcases passed.
+- The Windows build drafted Spore Relay, bought Silken Rhythm for 90 gold and loaded both fights. The compact Rookery fight ended the Relay action with both enemies at 2 Poison. Hollow Procession went from 12 to 15 Block after Night Dust triggered Spindle Charm and Silken Rhythm. The four states matched their exact replay fixtures. The ZIP contains the tested executable and both Godot notices.
+- The combat, campaign, save, neutral, four character, oath and 10,000-seed map suites passed. The graphical act screen and reduced-motion showcase passed at 900×700.
+
 ## December 7, 2026 — Kiln Reserve Glasswright cards
 
 - Campaign version 35 adds six cards, bringing the Glasswright pool from 28 to 34 draftable cards. All 63 Glasswright checks and 20 independent edge checks passed. Heat Sink kept its banked Heat. Waterline spent up to 3 Heat, drew at the 2-Heat threshold after granting Block and handled an empty draw. Kiln Reserve stacked and respected the Heat cap, opening damage and draw order.

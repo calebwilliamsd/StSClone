@@ -124,6 +124,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				raises_pressure = true
 	var score := 0.0
 	var block_gain := 0
+	var triggered_follow := false
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
@@ -146,6 +147,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"follow":
 				if visible.get("last_card_type", "") == effect.after:
+					triggered_follow = true
 					if visible.relics.any(func(relic): return relic.id == "spindleCharm" and not relic.used):
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -258,6 +260,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var guard := maxi(0, amount + mini(effect.limit, effect.bonus * projected_count) + player.status.dexterity)
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += guard * (1.55 if longer_fight else 0.55)
+			"follow_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var guard := maxi(0, amount + int(player.status.dexterity))
+				score += guard * (1.55 if longer_fight else 0.45)
 			"return_discard":
 				if hand_space > 0 and not card.get("return_candidate", "").is_empty():
 					hand_space -= 1
@@ -279,6 +285,15 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"create":
 				adds_to_hand = adds_to_hand or mini(amount, hand_space) > 0
 				score += mini(amount, hand_space) * 2.5
+			"copy_poison":
+				var source: Dictionary = enemies[effect_target]
+				if source.hp > 0:
+					var copied := mini(amount, source.status.poison)
+					for index in range(enemies.size()):
+						var enemy: Dictionary = enemies[index]
+						if index != effect_target and enemy.hp > 0:
+							enemy.status.poison += copied
+							score += mini(enemy.hp, copied * 2) * 0.75
 			"status", "area_status":
 				if effect.get("target") == "self":
 					match effect.status:
@@ -299,6 +314,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 								score += amount * 1.5
 							"vulnerable": score += amount * 2.1
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if triggered_follow:
+		block_gain += int(visible.get("follow_guard", 0))
 	if not adds_to_hand:
 		for index in range(enemies.size()):
 			var enemy: Dictionary = enemies[index]

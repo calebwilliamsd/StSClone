@@ -35,8 +35,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER)
-	_check("30 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 30 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	_check("36 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 36 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -109,8 +109,8 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and twenty-eight eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 28
+	_check("campaign starts with the proper HP, relic and thirty-four eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 34
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
@@ -125,7 +125,8 @@ func _exercise() -> void:
 		and previous._reward_pool().size() == 16 and previous.initial_deck == run.initial_deck
 		and original_save.ok and original_save.run.state == original.state)
 	var previous_pool: Array = previous._reward_pool()
-	var added := run._reward_pool().filter(func(id): return id not in previous_pool)
+	var sporeweave := Run.new(42, [], 3, 0, Characters.MOTHBINDER_REWARDS_VERSION, Characters.MOTHBINDER)
+	var added := sporeweave._reward_pool().filter(func(id): return id not in previous_pool)
 	var preset: Array = Content.deck_presets().sporeweave
 	_check("the updated pool adds five commons, five uncommons and two rares at version 26",
 		added.size() == 12 and added.all(func(id): return cards[id].introduced_in == Characters.MOTHBINDER_REWARDS_VERSION)
@@ -142,6 +143,10 @@ func _exercise() -> void:
 	_check("older versions reject a Mothbinder journal", not Snapshot.restore(old).ok)
 	_verify_briar_piercer(rules)
 	_verify_sporeweave_choices(rules)
+	_verify_spore_relay(rules)
+	_verify_rhythm(rules)
+	_verify_rhythm_attacks(rules)
+	_verify_rhythm_campaign(run, rules)
 	await _exercise_screen()
 	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -191,6 +196,140 @@ func _verify_sporeweave_choices(rules: RefCounted) -> void:
 		and guard.enemies[0].status.weak == 1)
 	_check("the fifteen-card preset opens a legal fight", fight.piles.hand.size() == 5
 		and Content.deck_presets().sporeweave.size() == 15)
+
+func _rhythm_options(deck: Array, encounter := "rookery") -> Dictionary:
+	return {"seed": 42, "encounter": encounter, "character": Characters.MOTHBINDER, "deck": deck}
+
+func _verify_spore_relay(rules: RefCounted) -> void:
+	var encounters := Content.encounters()
+	encounters.kiln_choir.append(encounters.rookery[0].duplicate(true))
+	var three_foes := Rules.new({}, encounters)
+	var options := _rhythm_options(["mothDustfall", "mothNick", "mothSporeRelay"], "kiln_choir")
+	var cold := three_foes.start(options)
+	_check("Unsequenced Spore Relay blocks and poisons only its target",
+		_play(three_foes, cold, "mothSporeRelay", 0) and cold.player.block == 4
+		and cold.enemies.map(func(enemy): return enemy.status.poison) == [2, 0, 0]
+		and cold.events.all(func(event): return event.kind not in ["follow", "poison_copy"]))
+	var group := three_foes.start(options)
+	_play(three_foes, group, "mothDustfall", 1)
+	_play(three_foes, group, "mothNick", 0)
+	var before: int = group.events.size()
+	var played := _play(three_foes, group, "mothSporeRelay", 1)
+	var events: Array = group.events.slice(before)
+	_check("Spore Relay copies three from the target's increased Poison to both other foes",
+		played and group.enemies.map(func(enemy): return enemy.status.poison) == [3, 6, 3]
+		and events.map(func(event): return event.kind) == ["play", "block", "status", "follow", "poison_copy", "status", "status", "move"]
+		and events[4].target == 1 and events[4].amount == 3 and events[4].recipients == 2
+		and three_foes.replay(options, group.commands) == group)
+	var veteran := three_foes.start(_rhythm_options(["mothDustfall", "mothNick",
+		{"card": "mothSporeRelay", "upgraded": true}], "kiln_choir"))
+	veteran.enemies[0].hp = 1
+	_play(three_foes, veteran, "mothDustfall", 1)
+	_play(three_foes, veteran, "mothNick", 0)
+	_check("Spore Relay+ copies up to four and skips defeated recipients",
+		_play(three_foes, veteran, "mothSporeRelay", 1) and veteran.player.block == 6
+		and veteran.enemies.map(func(enemy): return enemy.status.poison) == [0, 7, 4]
+		and veteran.events.any(func(event): return event.kind == "poison_copy" and event.recipients == 1 and event.amount == 4))
+	var solo: Dictionary = rules.start(_rhythm_options(["mothNick", "mothSporeRelay"], "corroded"))
+	_play(rules, solo, "mothNick", 0)
+	_check("A solo fight keeps the on-target Poison and activates Follow without a copy event",
+		_play(rules, solo, "mothSporeRelay", 0) and solo.enemies[0].status.poison == 2
+		and solo.events.any(func(event): return event.kind == "follow")
+		and solo.events.all(func(event): return event.kind != "poison_copy"))
+
+func _verify_rhythm(rules: RefCounted) -> void:
+	var options := _rhythm_options(["mothSilkenRhythm", "mothTack", "mothGossamerGuard", "mothWidowcut", "mothSoftLanding"])
+	options.relics = ["spindleCharm"]
+	var state: Dictionary = rules.start(options)
+	_check("Silken Rhythm enters play and shows the ready Block in the public view",
+		_play(rules, state, "mothSilkenRhythm") and state.player.block == 4
+		and rules.view(state).follow_guard == 3 and state.piles.powers.size() == 1)
+	_play(rules, state, "mothTack", 0)
+	var start: int = state.events.size()
+	var defended := _play(rules, state, "mothGossamerGuard")
+	var kinds: Array = state.events.slice(start).map(func(event): return event.kind)
+	_check("Follow Weakens all living enemies and Rhythm grants Block after Spindle Charm",
+		defended and state.player.block == 14 and state.energy == 2
+		and state.enemies.all(func(enemy): return enemy.status.weak == 1)
+		and kinds.find("move") < kinds.find("relic") and kinds.find("relic") < kinds.find("follow_guard")
+		and state.events[-2].kind == "follow_guard" and state.events[-2].amount == 3)
+	_play(rules, state, "mothWidowcut", 0)
+	var landing := _hand(rules, state, "mothSoftLanding")
+	var before: Dictionary = state.duplicate(true)
+	_check("Soft Landing needs a target only while its Poison Follow is ready",
+		landing.target and not _play(rules, state, "mothSoftLanding") and state == before
+		and _play(rules, state, "mothSoftLanding", 0) and state.enemies[0].status.poison == 2)
+	_check("Further same-turn Follows grant no more Rhythm Block",
+		state.player.block == 17 and state.events.filter(func(event): return event.kind == "follow_guard").size() == 1
+		and rules.view(state).get("follow_guard", 0) == 0 and state.piles.exhaust[0].card == "mothSoftLanding")
+	rules.dispatch(state, {"type": "end"})
+	_check("Rhythm rearms as Follow resets for the next turn",
+		rules.view(state).follow_guard == 3 and rules.view(state).last_card_type.is_empty()
+		and _play(rules, state, "mothTack", 0) and _play(rules, state, "mothGossamerGuard")
+		and state.player.block == 10 and state.events.filter(func(event): return event.kind == "follow_guard").size() == 2
+		and rules.replay(options, state.commands) == state)
+	var stacked: Dictionary = rules.start(_rhythm_options(["mothSilkenRhythm", "mothTack", "mothSoftLanding",
+		{"card": "mothSilkenRhythm", "upgraded": true}]))
+	stacked.player.status.dexterity = 2
+	_play(rules, stacked, "mothSilkenRhythm")
+	_play(rules, stacked, "mothSilkenRhythm")
+	_play(rules, stacked, "mothTack", 0)
+	_check("Rhythm copies stack and each applies Dexterity to its own bonus once",
+		rules.view(stacked).follow_guard == 11 and _play(rules, stacked, "mothSoftLanding", 0)
+		and stacked.player.block == 30 and stacked.events.filter(func(event): return event.kind == "follow_guard").size() == 2)
+
+func _verify_rhythm_attacks(rules: RefCounted) -> void:
+	var charge: Dictionary = rules.start(_rhythm_options(["mothGossamerGuard",
+		{"card": "mothDarningLunge", "upgraded": true}], "carillon_trial"))
+	rules.dispatch(charge, {"type": "end"})
+	var lunge := _hand(rules, charge, "mothDarningLunge")
+	var cold: Array = rules.preview(charge, lunge, 0)
+	_play(rules, charge, "mothGossamerGuard")
+	var warm: Array = rules.preview(charge, lunge, 0)
+	_check("Ready Lunge strips before hitting and the upgrade breaks Double Toll",
+		cold.size() == 1 and cold[0].absorbed == 9 and warm.map(func(hit): return hit.kind) == ["strip_block", "damage"]
+		and warm[0].absorbed == 7 and warm[1].amount == 2 and _play(rules, charge, "mothDarningLunge", 0)
+		and charge.enemies[0].hp == 106 and rules.view(charge).enemies[0].intent.kind == "recover")
+	var poisoned: Dictionary = rules.start(_rhythm_options(["mothDustfall", "mothDustfall",
+		{"card": "mothWidowcut", "upgraded": true}], "corroded"))
+	_play(rules, poisoned, "mothDustfall", 0)
+	_play(rules, poisoned, "mothDustfall", 0)
+	poisoned.player.status.strength = 1
+	poisoned.enemies[0].status.vulnerable = 1
+	poisoned.enemies[0].block = 5
+	var forecast: Array = rules.preview(poisoned, _hand(rules, poisoned, "mothWidowcut"), 0)
+	_check("Widowcut+ caps Poison on its second hit before normal damage modifiers",
+		forecast.map(func(hit): return hit.amount) == [8, 15] and _play(rules, poisoned, "mothWidowcut", 0)
+		and poisoned.enemies[0].hp == 15 and poisoned.enemies[0].status.poison == 8)
+	var malformed := Content.cards()
+	malformed.mothSporeRelay.effects[-1].effects[0].amount = 0
+	_check("Poison copy requires a positive cap", not Rules.new(malformed).validation_error.is_empty())
+	malformed = Content.cards()
+	malformed.mothSilkenRhythm.type = "skill"
+	_check("Follow guard requires a Power", not Rules.new(malformed).validation_error.is_empty())
+
+func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
+	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var cards := Content.cards()
+	var deck: Array = Content.deck_presets().silkenrhythm
+	var added: Array = run._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v36 adds exactly six class cards and keeps the starter and neutral pool",
+		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == run.initial_deck
+		and added.all(func(id): return id in deck and cards[id].introduced_in == Characters.SILKEN_RHYTHM_REWARDS_VERSION)
+		and prior._draftable_cards(Characters.NEUTRAL) == run._draftable_cards(Characters.NEUTRAL))
+	var actual := Run.new(42, ["mothSilkenRhythm", "mothTack", "mothSporeRelay"], 3, 0, Run.VERSION, Characters.MOTHBINDER)
+	var old_snapshot := Snapshot.take(actual)
+	old_snapshot.version = Characters.KILN_RESERVE_REWARDS_VERSION
+	_check("A v35 save rejects the v36 starting cards", not Snapshot.restore(old_snapshot).ok)
+	actual.enter(actual.legal_rooms()[0])
+	var state: Dictionary = rules.start(actual.combat_options())
+	var played := _play(rules, state, "mothSilkenRhythm") and _play(rules, state, "mothTack", 0) \
+		and _play(rules, state, "mothSporeRelay", 0)
+	var restored := Snapshot.restore(Snapshot.take(actual, state.commands))
+	_check("An active v36 save replays the spent Power and Poison events exactly",
+		played and state.piles.powers[0].followGuardTurn == state.turn and restored.ok
+		and restored.run.state == actual.state and restored.combat == state)
 
 func _exercise_screen() -> void:
 	var save_path := "user://test-mothbinder-%d.dat" % Time.get_ticks_usec()

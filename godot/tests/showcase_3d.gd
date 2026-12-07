@@ -34,6 +34,7 @@ var crown := false
 var mothbinder := false
 var nightspore := false
 var sporeweave := false
+var silken_rhythm := false
 var tideworks := false
 var starreader := false
 var stillwater := false
@@ -71,6 +72,7 @@ func _initialize() -> void:
 	crown = "--crown" in OS.get_cmdline_user_args()
 	nightspore = "--nightspore" in OS.get_cmdline_user_args()
 	sporeweave = "--sporeweave" in OS.get_cmdline_user_args()
+	silken_rhythm = "--silken-rhythm" in OS.get_cmdline_user_args()
 	tideworks = "--tideworks" in OS.get_cmdline_user_args()
 	stillwater = "--stillwater" in OS.get_cmdline_user_args()
 	ringfall = "--ringfall" in OS.get_cmdline_user_args()
@@ -88,7 +90,7 @@ func _initialize() -> void:
 	rising_toll = "--rising-toll" in OS.get_cmdline_user_args()
 	final_measure = "--final-measure" in OS.get_cmdline_user_args()
 	starreader = stillwater or ringfall or meridian or skyturn or "--starreader" in OS.get_cmdline_user_args()
-	mothbinder = tideworks or nightspore or sporeweave or "--mothbinder" in OS.get_cmdline_user_args()
+	mothbinder = tideworks or nightspore or sporeweave or silken_rhythm or "--mothbinder" in OS.get_cmdline_user_args()
 	glasswright = crown or forgework or crucible or kiln_reserve or "--glasswright" in OS.get_cmdline_user_args()
 	measure_frames = "--frame-timing" in OS.get_cmdline_user_args() and not instant
 	reduce_motion_showcase = "--reduce-motion" in OS.get_cmdline_user_args()
@@ -159,11 +161,14 @@ func _play_showcase() -> void:
 		options["relics"] = ["bankedCrucible", "spareRatchet", "kettlePlate"]
 		options["potions"] = ["sparkVial", "wardglass", "emberTonic"]
 	if mothbinder:
-		options["encounter"] = "carillon_trial"
-		options["regionName"] = "The Tideworks"
+		if silken_rhythm:
+			options["seed"] = 79
+		options["encounter"] = "kiln_choir" if silken_rhythm else "carillon_trial"
+		options["regionName"] = "Kilnward" if silken_rhythm else "The Tideworks"
 		options["character"] = Characters.MOTHBINDER
-		options["deck"] = Content.deck_presets().sporeweave if sporeweave else (Content.deck_presets().nightspore \
-			if nightspore else Content.deck_presets().silksteel)
+		options["deck"] = Content.deck_presets().silkenrhythm if silken_rhythm else (
+			Content.deck_presets().sporeweave if sporeweave else (Content.deck_presets().nightspore \
+			if nightspore else Content.deck_presets().silksteel))
 		options["relics"] = ["spindleCharm"]
 	if tideworks:
 		options["encounter"] = "bell_escort"
@@ -343,6 +348,11 @@ func _play_showcase() -> void:
 	elif sporeweave:
 		if not await _play_sporeweave_showcase():
 			push_error("Sporeweave showcase missed Follow, defense, Poison scaling, or victory.")
+			quit(1)
+			return
+	elif silken_rhythm:
+		if not await _play_silken_rhythm_showcase():
+			push_error("Silken Rhythm showcase missed Poison copy, Follow guard, or victory.")
 			quit(1)
 			return
 	elif mothbinder:
@@ -584,6 +594,114 @@ func _play_final_measure_showcase() -> bool:
 			if not saw_turn_four:
 				return false
 	return false
+
+func _play_silken_rhythm_showcase() -> bool:
+	if screen.combat.encounter != "kiln_choir" or screen.combat.enemies.size() != 2 \
+			or not screen.LAB_DECKS.any(func(preset): return preset.key == "silkenrhythm" \
+				and preset.character == Characters.MOTHBINDER):
+		return false
+	var opening: Array = screen.rules.view(screen.combat).hand
+	if not ["mothSilkenRhythm", "mothTack", "mothSporeRelay", "mothDarningLunge",
+			"mothSoftLanding"].all(func(id): return opening.any(func(card): return card.card == id)):
+		return false
+	for id in ["mothDarningLunge", "mothGossamerGuard", "mothSporeRelay",
+			"mothSoftLanding", "mothWidowcut", "mothSilkenRhythm"]:
+		var face: String = screen.effect_text(screen.card_definitions[id].effects,
+			screen.card_definitions, id != "mothSilkenRhythm")
+		if face.split("\n").size() > 4:
+			return false
+		for line in face.split("\n"):
+			if line.length() > 28:
+				return false
+	var relay: Dictionary = opening.filter(func(card): return card.card == "mothSporeRelay")[0]
+	var rhythm: Dictionary = opening.filter(func(card): return card.card == "mothSilkenRhythm")[0]
+	if not screen.effect_text(relay.effects, screen.card_definitions, true).contains("Copy up to 3 Poison") \
+			or not screen._card_tooltip(relay).contains("The source keeps its Poison") \
+			or not screen.effect_text(rhythm.effects, screen.card_definitions).contains("First Follow each turn"):
+		return false
+	if not await _play_named("Silken Rhythm") or screen.combat.player.block != 4 \
+			or screen.rules.view(screen.combat).get("follow_guard", 0) != 3:
+		return false
+	await _beat(0.55)
+	if not await _play_named("Tack Stitch") or screen.combat.enemies[0].hp <= 0:
+		return false
+	await _beat(0.54)
+	var relay_ready: Dictionary = screen.rules.view(screen.combat).hand.filter(
+		func(card): return card.card == "mothSporeRelay")[0]
+	if not relay_ready.target or screen.rules.view(screen.combat).get("follow_guard", 0) != 3:
+		return false
+	var ready_tip := false
+	for button in screen.hand_row.get_children():
+		if button.get_meta("card_uid", -1) == relay_ready.uid:
+			ready_tip = button.tooltip_text.contains("Silken Rhythm ready: +3 Block after play")
+	if not ready_tip:
+		return false
+	var before_relay: int = screen.combat.events.size()
+	if not await _play_named("Spore Relay") or screen.combat.enemies[0].status.poison != 2 \
+			or screen.combat.enemies[1].status.poison != 2 \
+			or screen.combat.player.block != 11:
+		return false
+	var relay_events: Array = screen.combat.events.slice(before_relay)
+	var copy_index := -1
+	var guard_index := -1
+	var recipient_status := -1
+	var move_index := -1
+	var relic_index := -1
+	for index in range(relay_events.size()):
+		if relay_events[index].kind == "poison_copy":
+			copy_index = index
+		elif relay_events[index].kind == "follow_guard":
+			guard_index = index
+		elif relay_events[index].kind == "status" and relay_events[index].actor == screen.combat.enemies[1].name:
+			recipient_status = index
+		elif relay_events[index].kind == "move" and relay_events[index].uid == relay.uid:
+			move_index = index
+		elif relay_events[index].kind == "relic" and relay_events[index].id == "spindleCharm":
+			relic_index = index
+	if copy_index < 0 or recipient_status != copy_index + 1 or move_index < 0 \
+			or relic_index <= move_index or guard_index <= relic_index \
+			or relay_events[copy_index].target != 0 or relay_events[copy_index].amount != 2 \
+			or relay_events[copy_index].recipients != 1 \
+			or relay_events[guard_index].source != "Silken Rhythm" \
+			or relay_events[guard_index].amount != 3 \
+			or not screen.event_label.text.contains("Copied 2 Poison") \
+			or not screen.event_label.text.contains("+3 Block after Follow"):
+		return false
+	await _beat(0.65)
+	var before_lunge: int = screen.combat.events.size()
+	if not await _play_named("Darning Lunge") \
+			or not screen.combat.events.slice(before_lunge).any(func(event): return event.kind == "follow" \
+				and event.after == "skill") \
+			or screen.combat.events.filter(func(event): return event.kind == "follow_guard").size() != 1 \
+			or screen.rules.view(screen.combat).get("follow_guard", 0) != 0:
+		return false
+	await _beat(0.64)
+	screen._end_turn()
+	await _beat(1.16)
+	var second_hand: Array = screen.rules.view(screen.combat).hand
+	if screen.combat.turn != 2 or screen.rules.view(screen.combat).get("follow_guard", 0) != 3 \
+			or not second_hand.any(func(card): return card.card == "mothSoftLanding"):
+		return false
+	var attacks: Array = second_hand.filter(func(card): return card.type == "attack" and card.cost <= screen.combat.energy)
+	if attacks.is_empty():
+		return false
+	if not await _play_named(attacks[0].name) or screen.combat.enemies[0].hp <= 0:
+		return false
+	await _beat(0.57)
+	var before_landing: int = screen.combat.events.size()
+	if not await _play_named("Soft Landing"):
+		return false
+	var landing_events: Array = screen.combat.events.slice(before_landing)
+	if landing_events.filter(func(event): return event.kind == "follow_guard" \
+			and event.source == "Silken Rhythm" and event.amount == 3).size() != 1 \
+			or screen.combat.events.filter(func(event): return event.kind == "follow_guard").size() != 2 \
+			or screen.rules.view(screen.combat).get("follow_guard", 0) != 0:
+		return false
+	print("Spore Relay kept 2 Poison on its source and copied 2 to the other Choir member; Silken Rhythm guarded once on each of two turns.")
+	await _beat(0.62)
+	return await _play_tactical_showcase(["poison_copy", "follow_guard", "death"]) \
+		and screen.combat.result == "victory" \
+		and screen.combat.events.filter(func(event): return event.kind == "death").size() == 2
 
 func _play_sporeweave_showcase() -> bool:
 	if screen.stage.hero.name != "Mothbinder" or screen.stage.opponents[0].name != "DrownedCarillon" \

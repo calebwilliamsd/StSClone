@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Kiln-Reserve-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Kiln-Reserve-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Silken-Rhythm-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Silken-Rhythm-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -34,7 +34,9 @@ Choose **Carillon · Campaign**, **Glasswright · Forgework** and seed 42 to try
 
 In a new campaign or the **Hollow Crown** combat demo, end a Siphon turn with at least 1 unspent Energy to start the next turn with 2 Energy. Spending your last Energy drops that forecast to 1. The intent updates as you play, and the battle log shows the drain when it lands. The full encounter is recorded in `dist/Bellwrought-Hollow-Crown.mp4`.
 
-Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. New campaigns can find twelve more cards in rewards and merchant stock. Choose **Carillon · Campaign**, **Mothbinder · Sporeweave** and seed 42 in the 3D combat demo to try Dustfall, Tack Stitch and Briar Piercer. Briar Piercer gains damage from the target's Poison. The complete fight is recorded in `dist/Bellwrought-Sporeweave.mp4`.
+Select **Mothbinder** before entering the first room of a new run. Follow requires the listed card type immediately before the current card in the same turn. The HUD shows the previous type, and ready Follow cards have gold borders. The starting deck includes Pinwheel for groups and two copies of Silk Screen for defense. Choose **Carillon · Campaign**, **Mothbinder · Sporeweave** and seed 42 in the 3D combat demo to try Dustfall, Tack Stitch and Briar Piercer. Briar Piercer gains damage from the target's Poison. The complete fight is recorded in `dist/Bellwrought-Sporeweave.mp4`.
+
+Choose **Kiln Choir**, **Mothbinder · Silken Rhythm** and seed 79. Play Silken Rhythm, attack with Tack Stitch, then target the Vent Canticle with Spore Relay to give both enemies 2 Poison. The Power gives 3 Block after Spindle Charm. Darning Lunge activates a second Follow. On the next turn the Power can grant Block again. The full fight is recorded in `dist/Bellwrought-Silken-Rhythm.mp4`.
 
 Select **Starreader** to queue Omens for the next turn. Hover over the Omen HUD to inspect their order. Rechart moves the newest Omen to the front, and Unseal releases the front Omen early. In the 3D combat demo, choose **Hollow Crown**, **Starreader · Skyturn** and seed 10. Play Dusk Screen and Borrowed Noon, use Rechart, then play Counterglow to take the Energy immediately and update the Crown's Siphon forecast. The full fight is in `dist/Bellwrought-Skyturn.mp4`.
 
@@ -90,6 +92,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --last-light-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --cinderwork-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --kiln-reserve-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --silken-rhythm-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -150,14 +153,15 @@ Pass `-- --second-watch` to watch discard recovery and Nightwatch Standard again
 Pass `-- --last-light` to watch Packframe and Last Light play off the draw pile against the Carillon.
 Pass `-- --cinderwork` to watch Bellows Ram break Double Toll and Tempered Bearing build Strength from Exhaust.
 Pass `-- --kiln-reserve` to watch Heat Sink, Waterline and Kiln Reserve cycle Heat against the Carillon.
+Pass `-- --silken-rhythm` to watch Spore Relay and the once-per-turn Follow defense against Kiln Choir.
 
 ## Export the Windows preview
 
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Kiln-Reserve-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Kiln-Reserve-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Silken-Rhythm-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Silken-Rhythm-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

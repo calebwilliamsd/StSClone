@@ -194,6 +194,43 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
 			"effects": [_effect("block", 12), _effect("heal", 5), _follow("attack", [_effect("draw", 2)])],
 			"upgrade": {"effects": [_effect("block", 15), _effect("heal", 7), _follow("attack", [_effect("draw", 2)])]}
+		},
+		"mothDarningLunge": {
+			"name": "Darning Lunge", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_follow("skill", [_effect("strip_block", 5)]), _hit(7)],
+			"upgrade": {"effects": [_follow("skill", [_effect("strip_block", 7)]), _hit(9)]}
+		},
+		"mothGossamerGuard": {
+			"name": "Gossamer Guard", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _follow("attack", [{"kind": "area_status", "status": "weak", "amount": 1}])],
+			"upgrade": {"effects": [_effect("block", 9), _follow("attack", [{"kind": "area_status", "status": "weak", "amount": 1}])]}
+		},
+		"mothSporeRelay": {
+			"name": "Spore Relay", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _status("enemy", "poison", 2), _follow("attack", [_effect("copy_poison", 3)])],
+			"upgrade": {"effects": [_effect("block", 6), _status("enemy", "poison", 3),
+				_follow("attack", [_effect("copy_poison", 4)])]}
+		},
+		"mothSoftLanding": {
+			"name": "Soft Landing", "type": "skill", "rarity": "common", "cost": 0, "retain": true, "exhaust": true,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _follow("attack", [_status("enemy", "poison", 2)])],
+			"upgrade": {"effects": [_effect("block", 5), _follow("attack", [_status("enemy", "poison", 2)])]}
+		},
+		"mothWidowcut": {
+			"name": "Widowcut", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_hit(6), _follow("skill", [{"kind": "attack_poison", "amount": 3, "bonus": 4}])],
+			"upgrade": {"effects": [_hit(8), _follow("skill", [{"kind": "attack_poison", "amount": 3, "bonus": 6}])]}
+		},
+		"mothSilkenRhythm": {
+			"name": "Silken Rhythm", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("follow_guard", 3)],
+			"upgrade": {"effects": [_effect("block", 6), _effect("follow_guard", 4)]}
 		}
 	}
 
@@ -220,5 +257,9 @@ static func deck_presets() -> Dictionary:
 			"mothTack", "mothDustfall", "mothCrossweave", "mothAwl", "mothFoilWings", "mothBriarPiercer",
 			"mothSporefall", "mothRavel", "mothFanlash", "mothSealedHem", "mothWideLoom", "mothLastCocoon",
 			"mothStitch", "mothScreen", "mothPollen"
+		],
+		"silkenrhythm": [
+			"mothDarningLunge", "mothGossamerGuard", "mothSporeRelay", "mothSoftLanding", "mothWidowcut", "mothSilkenRhythm",
+			"mothDustfall", "mothTack", "mothStitch", "mothScreen", "mothBriarPiercer", "mothFanlash", "mothCrossweave", "mothPinwheel"
 		]
 	}

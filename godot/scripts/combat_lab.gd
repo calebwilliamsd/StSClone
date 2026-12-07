@@ -47,6 +47,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "sporeweave", "label": "Mothbinder · Sporeweave", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "silkenrhythm", "label": "Mothbinder · Silken Rhythm", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
@@ -561,6 +563,11 @@ func _render() -> void:
 			lines.append("Exhausted %s from discard" % event.card)
 		elif event.kind == "exhaust_strength":
 			lines.append("%s  ·  +%d Strength from Exhaust" % [event.source, event.amount])
+		elif event.kind == "poison_copy":
+			lines.append("Copied %d Poison from %s to %d foe%s" % [
+				event.amount, event.actor, event.recipients, "" if event.recipients == 1 else "s"])
+		elif event.kind == "follow_guard":
+			lines.append("%s  ·  +%d Block after Follow" % [event.source, event.amount])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "follow":
@@ -665,6 +672,9 @@ func _render_hand(current: Dictionary) -> void:
 			if card.get("exhaust", false) and current.get("exhaust_strength", 0) > 0:
 				button.tooltip_text = "Tempered Bearing ready: +%d Strength after play.\n" % [
 					current.exhaust_strength] + button.tooltip_text
+			if ready == "Follow" and current.get("follow_guard", 0) > 0:
+				button.tooltip_text = "Silken Rhythm ready: +%d Block after play.\n" % [
+					current.follow_guard] + button.tooltip_text
 			for effect in card.effects:
 				if effect.kind == "area_energy":
 					var extra: int = mini(effect.limit, maxi(0, current.energy - card.cost))
@@ -805,6 +815,14 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "opening_heat" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#eab98c")
+		elif event.kind == "follow_guard" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#c6b2e5")
+		elif event.kind == "poison_copy" and event.amount > 0:
+			for index in range(mini(enemy_row.get_child_count(), combat.enemies.size())):
+				if index != event.target and combat.enemies[index].hp > 0:
+					tints[enemy_row.get_child(index)] = Color("#b8dda7")
+			continue
 		elif event.kind == "retain_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#ebd894")
@@ -859,6 +877,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage\n+1 per 2 of your Block (max +%d)" % [amount, effect.bonus])
 			"attack_empty_draw":
 				parts.append("Deal %d damage\n+%d if draw pile empty" % [amount, effect.bonus])
+			"copy_poison":
+				parts.append("Copy up to %d Poison" % amount)
 			"breach_bonus":
 				parts.append("If this card breaks Block:\n%s" % effect_text(effect.effects, definitions, true).replace("\n", " · "))
 			"area":
@@ -938,6 +958,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"exhaust_guard":
 				parts.append("Turn start: %d Block\n+%d per Exhaust (max +%d)" % [
 					amount, effect.bonus, effect.limit])
+			"follow_guard":
+				parts.append("First Follow each turn:\nGain %d Block" % amount)
 	return "\n".join(parts)
 
 func _card_tooltip(card: Dictionary) -> String:
@@ -946,6 +968,11 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail = "Neutral card: Any character can play this.\n" + detail
 	if card.effects.any(func(effect): return effect.kind == "follow"):
 		detail += "\nFollow: The previous card you played this turn must be the listed type."
+	if card.effects.any(func(effect): return effect.kind == "follow" and effect.effects.any(
+			func(item): return item.kind == "copy_poison")):
+		detail += "\nAfter Follow, copy Poison from the chosen enemy.\nEach other living enemy gains that many stacks.\nThe source keeps its Poison."
+	if card.effects.any(func(effect): return effect.kind == "follow_guard"):
+		detail += "\nWhile active, gain this Block after your first Follow each turn.\nDexterity applies to the Block."
 	if card.effects.any(func(effect): return effect.kind == "omen"):
 		detail += "\nAn Omen resolves at the start of your next turn. Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "unseal"):

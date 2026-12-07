@@ -327,7 +327,8 @@ func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var cards := Content.cards()
 	_check("v35 adds six Glasswright offers beside the same starter and complete neutral pool",
 		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == campaign.initial_deck
-		and added.all(func(id): return id in presets.kilnreserve and cards[id].introduced_in == Run.VERSION)
+		and added.all(func(id): return id in presets.kilnreserve \
+			and cards[id].introduced_in == Characters.KILN_RESERVE_REWARDS_VERSION)
 		and prior._draftable_cards(Characters.NEUTRAL) == campaign._draftable_cards(Characters.NEUTRAL))
 	var replayed := Run.new(42, ["glassKilnReserve", "glassHeatSink", "glassWaterline"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
 	var legacy := Snapshot.take(replayed)

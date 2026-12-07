@@ -28,9 +28,10 @@ const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
-	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat"]
+	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
-const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat"]
+const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard"]
+const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn"}
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "heal"]
 
 var definitions: Dictionary
@@ -95,7 +96,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"block_deep_draw":
 			return effect.amount > 0 and _natural(effect.get("step")) and effect.step > 0 \
 				and _natural(effect.get("limit")) and effect.limit > 0
-		"heat", "strip_block", "block_heat":
+		"heat", "strip_block", "block_heat", "copy_poison":
 			return effect.amount > 0
 		"opening_heat":
 			return allow_conditional and effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
@@ -111,7 +112,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 					return _valid_card_effect(bonus, status_names, false) and bonus.kind in ["energy", "draw"] and bonus.amount > 0)
 		"exhaust_basic":
 			return effect.amount == 1
-		"exhaust_strength":
+		"exhaust_strength", "follow_guard":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
@@ -247,7 +248,8 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "strip_block", "breach_bonus"] \
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw",
+				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
@@ -349,6 +351,21 @@ func _give_status(state: Dictionary, target: Dictionary, key: String, amount: in
 	target["status"][key] += amount
 	_log(state, "status", {"actor": target["name"], "key": key, "amount": amount})
 
+func _copy_poison(state: Dictionary, source_index: int, limit: int) -> void:
+	var source: Dictionary = state.enemies[source_index]
+	var amount := mini(limit, source.status.poison)
+	if source.hp <= 0 or amount == 0:
+		return
+	var recipients: Array[Dictionary] = []
+	for index in range(state.enemies.size()):
+		if index != source_index and state.enemies[index].hp > 0:
+			recipients.append(state.enemies[index])
+	if recipients.is_empty():
+		return
+	_log(state, "poison_copy", {"actor": source.name, "target": source_index, "amount": amount, "recipients": recipients.size()})
+	for enemy in recipients:
+		_give_status(state, enemy, "poison", amount)
+
 func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index: int) -> void:
 	for key in ["poison", "scorch"]:
 		var amount: int = target["status"][key]
@@ -447,15 +464,16 @@ func _last_basic_discard_index(state: Dictionary) -> int:
 			return index
 	return -1
 
-func _ready_exhaust_strength(state: Dictionary) -> Array:
+func _ready_turn_powers(state: Dictionary, kind: String) -> Array:
 	var ready := []
+	var turn_field: String = TURN_POWER_FIELDS[kind]
 	for instance in state.piles.powers:
-		if instance.get("exhaustStrengthTurn", 0) == state.turn:
+		if instance.get(turn_field, 0) == state.turn:
 			continue
 		var card := _card_of(instance)
 		var amount := 0
 		for effect in card.effects:
-			if effect.kind == "exhaust_strength":
+			if effect.kind == kind:
 				amount += int(effect.amount)
 		if amount > 0:
 			ready.append({"instance": instance, "source": card.name, "amount": amount})
@@ -464,10 +482,19 @@ func _ready_exhaust_strength(state: Dictionary) -> Array:
 func _trigger_exhaust_strength(state: Dictionary) -> void:
 	if state.player.hp <= 0:
 		return
-	for power in _ready_exhaust_strength(state):
-		power.instance["exhaustStrengthTurn"] = state.turn
+	for power in _ready_turn_powers(state, "exhaust_strength"):
+		power.instance[TURN_POWER_FIELDS.exhaust_strength] = state.turn
 		_log(state, "exhaust_strength", {"actor": state.player.name, "source": power.source, "amount": power.amount})
 		_give_status(state, state.player, "strength", power.amount)
+
+func _trigger_follow_guard(state: Dictionary) -> void:
+	if state.player.hp <= 0:
+		return
+	for power in _ready_turn_powers(state, "follow_guard"):
+		power.instance[TURN_POWER_FIELDS.follow_guard] = state.turn
+		var amount := maxi(0, power.amount + state.player.status.dexterity)
+		_log(state, "follow_guard", {"actor": state.player.name, "source": power.source, "amount": amount})
+		_gain_block(state, state.player, amount)
 
 static func draw_pile_bonus(effect: Dictionary, remaining: int) -> int:
 	match effect.kind:
@@ -585,6 +612,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"area_status":
 			for target in state.enemies:
 				_give_status(state, target, effect.status, amount)
+		"copy_poison":
+			_copy_poison(state, enemy_index, amount)
 		"create":
 			for _index in range(amount):
 				var pile: Array = state["piles"]["hand"] if state["piles"]["hand"].size() < HAND_LIMIT else state["piles"]["discard"]
@@ -772,9 +801,11 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_relics(state, "first_played_power")
 	if state.has("lastCardType"):
 		state["lastCardType"] = card.type
-		_trigger_play_relic(state, first_effect, "follow", "first_follow")
-	elif state.has("omens"):
-		_trigger_play_relic(state, first_effect, "omen_set", "first_omen")
+		if _play_emitted_event(state, first_effect, "follow"):
+			_trigger_relics(state, "first_follow")
+			_trigger_follow_guard(state)
+	elif state.has("omens") and _play_emitted_event(state, first_effect, "omen_set"):
+		_trigger_relics(state, "first_omen")
 	_settle(state)
 	if state.has("cardsPlayedThisTurn"):
 		state.cardsPlayedThisTurn += 1
@@ -785,11 +816,11 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
 
-func _trigger_play_relic(state: Dictionary, first_effect: int, event_kind: String, trigger: String) -> void:
+func _play_emitted_event(state: Dictionary, first_effect: int, event_kind: String) -> bool:
 	for event_index in range(first_effect, state.events.size()):
 		if state.events[event_index].kind == event_kind:
-			_trigger_relics(state, trigger)
-			return
+			return true
+	return false
 
 func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
@@ -1146,12 +1177,17 @@ func view(state: Dictionary) -> Dictionary:
 		"events": state["events"].slice(maxi(0, state["events"].size() - 12)).duplicate(true)
 	}
 	var ready_strength := 0
-	for power in _ready_exhaust_strength(state):
+	for power in _ready_turn_powers(state, "exhaust_strength"):
 		ready_strength += int(power.amount)
 	if ready_strength > 0:
 		visible["exhaust_strength"] = ready_strength
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
+		var ready_guard := 0
+		for power in _ready_turn_powers(state, "follow_guard"):
+			ready_guard += maxi(0, power.amount + state.player.status.dexterity)
+		if ready_guard > 0:
+			visible["follow_guard"] = ready_guard
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
 	if state.has("potionsRemaining"):
