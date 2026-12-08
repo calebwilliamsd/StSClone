@@ -7,6 +7,7 @@ extends RefCounted
 const ActMap = preload("res://scripts/act_map.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const Characters = preload("res://scripts/characters.gd")
 const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
@@ -19,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.TIDEGLASS_PATROL_VERSION
+const VERSION := Campaign.TIDEWORKS_EVENTS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -31,6 +32,9 @@ const SHUFFLE_SALT := 0x27d4eb2f
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
 const TRIAL_SHUFFLE_SALT := 0xe88961cb
+const EVENT_SALT := 0x45e1cf39
+const EVENT_RELIC_SALT := 0xad31ba91
+const EVENT_POTION_SALT := 0x7432b105
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -270,6 +274,105 @@ func _removable_indices() -> Array:
 			indices.append(index)
 	return indices
 
+func _upgradable_indices() -> Array:
+	var indices := []
+	for index in range(state.deck.size()):
+		var entry: Variant = state.deck[index]
+		if not _upgraded(entry) and _cards[_card_id(entry)].has("upgrade"):
+			indices.append(index)
+	return indices
+
+func _event_offers(room: Dictionary) -> Dictionary:
+	if state.act == 0 and state.version >= Campaign.TIDEWORKS_EVENTS_VERSION:
+		var rotation := CampaignEvents.TIDEWORKS.filter(func(entry): return entry.since <= state.version)
+		var event: Dictionary = rotation[_room_roll(room, EVENT_SALT) % rotation.size()]
+		if event.id != CampaignEvents.FERRYMAN:
+			var offers := {"event_id": event.id, "title": event.title, "description": event.description, "choices": []}
+			var choices: Array = event.choices.duplicate(true)
+			choices.append({"id": "leave", "label": "Leave"})
+			for choice in choices:
+				choice.cost = choice.get("cost", {})
+				choice.reward = choice.get("reward", {})
+				choice.selection = choice.get("selection", "")
+				choice.indices = []
+				match choice.selection:
+					"remove": choice.indices = _removable_indices()
+					"upgrade": choice.indices = _upgradable_indices()
+				if choice.reward.has("heal"):
+					choice.reward.heal = mini(choice.reward.heal, state.maxHp - state.hp)
+				if choice.reward.has("relic"):
+					var relics := _available_relics()
+					if not relics.is_empty():
+						choice.reward.relic = relics[_room_roll(room, EVENT_RELIC_SALT) % relics.size()]
+				if choice.reward.has("potion"):
+					var stock := _potion_pool()
+					choice.reward.potion = stock[_room_roll(room, EVENT_POTION_SALT) % stock.size()]
+				choice.detail = _event_choice_detail(choice)
+				offers.choices.append(choice)
+			_refresh_event_choices(offers)
+			return offers
+	return {
+		"gold": {"hp_cost": 6, "gold_gain": 40 - _oath_rules.event_gold_penalty, "available": state.hp > 6},
+		"heal": {"gold_cost": 15, "hp_gain": 8, "available": state.gold >= 15 and state.hp < state.maxHp},
+		"leave": true
+	}
+
+func _event_choice_detail(choice: Dictionary) -> String:
+	var cost: Dictionary = choice.cost
+	var reward: Dictionary = choice.reward
+	var details: Array[String] = []
+	if cost.has("gold"):
+		details.append("Pay %d gold." % cost.gold)
+	if cost.has("hp"):
+		details.append("Lose %d HP." % cost.hp)
+	if cost.has("max_hp"):
+		details.append("Lose %d maximum HP." % cost.max_hp)
+		var remaining_max: int = state.maxHp - cost.max_hp
+		if remaining_max > 0 and state.hp > remaining_max:
+			details.append("Current HP falls to %d." % remaining_max)
+	match choice.selection:
+		"remove": details.append("Remove a card.")
+		"upgrade": details.append("Upgrade a card.")
+	if reward.has("gold"):
+		details.append("Gain %d gold." % reward.gold)
+	if reward.has("card"):
+		details.append("Add %s, an Unplayable Curse." % _cards[reward.card].name)
+	if reward.has("heal"):
+		details.append("Recover %d HP." % reward.heal if reward.heal > 0 else "Health is full.")
+	if reward.has("relic"):
+		if reward.relic == null:
+			return "No unowned relic remains."
+		details.append("Take %s." % _relics[reward.relic].name)
+	if reward.has("potion"):
+		details.append("Take %s." % _potions[reward.potion].name)
+	return " ".join(details)
+
+func _event_rejection(choice: Dictionary) -> String:
+	var cost: Dictionary = choice.cost
+	var reward: Dictionary = choice.reward
+	if state.gold < cost.get("gold", 0):
+		return "Not enough gold."
+	if cost.has("hp") and state.hp <= cost.hp:
+		return "This choice requires more than %d HP." % cost.hp
+	if cost.has("max_hp") and state.maxHp <= cost.max_hp:
+		return "This choice requires more than %d maximum HP." % cost.max_hp
+	if choice.selection != "" and choice.indices.is_empty():
+		return "No card can be %s here." % ("removed" if choice.selection == "remove" else "upgraded")
+	if reward.has("heal") and reward.heal == 0:
+		return "Already at full health."
+	if reward.has("relic") and reward.relic == null:
+		return "No unowned relic remains."
+	if reward.has("potion") and null not in state.potions:
+		return "Potion slots are full."
+	return ""
+
+func _refresh_event_choices(offers: Dictionary) -> void:
+	for choice in offers.choices:
+		choice.reason = _event_rejection(choice)
+		choice.available = choice.reason.is_empty()
+		choice.can_free_belt = choice.reward.has("potion") and null not in state.potions \
+			and state.gold >= choice.cost.get("gold", 0)
+
 func legal_rooms() -> Array:
 	if state["phase"] != "route":
 		return []
@@ -297,11 +400,7 @@ func enter(room_id: String) -> Dictionary:
 			state["combatSeed"] = _room_roll(room, SHUFFLE_SALT)
 		"rest":
 			state["phase"] = "rest"
-			var upgradable := []
-			for index in range(state["deck"].size()):
-				var entry: Variant = state["deck"][index]
-				if not _upgraded(entry) and _cards[_card_id(entry)].has("upgrade"):
-					upgradable.append(index)
+			var upgradable := _upgradable_indices()
 			var recovery: int = 14 - _oath_rules.rest_penalty
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
@@ -311,12 +410,7 @@ func enter(room_id: String) -> Dictionary:
 					upgradable.clear()
 		"event":
 			state["phase"] = "event"
-			state["offers"] = {
-				"gold": {"hp_cost": 6, "gold_gain": 40 - _oath_rules.event_gold_penalty, "available": state["hp"] > 6},
-				"heal": {"gold_cost": 15, "hp_gain": 8,
-					"available": state["gold"] >= 15 and state["hp"] < state["maxHp"]},
-				"leave": true
-			}
+			state["offers"] = _event_offers(room)
 		"shop":
 			state["phase"] = "shop"
 			state["offers"] = _shop_offers(room)
@@ -503,6 +597,8 @@ func discard_potion(slot: int) -> Dictionary:
 			or slot < 0 or slot >= state.potions.size() or state.potions[slot] == null:
 		return _fail("No potion can be discarded from that slot now.")
 	state.potions[slot] = null
+	if state.phase == "event" and state.offers.has("choices"):
+		_refresh_event_choices(state.offers)
 	return _record("discard_potion", [slot])
 
 func choose_rest(action: String, card_index: int = -1) -> Dictionary:
@@ -527,9 +623,13 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 	_room_done()
 	return _record("rest", [action, card_index])
 
-func choose_event(action: String) -> Dictionary:
+func choose_event(action: String, card_index := -1) -> Dictionary:
 	if state["phase"] != "event":
 		return _fail("No event is open.")
+	if state.offers.has("choices"):
+		return _choose_tideworks_event(action, card_index)
+	if card_index != -1:
+		return _fail("This event choice takes no card.")
 	match action:
 		"gold":
 			if not state["offers"]["gold"]["available"]:
@@ -547,6 +647,35 @@ func choose_event(action: String) -> Dictionary:
 			return _fail("Unknown event choice.")
 	_room_done()
 	return _record("event", [action])
+
+func _choose_tideworks_event(action: String, card_index: int) -> Dictionary:
+	for choice in state.offers.choices:
+		if choice.id != action:
+			continue
+		var reason := _event_rejection(choice)
+		if not reason.is_empty():
+			return _fail(reason)
+		if choice.selection == "" and card_index != -1:
+			return _fail("This event choice takes no card.")
+		if choice.selection != "" and not choice.indices.has(card_index):
+			return _fail("Choose an eligible card.")
+		var cost: Dictionary = choice.cost
+		var reward: Dictionary = choice.reward
+		state.gold += reward.get("gold", 0) - cost.get("gold", 0)
+		state.maxHp -= cost.get("max_hp", 0)
+		state.hp = mini(state.maxHp, state.hp - cost.get("hp", 0) + reward.get("heal", 0))
+		match choice.selection:
+			"remove": state.deck.remove_at(card_index)
+			"upgrade": state.deck[card_index] = {"card": _card_id(state.deck[card_index]), "upgraded": true}
+		if reward.has("card"):
+			state.deck.append(reward.card)
+		if reward.has("relic"):
+			state.relics.append(reward.relic)
+		if reward.has("potion"):
+			state.potions[state.potions.find(null)] = reward.potion
+		_room_done()
+		return _record("event", [action, card_index] if card_index >= 0 else [action])
+	return _fail("Unknown event choice.")
 
 func shop_action(action: String, index: int = -1) -> Dictionary:
 	if state["phase"] != "shop":

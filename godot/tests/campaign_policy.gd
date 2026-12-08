@@ -6,11 +6,13 @@ const Rules = preload("res://scripts/combat_rules.gd")
 
 var cards := Content.cards()
 
-func route(visible: Dictionary, legal: Array) -> String:
+func route(visible: Dictionary, legal: Array, favor_events := false) -> String:
 	var scores := {}
 	for floor_index in range(visible.map.size() - 1, -1, -1):
 		for room in visible.map[floor_index]:
 			var score := _room_value(room.kind, visible)
+			if favor_events and room.kind == "event":
+				score += 8.0
 			if not room.next.is_empty():
 				var onward := -INF
 				for destination in room.next:
@@ -166,16 +168,61 @@ func upgrade(visible: Dictionary, indices: Array) -> int:
 	var best_index := -1
 	var best_value := -INF
 	for index in indices:
-		var entry: Variant = visible.deck[index]
-		var id: String = entry if entry is String else entry.card
-		var card: Dictionary = cards[id]
-		var upgraded := card.duplicate()
-		upgraded.merge(card.upgrade, true)
-		var gain := _value(upgraded, upgraded.effects, visible) - _value(card, card.effects, visible)
+		var gain := _upgrade_gain(visible, index)
 		if gain > best_value:
 			best_index = index
 			best_value = gain
 	return best_index
+
+func _upgrade_gain(visible: Dictionary, index: int) -> float:
+	var entry: Variant = visible.deck[index]
+	var card: Dictionary = cards[entry if entry is String else entry.card]
+	var upgraded := card.duplicate()
+	upgraded.merge(card.upgrade, true)
+	return _value(upgraded, upgraded.effects, visible) - _value(card, card.effects, visible)
+
+func event_choice(visible: Dictionary, offers: Dictionary) -> Dictionary:
+	var best := {"id": "leave", "index": -1}
+	var best_score := 0.4
+	for choice in offers.choices:
+		if not choice.available:
+			continue
+		var score := 0.0
+		var index := -1
+		match choice.id:
+			"sift":
+				var lowest := INF
+				for candidate in choice.indices:
+					var entry: Variant = visible.deck[candidate]
+					var id: String = entry if entry is String else entry.card
+					var value := -6.0 if cards[id].get("unplayable", false) else card_value(id, visible)
+					if entry is Dictionary and entry.get("upgraded", false):
+						value += _upgrade_gain(visible, candidate)
+					if value < lowest:
+						lowest = value
+						index = candidate
+				score = 2.8 - lowest * 0.65 - (1.3 if visible.gold < 110 else 0.0)
+			"salvage":
+				var reaches_relic: bool = visible.gold < 110 and visible.gold + choice.reward.gold >= 110
+				score = 0.1 * (visible.deck.size() - 10) + (2.4 if reaches_relic else 0.0) - 1.0
+				if visible.deck.has(choice.reward.card):
+					score -= 1.3
+			"reforge":
+				index = upgrade(visible, choice.indices)
+				score = _upgrade_gain(visible, index) * 1.32 - choice.cost.hp * (0.63 if visible.hp < 38 else 0.18)
+			"quench":
+				score = choice.reward.heal * (0.53 if visible.hp <= 42 else 0.25) - choice.cost.gold * 0.075
+			"unseal":
+				var relic_value := _guild_relic_value(choice.reward.relic, visible)
+				var hp_loss := maxi(0, visible.hp - (visible.maxHp - choice.cost.max_hp))
+				score = (4.8 if relic_value == INF else relic_value) - hp_loss * 0.38 \
+					- (2.8 if visible.maxHp > 53 else 4.4)
+			"buy_potion":
+				score = potion_value(choice.reward.potion, visible) - choice.cost.gold * 0.12
+		if score > best_score:
+			best = {"id": choice.id, "index": index}
+			best_score = score
+	return best
 
 func _guild_relic_value(id: String, visible: Dictionary) -> float:
 	match id:

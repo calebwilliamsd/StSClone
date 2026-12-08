@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — Tideworks events
+
+- Campaign version 41 adds the Silt Sieve, the Floodglass Bench and the Lamplighter’s Cache. The 136 campaign checks passed, including exact deck-slot edits, rejected payments, save replay and the Silt Knot curse. An independent run drew Silt Knot in the following Sexton fight and verified that trying to play it left combat state unchanged. The native act screen passed the 900×700 tests for the card picker, cancellation, autosave and freeing a Cache potion slot.
+- Independent review restored all 20 authentic v40 saves from `edc302d` and reproduced 2,256 archived streams, including 5,317 event offers. Across 14,008 paired v40 and v41 combat and shuffle assignments, the map, encounters, drafts, drops, shops and campaign RNG matched.
+- The two matched cohorts used seeds 9800–9831 and 9900–9915 across all four characters on Pilgrim and Final measure. The same policy favored visible event rooms in both versions to exercise the new choices. All 768 runs replayed each fight and restored the final Act I journal and state exactly. Every run reached the boss. Human balance and reference pacing remain open.
+
+| Oath | Act clears, v40 → v41 | Mean HP entering the boss | Mean gold at Act I end | Upgraded cards at Act I end |
+|---|---:|---:|---:|---:|
+| Pilgrim | 172/192 → 185/192 | 59.55 → 59.23 | 93.05 → 77.41 | 86 → 148 |
+| Final measure | 102/192 → 109/192 | 55.09 → 54.63 | 123.14 → 105.21 | 73 → 137 |
+
+- Across 625 v41 event visits, 476 were to the new events. The policy removed 109 cards, took Silt Knot 10 times, upgraded 176 cards at the Bench, and bought 116 potions or took 24 relics at the Cache. It chose healing on 4 of 180 Bench visits after tuning the price from 24 to 18 gold and the maximum recovery from 10 to 12 HP. This policy still strongly favored the upgrade.
+- The Windows executable's embedded game pack exercised the three new events, a full-belt purchase and an archived Ferryman offer. Each save matched the expected state and journal and reopened in the standalone executable. The ZIP contains the verified executable and both Godot notices. The 12.25-second native recording at 1440×900 and 60 FPS shows the Bench’s current and upgraded card effects, then Bitter Oil+ applying 5 Poison to the Drowned Carillon. All 38 prior 3D showcases passed. [Event recording](dist/Bellwrought-Tideworks-Events.mp4)
+- The combat, save, act screen, oath, neutral and class suites passed, along with the 10,000-seed map suite.
+
 ## December 8, 2026 — Tideglass Patrol
 
 - Version 40 adds the Tideglass Crawler and Silt Lantern, bringing the roster to 15 ordinary enemy types. All 270 combat checks passed, including 10 for Ward timing, partial or full Block removal, Undertow's cap, potion and relic interactions, damage modifiers and killing either enemy first. Seven independent mechanic checks also passed.

@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Tideglass-Patrol-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Tideglass-Patrol-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Tideworks-Events-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Tideworks-Events-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -68,6 +68,8 @@ Choose **Carillon · Campaign**, **Bellkeeper · Apothecary** and seed 3. End th
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
+New Tideworks campaigns can find **The Silt Sieve**, **The Floodglass Bench** and **The Lamplighter’s Cache**. Inspect the cost and consequence of each choice before committing. Card removal and upgrade use a picker, and the Cache lets you free a full potion slot before paying. The campaign recording in `dist/Bellwrought-Tideworks-Events.mp4` follows a Bench upgrade into native 3D combat.
+
 After clearing the third act in a new run, choose **Finish campaign** or descend into **The Underworks**. The Still Engine also appears in the **3D combat demo** encounter picker. On Return Stroke turns, reach 12 Block to send the attack back. The full native recording is `dist/Bellwrought-Underworks.mp4`.
 
 Click a card, then click the enemy model or its intent panel. You can also drag a card onto the stage and drop it on the enemy model. Escape cancels targeting and Space ends the turn. Hover over a card for its upgrade and keywords. **Reduce motion** suppresses combat animation and flashes while keeping feedback text. The window supports sizes down to 900×700.
@@ -105,6 +107,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --guild-relics-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --apothecary-matrix --apothecary-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --tideglass-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --tideworks-events-matrix --tideworks-events-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -173,8 +176,8 @@ Pass `-- --astral-vigil` to watch Far Seal release the last queued Omen and Astr
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Astral-Vigil-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Astral-Vigil-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Tideworks-Events-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Tideworks-Events-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

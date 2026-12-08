@@ -6,6 +6,7 @@ const Content = preload("res://scripts/game_content.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignPolicy = preload("res://tests/campaign_policy.gd")
 const TacticalPolicy = preload("res://tests/tactical_policy.gd")
@@ -227,6 +228,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	for id in config.get("watch_potions", []):
 		potion_samples[id] = [0, 0, 0, 0, 0, 0]
 	var potion_replacements := 0
+	var event_visits := []
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -245,7 +247,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
 			room_id = legal[0]
 		else:
-			room_id = planner.route(_observe_campaign(run), legal)
+			room_id = planner.route(_observe_campaign(run), legal, config.get("favor_events", false))
 		if not run.enter(room_id)["ok"]:
 			all_actions_ok = false
 			break
@@ -339,13 +341,24 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"event":
-				var event_choice := "heal" if run.state["offers"]["heal"]["available"] else (
-					"gold" if run.state["hp"] > 20 else "leave")
-				if planner != null and run.state.maxHp - run.state.hp < 5:
-					event_choice = "gold" if run.state.hp >= 54 and run.state.gold < 115 else "leave"
-				if not run.choose_event(event_choice)["ok"]:
+				var event_id: String = run.state.offers.get("event_id", CampaignEvents.FERRYMAN)
+				var event_choice := {"id": "leave", "index": -1}
+				if run.state.offers.has("choices"):
+					if planner != null:
+						event_choice = planner.event_choice(_observe_campaign(run), run.state.offers)
+				else:
+					event_choice.id = "heal" if run.state.offers.heal.available else ("gold" if run.state.hp > 20 else "leave")
+					if planner != null and run.state.maxHp - run.state.hp < 5:
+						event_choice.id = "gold" if run.state.hp >= 54 and run.state.gold < 115 else "leave"
+				var hp: int = run.state.hp
+				var gold: int = run.state.gold
+				var deck_size: int = run.state.deck.size()
+				if not run.choose_event(event_choice.id, event_choice.index).ok:
 					all_actions_ok = false
 					break
+				if config.get("track_events", false):
+					event_visits.append({"event_id": event_id, "choice": event_choice.id,
+						"hp": run.state.hp - hp, "gold": run.state.gold - gold, "cards": run.state.deck.size() - deck_size})
 			"shop":
 				var stock: Array = []
 				var potion_stock: Array = [] if potion_samples.is_empty() else run.state.offers.potions.duplicate()
@@ -431,7 +444,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
 		"market_drafts": market_drafts, "relic_samples": relic_samples,
-		"potion_samples": potion_samples, "potion_replacements": potion_replacements}
+		"potion_samples": potion_samples, "potion_replacements": potion_replacements, "events": event_visits}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -540,13 +553,14 @@ func _initialize() -> void:
 		and upgrade.state["deck"][upgrade_index] is Dictionary
 		and upgrade.state["deck"][upgrade_index]["upgraded"])
 
-	var event_run := Run.new(42)
+	var event_run := Run.new(42, [], 3, 0, Campaign.TIDEGLASS_PATROL_VERSION)
 	_check("event reachable", _reach_kind(event_run, "event"))
 	var event_hp: int = event_run.state["hp"]
 	var event_gold: int = event_run.state["gold"]
 	_check("event gold tradeoff applies", event_run.choose_event("gold")["ok"]
 		and event_run.state["hp"] == event_hp - 6
 		and event_run.state["gold"] == event_gold + 40)
+	_verify_tideworks_events()
 	var treasure := Run.new(42)
 	_check("treasure reachable", _reach_kind(treasure, "treasure"))
 	var offered_relic: Variant = treasure.state["offers"]["relic"]
@@ -798,6 +812,10 @@ func _initialize() -> void:
 		_report_apothecary(9100, 16)
 	if "--tideglass-matrix" in OS.get_cmdline_user_args():
 		_report_tideglass_patrol(9500, 32)
+	if "--tideworks-events-matrix" in OS.get_cmdline_user_args():
+		_report_tideworks_events(9800, 32)
+	if "--tideworks-events-holdout" in OS.get_cmdline_user_args():
+		_report_tideworks_events(9900, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1200,6 +1218,52 @@ func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void
 		and restored.run.state == run.state and run.state.result == "victory"
 		and (run.state.trial_result == "victory" if expanded else run.state.trial_result != null))
 	print("Glasswright %s Underworks seed %d: %s at %d HP" % [Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
+
+func _report_tideworks_events(first_seed: int, count: int) -> void:
+	var new_version := Campaign.TIDEWORKS_EVENTS_VERSION
+	var seen_events := {}
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true,
+			"repeat_shop_purchases": true, "track_events": true, "favor_events": true}
+		for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+			for version in [new_version - 1, new_version]:
+				var totals := {"wins": 0, "boss_arrivals": 0, "boss_hp": 0, "events": 0, "new_events": 0,
+					"event_hp": 0, "event_gold": 0, "event_cards": 0, "gold": 0, "cards": 0,
+					"upgrades": 0, "curses": 0, "relics": 0, "potions": 0}
+				var choices := {}
+				var exact := true
+				for seed in range(first_seed, first_seed + count):
+					var played := _run_visible_act(seed, [], false, false, 1, difficulty, false, version, config)
+					var run = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					totals.wins += int(run.state.result == "victory")
+					totals.boss_arrivals += int(played.boss_entry_hp >= 0)
+					totals.boss_hp += maxi(0, played.boss_entry_hp)
+					totals.gold += run.state.gold
+					totals.cards += run.state.deck.size()
+					totals.upgrades += run.state.deck.filter(func(entry): return entry is Dictionary and entry.upgraded).size()
+					totals.curses += run.state.deck.count(CampaignEvents.SILT_KNOT)
+					totals.relics += run.state.relics.size()
+					totals.potions += run.state.potions.size() - run.state.potions.count(null)
+					for event in played.events:
+						totals.events += 1
+						totals.new_events += int(event.event_id != CampaignEvents.FERRYMAN)
+						totals.event_hp += event.hp
+						totals.event_gold += event.gold
+						totals.event_cards += event.cards
+						var key := "%s/%s" % [event.event_id, event.choice]
+						choices[key] = choices.get(key, 0) + 1
+						if version == new_version:
+							seen_events[event.event_id] = seen_events.get(event.event_id, 0) + 1
+				var label := "%s v%d %s" % [Characters.profile(character).label, version, Campaign.oath(difficulty).name]
+				_check(label + " legal and exactly restorable with its event rotation", exact
+					and (totals.new_events > 0) == (version == new_version))
+				print(label, " ", first_seed, "–", first_seed + count - 1, ": ", totals, " choices ", choices)
+	_check("all four Tideworks events occur naturally in v41 routes", seen_events.size() == CampaignEvents.TIDEWORKS.size())
+	print("Tideworks event visits: ", seen_events)
 
 func _report_tideglass_patrol(first_seed: int, count: int) -> void:
 	var new_version := Campaign.TIDEGLASS_PATROL_VERSION
@@ -1643,6 +1707,124 @@ func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
 			_check("Starreader reward pool %s completes and restores exactly" % label, clean)
 			print("Starreader %s: %d/48 wins, %d Crown arrivals at %.1f HP, defeats by act %s. Drafted Crown cards %s." % [
 				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
+
+# A seeded pending room lets the edge checks set exact resource boundaries.
+func _event_fixture(seed: int, room_id: String, changes := {}, difficulty := 0) -> RefCounted:
+	var run := Run.new(seed, [], 3, difficulty)
+	run.state.merge(changes, true)
+	run.state.phase = "event"
+	run.state.current = room_id
+	run.state.offers = run._event_offers(run._rooms[room_id])
+	return run
+
+func _event_choice(run: RefCounted, id: String) -> Dictionary:
+	for choice in run.state.offers.get("choices", []):
+		if choice.id == id:
+			return choice
+	return {}
+
+func _verify_tideworks_events() -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var sieve := _event_fixture(42, "f2-l1", {"deck": ["bellHammer", hammer, "closeShutters"], "gold": 30})
+	var before: Dictionary = sieve.state.duplicate(true)
+	_check("Silt Sieve rejects wrong actions, nonselection indices, missing and invalid deck slots atomically",
+		sieve.state.offers.event_id == "silt_sieve" and _event_choice(sieve, "sift").indices == [0, 1, 2]
+		and not sieve.choose_event("gold").ok and not sieve.choose_event("salvage", 0).ok
+		and not sieve.choose_event("sift").ok and not sieve.choose_event("sift", 3).ok
+		and sieve.state == before and sieve.journal.is_empty())
+	_check("Sift removes the exact upgraded copy and charges only after valid selection",
+		sieve.choose_event("sift", 1).ok and sieve.state.deck == ["bellHammer", "closeShutters"]
+		and sieve.state.gold == 0 and sieve.state.removals == 0 and sieve.state.roomsCleared == 1
+		and sieve.journal.back() == {"kind": "event", "args": ["sift", 1]} and not sieve.choose_event("salvage").ok)
+	var one_card := _event_fixture(42, "f2-l1", {"deck": ["bellHammer"]})
+	_check("Sift cannot remove the last card", not _event_choice(one_card, "sift").available
+		and not one_card.choose_event("sift", 0).ok and one_card.state.deck == ["bellHammer"])
+	var salvage := _event_fixture(42, "f2-l1", {"gold": 29})
+	var curse := CampaignEvents.SILT_KNOT
+	_check("Silt salvage gives 25 gold and a permanent Unplayable Curse outside the draft pool",
+		not _event_choice(salvage, "sift").available and salvage.choose_event("salvage").ok
+		and salvage.state.gold == 54 and salvage.state.deck.back() == curse
+		and salvage.journal.back().args == ["salvage"] and curse not in salvage._draftable_cards(Characters.NEUTRAL))
+	var rules := Rules.new()
+	var cursed: Dictionary = rules.start({"seed": 7, "encounter": "corroded", "character": Characters.MOTHBINDER,
+		"deck": [curse, Content.starting_deck(Characters.MOTHBINDER)[0]]})
+	var knot: Dictionary = rules.view(cursed).hand.filter(func(card): return card.card == curse)[0]
+	_check("Silt Knot reaches every class's combat deck and cannot be played",
+		knot.type == "curse" and knot.unplayable and not rules.dispatch(cursed, {"type": "play", "uid": knot.uid}).ok
+		and cursed.energy == 3 and cursed.piles.hand.size() == 2 and cursed.commands.is_empty())
+
+	var bench := _event_fixture(63, "f5-l1", {"hp": 7, "deck": ["closeShutters", hammer, curse]})
+	_check("Bench excludes an upgraded card and a curse, then spends 6 HP for the selected upgrade",
+		bench.state.offers.event_id == "floodglass_bench" and _event_choice(bench, "reforge").indices == [0]
+		and not bench.choose_event("reforge", 2).ok and bench.choose_event("reforge", 0).ok
+		and bench.state.hp == 1 and bench.state.deck == [{"card": "closeShutters", "upgraded": true}, hammer, curse]
+		and bench.journal.back().args == ["reforge", 0])
+	var quench := _event_fixture(63, "f5-l1", {"hp": 60, "gold": 18})
+	_check("Bench quotes only missing HP and pays 18 gold to fill it",
+		_event_choice(quench, "quench").reward.heal == 4 and quench.choose_event("quench").ok
+		and quench.state.hp == 64 and quench.state.gold == 0)
+	var full_health := _event_fixture(63, "f5-l1")
+	var at_cost := _event_fixture(63, "f5-l1", {"hp": 6})
+	_check("Bench refuses both full-health healing and a lethal HP payment",
+		not _event_choice(full_health, "quench").available and not full_health.choose_event("quench").ok
+		and not _event_choice(at_cost, "reforge").available and not at_cost.choose_event("reforge", 0).ok
+		and at_cost.state.hp == 6 and at_cost.state.deck[0] == "bellHammer")
+
+	var cache := _event_fixture(45, "f3-l0", {"hp": 59})
+	var relic: String = _event_choice(cache, "unseal").reward.relic
+	_check("Cache grants the shown unowned relic and clamps only HP above the new maximum",
+		cache.state.offers.event_id == "lamplighter_cache" and relic not in cache.state.relics
+		and cache.choose_event("unseal").ok and cache.state.relics == [relic]
+		and cache.state.maxHp == 56 and cache.state.hp == 56 and cache.state.gold == Run.START_GOLD)
+	var owned := Run.new(45)._available_relics()
+	var exhausted := _event_fixture(45, "f3-l0", {"relics": owned})
+	_check("An exhausted relic pool disables the case without charging maximum HP",
+		_event_choice(exhausted, "unseal").reward.relic == null and not _event_choice(exhausted, "unseal").available
+		and not exhausted.choose_event("unseal").ok and exhausted.state.maxHp == 64)
+	var belt := _event_fixture(45, "f3-l0", {"potions": ["wardglass", "sparkVial"], "gold": 24}, Campaign.ALARM_BELLS)
+	var potion: String = _event_choice(belt, "buy_potion").reward.potion
+	var original: Dictionary = belt.state.duplicate(true)
+	_check("A full Cache belt disables buying without consuming the offer or payment",
+		_event_choice(belt, "buy_potion").can_free_belt and not _event_choice(belt, "buy_potion").available
+		and not belt.choose_event("buy_potion").ok and belt.state == original)
+	_check("Freeing a slot refreshes the same Cache offer and enables exactly one purchase",
+		belt.discard_potion(1).ok and not _event_choice(belt, "buy_potion").can_free_belt
+		and _event_choice(belt, "buy_potion").available and _event_choice(belt, "buy_potion").reward.potion == potion
+		and belt.choose_event("buy_potion").ok and belt.state.potions == ["wardglass", potion]
+		and belt.state.gold == 0 and not belt.choose_event("unseal").ok)
+	var all_declined := true
+	for sample in [[42, "f2-l1"], [63, "f5-l1"], [45, "f3-l0"]]:
+		var skipped := _event_fixture(sample[0], sample[1])
+		var unchanged: Dictionary = skipped.state.duplicate(true)
+		all_declined = all_declined and skipped.choose_event("leave").ok and skipped.state.phase == "room_done"
+		for key in ["hp", "maxHp", "gold", "deck", "relics", "potions", "rng"]:
+			all_declined = all_declined and skipped.state[key] == unchanged[key]
+	_check("Each new event can be left without changing inventory, health, gold or reward RNG", all_declined)
+
+	var live := Run.new(42, Content.deck_presets().pressure)
+	var reached := false
+	for room_id in _path_to_kind(live, "event"):
+		if not live.enter(room_id).ok:
+			break
+		if live.state.phase == "event":
+			reached = true
+			break
+		if live.state.phase == "combat":
+			var battle := rules.start(live.combat_options())
+			if not _play_visible_combat(rules, battle, false, true) or battle.result != "victory" \
+					or not live.finish_combat(battle).ok or not live.choose_reward("skip").ok:
+				break
+		elif not _finish_fast(live) or not live.continue_route().ok:
+			break
+	_check("a real Tideworks run reaches Silt Sieve and records the selected index",
+		reached and live.state.offers.get("event_id") == "silt_sieve" and live.choose_event("sift", 1).ok)
+	if reached and live.state.phase == "room_done":
+		var snapshot := Snapshot.take(live)
+		var restored := Snapshot.restore(snapshot)
+		_check("an accepted card selection restores the complete campaign state and journal",
+			restored.ok and restored.run.state == live.state and restored.run.journal == live.journal)
+		snapshot.decisions[-1].args = ["sift", 99]
+		_check("the snapshot rejects a forged deck index", not Snapshot.restore(snapshot).ok)
 
 func _verify_tideglass_rotation() -> void:
 	var original := Run.new(63, [], 3, 0, Content.APOTHECARY_VERSION)

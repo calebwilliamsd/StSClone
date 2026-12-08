@@ -64,6 +64,18 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Tideworks events
+
+Version 41 selects from the existing ferryman and three new events when a Tideworks event room opens. Encounter selection and the Cache's stock use room-seeded rolls. Visiting or leaving an event consumes no campaign reward RNG. Earlier saves and the events in Kilnward and the Mute Belfry use their original offers.
+
+| Event | First choice | Second choice |
+|---|---|---|
+| The Silt Sieve | Pay 30 gold to remove a chosen card while at least two remain. | Gain 25 gold and add Silt Knot, an Unplayable Curse, to your deck. |
+| The Floodglass Bench | Pay 6 HP to upgrade a chosen eligible card. You must be able to survive the payment. | Pay 18 gold to recover up to 12 missing HP. |
+| The Lamplighter’s Cache | Lose 8 maximum HP and take the named unowned relic. Current HP falls only as far as the new cap. | Pay 24 gold for the named potion when there is an empty slot. |
+
+Each event can be left without payment. Removing a card at the Sieve leaves merchant removal prices alone. Silt Knot stays in the campaign deck and clogs a hand when drawn. A normal discard at the end of a combat turn keeps it in circulation until a campaign choice removes it. Deck-index decisions name the exact slot in the save journal. A full belt can be freed while the Cache is open, preserving its stock and price. The Dwindling wages penalty applies to the original six-HP work bargain.
+
 ## Tideglass Patrol
 
 Starting in version 40, ordinary Tideworks fights on displayed floors four and six can roll the Tideglass Patrol. Its seeded roll selects it in one quarter of eligible rooms. It shares the ordinary reward table. Earlier campaigns keep their encounter selections. Room paths, bosses, opening fights and later acts use their existing tables.

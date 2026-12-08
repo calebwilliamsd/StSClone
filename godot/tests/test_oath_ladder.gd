@@ -347,8 +347,8 @@ func _verify_final_oaths() -> void:
 	_verify_final_measure()
 
 func _verify_wages_and_cache() -> void:
-	var prior := Run.new(42, [], 3, RISING_TOLL)
-	var wages := Run.new(42, [], 3, DWINDLING_WAGES)
+	var prior := Run.new(42, [], 3, RISING_TOLL, FINAL_VERSION)
+	var wages := Run.new(42, [], 3, DWINDLING_WAGES, FINAL_VERSION)
 	_check("Dwindling wages lowers payment by 10 gold and preserves both event choices", _reach_kind(prior, "event")
 		and _reach_kind(wages, "event") and prior.state.offers.gold.gold_gain == 40
 		and wages.state.offers.gold.gold_gain == 30 and wages.state.offers.gold.hp_cost == 6

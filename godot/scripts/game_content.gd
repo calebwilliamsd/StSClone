@@ -8,6 +8,8 @@ const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
+const Campaign = preload("res://scripts/campaign.gd")
+const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const GUILD_RELICS_VERSION := 38
 const APOTHECARY_VERSION := 39
 
@@ -43,6 +45,8 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_status("self", "dexterity", 2)]}},
 		"rustFlake": {"name": "Rust Flake", "type": "status", "cost": 0,
 			"unplayable": true, "ethereal": true, "effects": []},
+		CampaignEvents.SILT_KNOT: {"name": "Silt Knot", "type": "curse", "cost": 0, "character": Characters.NEUTRAL,
+			"introduced_in": Campaign.TIDEWORKS_EVENTS_VERSION, "unplayable": true, "effects": []},
 		"dross": {"name": "Dross", "type": "status", "cost": 1, "combat_only": true,
 			"exhaust": true, "effects": [_block(3)]},
 		"cathedralSweep": {"name": "Cathedral Sweep", "type": "attack", "cost": 1,

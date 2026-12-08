@@ -48,7 +48,11 @@ var potion_dialog: AcceptDialog
 var potion_slots: VBoxContainer
 var removal_dialog: AcceptDialog
 var removal_list: ItemList
+var removal_preview: RichTextLabel
 var removal_choices: Array
+var removal_mode := "shop"
+var event_choice_id := ""
+var selection_cost := ""
 var route_tiles: Dictionary = {}
 var battle: Control
 var cards: Dictionary
@@ -217,11 +221,19 @@ func _build_screen() -> void:
 	removal_dialog.ok_button_text = "Remove selected card"
 	removal_dialog.add_cancel_button("Cancel")
 	removal_dialog.confirmed.connect(_confirm_removal)
+	removal_dialog.canceled.connect(_cancel_card_selection)
+	var picker_body := VBoxContainer.new()
+	picker_body.add_theme_constant_override("separation", 9)
 	removal_list = ItemList.new()
-	removal_list.custom_minimum_size = Vector2(420, 330)
+	removal_list.custom_minimum_size = Vector2(420, 270)
 	removal_list.add_theme_font_size_override("font_size", 19)
-	removal_list.item_selected.connect(func(_index): removal_dialog.get_ok_button().disabled = false)
-	removal_dialog.add_child(removal_list)
+	removal_list.item_selected.connect(_preview_card_selection)
+	picker_body.add_child(removal_list)
+	removal_preview = RichTextLabel.new()
+	removal_preview.custom_minimum_size = Vector2(420, 120)
+	removal_preview.scroll_active = true
+	picker_body.add_child(removal_preview)
+	removal_dialog.add_child(picker_body)
 	add_child(removal_dialog)
 	resized.connect(queue_redraw)
 
@@ -459,6 +471,9 @@ func _choose(callback: Callable) -> void:
 		_save_run()
 		_record_finished_run()
 
+func _choose_event(choice_id: String) -> void:
+	_choose(run.choose_event.bind(choice_id))
+
 func _show_deck() -> void:
 	deck_dialog.title = Characters.profile(run.character_id()).label + " deck"
 	var entries := {}
@@ -516,22 +531,72 @@ func _discard_potion(slot: int) -> void:
 
 func _show_removal() -> void:
 	var offers: Dictionary = run.state.offers
+	removal_mode = "shop"
+	event_choice_id = ""
+	selection_cost = "Pay %d gold on confirmation." % offers.remove_cost
 	removal_choices = offers.removable_indices.duplicate()
 	removal_dialog.title = "Remove a card · %d gold" % offers.remove_cost
+	removal_dialog.ok_button_text = "Remove selected card"
+	_populate_card_selection()
+
+func _show_event_card_picker(choice: Dictionary) -> void:
+	removal_mode = str(choice.selection)
+	event_choice_id = str(choice.id)
+	var cost: Dictionary = choice.get("cost", {})
+	selection_cost = "Pay %d gold on confirmation." % cost.gold if cost.has("gold") else \
+		"Lose %d HP on confirmation." % cost.hp if cost.has("hp") else ""
+	removal_choices = choice.indices.duplicate()
+	removal_dialog.title = str(choice.label) + (" · " + selection_cost.trim_suffix(" on confirmation.") if not selection_cost.is_empty() else "")
+	removal_dialog.ok_button_text = "Remove selected card" if removal_mode == "remove" else "Upgrade selected card"
+	_populate_card_selection()
+
+func _populate_card_selection() -> void:
+	var upgrades := removal_mode == "upgrade"
+	removal_list.custom_minimum_size.y = 215 if upgrades else 270
+	removal_preview.custom_minimum_size.y = 236 if upgrades else 120
 	removal_list.clear()
 	for index in removal_choices:
 		var entry: Variant = run.state.deck[index]
 		var id: String = entry if entry is String else entry.card
 		removal_list.add_item(_card_name(entry))
+		var current: String = _describe_card(id, entry is Dictionary and entry.get("upgraded", false))
+		var after: String = _describe_card(id, true) if upgrades else ""
 		removal_list.set_item_tooltip(removal_list.item_count - 1,
-			_describe_card(id, entry is Dictionary and entry.get("upgraded", false)))
+			current + ("\n\nAfter upgrade\n" + after if not after.is_empty() else ""))
+	removal_preview.text = "Choose a card. Its current effects%s appear here.\n%s" % [
+		" and upgraded effects" if upgrades else "", selection_cost]
 	removal_dialog.get_ok_button().disabled = true
 	removal_dialog.popup_centered()
 
+func _preview_card_selection(index: int) -> void:
+	if index < 0 or index >= removal_choices.size():
+		return
+	var entry: Variant = run.state.deck[removal_choices[index]]
+	var id: String = entry if entry is String else entry.card
+	var upgraded: bool = entry is Dictionary and entry.get("upgraded", false)
+	removal_preview.text = "Current · %s\n%s" % [_card_name(entry), _describe_card(id, upgraded)]
+	if removal_mode == "upgrade":
+		removal_preview.text += "\n\nAfter · %s+\n%s" % [cards[id].name, _describe_card(id, true)]
+	if not selection_cost.is_empty():
+		removal_preview.text += "\n\n" + selection_cost
+	removal_preview.scroll_to_line(0)
+	removal_dialog.get_ok_button().disabled = false
+
+func _cancel_card_selection() -> void:
+	removal_choices.clear()
+	event_choice_id = ""
+	selection_cost = ""
+	removal_preview.text = ""
+
 func _confirm_removal() -> void:
 	var selection := removal_list.get_selected_items()
-	if not selection.is_empty():
-		_choose(run.shop_action.bind("remove", removal_choices[selection[0]]))
+	if not selection.is_empty() and selection[0] < removal_choices.size():
+		var card_index: int = removal_choices[selection[0]]
+		if removal_mode == "shop":
+			_choose(run.shop_action.bind("remove", card_index))
+		else:
+			_choose(run.choose_event.bind(event_choice_id, card_index))
+	_cancel_card_selection()
 
 func _refresh_oaths() -> void:
 	for index in range(Campaign.OATHS.size()):
@@ -672,17 +737,49 @@ func _render_room() -> void:
 				_action("Upgrade %s" % _card_name(entry),
 					func(): _choose(run.choose_rest.bind("upgrade", index)), _describe_card(id, true))
 		"event":
-			phase_heading.text = region.event
-			room_description.text = [
-				"A ferryman offers a purse for your help hauling a line. His brazier is warm, if you can pay.",
-				"A worker offers gold to clear the vents. A quiet corner near the kiln is available for a fee.",
-				"The rope has snarled through the rafters. The keeper pays for help and sells a place by the fire."
-			][state.act]
-			_action("Haul the line · Lose %d HP, gain %d gold" % [offers.gold.hp_cost, offers.gold.gold_gain],
-				func(): _choose(run.choose_event.bind("gold")), "", offers.gold.available)
-			_action("Warm up · Pay %d gold, recover %d HP" % [offers.heal.gold_cost, offers.heal.hp_gain],
-				func(): _choose(run.choose_event.bind("heal")), "", offers.heal.available)
-			_action("Leave", func(): _choose(run.choose_event.bind("leave")))
+			if offers.has("choices"):
+				phase_heading.text = str(offers.title)
+				room_description.text = str(offers.description)
+				var offered_belt_access := false
+				for choice in offers.choices:
+					var available: bool = choice.available
+					var detail: String = str(choice.detail)
+					var reason: String = str(choice.get("reason", ""))
+					var button_text := str(choice.label)
+					if not detail.is_empty():
+						button_text += "\n" + detail
+					if not available and not reason.is_empty():
+						button_text += "\nUnavailable: " + reason
+					var tooltip := detail + ("\n" + reason if not available and not reason.is_empty() else "")
+					var reward: Dictionary = choice.get("reward", {})
+					if reward.get("relic") != null:
+						tooltip += "\n" + str(relics[reward.relic].description)
+					if reward.get("potion") != null:
+						tooltip += "\n" + str(potions[reward.potion].description)
+					if reward.get("card") != null:
+						tooltip += "\n" + _describe_card(str(reward.card))
+					var selection: String = str(choice.get("selection", ""))
+					if selection in ["remove", "upgrade"]:
+						_action(button_text, _show_event_card_picker.bind(choice), tooltip, available)
+					else:
+						_action(button_text, _choose_event.bind(str(choice.id)), tooltip, available)
+					room_actions.get_child(-1).custom_minimum_size.y = 76
+					if not available and choice.get("can_free_belt", false) and not offered_belt_access:
+						_action("Free a potion slot", _show_potions,
+							"Discard a held potion, then return here to take the offered bottle.")
+						offered_belt_access = true
+			else:
+				phase_heading.text = region.event
+				room_description.text = [
+					"A ferryman offers a purse for your help hauling a line. His brazier is warm, if you can pay.",
+					"A worker offers gold to clear the vents. A quiet corner near the kiln is available for a fee.",
+					"The rope has snarled through the rafters. The keeper pays for help and sells a place by the fire."
+				][state.act]
+				_action("Haul the line · Lose %d HP, gain %d gold" % [offers.gold.hp_cost, offers.gold.gold_gain],
+					func(): _choose(run.choose_event.bind("gold")), "", offers.gold.available)
+				_action("Warm up · Pay %d gold, recover %d HP" % [offers.heal.gold_cost, offers.heal.hp_gain],
+					func(): _choose(run.choose_event.bind("heal")), "", offers.heal.available)
+				_action("Leave", func(): _choose(run.choose_event.bind("leave")))
 		"shop":
 			phase_heading.text = region.merchant
 			room_description.text = "Buy supplies or remove a card from your deck."

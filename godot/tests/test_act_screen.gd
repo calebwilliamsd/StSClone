@@ -6,6 +6,10 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const ActRun = preload("res://scripts/act_run.gd")
+const CombatRules = preload("res://scripts/combat_rules.gd")
+const Content = preload("res://scripts/game_content.gd")
+const TacticalPolicy = preload("res://tests/tactical_policy.gd")
 
 func _initialize() -> void:
 	call_deferred("_exercise_screen")
@@ -134,8 +138,232 @@ func _exercise_screen() -> void:
 		return
 	if not await _exercise_oaths(save_path, ledger_path):
 		return
+	if not await _exercise_tideworks_events(save_path):
+		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
 	quit()
+
+func _stage_tideworks_event(screen: Control, event_id: String) -> bool:
+	for seed in range(96):
+		var candidate = ActRun.new(seed)
+		for floor in candidate.state.map:
+			for room in floor:
+				if room.kind != "event":
+					continue
+				var offers: Dictionary = candidate._event_offers(candidate._rooms[room.id])
+				if offers.get("event_id") != event_id:
+					continue
+				screen.run = candidate
+				candidate.state.current = room.id
+				candidate.state.visited = [room.id]
+				candidate.state.roomKind = "event"
+				candidate.state.phase = "event"
+				candidate.state.offers = offers
+				screen._render()
+				return true
+	return false
+
+func _exercise_tideworks_events(save_path: String) -> bool:
+	root.size = Vector2i(900, 700)
+	var screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	if not _stage_tideworks_event(screen, "silt_sieve"):
+		_fail("Could not find a live Silt Sieve fixture.")
+		return false
+	await process_frame
+	if screen.room_actions.get_parent().get_global_rect().end.x > screen.get_global_rect().end.x:
+		_fail("The event action panel should fit the 900 pixel viewport.")
+		return false
+	var before: Dictionary = screen.run.state.duplicate(true)
+	var journal_size: int = screen.run.journal.size()
+	var sift: Button = screen.room_actions.get_child(0)
+	if sift.disabled or not sift.text.contains("30 gold") or screen.room_actions.get_child(1).tooltip_text.find("Unplayable") < 0:
+		_fail("Silt Sieve should show its removal cost and the curse consequence.")
+		return false
+	sift.pressed.emit()
+	var selected: int = screen.removal_choices.size() - 1
+	if selected < 0 or screen.removal_list.item_count != screen.removal_choices.size() \
+			or not screen.removal_dialog.get_ok_button().disabled \
+			or not screen.removal_dialog.title.contains("30 gold"):
+		_fail("Sift should open a guarded list of eligible cards.")
+		return false
+	screen.removal_list.select(selected)
+	screen.removal_list.item_selected.emit(selected)
+	if not screen.removal_preview.text.contains("Current ·") or screen.removal_dialog.get_ok_button().disabled:
+		_fail("Selecting a Sift card should show its current effects and enable confirmation.")
+		return false
+	screen.removal_dialog.canceled.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state != before or screen.run.journal.size() != journal_size:
+		_fail("Canceling card removal must leave the event and journal unchanged.")
+		return false
+	sift.pressed.emit()
+	selected = screen.removal_choices.size() - 1
+	var deck_index: int = screen.removal_choices[selected]
+	screen.removal_list.select(selected)
+	screen.removal_list.item_selected.emit(selected)
+	screen._confirm_removal()
+	screen.removal_dialog.hide()
+	if screen.run.state.phase != "room_done" or screen.run.state.deck.size() != before.deck.size() - 1 \
+			or screen.run.state.gold != before.gold - 30 or screen.run.journal.back().args != ["sift", deck_index]:
+		_fail("Confirmed Sift mismatch: phase=%s deck=%d/%d gold=%d/%d journal=%s index=%d" % [
+			screen.run.state.phase, screen.run.state.deck.size(), before.deck.size() - 1,
+			screen.run.state.gold, before.gold - 30, str(screen.run.journal.back()), deck_index])
+		return false
+	if not _stage_tideworks_event(screen, "floodglass_bench"):
+		_fail("Could not find a live Floodglass Bench fixture.")
+		return false
+	var quench: Button = screen.room_actions.get_child(1)
+	if not quench.disabled or not quench.text.contains("Health is full"):
+		_fail("Healing at full health should be visibly disabled.")
+		return false
+	before = screen.run.state.duplicate(true)
+	screen.room_actions.get_child(0).pressed.emit()
+	selected = 0
+	deck_index = screen.removal_choices[selected]
+	screen.removal_list.select(selected)
+	screen.removal_list.item_selected.emit(selected)
+	if not screen.removal_preview.text.contains("After ·") or not screen.removal_preview.text.contains("Current ·") \
+			or not screen.removal_preview.text.contains("Lose 6 HP on confirmation"):
+		_fail("Reforge should preview the current and upgraded card before confirmation.")
+		return false
+	screen._confirm_removal()
+	screen.removal_dialog.hide()
+	if screen.run.state.hp != before.hp - 6 or not screen.run.state.deck[deck_index] is Dictionary \
+			or not screen.run.state.deck[deck_index].upgraded \
+			or screen.run.journal.back().args != ["reforge", deck_index]:
+		_fail("Reforge should spend 6 HP, upgrade the chosen slot and journal it.")
+		return false
+	if not _stage_tideworks_event(screen, "lamplighter_cache"):
+		_fail("Could not find a live Lamplighter Cache fixture.")
+		return false
+	screen.run.state.potions.fill("sparkVial")
+	screen.run._refresh_event_choices(screen.run.state.offers)
+	screen._render()
+	var bottle: Button = screen.room_actions.get_child(1)
+	var free_slot: Button = screen.room_actions.get_child(2)
+	if not bottle.disabled or not bottle.text.contains("Potion slots are full") \
+			or not free_slot.text.contains("Free a potion slot") or bottle.tooltip_text.is_empty() \
+			or screen.room_actions.get_child(0).tooltip_text.is_empty():
+		_fail("A full Cache belt should explain the blocked bottle and expose a discard path.")
+		return false
+	var offered: String = screen.run.state.offers.choices[1].reward.potion
+	free_slot.pressed.emit()
+	if not screen.potion_dialog.visible or screen.potion_slots.get_child_count() < 2:
+		_fail("Free a potion slot should open the existing belt dialog.")
+		return false
+	screen.potion_slots.get_child(1).pressed.emit()
+	if screen.run.state.potions[0] != null or not screen.run.state.offers.choices[1].available \
+			or screen.run.state.offers.choices[1].reward.potion != offered:
+		_fail("Discarding a held potion should refresh Cache availability without rerolling it.")
+		return false
+	screen.potion_dialog.hide()
+	var prior_gold: int = screen.run.state.gold
+	screen.room_actions.get_child(1).pressed.emit()
+	if screen.run.state.phase != "room_done" or screen.run.state.potions[0] != offered \
+			or screen.run.state.gold != prior_gold - 24:
+		_fail("Taking the Cache bottle should use the opened slot and charge its stated price.")
+		return false
+	Save.remove(save_path)
+	screen.queue_free()
+	await process_frame
+	if not await _exercise_live_event_save(save_path):
+		return false
+	print("Act screen: Tideworks choices, guarded card preview, cancellation, exact indices and full-belt Cache passed.")
+	return true
+
+func _path_to_event(run: RefCounted) -> Array:
+	var index := {}
+	for floor in run.state.map:
+		for room in floor:
+			index[room.id] = room
+	var paths := []
+	for room in run.state.map[0]:
+		paths.append([room.id])
+	while not paths.is_empty():
+		var path: Array = paths.pop_front()
+		if index[path.back()].kind == "event":
+			return path
+		for next_id in index[path.back()].next:
+			var next_path: Array = path.duplicate()
+			next_path.append(next_id)
+			paths.append(next_path)
+	return []
+
+func _exercise_live_event_save(save_path: String) -> bool:
+	var live := ActRun.new(42, Content.deck_presets().pressure)
+	var rules := CombatRules.new()
+	var path := _path_to_event(live)
+	for room_id in path:
+		if not live.enter(room_id).ok:
+			_fail("Could not enter the live route to a Tideworks event.")
+			return false
+		if live.state.phase == "event":
+			break
+		if live.state.phase == "combat":
+			var combat: Dictionary = rules.start(live.combat_options())
+			for _step in range(320):
+				if combat.result != null:
+					break
+				if not rules.dispatch(combat, TacticalPolicy.choose(rules.view(combat))).ok:
+					break
+			if combat.result != "victory" or not live.finish_combat(combat).ok \
+					or not live.choose_reward("skip").ok:
+				_fail("The live route could not clear its opening combat.")
+				return false
+		elif live.state.phase == "rest":
+			if not live.choose_rest("upgrade", live.state.offers.upgradable[0]).ok:
+				_fail("The live route could not pass its rest site.")
+				return false
+		elif live.state.phase == "shop":
+			if not live.shop_action("leave").ok:
+				_fail("The live route could not pass its shop.")
+				return false
+		elif live.state.phase == "treasure":
+			if not live.claim_treasure().ok:
+				_fail("The live route could not claim its treasure.")
+				return false
+		if live.state.phase != "route" and not live.continue_route().ok:
+			_fail("The live route could not advance to the event.")
+			return false
+	if live.state.phase != "event" or live.state.offers.get("event_id") != "silt_sieve" \
+			or not Save.write(Snapshot.take(live), save_path).ok:
+		_fail("Could not save the live seeded Silt Sieve before making a choice.")
+		return false
+	var screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	if screen.run.state != live.state or screen.room_actions.get_child(0).disabled:
+		_fail("The live pending event should resume into its actionable screen.")
+		return false
+	screen.room_actions.get_child(0).pressed.emit()
+	var deck_index: int = screen.removal_choices[0]
+	screen.removal_list.select(0)
+	screen.removal_list.item_selected.emit(0)
+	screen._confirm_removal()
+	screen.removal_dialog.hide()
+	var after: Dictionary = screen.run.state.duplicate(true)
+	var journal: Array = screen.run.journal.duplicate(true)
+	screen.queue_free()
+	await process_frame
+	screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	if screen.run.state != after or screen.run.journal != journal or screen.run_recovered \
+			or journal.back().args != ["sift", deck_index]:
+		_fail("A live event card selection should autosave and restore with its exact journal slot.")
+		return false
+	screen.queue_free()
+	Save.remove(save_path)
+	print("Act screen: live Silt Sieve route, autosave and exact event replay passed.")
+	return true
 
 func _exercise_oaths(save_path: String, ledger_path: String) -> bool:
 	var history := Ledger.fresh()
