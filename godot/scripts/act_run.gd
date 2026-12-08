@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.GUILD_RELICS_VERSION
+const VERSION := Content.APOTHECARY_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -205,12 +205,16 @@ func _reward_cards(elite: bool) -> Array:
 	# Roll all three positions so hiding the third offer does not shift future rewards.
 	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
+func _potion_pool() -> Array:
+	var pool := _potions.keys().filter(func(id): return _potions[id].get("introduced_in", 0) <= state.version)
+	pool.sort()
+	return pool
+
 func _potion_drop(room: Dictionary) -> Variant:
 	var chance: int = 55 if room.kind == "elite" else 35 - _oath_rules.normal_potion_penalty
 	if _room_roll(room, POTION_DROP_SALT) % 100 >= chance:
 		return null
-	var potions := _potions.keys()
-	potions.sort()
+	var potions := _potion_pool()
 	return potions[_room_roll(room, POTION_TYPE_SALT) % potions.size()]
 
 func _shop_offers(room: Dictionary) -> Dictionary:
@@ -219,13 +223,12 @@ func _shop_offers(room: Dictionary) -> Dictionary:
 		offers["potions"] = [{"id": "sparkVial", "price": 40}]
 		offers["remove_cost"] = REMOVE_COST
 		return offers
-	var pool := _potions.keys()
-	pool.sort()
+	var pool := _potion_pool()
 	var offset := _room_roll(room, POTION_TYPE_SALT) % pool.size()
 	var stock := []
 	for index in range(mini(2, pool.size())):
 		var id: String = pool[(offset + index) % pool.size()]
-		stock.append({"id": id, "price": 40 if id == "sparkVial" else 35})
+		stock.append({"id": id, "price": _potions[id].price})
 	var relic: Variant = _relic_offer()
 	offers["relic"] = {"id": relic, "price": SHOP_RELIC_COST} if relic != null else null
 	offers["potions"] = stock

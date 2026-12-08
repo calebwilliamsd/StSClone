@@ -35,6 +35,10 @@ const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
 	{"key": "bulwark", "label": "Iron Ward", "relics": ["copperLatch", "kettlePlate"]},
+	{"key": "pressure", "label": "Bellkeeper · Apothecary",
+		"relics": ["copperLatch", "spareRatchet"],
+		"potions": ["seambreakSolvent", "cinderSalts", "hushExtract", "verdigrisOil",
+			"glassrootTonic", "brassleafCordial"]},
 	{"key": "wayfarer", "label": "Bellkeeper · Wayfarer", "relics": ["copperLatch"]},
 	{"key": "lamplight", "label": "Bellkeeper · Lamplight", "relics": ["copperLatch"]},
 	{"key": "stormbreak", "label": "Bellkeeper · Stormbreak", "relics": ["copperLatch"]},
@@ -84,6 +88,7 @@ var rules
 var combat: Dictionary = {}
 var card_definitions: Dictionary = {}
 var selected_uid := -1
+var selected_potion_slot := -1
 var busy := false
 
 var seed_input: LineEdit
@@ -227,6 +232,7 @@ func _build_interface() -> void:
 	hero_hp = _health_bar(Color("#c76f5f"))
 	hero_stack.add_child(hero_hp)
 	hero_label = _label("", 24, Color("#f4e7d0"))
+	hero_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_stack.add_child(hero_label)
 	oath_label = _label("", 16, Color("#e4bd8d"))
 	oath_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -370,6 +376,8 @@ func _motion_changed(enabled: bool) -> void:
 func _start_fight() -> void:
 	if busy:
 		return
+	selected_uid = -1
+	selected_potion_slot = -1
 	if not run_encounter.is_empty():
 		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
 		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0,
@@ -393,13 +401,12 @@ func _start_fight() -> void:
 		"deck": deck,
 		"relics": preset.relics,
 		"reserveSiphonEnergy": encounter_id == "hollow_crown",
-		"potions": ["sparkVial"]
+		"potions": preset.get("potions", ["sparkVial"])
 	}
 	if preset.has("enemyStartBlock"):
 		setup["enemyStartBlock"] = preset.enemyStartBlock
 	combat = rules.start(setup)
 	stage.set_encounter(combat.encounter, combat.enemies, true, character)
-	selected_uid = -1
 	hero_panel.modulate = Color.WHITE
 	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
 	_render()
@@ -411,7 +418,7 @@ func _clear(container: Node) -> void:
 
 func _render() -> void:
 	var current: Dictionary = rules.view(combat)
-	stage.set_targeting(selected_uid >= 0)
+	stage.set_targeting(selected_uid >= 0 or selected_potion_slot >= 0)
 	var player: Dictionary = current.player
 	hero_name.text = player.name.to_upper()
 	hero_hp.max_value = player.maxHp
@@ -466,6 +473,8 @@ func _render() -> void:
 	relic_label.accessibility_name = relic_label.text + ". " + relic_label.tooltip_text
 	_clear(potion_row)
 	var potions: Array = current.get("potions", [])
+	var expanded_belt := potions.size() > 3
+	potion_row.add_theme_constant_override("separation", 3 if expanded_belt else 5)
 	for slot in range(potions.size()):
 		var potion: Variant = potions[slot]
 		if potion == null:
@@ -475,8 +484,19 @@ func _render() -> void:
 		var budget_spent := potion_budget == 0
 		if budget_spent:
 			potion_button.text = "Held %s" % potion.name
-		potion_button.tooltip_text = ("No potion uses remain this fight. This potion stays in your belt.\n" \
-			if budget_spent else "") + potion.description
+		elif slot == selected_potion_slot:
+			potion_button.text = "Select target"
+			potion_button.add_theme_stylebox_override("normal", _panel(Color("#687689"), Color("#ecdbac"), 2))
+		if expanded_belt:
+			potion_button.custom_minimum_size.y = 29
+			potion_button.add_theme_font_size_override("font_size", 14)
+			for style_name in ["normal", "hover", "pressed", "disabled"]:
+				var style := potion_button.get_theme_stylebox(style_name)
+				style.content_margin_top = 3
+				style.content_margin_bottom = 3
+		potion_button.tooltip_text = potion.name + "\n" + ("No potion uses remain this fight. This potion stays in your belt.\n" \
+			if budget_spent else ("Select a living enemy, or press Escape to cancel.\n" \
+			if potion.get("target", false) else "")) + potion.description
 		potion_button.accessibility_name = potion_button.text + ". " + potion_button.tooltip_text
 		potion_button.disabled = current.result != null or budget_spent
 		potion_button.pressed.connect(_on_potion_pressed.bind(slot))
@@ -492,11 +512,15 @@ func _render() -> void:
 	stage.set_sounding(enemies)
 	stage.set_verdict(enemies[0])
 	var selected_instance: Dictionary = {}
+	var selected_potion: Dictionary = {}
 	if selected_uid >= 0:
 		for instance in combat["piles"]["hand"]:
 			if instance["uid"] == selected_uid:
 				selected_instance = instance
 				break
+	elif selected_potion_slot >= 0 and selected_potion_slot < potions.size() \
+			and potions[selected_potion_slot] != null:
+		selected_potion = potions[selected_potion_slot]
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
 		var intent_text := _intent_text(enemy.intent, current.get("omens", []))
@@ -504,15 +528,21 @@ func _render() -> void:
 		var predicted_block := 0
 		var predicted_glaze := 0
 		var strips_block := false
-		if not selected_instance.is_empty() and enemy.hp > 0:
-			var forecast: Array = rules.preview(combat, selected_instance, index)
+		if (not selected_instance.is_empty() or not selected_potion.is_empty()) and enemy.hp > 0:
+			var forecast: Array = rules.preview(combat, selected_instance, index) \
+				if selected_potion.is_empty() else rules.preview_potion(combat, selected_potion_slot, index)
 			for hit in forecast:
 				if hit["target"] == index:
 					predicted_damage += int(hit["amount"])
 					predicted_block += int(hit["absorbed"])
 					predicted_glaze += int(hit.get("glazed", 0))
 					strips_block = strips_block or hit.kind == "strip_block"
-		if predicted_damage > 0 or predicted_block > 0 or predicted_glaze > 0:
+		if not selected_potion.is_empty() and enemy.hp > 0:
+			intent_text += "\n" + _potion_target_hint(selected_potion, enemy, predicted_block)
+			if predicted_damage > 0 or predicted_glaze > 0:
+				intent_text += "  ·  %d HP%s" % [predicted_damage,
+					" / %d Glaze" % predicted_glaze if predicted_glaze > 0 else ""]
+		elif predicted_damage > 0 or predicted_block > 0 or predicted_glaze > 0:
 			intent_text += "\nRemove %d Block" % predicted_block if strips_block and predicted_damage == 0 \
 				else "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
@@ -543,7 +573,9 @@ func _render() -> void:
 			lines.append("%s  ·  %s" % [relic_name, GUILD_RELIC_FEEDBACK[event.id]] \
 				if GUILD_RELIC_FEEDBACK.has(event.id) else "%s triggered" % relic_name)
 		elif event.kind == "potion":
-			lines.append("Used %s" % rules.potion_definitions[event.id].name)
+			var potion_name: String = rules.potion_definitions[event.id].name
+			lines.append("Used %s on %s" % [potion_name, current.enemies[event.target].name] \
+				if event.has("target") else "Used %s" % potion_name)
 		elif event.kind == "guard_break":
 			lines.append("Guard shattered. Double Toll interrupted.")
 		elif event.kind == "strip_block":
@@ -617,11 +649,25 @@ func _render() -> void:
 				"Omen unsealed" if event.unsealed else "Omen released"))
 		elif event.kind == "omen_rechart":
 			lines.append("Newest Omen moved to front")
-		elif event.kind == "status" and event.key == "strength" and event.amount > 0:
-			lines.append("%s gained %d Strength" % [event.actor, event.amount])
-		elif event.kind == "status" and event.key == "poison" and event.amount > 0:
-			lines.append("Applied %d Poison to %s" % [event.amount, event.actor])
+		elif event.kind == "status" and event.amount > 0:
+			if event.key in ["poison", "weak", "vulnerable", "scorch"]:
+				lines.append("Applied %d %s to %s" % [event.amount, str(event.key).capitalize(), event.actor])
+			else:
+				lines.append("%s gained %d %s" % [event.actor, event.amount, str(event.key).capitalize()])
 	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
+
+func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: int) -> String:
+	var pieces: Array[String] = []
+	for effect in rules.potion_definitions[potion.id].effects:
+		match effect.kind:
+			"strip_block":
+				pieces.append("-%d Block" % removed_block)
+			"status":
+				if effect.target == "enemy":
+					pieces.append("+%d %s" % [effect.amount, str(effect.status).capitalize()])
+	if enemy.intent.kind == "charged_attack" and enemy.block > 0 and removed_block >= enemy.block:
+		pieces.append("Interrupts guard")
+	return "%s → %s" % [potion.name, ", ".join(pieces)]
 
 func _render_omens(current: Dictionary) -> void:
 	omen_label.visible = current.has("omens")
@@ -1092,6 +1138,7 @@ func _card_tooltip(card: Dictionary) -> String:
 func _on_card_pressed(uid: int) -> void:
 	if busy or combat.is_empty():
 		return
+	selected_potion_slot = -1
 	var current: Dictionary = rules.view(combat)
 	for item in current.hand:
 		if item.uid == uid:
@@ -1110,14 +1157,17 @@ func _on_card_pressed(uid: int) -> void:
 			return
 
 func _on_enemy_pressed(index: int) -> void:
-	if selected_uid < 0 or busy:
+	if busy:
 		return
-	_commit({"type": "play", "uid": selected_uid, "target": index})
+	if selected_potion_slot >= 0:
+		_commit({"type": "potion", "slot": selected_potion_slot, "target": index})
+	elif selected_uid >= 0:
+		_commit({"type": "play", "uid": selected_uid, "target": index})
 
 func _stage_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var target: int = stage.pick_enemy(event.position)
-		if target >= 0 and selected_uid >= 0:
+		if target >= 0 and (selected_uid >= 0 or selected_potion_slot >= 0):
 			_on_enemy_pressed(target)
 			stage_pointer.accept_event()
 
@@ -1134,7 +1184,7 @@ func _drag_card(_point: Vector2, button: Button, card: Dictionary) -> Variant:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END and is_instance_valid(stage):
-		stage.set_targeting(selected_uid >= 0)
+		stage.set_targeting(selected_uid >= 0 or selected_potion_slot >= 0)
 
 func _can_drop_on_stage(point: Vector2, data: Variant) -> bool:
 	if busy or not data is Dictionary or not data.has("uid") or not data.has("needs_target"):
@@ -1150,12 +1200,22 @@ func _end_turn() -> void:
 	if busy or combat.is_empty():
 		return
 	selected_uid = -1
+	selected_potion_slot = -1
 	_commit({"type": "end"})
 
 func _on_potion_pressed(slot: int) -> void:
 	if busy or combat.is_empty():
 		return
+	var potions: Array = rules.view(combat).get("potions", [])
+	if slot >= 0 and slot < potions.size() and potions[slot] != null and potions[slot].get("target", false):
+		selected_uid = -1
+		selected_potion_slot = -1 if selected_potion_slot == slot else slot
+		message_label.text = ("Choose a living enemy for %s. Escape cancels." % potions[slot].name \
+			if selected_potion_slot >= 0 else "Potion targeting cancelled.")
+		_render()
+		return
 	selected_uid = -1
+	selected_potion_slot = -1
 	_commit({"type": "potion", "slot": slot})
 
 func _commit(command: Dictionary) -> void:
@@ -1164,6 +1224,7 @@ func _commit(command: Dictionary) -> void:
 	var previous_glaze: int = combat.enemies[0].get("glaze", {}).get("layers", 0)
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
+	selected_potion_slot = -1
 	busy = false
 	if result.ok:
 		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
@@ -1178,8 +1239,9 @@ func _commit(command: Dictionary) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and selected_uid >= 0:
+		if event.keycode == KEY_ESCAPE and (selected_uid >= 0 or selected_potion_slot >= 0):
 			selected_uid = -1
+			selected_potion_slot = -1
 			message_label.text = "Choose a card to play."
 			_render()
 			get_viewport().set_input_as_handled()

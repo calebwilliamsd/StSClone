@@ -1,5 +1,31 @@
 # Validation
 
+## December 7, 2026 — Apothecary potions
+
+- Campaign version 39 adds six potions, for nine total. All 260 rules checks passed, including 12 new checks for rejected targets, exact previews, charged guard interruption, Glaze, flat blast damage, Weak, Poison, Strength, Dexterity, belt limits and victory from a potion. The Wick Coil draw follows the potion effects. The targeted command records its enemy index, and untargeted commands retain their existing shape.
+- Independent review restored 21 authentic v38 saves from `4d47340` exactly, including a potion triggering Wick Coil. All 1,664 older offer streams matched. In 512 paired v38 and v39 streams, the potion identities changed while drop occurrence, non-potion stock, reward cards, belt capacity and campaign RNG matched.
+- The two matched cohorts ran 512 campaigns across all four characters. Every combat replay and terminal save matched exactly. Across both cohorts, Pilgrim clears dropped from 115/128 to 106/128. Final measure stayed at 29/128. The new potions were used 656 times. The policy considered potion rewards before skipping a card and recorded three belt replacements in the second cohort. Human balance and potion conservation remain open.
+
+| Seeds and oath | Clears, v38 → v39 | Final boss arrivals, v38 → v39 |
+|---|---:|---:|
+| 9000–9015 · Pilgrim | 58 → 53 | 59 → 57 |
+| 9000–9015 · Final measure | 14 → 13 | 25 → 26 |
+| 9100–9115 · Pilgrim | 57 → 53 | 60 → 58 |
+| 9100–9115 · Final measure | 15 → 16 | 27 → 26 |
+
+| Potion | Reward claims / offers | Merchant purchases / offers | Uses / carried slots across fights |
+|---|---:|---:|---:|
+| Brassleaf Cordial | 71/71 | 37/93 | 108/108 |
+| Cinder Salts | 74/74 | 47/113 | 112/133 |
+| Glassroot Tonic | 85/85 | 37/85 | 122/126 |
+| Hush Extract | 84/84 | 30/61 | 114/194 |
+| Seambreak Solvent | 91/91 | 27/72 | 88/250 |
+| Verdigris Oil | 71/71 | 41/71 | 112/112 |
+
+- The Drowned Carillon showcase on seed 3 used all six bottles and won on turn four with 58 HP. Escape cancelled targeting and kept the potion. Seambreak Solvent stripped the remaining 5 Block and interrupted Double Toll. Cinder Salts then dealt its fixed 7 damage while the Carillon was Vulnerable. The native 1440×900, 60 FPS recording shows target selection, thrown flasks, animated attacks and defense, impact lighting and the Carillon's fall.
+- Desktop input bought Hush Extract for 35 gold and applied 2 Weak only to Ash Mendicant at 900×700. The forecast changed from 7 to 5 damage. On a separate two-slot belt, discarding Seambreak Solvent freed the slot for Glassroot Tonic and kept the card reward pending. The merchant, active and partially claimed reward saves matched exact replays and reopened in the Windows package. The ZIP includes the executable and both Godot notices.
+- All 37 instant native showcases passed. Apothecary also passed at 900×700, 1440×900 and 1920×1080, plus the timed and reduced-motion checks. The campaign, combat, save, act screen, oath, neutral, class and 10,000-seed map suites passed.
+
 ## December 7, 2026 — Guild relics
 
 - Campaign version 38 adds six shared relics for a total of 12. All 248 combat checks passed, including 15 new checks for card move order, the draw cap, a fully absorbed hit, direct Block removal, Poison, a simultaneous wipe and Strength before dawn Omens. Elite wins, treasure claims, passage cache choices and merchant purchases placed the new relics in the campaign inventory.

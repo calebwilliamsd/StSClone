@@ -154,7 +154,10 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 				potion_slot = index
 				break
 			if potion_slot >= 0:
-				if not rules.dispatch(combat, {"type": "potion", "slot": potion_slot})["ok"]:
+				var action := {"type": "potion", "slot": potion_slot}
+				if visible.potions[potion_slot].get("target", false):
+					action["target"] = target
+				if not rules.dispatch(combat, action)["ok"]:
 					return false
 				continue
 			if not rules.dispatch(combat, {"type": "end"})["ok"]:
@@ -171,6 +174,29 @@ func _observe_campaign(run: RefCounted) -> Dictionary:
 	for key in ["map", "act", "hp", "maxHp", "gold", "deck", "relics", "potions"]:
 		visible[key] = run.state[key]
 	return visible
+
+func _take_visible_potion(run: RefCounted, planner: RefCounted = null) -> Dictionary:
+	var offered: Variant = run.state.offers.get("potion")
+	if offered == null:
+		return {"ok": true, "claimed": false, "replaced": false}
+	var replaced := false
+	if planner != null and null not in run.state.potions:
+		var visible := _observe_campaign(run)
+		var discard_slot := -1
+		var minimum: float = planner.potion_value(offered, visible) - 0.5
+		for slot in range(visible.potions.size()):
+			var value: float = planner.potion_value(visible.potions[slot], visible)
+			if value < minimum:
+				minimum = value
+				discard_slot = slot
+		if discard_slot >= 0:
+			if not run.discard_potion(discard_slot).ok:
+				return {"ok": false}
+			replaced = true
+	if null not in run.state.potions:
+		return {"ok": true, "claimed": false, "replaced": false}
+	var claimed: bool = run.claim_reward_potion().ok
+	return {"ok": claimed, "claimed": claimed, "replaced": replaced}
 
 func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false,
@@ -197,6 +223,10 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var relic_samples := {}
 	for id in config.get("watch_relics", []):
 		relic_samples[id] = [0, 0, 0, 0]
+	var potion_samples := {}
+	for id in config.get("watch_potions", []):
+		potion_samples[id] = [0, 0, 0, 0, 0, 0]
+	var potion_replacements := 0
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -235,6 +265,13 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					if combat.relicUsed.has(id):
 						relic_samples[id][2] += 1
 						relic_samples[id][3] += int(combat.relicUsed[id])
+				if not potion_samples.is_empty():
+					for id in options.potions:
+						if potion_samples.has(id):
+							potion_samples[id][4] += 1
+					for event in combat.events:
+						if event.kind == "potion" and potion_samples.has(event.id):
+							potion_samples[event.id][5] += 1
 				if options.encounter == "carillon_trial":
 					carillon_deck = options.deck
 					carillon_interruptions = combat.events.filter(func(event): return event.kind == "guard_break").size()
@@ -252,6 +289,17 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 				if run.state["phase"] == "reward":
+					if not potion_samples.is_empty():
+						var offered: Variant = run.state.offers.get("potion")
+						var claim := _take_visible_potion(run, planner)
+						if not claim.ok:
+							all_actions_ok = false
+							break
+						potions_claimed += int(claim.claimed)
+						potion_replacements += int(claim.replaced)
+						if potion_samples.has(offered):
+							potion_samples[offered][0] += 1
+							potion_samples[offered][1] += int(claim.claimed)
 					var offers: Array = run.state["offers"]["cards"]
 					var best_id := "skip"
 					var best_score := -1
@@ -270,12 +318,12 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						all_actions_ok = false
 						break
 					if run.state.phase == "reward":
-						if run.state.offers.get("potion") != null and null in run.state.potions:
-							var claimed := run.claim_reward_potion()
-							if not claimed.ok:
+						if potion_samples.is_empty():
+							var claim := _take_visible_potion(run)
+							if not claim.ok:
 								all_actions_ok = false
 								break
-							potions_claimed += 1
+							potions_claimed += int(claim.claimed)
 						if not run.choose_reward("skip").ok:
 							all_actions_ok = false
 							break
@@ -300,6 +348,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					break
 			"shop":
 				var stock: Array = []
+				var potion_stock: Array = [] if potion_samples.is_empty() else run.state.offers.potions.duplicate()
 				var relic_stock: Variant = run.state.offers.get("relic")
 				if config.get("track_markets", false):
 					stock = run.state.offers.cards.map(func(offer): return offer.id)
@@ -347,6 +396,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if relic_stock != null and relic_samples.has(relic_stock.id):
 					relic_samples[relic_stock.id][0] += 1
 					relic_samples[relic_stock.id][1] += int(run.state.relics.has(relic_stock.id))
+				for stock_index in range(potion_stock.size()):
+					var potion_id: String = potion_stock[stock_index].id
+					if potion_samples.has(potion_id):
+						potion_samples[potion_id][2] += 1
+						potion_samples[potion_id][3] += int(run.state.offers.potions[stock_index] == null)
 				if not run.shop_action("leave")["ok"]:
 					all_actions_ok = false
 					break
@@ -376,7 +430,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
-		"market_drafts": market_drafts, "relic_samples": relic_samples}
+		"market_drafts": market_drafts, "relic_samples": relic_samples,
+		"potion_samples": potion_samples, "potion_replacements": potion_replacements}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -537,7 +592,7 @@ func _initialize() -> void:
 		and trader.state.gold == 0 and trader.state.relics == [relic_offer.id]
 		and not trader.shop_action("buy_relic").ok)
 
-	var loot := Run.new(44)
+	var loot := Run.new(44, [], 1, 0, Content.GUILD_RELICS_VERSION)
 	loot.enter(loot.legal_rooms()[0])
 	var loot_options := loot.combat_options()
 	var rules := Rules.new()
@@ -736,6 +791,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--apothecary-matrix" in OS.get_cmdline_user_args():
+		_report_apothecary(9000, 16)
+	if "--apothecary-holdout" in OS.get_cmdline_user_args():
+		_report_apothecary(9100, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1138,6 +1197,49 @@ func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void
 		and restored.run.state == run.state and run.state.result == "victory"
 		and (run.state.trial_result == "victory" if expanded else run.state.trial_result != null))
 	print("Glasswright %s Underworks seed %d: %s at %d HP" % [Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
+
+func _report_apothecary(first_seed: int, count: int) -> void:
+	var definitions := Content.potions()
+	var current := Content.APOTHECARY_VERSION
+	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
+	var totals := {}
+	for id in added:
+		totals[id] = [0, 0, 0, 0, 0, 0]
+	var replacements := 0
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true,
+			"repeat_shop_purchases": true, "watch_potions": added}
+		for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+			for version in [current - 1, current]:
+				var wins := 0
+				var arrivals := 0
+				var used := 0
+				var exact := true
+				for seed in range(first_seed, first_seed + count):
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+					var run = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					wins += int(run.state.result == "victory")
+					arrivals += int(played.boss_entries.size() == Campaign.ACTS.size())
+					replacements += played.potion_replacements
+					for id in added:
+						var sample: Array = played.potion_samples[id]
+						if version == current:
+							for column in range(sample.size()):
+								totals[id][column] += sample[column]
+							used += sample[5]
+						else:
+							exact = exact and sample == [0, 0, 0, 0, 0, 0]
+				var label := "%s v%d %s" % [Characters.profile(character).label, version, Campaign.oath(difficulty).name]
+				_check(label + " legal and exactly restorable with the correct potion pool", exact and (used > 0) == (version == current))
+				print(label, ": ", wins, "/", count, " clears, ", arrivals, " final boss arrivals, ", used, " new potions used")
+	for id in added:
+		_check(id + " awarded, stocked and used in matched runs", totals[id][0] > 0 and totals[id][2] > 0 and totals[id][5] > 0)
+	print("Apothecary drop offers/claims, shop offers/buys, carried slots/uses: ", totals)
+	print("Potion reward replacements: ", replacements)
 
 func _report_guild_relics(first_seed: int, count: int) -> void:
 	var definitions := Content.relics()

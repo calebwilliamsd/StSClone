@@ -17,6 +17,10 @@ static func choose(visible: Dictionary) -> Dictionary:
 			living.append(index)
 	if living.is_empty():
 		return {}
+	if visible.get("potionsRemaining", 1) > 0:
+		var brew := _apothecary_action(visible, living)
+		if not brew.is_empty():
+			return brew
 
 	var best := -1000000.0
 	var action := {}
@@ -75,6 +79,71 @@ static func choose(visible: Dictionary) -> Dictionary:
 						and visible.counts.draw + visible.counts.discard > 0):
 					return {"type": "potion", "slot": slot}
 	return {"type": "end"}
+
+static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dictionary:
+	var potions: Array = visible.potions
+	if not potions.any(func(potion): return potion != null and potion.id not in ["sparkVial", "wardglass", "emberTonic"]):
+		return {}
+	var total_hp := 0
+	for index in living:
+		total_hp += int(visible.enemies[index].hp)
+	var player: Dictionary = visible.player
+	var gap := maxi(0, _incoming(visible.enemies, player.block) - player.block)
+	var attacks: bool = visible.hand.any(func(card): return card.type == "attack" and card.cost <= visible.energy)
+	var best := 6.0
+	var action := {}
+	for slot in range(potions.size()):
+		var potion: Variant = potions[slot]
+		if potion == null:
+			continue
+		var score := 0.0
+		var target := -1
+		match potion.id:
+			"brassleafCordial":
+				if visible.energy >= 1 and visible.hand.size() <= 7 and visible.counts.draw + visible.counts.discard > 0:
+					score = minf(10.0, total_hp * 0.19) + (1.5 if visible.hand.size() < 4 else 0.0)
+			"glassrootTonic":
+				if visible.turn <= 3 and gap > 0 and visible.hand.any(func(card): return card.cost <= visible.energy \
+						and card.effects.any(func(effect): return effect.kind.begins_with("block"))):
+					score = minf(11.0, total_hp * 0.22)
+			"cinderSalts":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					var glaze: Dictionary = enemy.get("glaze", {})
+					var damage := maxi(0, 7 - (int(glaze.absorb) if glaze.get("layers", 0) > 0 else 0))
+					var dealt := maxi(0, damage - int(enemy.block))
+					score += mini(int(enemy.hp), dealt) * 0.63
+					if dealt >= enemy.hp:
+						score += 12.0
+					elif enemy.intent.kind == "charged_attack" and damage >= enemy.block:
+						score += 10.0
+			"seambreakSolvent", "hushExtract", "verdigrisOil":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					var intent: Dictionary = enemy.intent
+					var value := 0.0
+					match potion.id:
+						"seambreakSolvent":
+							if intent.kind == "charged_attack" and enemy.block <= 12:
+								value = 8.5 + intent.amount * intent.get("hits", 1) * 0.3
+							elif attacks:
+								value = mini(int(enemy.block), 12) * 0.5 + (2.7 if enemy.hp >= 14 and enemy.status.vulnerable == 0 else 0.0)
+						"hushExtract":
+							if _direct_attack(intent) and enemy.status.weak == 0 and gap > 0:
+								var prevented := ceili(intent.amount * 0.25) * int(intent.get("hits", 1))
+								value = mini(gap, prevented) + (4.0 if gap >= player.hp else (2.7 if enemy.hp >= 16 else 0.0))
+						"verdigrisOil":
+							if enemy.hp >= 16 and (enemy.hp >= 30 or enemy.block > 0 or visible.turn <= 2):
+								value = minf(9.0, (enemy.hp - enemy.status.poison) * 0.24 + enemy.block * 0.12)
+					if value > score:
+						score = value
+						target = index
+		if score > best:
+			best = score
+			action = {"type": "potion", "slot": slot}
+			if target >= 0:
+				action["target"] = target
+	return action
 
 static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0

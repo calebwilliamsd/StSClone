@@ -43,6 +43,7 @@ var meridian := false
 var skyturn := false
 var astral_vigil := false
 var guild_relics := false
+var apothecary := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -82,6 +83,7 @@ func _initialize() -> void:
 	skyturn = "--skyturn" in OS.get_cmdline_user_args()
 	astral_vigil = "--astral-vigil" in OS.get_cmdline_user_args()
 	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
+	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -152,6 +154,14 @@ func _play_showcase() -> void:
 			"routStandard", "thirdBell"]
 		options["potions"] = ["sparkVial"]
 		options["enemyStartBlock"] = 6
+	if apothecary:
+		options["seed"] = 3
+		options["encounter"] = "carillon_trial"
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().pressure
+		options["relics"] = ["copperLatch", "spareRatchet"]
+		options["potions"] = ["seambreakSolvent", "cinderSalts", "hushExtract", "verdigrisOil",
+			"glassrootTonic", "brassleafCordial"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
 		options["regionName"] = Campaign.TRIAL_REGION
@@ -350,6 +360,11 @@ func _play_showcase() -> void:
 	elif guild_relics:
 		if not await _play_guild_relics_showcase():
 			push_error("Guild relic showcase missed triggers, native combat effects, or victory.")
+			quit(1)
+			return
+	elif apothecary:
+		if not await _play_apothecary_showcase():
+			push_error("Apothecary showcase missed target selection, guard interruption, blast, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1711,6 +1726,104 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_apothecary_showcase() -> bool:
+	var ids := ["seambreakSolvent", "cinderSalts", "hushExtract", "verdigrisOil",
+		"glassrootTonic", "brassleafCordial"]
+	var shown: Array = screen.rules.view(screen.combat).potions
+	if screen.combat.encounter != "carillon_trial" or screen.stage.opponents[0].name != "DrownedCarillon" \
+			or screen.LAB_DECKS[2].label != "Iron Ward" \
+			or not screen.LAB_DECKS.any(func(preset): return preset.label == "Bellkeeper · Apothecary" \
+				and preset.potions == ids) \
+			or shown.map(func(potion): return potion.id) != ids \
+			or shown.map(func(potion): return potion.get("target", false)) != [true, false, true, true, false, false] \
+			or screen.potion_row.get_child_count() != 6 \
+			or screen.potion_row.get_children().any(func(button):
+				return button.get_combined_minimum_size().x > screen.potion_row.size.x) \
+			or screen.potion_row.get_global_rect().end.y > screen.hero_panel.get_global_rect().end.y \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	var untouched: Dictionary = screen.combat.duplicate(true)
+	screen._on_potion_pressed(0)
+	if screen.selected_potion_slot != 0 or not screen.stage.target_marks[0].visible \
+			or not screen.message_label.text.contains("Choose a living enemy") \
+			or not screen.potion_row.get_child(0).tooltip_text.contains("Escape to cancel"):
+		return false
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	screen._input(escape)
+	if screen.selected_potion_slot != -1 or screen.stage.target_marks[0].visible \
+			or screen.combat != untouched or screen.combat.potions[0] != ids[0]:
+		return false
+	screen._end_turn()
+	await _beat(1.2)
+	if screen.combat.turn != 2 or screen.combat.enemies[0].block != 14 \
+			or screen.rules.view(screen.combat).enemies[0].intent.kind != "charged_attack":
+		return false
+	if not await _play_named("Latchkey") or not await _play_named("Ratchet Step") \
+			or screen.combat.enemies[0].block != 5 or screen.combat.enemies[0].hp != 108:
+		return false
+	await _beat(0.56)
+	screen._on_potion_pressed(0)
+	var solvent_preview: Array = screen.rules.preview_potion(screen.combat, 0, 0)
+	if screen.selected_potion_slot != 0 or solvent_preview.size() != 1 \
+			or solvent_preview[0].kind != "strip_block" or solvent_preview[0].absorbed != 5 \
+			or screen.potion_row.get_child(0).get_combined_minimum_size().x > screen.potion_row.size.x \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains(
+				"Seambreak Solvent → -5 Block, +1 Vulnerable, Interrupts guard"):
+		return false
+	var before: int = screen.combat.events.size()
+	screen._on_enemy_pressed(0)
+	var events: Array = screen.combat.events.slice(before)
+	if events.map(func(event): return event.kind) != ["potion", "strip_block", "guard_break", "status"] \
+			or events[0].target != 0 or events[1].amount != 5 or events[3].key != "vulnerable" \
+			or screen.combat.enemies[0].block != 0 or screen.combat.enemies[0].status.vulnerable != 1 \
+			or not screen.event_label.text.contains("Guard shattered. Double Toll interrupted") \
+			or not screen.event_label.text.contains("Used Seambreak Solvent on The Drowned Carillon"):
+		return false
+	await _beat(0.64)
+	before = screen.combat.events.size()
+	screen._on_potion_pressed(1)
+	events = screen.combat.events.slice(before)
+	if events.map(func(event): return event.kind) != ["potion", "damage"] \
+			or events[0].has("target") or events[1].amount != 7 or events[1].absorbed != 0 \
+			or screen.combat.enemies[0].hp != 101 \
+			or not screen.event_label.text.contains("The Drowned Carillon lost 7 HP"):
+		return false
+	await _beat(0.65)
+	for pair in [[2, "hushExtract", "weak", 2], [3, "verdigrisOil", "poison", 6]]:
+		var slot: int = pair[0]
+		before = screen.combat.events.size()
+		screen._on_potion_pressed(slot)
+		if screen.selected_potion_slot != slot or not screen.enemy_row.get_child(0).accessibility_name.contains(
+				"+%d %s" % [pair[3], str(pair[2]).capitalize()]):
+			return false
+		screen._on_enemy_pressed(0)
+		events = screen.combat.events.slice(before)
+		if events.map(func(event): return event.kind) != ["potion", "status"] \
+				or events[0].id != pair[1] or events[0].target != 0 \
+				or events[1].key != pair[2] or events[1].amount != pair[3]:
+			return false
+		await _beat(0.54)
+	for slot in [4, 5]:
+		before = screen.combat.events.size()
+		screen._on_potion_pressed(slot)
+		events = screen.combat.events.slice(before)
+		if events.is_empty() or events[0].kind != "potion" or events[0].id != ids[slot] \
+				or events[0].has("target") or screen.selected_potion_slot >= 0:
+			return false
+		await _beat(0.52)
+	if screen.combat.player.status.dexterity != 2 or screen.combat.player.status.strength != 1 \
+			or screen.combat.enemies[0].status.weak != 2 or screen.combat.enemies[0].status.poison != 6 \
+			or not screen.combat.potions.all(func(potion): return potion == null) \
+			or screen.combat.events.filter(func(event): return event.kind == "potion").size() != 6:
+		return false
+	var won := await _play_tactical_showcase(["guard_break", "damage", "death"])
+	if not won or screen.combat.result != "victory" or screen.combat.turn != 4:
+		return false
+	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
+	return true
 
 func _play_guild_relics_showcase() -> bool:
 	if screen.combat.encounter != "kiln_choir" or screen.stage.opponents.size() != 2 \

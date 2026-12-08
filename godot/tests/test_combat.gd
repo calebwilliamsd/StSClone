@@ -343,6 +343,91 @@ func _verify_guild_relics(rules: RefCounted) -> void:
 		rules.dispatch(dawn, end).ok and dawn.turn == 4 and dawn.player.status.strength == 1
 		and rules.replay(dawn_options, dawn.commands) == dawn)
 
+func _verify_apothecary(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var solvent := {"type": "potion", "slot": 0, "target": 0}
+	var guard_options := _options(["bellHammer", "closeShutters", "hookAndBrace", "hushCloth", "tollTwice",
+		"bellHammer", "closeShutters", "bellHammer"], "carillon")
+	guard_options.merge({"potions": ["seambreakSolvent", "hushExtract"], "potionLimit": 1,
+		"relics": ["fractureGauge", "wickCoil"], "bossFourthCardBlock": 4})
+	var guard: Dictionary = rules.start(guard_options)
+	rules.dispatch(guard, end)
+	var before := guard.duplicate(true)
+	_check("targeted potion rejects missing, floating-point and out-of-range targets without consuming the slot",
+		not rules.dispatch(guard, {"type": "potion", "slot": 0}).ok
+		and not rules.dispatch(guard, {"type": "potion", "slot": 0, "target": 0.0}).ok
+		and not rules.dispatch(guard, {"type": "potion", "slot": 0, "target": 1}).ok and guard == before
+		and rules.view(guard).potions[0].target)
+	_check("Solvent preview shows 12 Block stripped without mutating combat",
+		rules.preview_potion(guard, 0, 0) == [{"kind": "strip_block", "target": 0, "amount": 0, "absorbed": 12}]
+		and guard == before and rules.preview_potion(guard, 0, -1).is_empty())
+	_check("Solvent clears the charged guard, applies Vulnerable, then fires Wick Coil after consuming the potion",
+		rules.dispatch(guard, solvent).ok and guard.enemies[0].status.vulnerable == 1
+		and rules.view(guard).enemies[0].intent.kind == "recover" and guard.potions == [null, "hushExtract"]
+		and guard.events.slice(-6).map(func(event): return event.kind) == ["potion", "strip_block", "guard_break", "status", "relic", "draw"]
+		and guard.events[-6].target == 0 and guard.events.back().amount == 2 and guard.relicUsed.wickCoil
+		and not guard.relicUsed.fractureGauge and guard.cardsPlayedThisTurn == 0 and guard.commands.back() == solvent)
+	_check("a targeted potion spends the boss allowance and replays exactly",
+		not rules.dispatch(guard, {"type": "potion", "slot": 1, "target": 0}).ok and guard.potionsRemaining == 0
+		and guard.potions[1] == "hushExtract" and rules.replay(guard_options, guard.commands) == guard)
+
+	var group_options := _options(["markTheSeam"], "rookery")
+	group_options.merge({"potions": ["cinderSalts", "hushExtract", "verdigrisOil"], "enemyStartBlock": 3,
+		"playerStartWeak": 1, "relics": ["fractureGauge", "routStandard"]})
+	var group: Dictionary = rules.start(group_options)
+	_play(rules, group, "markTheSeam")
+	var preview: Array = rules.preview_potion(group, 0)
+	_check("Cinder Salts preview shows equal flat damage through Block even with Weak and Vulnerable",
+		preview.size() == 2 and preview.all(func(hit): return hit.amount == 4 and hit.absorbed == 3))
+	_check("Cinder Salts keeps the untargeted command shape and does not trigger played-card relics",
+		rules.dispatch(group, {"type": "potion", "slot": 0, "target": 0}).ok
+		and group.commands.back() == {"type": "potion", "slot": 0} and group.enemies[0].hp == 18 and group.enemies[1].hp == 23
+		and not group.relicUsed.fractureGauge and not group.relicUsed.routStandard)
+	_check("Hush Extract weakens only the chosen enemy and updates the current forecast",
+		rules.dispatch(group, {"type": "potion", "slot": 1, "target": 0}).ok
+		and group.enemies[0].status.weak == 2 and group.enemies[1].status.weak == 0
+		and rules.view(group).enemies[0].intent.amount == 3)
+	_check("Verdigris Oil applies delayed damage to its own target and replays the mixed belt",
+		rules.dispatch(group, {"type": "potion", "slot": 2, "target": 1}).ok
+		and group.enemies[1].status.poison == 6 and group.enemies[1].hp == 23
+		and rules.dispatch(group, end).ok and group.player.hp == 61 and group.enemies[0].status.weak == 1
+		and group.enemies[1].hp == 17 and group.enemies[1].status.poison == 5
+		and rules.replay(group_options, group.commands) == group)
+
+	var glaze_options := _options(["closeShutters"], "kiln_matron")
+	glaze_options.potions = ["cinderSalts"]
+	var glaze: Dictionary = rules.start(glaze_options)
+	rules.dispatch(glaze, end)
+	_check("Cinder Salts consumes one layer of Glaze and the preview reports absorption",
+		rules.preview_potion(glaze, 0)[0].glazed == 5 and rules.preview_potion(glaze, 0)[0].amount == 2
+		and glaze.enemies[0].glaze.layers == 3 and rules.dispatch(glaze, {"type": "potion", "slot": 0}).ok
+		and glaze.enemies[0].glaze.layers == 2)
+	var sentry := {"name": "Practice Sentry", "hp": 7, "moves": [{"kind": "block", "amount": 1}]}
+	var sentry_rules := Rules.new({}, {"sentry": [sentry]})
+	var lethal_options := _options(["bellHammer"], "sentry")
+	lethal_options.merge({"potions": ["cinderSalts", "verdigrisOil"], "relics": ["wickCoil"]})
+	var lethal := sentry_rules.start(lethal_options)
+	_check("a lethal potion resolves death and Wick Coil, then settles victory without starting another turn",
+		sentry_rules.dispatch(lethal, {"type": "potion", "slot": 0}).ok and lethal.result == "victory" and lethal.turn == 1
+		and lethal.potions == [null, "verdigrisOil"] and lethal.relicUsed.wickCoil
+		and not sentry_rules.dispatch(lethal, {"type": "potion", "slot": 1, "target": 0}).ok
+		and sentry_rules.replay(lethal_options, lethal.commands) == lethal)
+
+	var tonic_options := _options(["closeShutters", "closeShutters", "closeShutters", "closeShutters",
+		"closeShutters", "closeShutters", "closeShutters", "closeShutters", "closeShutters", "closeShutters"])
+	tonic_options.merge({"openingHandSize": 9, "potions": ["glassrootTonic", "brassleafCordial", "wardglass"]})
+	var tonic: Dictionary = rules.start(tonic_options)
+	_check("Glassroot improves card Block without changing Wardglass's flat ten",
+		rules.dispatch(tonic, {"type": "potion", "slot": 0}).ok and tonic.player.status.dexterity == 2
+		and rules.dispatch(tonic, {"type": "potion", "slot": 2}).ok and tonic.player.block == 10
+		and _play(rules, tonic, "closeShutters") and tonic.player.block == 18)
+	_check("Brassleaf grants Strength then draws, and both buffs carry into the next turn",
+		rules.dispatch(tonic, {"type": "potion", "slot": 1}).ok and tonic.piles.hand.size() == 10
+		and tonic.events[-2].kind == "status" and tonic.events[-2].key == "strength"
+		and tonic.events.back() == {"kind": "draw", "source": "brassleafCordial", "amount": 2}
+		and rules.dispatch(tonic, end).ok and tonic.player.status.strength == 1 and tonic.player.status.dexterity == 2
+		and rules.replay(tonic_options, tonic.commands) == tonic)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -358,6 +443,7 @@ func _initialize() -> void:
 	_verify_spill(rules)
 	_verify_verdict(rules)
 	_verify_guild_relics(rules)
+	_verify_apothecary(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

@@ -64,6 +64,21 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Apothecary potions
+
+Campaign version 39 expands the potion pool to nine items. Normal and elite drop rates, belt capacity and shop stock size follow their existing rules. Merchants stock two distinct potions. Earlier saves keep their original potion availability and rolls.
+
+| Potion | Price | Effect |
+|---|---:|---|
+| Brassleaf Cordial | 45 | Gain 1 Strength for the fight, then draw 2 cards. The draw obeys the hand limit. |
+| Cinder Salts | 45 | Hit every living enemy for 7 base damage. Block and Glaze can absorb it. Strength, Weak and Vulnerable leave the damage unchanged. |
+| Glassroot Tonic | 45 | Gain 2 Dexterity for the fight. It improves Block from cards while effects such as Wardglass and Engraver’s Lens keep their printed amounts. |
+| Hush Extract | 35 | Apply 2 Weak to one enemy. Its attack forecast updates immediately. |
+| Seambreak Solvent | 40 | Remove up to 12 Block from one enemy, then apply 1 Vulnerable. Removing the last Block can interrupt a charged attack. |
+| Verdigris Oil | 35 | Apply 6 Poison to one enemy. Poison deals damage at the start of its turn and declines by one stack. |
+
+Choose an enemy for targeted potions. Escape cancels without consuming the potion or a fight's allowance. An accepted potion resolves in written order, then Wick Coil can draw, and the fight checks for victory. Potions are free to use in Energy and leave played-card counters, Follow and played-card relics alone. A full belt needs an empty slot before claiming a reward or buying a bottle. The remaining bottles carry forward.
+
 ## Guild relics
 
 Campaign version 38 adds six shared relics to elite victories, treasure, passage caches and 110-gold merchant stock. The roll selects from unowned relics available to the character. Version 37 and older journals keep their original pools. Each Guild relic can trigger once per combat and becomes ready for the next fight.

@@ -9,6 +9,7 @@ const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const GUILD_RELICS_VERSION := 38
+const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
 # cannot change the definitions used by another combat.
@@ -242,18 +243,48 @@ static func relics() -> Dictionary:
 static func potions() -> Dictionary:
 	return {
 		"sparkVial": {
-			"name": "Spark Vial",
+			"name": "Spark Vial", "price": 40,
 			"description": "Gain 2 Energy. Draw 1 card.",
 			"effects": [{"kind": "energy", "amount": 2}, {"kind": "draw", "amount": 1}]
 		},
 		"wardglass": {
-			"name": "Wardglass",
+			"name": "Wardglass", "price": 35,
 			"description": "Gain 10 Block.",
 			"effects": [{"kind": "block", "amount": 10}]
 		},
 		"emberTonic": {
-			"name": "Ember Tonic",
+			"name": "Ember Tonic", "price": 35,
 			"description": "Heal 8 HP.",
 			"effects": [{"kind": "heal", "amount": 8}]
+		},
+		"brassleafCordial": {
+			"name": "Brassleaf Cordial", "introduced_in": APOTHECARY_VERSION, "price": 45,
+			"description": "Gain 1 Strength. Draw 2 cards.",
+			"effects": [{"kind": "strength", "amount": 1}, {"kind": "draw", "amount": 2}]
+		},
+		"cinderSalts": {
+			"name": "Cinder Salts", "introduced_in": APOTHECARY_VERSION, "price": 45,
+			"description": "Deal 7 damage to all enemies. Strength, Weak, and Vulnerable do not modify this damage.",
+			"effects": [{"kind": "blast", "amount": 7}]
+		},
+		"glassrootTonic": {
+			"name": "Glassroot Tonic", "introduced_in": APOTHECARY_VERSION, "price": 45,
+			"description": "Gain 2 Dexterity for this fight.",
+			"effects": [_status("self", "dexterity", 2)]
+		},
+		"hushExtract": {
+			"name": "Hush Extract", "introduced_in": APOTHECARY_VERSION, "price": 35,
+			"description": "Apply 2 Weak to one enemy.",
+			"effects": [_status("enemy", "weak", 2)]
+		},
+		"seambreakSolvent": {
+			"name": "Seambreak Solvent", "introduced_in": APOTHECARY_VERSION, "price": 40,
+			"description": "Remove up to 12 Block from one enemy. Apply 1 Vulnerable to it.",
+			"effects": [{"kind": "strip_block", "amount": 12}, _status("enemy", "vulnerable", 1)]
+		},
+		"verdigrisOil": {
+			"name": "Verdigris Oil", "introduced_in": APOTHECARY_VERSION, "price": 35,
+			"description": "Apply 6 Poison to one enemy.",
+			"effects": [_status("enemy", "poison", 6)]
 		}
 	}

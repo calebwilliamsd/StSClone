@@ -29,6 +29,11 @@ const BRINE_LIGHT := Color("#87f1df")
 const SLAG_LIGHT := Color("#ff8852")
 const ATTACK_EVIDENCE_LIGHT := Color("#ffd279")
 const SKILL_EVIDENCE_LIGHT := Color("#8ce3e2")
+const POTION_TINTS := {
+	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
+	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
+	"seambreakSolvent": Color("#8fe3cd"), "verdigrisOil": POISON_LIGHT
+}
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -878,8 +883,12 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var dawn_ward_at := -1
 	var recoil_target := -2
 	var siphon := {}
+	var potion := {}
 	for event in events:
 		match event.kind:
+			"potion":
+				if POTION_TINTS.has(event.id):
+					potion = event
 			"damage":
 				var target: Node3D = hero if event.target == -1 else opponents[event.target]
 				var source := _actor_named(event.get("source", ""))
@@ -967,7 +976,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 					home[actor].defeated = true
 					if not packets.is_empty():
 						packets[-1].death = true
-	if command.type == "potion" and restored_hp == 0 and not wards.has(hero):
+	var thrown: bool = potion.has("target") or potion.get("id") == "cinderSalts"
+	if command.type == "potion" and not thrown and restored_hp == 0 and not wards.has(hero):
 		wards.append(hero)
 	for verdict in verdict_guards:
 		wards.erase(verdict.actor)
@@ -980,6 +990,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				_play_pose(packet.target, "death")
 		return
 	_set_glaze(previous_glaze)
+	if not potion.is_empty():
+		_present_potion(potion, packets, thrown, revision)
 	if restored_hp > 0:
 		_show_healing(restored_hp)
 	if tempered:
@@ -1021,9 +1033,65 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 		var offset := index * HIT_SPACING
 		if packet.recoil:
 			_schedule_visual(offset, revision, _swing.bind(hero, packet.target))
-		elif packet.source != null and packet.source != packet.target:
+		elif not thrown and packet.source != null and packet.source != packet.target:
 			_schedule_visual(offset, revision, _begin_strike.bind(packet))
 		_schedule_visual(offset + IMPACT_TIME, revision, _finish_strike.bind(packet))
+
+func _present_potion(potion: Dictionary, packets: Array[Dictionary], thrown: bool, revision: int) -> void:
+	var tint: Color = POTION_TINTS[potion.id]
+	if not thrown:
+		_show_potion_burst(hero, tint, false)
+		return
+	_play_pose(hero, "attack")
+	if potion.has("target"):
+		var target := opponents[potion.target]
+		_throw_potion(target, tint)
+		_schedule_visual(IMPACT_TIME, revision, _show_potion_burst.bind(target, tint, true))
+	else:
+		for index in range(packets.size()):
+			var target: Node3D = packets[index].target
+			var offset := index * HIT_SPACING
+			_schedule_visual(offset, revision, _throw_potion.bind(target, tint))
+			_schedule_visual(offset + IMPACT_TIME, revision, _show_potion_burst.bind(target, tint, true))
+
+func _throw_potion(target: Node3D, tint: Color) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := hero.position + Vector3(0.34, 1.15, 0.42)
+	var landing := target.position + Vector3(0.0, home[target].height * 0.48, 0.53)
+	var glass := _material(tint, 0.10, 2.1)
+	var flask := _column(effect, 0.085, 0.065, 0.22, origin, glass, 6)
+	flask.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var run := effect.create_tween().set_parallel()
+	run.tween_method(func(progress: float):
+		flask.position = origin.lerp(landing, progress) + Vector3.UP * sin(progress * PI) * 0.70,
+		0.0, 1.0, IMPACT_TIME)
+	run.tween_property(flask, "rotation:z", -TAU * 0.55, IMPACT_TIME)
+	run.chain().tween_callback(effect.queue_free)
+
+func _show_potion_burst(actor: Node3D, tint: Color, thrown: bool) -> void:
+	var burst := Node3D.new()
+	effects.add_child(burst)
+	burst.position = actor.position + Vector3(0.0, home[actor].height * 0.46 if thrown else 0.15, 0.36)
+	var glow := _material(tint, 0.12, 1.85)
+	var motion := burst.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var ring := _ring(burst, 0.59, 0.024, Vector3.ZERO, glow, 0.28 if thrown else 0.0)
+	ring.scale = Vector3.ONE * 0.28
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motion.tween_property(ring, "scale", Vector3.ONE * 1.52, 0.37)
+	motion.tween_property(ring, "position:y", -0.24 if thrown else 0.91, 0.38)
+	for index in range(8):
+		var phase := index * TAU / 8.0
+		var spoke := Vector3(cos(phase), 0.25 + (index % 3) * 0.19, sin(phase))
+		var bead := _box(burst, Vector3(0.07, 0.11, 0.07), spoke * 0.09, glow, Vector3(phase, 0.0, phase))
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		motion.tween_property(bead, "position", spoke * (0.82 if thrown else 0.56), 0.32)
+		motion.tween_property(bead, "scale", Vector3.ZERO, 0.32)
+	motion.tween_property(glow, "emission_energy_multiplier", 0.0, 0.26).set_delay(0.12)
+	motion.chain().tween_callback(burst.queue_free)
+	impact_light.position = burst.position
+	impact_light.light_color = tint
+	impact_light.light_energy = 2.8
 
 func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
 	if delay <= 0.0:

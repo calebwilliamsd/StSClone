@@ -194,6 +194,19 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 5.1
 	return INF
 
+func potion_value(id: String, visible: Dictionary) -> float:
+	match id:
+		"emberTonic": return 5.1 if visible.hp < visible.maxHp - 12 else 3.5
+		"wardglass": return 4.5 if visible.hp <= 36 else 3.7
+		"sparkVial": return 4.6
+		"cinderSalts": return 4.9 if visible.act < 2 else 4.1
+		"brassleafCordial": return 4.3
+		"glassrootTonic": return 4.2 if visible.act >= 1 else 3.6
+		"hushExtract": return 4.7 if visible.hp <= 36 else 3.9
+		"seambreakSolvent": return 4.2 if visible.act != 1 else 3.5
+		"verdigrisOil": return 4.1
+	return 0.0
+
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 	if offers.get("transactions_left", 1) == 0:
 		return {}
@@ -218,6 +231,19 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			best_value = value
 	if relic_value >= best_value:
 		return {"action": "buy_relic", "index": -1}
+	if null in visible.potions:
+		var potion_index := -1
+		var potion_score := best_value
+		for index in range(offers.potions.size()):
+			var potion: Variant = offers.potions[index]
+			if potion == null or potion.id in ["emberTonic", "wardglass", "sparkVial"] or visible.gold < potion.price:
+				continue
+			var value: float = potion_value(potion.id, visible) - (potion.price - 35) * 0.025
+			if value > potion_score:
+				potion_score = value
+				potion_index = index
+		if potion_index >= 0:
+			return {"action": "buy_potion", "index": potion_index}
 	if best_index >= 0:
 		return {"action": "buy_card", "index": best_index}
 	if visible.deck.size() >= 12 and visible.gold >= offers.remove_cost:

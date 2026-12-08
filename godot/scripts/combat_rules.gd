@@ -52,15 +52,26 @@ func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
 func _natural(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT and value >= 0
 
-func _valid_item_effects(effects: Variant) -> bool:
+func _valid_item_effects(effects: Variant, potion := false) -> bool:
 	if typeof(effects) != TYPE_ARRAY or effects.is_empty():
 		return false
 	for effect in effects:
-		if typeof(effect) != TYPE_DICTIONARY \
-				or not ["energy", "draw", "block", "heal", "heat", "strength"].has(effect.get("kind")) \
-				or not _natural(effect.get("amount")) or effect["amount"] == 0:
+		if not effect is Dictionary or not _natural(effect.get("amount")) or effect.amount == 0:
+			return false
+		if effect.get("kind") in ["energy", "draw", "block", "heal", "heat", "strength"]:
+			continue
+		if not potion:
+			return false
+		if effect.get("kind") in ["blast", "strip_block"]:
+			continue
+		if effect.get("kind") != "status" or effect.get("target") not in ["self", "enemy"] \
+				or not _actor("", 1).status.has(effect.get("status")):
 			return false
 	return true
+
+func _potion_needs_target(id: String) -> bool:
+	return potion_definitions[id].effects.any(func(effect):
+		return effect.kind == "strip_block" or (effect.kind == "status" and effect.target == "enemy"))
 
 func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional := true) -> bool:
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
@@ -204,7 +215,9 @@ func validate_content() -> String:
 		var potion: Variant = potion_definitions[id]
 		if typeof(potion) != TYPE_DICTIONARY or str(potion.get("name", "")).is_empty() \
 				or str(potion.get("description", "")).is_empty() \
-				or not _valid_item_effects(potion.get("effects")):
+				or (potion.has("introduced_in") and not _natural(potion.introduced_in)) \
+				or (potion.has("price") and (not _natural(potion.price) or potion.price == 0)) \
+				or not _valid_item_effects(potion.get("effects"), true):
 			return "Invalid potion: " + str(id)
 	return ""
 
@@ -323,11 +336,13 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 		for index in target_indices:
 			var target: Dictionary = state["player"] if index == -1 else state["enemies"][index]
 			if target["hp"] > 0:
-				var had_guard: bool = index >= 0 and target["block"] > 0 \
-					and _enemy_move(state, index)["kind"] == "charged_attack"
-				_damage(state, target, _attack_value(amount, source, target), index, false, source["name"])
-				if had_guard:
-					_resolve_guard_break(state, index, target)
+				_hit_with_block(state, target, _attack_value(amount, source, target), index, source["name"])
+
+func _hit_with_block(state: Dictionary, target: Dictionary, damage: int, index: int, source: String) -> void:
+	var had_guard: bool = index >= 0 and target.block > 0 and _enemy_move(state, index).kind == "charged_attack"
+	_damage(state, target, damage, index, false, source)
+	if had_guard:
+		_resolve_guard_break(state, index, target)
 
 func _resolve_guard_break(state: Dictionary, index: int, enemy: Dictionary) -> void:
 	if enemy.block == 0 and enemy.hp > 0:
@@ -713,7 +728,7 @@ func _siphon_amount(state: Dictionary, move: Dictionary) -> int:
 		return maxi(0, amount - 1)
 	return amount
 
-func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -> void:
+func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, target: int) -> void:
 	match effect["kind"]:
 		"energy":
 			state["energy"] += effect["amount"]
@@ -726,13 +741,18 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -
 			_gain_block(state, state["player"], effect["amount"])
 		"strength":
 			_give_status(state, state["player"], "strength", effect["amount"])
-		"heal", "heat":
-			_card_effect(state, effect, -1)
+		"heal", "heat", "status", "strip_block":
+			_card_effect(state, effect, target)
+		"blast":
+			for index in range(state.enemies.size()):
+				var enemy: Dictionary = state.enemies[index]
+				if enemy.hp > 0:
+					_hit_with_block(state, enemy, effect.amount, index, state.player.name)
 
-func _queue_item_effects(state: Dictionary, effects: Array, source: String) -> void:
+func _queue_item_effects(state: Dictionary, effects: Array, source: String, target := -1) -> void:
 	for effect in effects:
 		state["actionQueue"].append({
-			"type": "item_effect", "source": source, "effect": effect.duplicate(true)
+			"type": "item_effect", "source": source, "effect": effect.duplicate(true), "target": target
 		})
 	_drain_action_queue(state)
 
@@ -751,7 +771,7 @@ func _drain_action_queue(state: Dictionary) -> void:
 				if state["result"] == null and state["enemies"][action["index"]]["hp"] > 0:
 					_apply_enemy_move(state, action["index"], action["move"])
 			"item_effect":
-				_apply_item_effect(state, action["effect"], action["source"])
+				_apply_item_effect(state, action["effect"], action["source"], action["target"])
 			"resolve_omen":
 				if state.result == null:
 					_resolve_omen(state)
@@ -768,14 +788,19 @@ func _trigger_relics(state: Dictionary, trigger: String) -> void:
 		_log(state, "relic", {"id": id})
 		_queue_item_effects(state, relic_definitions[id]["effects"], id)
 
-func _use_potion(state: Dictionary, slot: int) -> void:
+func _use_potion(state: Dictionary, command: Dictionary) -> void:
+	var slot: int = command.slot
 	var id: String = state["potions"][slot]
 	state["potions"][slot] = null
 	if state.has("potionsRemaining"):
 		state.potionsRemaining -= 1
-	_log(state, "potion", {"id": id, "slot": slot})
-	_queue_item_effects(state, potion_definitions[id]["effects"], id)
+	var detail := {"id": id, "slot": slot}
+	if command.has("target"):
+		detail["target"] = command.target
+	_log(state, "potion", detail)
+	_queue_item_effects(state, potion_definitions[id]["effects"], id, command.get("target", -1))
 	_trigger_relics(state, "first_potion")
+	_settle(state)
 
 func _play(state: Dictionary, command: Dictionary) -> void:
 	var hand: Array = state["piles"]["hand"]
@@ -1063,6 +1088,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 			return "Select an occupied potion slot."
 		if state.get("potionsRemaining", 1) == 0:
 			return "This fight's potion allowance is spent."
+		if _potion_needs_target(state.potions[slot]) and not _is_living_target(state, command.get("target")):
+			return "Select a living enemy."
 		return null
 	if command.get("type") != "play":
 		return "Unknown action."
@@ -1078,11 +1105,12 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		return "Unplayable."
 	if state["energy"] < card["cost"]:
 		return "Insufficient energy."
-	if _needs_target(card.effects, state.get("lastCardType", "")):
-		var target: Variant = command.get("target")
-		if not _natural(target) or target >= state["enemies"].size() or state["enemies"][target]["hp"] <= 0:
-			return "Select a living enemy."
+	if _needs_target(card.effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
+		return "Select a living enemy."
 	return null
+
+func _is_living_target(state: Dictionary, target: Variant) -> bool:
+	return _natural(target) and target < state.enemies.size() and state.enemies[target].hp > 0
 
 func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 	var reason: Variant = rejection(state, command)
@@ -1094,6 +1122,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			accepted = {"type": "end"}
 		"potion":
 			accepted = {"type": "potion", "slot": command["slot"]}
+			if _potion_needs_target(state.potions[command.slot]):
+				accepted["target"] = command.target
 		_:
 			accepted = {"type": "play", "uid": command["uid"],
 				"target": command.get("target") if _natural(command.get("target")) else null}
@@ -1102,7 +1132,7 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 		"end":
 			_end_turn(state)
 		"potion":
-			_use_potion(state, accepted["slot"])
+			_use_potion(state, accepted)
 		_:
 			_play(state, accepted)
 	return {"ok": true}
@@ -1119,10 +1149,16 @@ func replay(options: Dictionary, commands: Array) -> Dictionary:
 	return state
 
 func preview(state: Dictionary, instance: Dictionary, target_index: int = -1) -> Array:
+	return _preview_hits(state, {"type": "play", "uid": instance.uid, "target": target_index})
+
+func preview_potion(state: Dictionary, slot: int, target_index: int = -1) -> Array:
+	return _preview_hits(state, {"type": "potion", "slot": slot, "target": target_index})
+
+func _preview_hits(state: Dictionary, command: Dictionary) -> Array:
 	var copy: Dictionary = state.duplicate(true)
 	copy["events"] = []
 	copy["commands"] = []
-	if not dispatch(copy, {"type": "play", "uid": instance["uid"], "target": target_index})["ok"]:
+	if not dispatch(copy, command)["ok"]:
 		return []
 	var hits := []
 	for event in copy["events"]:
@@ -1165,9 +1201,12 @@ func view(state: Dictionary) -> Dictionary:
 			potions.append(null)
 		else:
 			var definition: Dictionary = potion_definitions[id]
-			potions.append({
+			var potion := {
 				"id": id, "name": definition["name"], "description": definition["description"]
-			})
+			}
+			if _potion_needs_target(id):
+				potion["target"] = true
+			potions.append(potion)
 	var enemies := []
 	var player_at_enemy_phase: Dictionary = state["player"].duplicate(true)
 	_tick_duration(player_at_enemy_phase)
