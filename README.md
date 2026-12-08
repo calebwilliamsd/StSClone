@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Lockwarden-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Lockwarden-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Kilnward-Events-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Kilnward-Events-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -72,6 +72,8 @@ New Tideworks campaigns can find **The Silt Sieve**, **The Floodglass Bench** an
 
 Choose **The Lockwarden**, **Guard Break** and seed 3 in the 3D combat demo. Gatefall starts at 20 damage. Bring the Lockwarden to 48 and 24 HP to shatter its two seals and reduce the strike to 14 and then 8. The native fight is recorded in `dist/Bellwrought-Lockwarden.mp4`. New campaigns can meet the Lockwarden in a Tideworks elite room.
 
+In Kilnward, look for **The Copper Auction**, **The Cooling Trough** and **The Imprint Press**. The event screen previews the terms, and the card or potion picker shows exactly what you will trade. The native campaign recording in `dist/Bellwrought-Kilnward-Events.mp4` carries a finished imprint into the Kilnward boss fight.
+
 After clearing the third act in a new run, choose **Finish campaign** or descend into **The Underworks**. The Still Engine also appears in the **3D combat demo** encounter picker. On Return Stroke turns, reach 12 Block to send the attack back. The full native recording is `dist/Bellwrought-Underworks.mp4`.
 
 Click a card, then click the enemy model or its intent panel. You can also drag a card onto the stage and drop it on the enemy model. Escape cancels targeting and Space ends the turn. Hover over a card for its upgrade and keywords. **Reduce motion** suppresses combat animation and flashes while keeping feedback text. The window supports sizes down to 900×700.
@@ -84,6 +86,7 @@ Run from this folder:
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_combat.gd
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_kilnward_events.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_bellkeeper_cards.gd -- --boss-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_map.gd
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --act-probe --campaign-probe --campaign-matrix --economy-probe --economy-holdout
@@ -111,6 +114,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --tideglass-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --tideworks-events-matrix --tideworks-events-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --lockwarden-matrix --lockwarden-holdout
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --kilnward-events-matrix --kilnward-events-holdout
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks
@@ -180,8 +184,8 @@ Pass `-- --lockwarden` to watch both gate seals break and the weakening strike f
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Lockwarden-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Lockwarden-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Kilnward-Events-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Kilnward-Events-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

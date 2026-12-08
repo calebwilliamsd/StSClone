@@ -220,10 +220,59 @@ func event_choice(visible: Dictionary, offers: Dictionary) -> Dictionary:
 					- (2.8 if visible.maxHp > 53 else 4.4)
 			"buy_potion":
 				score = potion_value(choice.reward.potion, visible) - choice.cost.gold * 0.12
+			"buy":
+				var relic_value := _guild_relic_value(choice.reward.relic, visible)
+				var coin_value := 0.06 if visible.gold - choice.cost.gold >= 55 else 0.082
+				score = (5.4 if relic_value == INF else relic_value) - choice.cost.gold * coin_value
+			"sell":
+				var lowest := INF
+				for candidate in choice.indices:
+					var value := _event_card_value(visible.deck[candidate], visible)
+					if value < lowest:
+						lowest = value
+						index = candidate
+				var coin_value := 0.16 if visible.gold < 65 else 0.10
+				score = choice.reward.gold * coin_value + maxf(0, visible.deck.size() - 14) * 0.16 - lowest * 0.88 \
+					+ choice.reward.heal * (0.58 if visible.hp <= 42 else 0.28)
+			"cool":
+				var lowest := INF
+				for candidate in choice.indices:
+					var value := potion_value(visible.potions[candidate], visible)
+					if value < lowest:
+						lowest = value
+						index = candidate
+				score = choice.reward.heal * (0.75 if visible.hp < 36 else 0.46) - lowest
+			"bank":
+				var hp_value := 0.18 if visible.hp > visible.maxHp * 0.72 else 0.61
+				score = choice.reward.max_hp * 0.72 - choice.cost.hp * hp_value
+			"soak":
+				score = choice.reward.heal * (0.73 if visible.hp <= 42 else 0.38) - choice.cost.gold * 0.12
+			"copy":
+				var highest := -INF
+				for candidate in choice.indices:
+					var value := _event_card_value(visible.deck[candidate], visible)
+					if value > highest:
+						highest = value
+						index = candidate
+				var hp_value := 0.2 if visible.hp >= 43 else 0.57
+				score = highest - choice.cost.hp * hp_value - 2.3 - maxf(0, visible.deck.size() - 14) * 0.15
+			"stamp":
+				var value := _event_card_value(choice.reward, visible)
+				var coin_value := 0.063 if visible.gold >= 100 else 0.092
+				score = value - choice.cost.gold * coin_value - 2.0 - maxf(0, visible.deck.size() - 14) * 0.15
 		if score > best_score:
 			best = {"id": choice.id, "index": index}
 			best_score = score
 	return best
+
+func _event_card_value(entry: Variant, visible: Dictionary) -> float:
+	var id: String = entry if entry is String else entry.card
+	var value := card_value(id, visible)
+	if entry is Dictionary and entry.get("upgraded", false):
+		var original: Dictionary = cards[id]
+		var upgraded := original.merged(original.upgrade, true)
+		value += _value(upgraded, upgraded.effects, visible) - _value(original, original.effects, visible)
+	return value
 
 func _guild_relic_value(id: String, visible: Dictionary) -> float:
 	match id:

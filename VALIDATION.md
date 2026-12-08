@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — Kilnward events
+
+- All 18 Kilnward event checks passed. They cover exact card and potion slots, disabled and invalid payments, capped recovery, copying an existing upgrade and the finished impression's combat effects. The native event screens and pickers fit at 900×700. The act screen, combat, save, oath, class, neutral and 10,000-seed map suites passed, along with all 39 prior combat showcases.
+- Independent review restored 24 authentic v42 saves from `f2fec78` and reproduced 2,352 archived streams. Across 14,008 paired combat and shuffle assignments, the 12,856 combat rewards and 1,752 shop offers matched. Of 2,672 paired event offers, only 650 of 872 eligible Kilnward rooms changed. The paired runs entered Kilnward with identical Tideworks decisions and inventory.
+- The 768 two-act runs used seeds 10400–10431 and 10500–10515 across all four characters. The same policy favored visible Kilnward event rooms in both versions. Every run replayed and restored its terminal state exactly. Pilgrim reached the Kilnward boss on 181 runs per version, and Final measure reached it on 105. All seven new choices were used. The upgraded-card sale remained rare at 5 of 141 Auction visits.
+
+| Oath | Kilnward clears, v42 → v43 | Mean HP entering the Kilnward boss | Net HP gained from Kilnward events | Net gold from Kilnward events |
+|---|---:|---:|---:|---:|
+| Pilgrim | 180/181 → 180/181 | 57.82 → 56.33 | 1,061 → 68 | 65 → −3,217 |
+| Final measure | 70/108 → 59/108 | 45.36 → 41.02 | 1,469 → 842 | −2,640 → −4,716 |
+
+- The initial v43 pass cleared Final measure on 50 of 108 runs. Adding a paid soak at the Trough and recovery to the Auction sale lifted it to 59. Across 523 v43 event visits, 376 were to the new events. On Pilgrim, events added a net 60 cards and 49 relics. On Final measure they added a net 37 cards and 44 relics. Human balance and reference pacing remain open.
+- The shipped Windows executable's embedded game pack exercised all seven choices from genuine saves, plus a separate upgraded-card copy and the archived Ash Collector. Each state and journal matched its expected replay and reopened in the standalone executable. The ZIP contains the verified executable and both Godot notices.
+- The 12.58-second native recording at 1440×900 and 60 FPS starts at the seed 10429 Imprint Press. It carries Hookline+ into the Furnace Cantor fight, where the card grants 7 Block, returns Wedge Strike and triggers 4 more Block from Engraver’s Lens. [Native event-to-combat recording](dist/Bellwrought-Kilnward-Events.mp4)
+
 ## December 8, 2026 — The Lockwarden
 
 - All 280 combat checks passed. Ten cover Gatefall and the HP seals, including multihit ordering, a hit that breaks both seals, enemy Block, Weak, oath bonuses, tick damage and lethal Scorch. The native replay includes canceling an aimed card, comparing the live 14-damage intent with the targeted 8-damage forecast, and breaking the second seal on impact.

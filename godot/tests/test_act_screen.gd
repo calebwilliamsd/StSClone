@@ -140,12 +140,18 @@ func _exercise_screen() -> void:
 		return
 	if not await _exercise_tideworks_events(save_path):
 		return
+	if not await _exercise_kilnward_events():
+		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
 	quit()
 
-func _stage_tideworks_event(screen: Control, event_id: String) -> bool:
+func _stage_event(screen: Control, event_id: String, act := 0, state: Dictionary = {}) -> bool:
 	for seed in range(96):
 		var candidate = ActRun.new(seed)
+		if act != 0:
+			candidate.state.act = act
+			candidate._open_act()
+		candidate.state.merge(state.duplicate(true), true)
 		for floor in candidate.state.map:
 			for room in floor:
 				if room.kind != "event":
@@ -170,7 +176,7 @@ func _exercise_tideworks_events(save_path: String) -> bool:
 	screen.ledger_path = ""
 	root.add_child(screen)
 	await process_frame
-	if not _stage_tideworks_event(screen, "silt_sieve"):
+	if not _stage_event(screen, "silt_sieve"):
 		_fail("Could not find a live Silt Sieve fixture.")
 		return false
 	await process_frame
@@ -213,7 +219,7 @@ func _exercise_tideworks_events(save_path: String) -> bool:
 			screen.run.state.phase, screen.run.state.deck.size(), before.deck.size() - 1,
 			screen.run.state.gold, before.gold - 30, str(screen.run.journal.back()), deck_index])
 		return false
-	if not _stage_tideworks_event(screen, "floodglass_bench"):
+	if not _stage_event(screen, "floodglass_bench"):
 		_fail("Could not find a live Floodglass Bench fixture.")
 		return false
 	var quench: Button = screen.room_actions.get_child(1)
@@ -237,7 +243,7 @@ func _exercise_tideworks_events(save_path: String) -> bool:
 			or screen.run.journal.back().args != ["reforge", deck_index]:
 		_fail("Reforge should spend 6 HP, upgrade the chosen slot and journal it.")
 		return false
-	if not _stage_tideworks_event(screen, "lamplighter_cache"):
+	if not _stage_event(screen, "lamplighter_cache"):
 		_fail("Could not find a live Lamplighter Cache fixture.")
 		return false
 	screen.run.state.potions.fill("sparkVial")
@@ -273,6 +279,152 @@ func _exercise_tideworks_events(save_path: String) -> bool:
 	if not await _exercise_live_event_save(save_path):
 		return false
 	print("Act screen: Tideworks choices, guarded card preview, cancellation, exact indices and full-belt Cache passed.")
+	return true
+
+func _exercise_kilnward_events() -> bool:
+	root.size = Vector2i(900, 700)
+	var screen = ActScene.instantiate()
+	screen.save_path = ""
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	if not _verify_auction_screen(screen) or not _verify_trough_screen(screen) or not _verify_press_screen(screen):
+		return false
+	await process_frame
+	var room_bounds: Rect2 = screen.room_actions.get_parent().get_global_rect()
+	if not screen.get_global_rect().encloses(room_bounds):
+		_fail("The Kilnward choices should fit the minimum viewport.")
+		return false
+	screen.queue_free()
+	await process_frame
+	print("Act screen: Kilnward offers, disabled choices, exact potion and deck slots, and upgraded imprint passed at 900×700.")
+	return true
+
+func _verify_auction_screen(screen: Control) -> bool:
+	if not _stage_event(screen, "copper_auction", 1):
+		_fail("Could not stage the Copper Auction.")
+		return false
+	var buy: Button = screen.room_actions.get_child(0)
+	var sell: Button = screen.room_actions.get_child(1)
+	var relic_id: String = screen.run.state.offers.choices[0].reward.relic
+	var relic: Dictionary = screen.relics[relic_id]
+	if buy.disabled or not buy.text.contains(relic.name) or not buy.text.contains("54 gold") \
+			or not buy.tooltip_text.contains(relic.description) or not sell.disabled or not sell.text.contains("upgraded"):
+		_fail("The Auction must show the seeded relic and explain why an unupgraded deck cannot sell a card.")
+		return false
+	var gold: int = screen.run.state.gold
+	buy.pressed.emit()
+	if screen.run.state.gold != gold - 54 or screen.run.state.relics.back() != relic_id \
+			or screen.run.journal.back().args != ["buy"] or screen.removal_dialog.visible:
+		_fail("Buying at the Auction must grant the disclosed relic without opening a picker.")
+		return false
+	var sale_deck := [{"card": "bellHammer", "upgraded": true}, "closeShutters", {"card": "bellHammer", "upgraded": true}]
+	if not _stage_event(screen, "copper_auction", 1, {"deck": sale_deck, "hp": 59}):
+		return false
+	gold = screen.run.state.gold
+	screen.room_actions.get_child(1).pressed.emit()
+	if screen.removal_choices != [0, 2] or not screen.removal_dialog.title.contains("30 gold and recover 5 HP") \
+			or not screen.removal_list.get_item_text(1).contains("Deck slot 3") or not screen.removal_dialog.get_ok_button().disabled:
+		_fail("The Auction must offer only upgraded cards and distinguish duplicate deck slots.")
+		return false
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	if not screen.removal_preview.text.contains("Bell Hammer+") or screen.removal_dialog.get_ok_button().disabled:
+		_fail("The Auction confirmation must preview the exact upgraded card.")
+		return false
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state.deck != sale_deck.slice(0, 2) or screen.run.state.gold != gold + 30 or screen.run.state.hp != 64 \
+			or screen.run.journal.back().args != ["sell", 2]:
+		_fail("Selling must remove the selected upgraded copy and grant the stated gold.")
+		return false
+	return true
+
+func _verify_trough_screen(screen: Control) -> bool:
+	if not _stage_event(screen, "cooling_trough", 1, {"hp": 56}):
+		_fail("Could not stage the Cooling Trough.")
+		return false
+	if not screen.room_actions.get_child(0).disabled or not screen.room_actions.get_child(0).text.contains("potion"):
+		_fail("The Trough must disable healing when the belt is empty.")
+		return false
+	var brace: Button = screen.room_actions.get_child(1)
+	if brace.disabled or not brace.text.contains("8 HP") or not brace.text.contains("5 maximum HP"):
+		_fail("The hot brace choice must state both HP consequences.")
+		return false
+	brace.pressed.emit()
+	if screen.run.state.hp != 48 or screen.run.state.maxHp != 69 or screen.run.journal.back().args != ["bank"]:
+		_fail("Accepting the hot brace must cost current HP and raise maximum HP.")
+		return false
+	if not _stage_event(screen, "cooling_trough", 1, {"hp": 56, "potions": ["wardglass", null, "wardglass"]}):
+		return false
+	var before: Dictionary = screen.run.state.duplicate(true)
+	var bath: Button = screen.room_actions.get_child(0)
+	if bath.disabled or not bath.text.contains("Recover 8 HP"):
+		_fail("The bath must show the actual recovery before taking a potion.")
+		return false
+	bath.pressed.emit()
+	if not screen.removal_dialog.visible or screen.removal_choices != [0, 2] \
+			or screen.removal_dialog.ok_button_text != "Spend selected potion" or not screen.removal_dialog.get_ok_button().disabled:
+		_fail("Spending a potion must prompt for an occupied slot and start with confirmation disabled.")
+		return false
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	if not screen.removal_preview.text.contains("Slot 3 · Wardglass") \
+			or not screen.removal_preview.text.contains(screen.potions.wardglass.description) \
+			or not screen.removal_preview.text.contains("Recover 8 HP on confirmation"):
+		_fail("The potion preview must distinguish the exact slot, its combat effect and the healing here.")
+		return false
+	screen.removal_dialog.canceled.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state != before or not screen.run.journal.is_empty():
+		_fail("Canceling the bath must keep all potions and HP.")
+		return false
+	bath.pressed.emit()
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state.hp != 64 or screen.run.state.potions != ["wardglass", null, null] \
+			or screen.run.journal.back().args != ["cool", 2]:
+		_fail("The bath must spend the selected potion and recover only missing HP.")
+		return false
+	return true
+
+func _verify_press_screen(screen: Control) -> bool:
+	var upgraded := {"card": "bellHammer", "upgraded": true}
+	var deck := ["closeShutters", upgraded, "siltKnot"]
+	if not _stage_event(screen, "imprint_press", 1, {"deck": deck}):
+		_fail("Could not stage the Imprint Press.")
+		return false
+	var stamp: Button = screen.room_actions.get_child(1)
+	var card_id: String = screen.run.state.offers.choices[1].reward.card
+	if not stamp.text.contains(screen.cards[card_id].name + "+") or not stamp.text.contains("34 gold") \
+			or not stamp.tooltip_text.contains(screen._describe_card(card_id, true)):
+		_fail("The Press must preview the upgraded seeded imprint and its price before a purchase.")
+		return false
+	var hp: int = screen.run.state.hp
+	screen.room_actions.get_child(0).pressed.emit()
+	if screen.removal_choices != [0, 1] or not screen.removal_dialog.title.contains("7 HP") \
+			or screen.removal_dialog.ok_button_text != "Copy selected card":
+		_fail("The Press must exclude the curse and disclose the copy's HP cost.")
+		return false
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state.deck != ["closeShutters", upgraded, "siltKnot", upgraded] or screen.run.state.hp != hp - 7 \
+			or screen.run.journal.back().args != ["copy", 1]:
+		_fail("The Press must preserve the selected copy's upgrade and record its exact source slot.")
+		return false
+	if not _stage_event(screen, "imprint_press", 1):
+		return false
+	card_id = screen.run.state.offers.choices[1].reward.card
+	var gold: int = screen.run.state.gold
+	screen.room_actions.get_child(1).pressed.emit()
+	if screen.run.state.gold != gold - 34 or screen.run.state.deck.back() != {"card": card_id, "upgraded": true} \
+			or screen.run.journal.back().args != ["stamp"] or screen.removal_dialog.visible:
+		_fail("Buying at the Press must grant the displayed upgraded imprint without a picker.")
+		return false
 	return true
 
 func _path_to_event(run: RefCounted) -> Array:

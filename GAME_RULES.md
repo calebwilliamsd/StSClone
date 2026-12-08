@@ -64,6 +64,18 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Kilnward events
+
+Version 43 rotates Kilnward event rooms among the original Ash Collector and three new events. The room seed determines the event and each disclosed offer. The choices below open only in Kilnward on a version 43 run.
+
+| Event | First choice | Second choice |
+|---|---|---|
+| The Copper Auction | Pay 54 gold for the named unowned relic. | Choose an upgraded card to sell for 30 gold and recover up to 10 missing HP. At least one card must remain in the deck. |
+| The Cooling Trough | Spend one chosen potion to recover up to 16 missing HP. | Pay 22 gold to recover up to 12 HP, or lose 8 current HP to gain 5 maximum HP. You must survive the HP payment. |
+| The Imprint Press | Lose 7 HP to copy a chosen regular card, including its upgrade. You must survive the payment. | Pay 34 gold to add the named upgraded neutral card. |
+
+Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
+
 ## The Lockwarden
 
 Starting in version 42, half of Tideworks elite rooms roll the Lockwarden in place of the Sexton of Glass. The elite has 66 HP and alternates Gatefall, 10 Block and two 6-damage hits. Other rooms and earlier saves retain their encounter selection. Both elites use the same seeded reward table.

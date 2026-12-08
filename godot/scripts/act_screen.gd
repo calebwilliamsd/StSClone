@@ -52,7 +52,7 @@ var removal_preview: RichTextLabel
 var removal_choices: Array
 var removal_mode := "shop"
 var event_choice_id := ""
-var selection_cost := ""
+var selection_summary := ""
 var route_tiles: Dictionary = {}
 var battle: Control
 var cards: Dictionary
@@ -221,13 +221,13 @@ func _build_screen() -> void:
 	removal_dialog.ok_button_text = "Remove selected card"
 	removal_dialog.add_cancel_button("Cancel")
 	removal_dialog.confirmed.connect(_confirm_removal)
-	removal_dialog.canceled.connect(_cancel_card_selection)
+	removal_dialog.canceled.connect(_cancel_selection)
 	var picker_body := VBoxContainer.new()
 	picker_body.add_theme_constant_override("separation", 9)
 	removal_list = ItemList.new()
 	removal_list.custom_minimum_size = Vector2(420, 270)
 	removal_list.add_theme_font_size_override("font_size", 19)
-	removal_list.item_selected.connect(_preview_card_selection)
+	removal_list.item_selected.connect(_preview_selection)
 	picker_body.add_child(removal_list)
 	removal_preview = RichTextLabel.new()
 	removal_preview.custom_minimum_size = Vector2(420, 120)
@@ -533,70 +533,97 @@ func _show_removal() -> void:
 	var offers: Dictionary = run.state.offers
 	removal_mode = "shop"
 	event_choice_id = ""
-	selection_cost = "Pay %d gold on confirmation." % offers.remove_cost
+	selection_summary = "Pay %d gold" % offers.remove_cost
 	removal_choices = offers.removable_indices.duplicate()
 	removal_dialog.title = "Remove a card · %d gold" % offers.remove_cost
 	removal_dialog.ok_button_text = "Remove selected card"
-	_populate_card_selection()
+	_populate_selection()
 
-func _show_event_card_picker(choice: Dictionary) -> void:
+func _show_event_picker(choice: Dictionary) -> void:
 	removal_mode = str(choice.selection)
 	event_choice_id = str(choice.id)
 	var cost: Dictionary = choice.get("cost", {})
-	selection_cost = "Pay %d gold on confirmation." % cost.gold if cost.has("gold") else \
-		"Lose %d HP on confirmation." % cost.hp if cost.has("hp") else ""
+	var reward: Dictionary = choice.get("reward", {})
+	selection_summary = "Pay %d gold" % cost.gold if cost.has("gold") else \
+		"Lose %d HP" % cost.hp if cost.has("hp") else ""
+	if removal_mode == "sell":
+		selection_summary = "Gain %d gold" % reward.gold
+		if reward.get("heal", 0) > 0:
+			selection_summary += " and recover %d HP" % reward.heal
+	elif removal_mode == "potion":
+		selection_summary = "Recover %d HP" % reward.heal
 	removal_choices = choice.indices.duplicate()
-	removal_dialog.title = str(choice.label) + (" · " + selection_cost.trim_suffix(" on confirmation.") if not selection_cost.is_empty() else "")
-	removal_dialog.ok_button_text = "Remove selected card" if removal_mode == "remove" else "Upgrade selected card"
-	_populate_card_selection()
+	var title_text := "Sell a card" if removal_mode == "sell" else str(choice.label)
+	removal_dialog.title = title_text + (" · " + selection_summary if not selection_summary.is_empty() else "")
+	removal_dialog.ok_button_text = {
+		"remove": "Remove selected card", "upgrade": "Upgrade selected card", "copy": "Copy selected card",
+		"sell": "Sell selected card", "potion": "Spend selected potion"
+	}[removal_mode]
+	_populate_selection()
 
-func _populate_card_selection() -> void:
+func _populate_selection() -> void:
+	var spending_potion := removal_mode == "potion"
 	var upgrades := removal_mode == "upgrade"
-	removal_list.custom_minimum_size.y = 215 if upgrades else 270
+	removal_list.custom_minimum_size.y = 150 if spending_potion else (215 if upgrades else 270)
 	removal_preview.custom_minimum_size.y = 236 if upgrades else 120
 	removal_list.clear()
 	for index in removal_choices:
-		var entry: Variant = run.state.deck[index]
-		var id: String = entry if entry is String else entry.card
-		removal_list.add_item(_card_name(entry))
-		var current: String = _describe_card(id, entry is Dictionary and entry.get("upgraded", false))
-		var after: String = _describe_card(id, true) if upgrades else ""
-		removal_list.set_item_tooltip(removal_list.item_count - 1,
-			current + ("\n\nAfter upgrade\n" + after if not after.is_empty() else ""))
-	removal_preview.text = "Choose a card. Its current effects%s appear here.\n%s" % [
-		" and upgraded effects" if upgrades else "", selection_cost]
+		if spending_potion:
+			var potion: Dictionary = potions[run.state.potions[index]]
+			removal_list.add_item("Slot %d · %s" % [index + 1, potion.name])
+			removal_list.set_item_tooltip(removal_list.item_count - 1, str(potion.description))
+		else:
+			var entry: Variant = run.state.deck[index]
+			var id: String = entry if entry is String else entry.card
+			var name := _card_name(entry)
+			if removal_mode in ["copy", "sell"]:
+				name += " · Deck slot %d" % (index + 1)
+			removal_list.add_item(name)
+			var current: String = _describe_card(id, entry is Dictionary and entry.get("upgraded", false))
+			var after: String = _describe_card(id, true) if upgrades else ""
+			removal_list.set_item_tooltip(removal_list.item_count - 1,
+				current + ("\n\nAfter upgrade\n" + after if not after.is_empty() else ""))
+	removal_preview.text = "Choose a potion to spend." if spending_potion else \
+		"Choose a card. Its current effects%s appear here." % (" and upgraded effects" if upgrades else "")
+	if not selection_summary.is_empty():
+		removal_preview.text += "\n" + selection_summary + " on confirmation."
 	removal_dialog.get_ok_button().disabled = true
 	removal_dialog.popup_centered()
 
-func _preview_card_selection(index: int) -> void:
+func _preview_selection(index: int) -> void:
 	if index < 0 or index >= removal_choices.size():
 		return
-	var entry: Variant = run.state.deck[removal_choices[index]]
-	var id: String = entry if entry is String else entry.card
-	var upgraded: bool = entry is Dictionary and entry.get("upgraded", false)
-	removal_preview.text = "Current · %s\n%s" % [_card_name(entry), _describe_card(id, upgraded)]
-	if removal_mode == "upgrade":
-		removal_preview.text += "\n\nAfter · %s+\n%s" % [cards[id].name, _describe_card(id, true)]
-	if not selection_cost.is_empty():
-		removal_preview.text += "\n\n" + selection_cost
+	var slot: int = removal_choices[index]
+	if removal_mode == "potion":
+		var potion: Dictionary = potions[run.state.potions[slot]]
+		removal_preview.text = "Slot %d · %s\nCombat effect · %s\nSpent here for healing." % [slot + 1, potion.name, potion.description]
+	else:
+		var entry: Variant = run.state.deck[slot]
+		var id: String = entry if entry is String else entry.card
+		var upgraded: bool = entry is Dictionary and entry.get("upgraded", false)
+		removal_preview.text = "Current · %s\n%s" % [_card_name(entry), _describe_card(id, upgraded)]
+		if removal_mode == "upgrade":
+			removal_preview.text += "\n\nAfter · %s+\n%s" % [cards[id].name, _describe_card(id, true)]
+	if not selection_summary.is_empty():
+		removal_preview.text += "\n\n" + selection_summary + " on confirmation."
 	removal_preview.scroll_to_line(0)
 	removal_dialog.get_ok_button().disabled = false
 
-func _cancel_card_selection() -> void:
+func _cancel_selection() -> void:
 	removal_choices.clear()
 	event_choice_id = ""
-	selection_cost = ""
+	selection_summary = ""
 	removal_preview.text = ""
 
 func _confirm_removal() -> void:
 	var selection := removal_list.get_selected_items()
 	if not selection.is_empty() and selection[0] < removal_choices.size():
-		var card_index: int = removal_choices[selection[0]]
+		var slot: int = removal_choices[selection[0]]
 		if removal_mode == "shop":
-			_choose(run.shop_action.bind("remove", card_index))
+			_choose(run.shop_action.bind("remove", slot))
 		else:
-			_choose(run.choose_event.bind(event_choice_id, card_index))
-	_cancel_card_selection()
+			_choose(run.choose_event.bind(event_choice_id, slot))
+	_cancel_selection()
 
 func _refresh_oaths() -> void:
 	for index in range(Campaign.OATHS.size()):
@@ -757,10 +784,10 @@ func _render_room() -> void:
 					if reward.get("potion") != null:
 						tooltip += "\n" + str(potions[reward.potion].description)
 					if reward.get("card") != null:
-						tooltip += "\n" + _describe_card(str(reward.card))
+						tooltip += "\n" + _describe_card(str(reward.card), reward.get("upgraded", false))
 					var selection: String = str(choice.get("selection", ""))
-					if selection in ["remove", "upgrade"]:
-						_action(button_text, _show_event_card_picker.bind(choice), tooltip, available)
+					if not selection.is_empty():
+						_action(button_text, _show_event_picker.bind(choice), tooltip, available)
 					else:
 						_action(button_text, _choose_event.bind(str(choice.id)), tooltip, available)
 					room_actions.get_child(-1).custom_minimum_size.y = 76

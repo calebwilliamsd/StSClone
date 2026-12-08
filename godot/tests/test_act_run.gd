@@ -176,6 +176,11 @@ func _observe_campaign(run: RefCounted) -> Dictionary:
 		visible[key] = run.state[key]
 	return visible
 
+func _inventory_totals(state: Dictionary) -> Dictionary:
+	return {"hp": state.hp, "max_hp": state.maxHp, "gold": state.gold, "cards": state.deck.size(),
+		"upgrades": state.deck.filter(func(entry): return entry is Dictionary and entry.upgraded).size(),
+		"relics": state.relics.size(), "potions": state.potions.size() - state.potions.count(null)}
+
 func _take_visible_potion(run: RefCounted, planner: RefCounted = null) -> Dictionary:
 	var offered: Variant = run.state.offers.get("potion")
 	if offered == null:
@@ -206,6 +211,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var rules := Rules.new()
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
+	var preference_act: int = config.get("route_preference_act", -1)
 	var combat_count := 0
 	var combat_turns := 0
 	var boss_entry_hp := -1
@@ -231,6 +237,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var potion_replacements := 0
 	var event_visits := []
 	var fight_samples := {}
+	var kilnward_entry := {}
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -249,7 +256,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
 			room_id = legal[0]
 		else:
-			room_id = planner.route(_observe_campaign(run), legal, route_preference)
+			var preferred_kind := route_preference if preference_act < 0 or run.state.act == preference_act else ""
+			room_id = planner.route(_observe_campaign(run), legal, preferred_kind)
 		if not run.enter(room_id)["ok"]:
 			all_actions_ok = false
 			break
@@ -348,7 +356,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"event":
-				var event_id: String = run.state.offers.get("event_id", CampaignEvents.FERRYMAN)
+				var legacy_id := CampaignEvents.ASH_COLLECTOR if run.state.act == 1 else CampaignEvents.FERRYMAN
+				var event_id: String = run.state.offers.get("event_id", legacy_id)
 				var event_choice := {"id": "leave", "index": -1}
 				if run.state.offers.has("choices"):
 					if planner != null:
@@ -357,15 +366,16 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					event_choice.id = "heal" if run.state.offers.heal.available else ("gold" if run.state.hp > 20 else "leave")
 					if planner != null and run.state.maxHp - run.state.hp < 5:
 						event_choice.id = "gold" if run.state.hp >= 54 and run.state.gold < 115 else "leave"
-				var hp: int = run.state.hp
-				var gold: int = run.state.gold
-				var deck_size: int = run.state.deck.size()
+				var inventory := _inventory_totals(run.state) if config.get("track_events", false) else {}
 				if not run.choose_event(event_choice.id, event_choice.index).ok:
 					all_actions_ok = false
 					break
-				if config.get("track_events", false):
-					event_visits.append({"event_id": event_id, "choice": event_choice.id,
-						"hp": run.state.hp - hp, "gold": run.state.gold - gold, "cards": run.state.deck.size() - deck_size})
+				if not inventory.is_empty():
+					var after := _inventory_totals(run.state)
+					var visit := {"act": run.state.act, "event_id": event_id, "choice": event_choice.id}
+					for key in inventory:
+						visit[key] = after[key] - inventory[key]
+					event_visits.append(visit)
 			"shop":
 				var stock: Array = []
 				var potion_stock: Array = [] if potion_samples.is_empty() else run.state.offers.potions.duplicate()
@@ -439,6 +449,10 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			if not run.choose_boss_reward(choice).ok or not run.advance_act().ok:
 				all_actions_ok = false
 				break
+			if run.state.act == 1 and config.get("track_kilnward_entry", false):
+				var state: Dictionary = run.state.duplicate(true)
+				state.erase("version")
+				kilnward_entry = {"state": state, "journal": run.journal.duplicate(true)}
 			continue
 		if run.state.phase != "route" and not run.continue_route()["ok"]:
 			all_actions_ok = false
@@ -452,7 +466,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
 		"market_drafts": market_drafts, "relic_samples": relic_samples,
 		"potion_samples": potion_samples, "potion_replacements": potion_replacements, "events": event_visits,
-		"fight_samples": fight_samples}
+		"fight_samples": fight_samples, "kilnward_entry": kilnward_entry}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -828,6 +842,10 @@ func _initialize() -> void:
 		_report_lockwarden(10000, 32)
 	if "--lockwarden-holdout" in OS.get_cmdline_user_args():
 		_report_lockwarden(10100, 16)
+	if "--kilnward-events-matrix" in OS.get_cmdline_user_args():
+		_report_kilnward_events(10400, 32)
+	if "--kilnward-events-holdout" in OS.get_cmdline_user_args():
+		_report_kilnward_events(10500, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1276,6 +1294,66 @@ func _report_tideworks_events(first_seed: int, count: int) -> void:
 				print(label, " ", first_seed, "–", first_seed + count - 1, ": ", totals, " choices ", choices)
 	_check("all four Tideworks events occur naturally in v41 routes", seen_events.size() == CampaignEvents.TIDEWORKS.size())
 	print("Tideworks event visits: ", seen_events)
+
+func _report_kilnward_events(first_seed: int, count: int) -> void:
+	var latest := Campaign.KILNWARD_EVENTS_VERSION
+	var seen := {}
+	var resource_keys := ["hp", "max_hp", "gold", "cards", "upgrades", "relics", "potions"]
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var results := []
+		for _variant in 2:
+			results.append({"arrivals": 0, "wins": 0, "boss_arrivals": 0, "boss_hp": 0,
+				"events": 0, "new_events": 0, "total_delta": {}, "event_delta": {}, "choices": {}})
+		var exact := true
+		var matched_entry := true
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true, "repeat_shop_purchases": true,
+				"track_events": true, "route_preference": "event", "route_preference_act": 1, "track_kilnward_entry": true}
+			for seed in range(first_seed, first_seed + count):
+				var entry_v42 := {}
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 2, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					if variant == 0:
+						entry_v42 = played.kilnward_entry
+					else:
+						matched_entry = matched_entry and entry_v42 == played.kilnward_entry
+					if played.kilnward_entry.is_empty():
+						continue
+					var stats: Dictionary = results[variant]
+					stats.arrivals += 1
+					stats.wins += int(run.state.result == "victory")
+					if played.boss_entries.size() == 2:
+						stats.boss_arrivals += 1
+						stats.boss_hp += played.boss_entries[1]
+					var starting := _inventory_totals(played.kilnward_entry.state)
+					var ending := _inventory_totals(run.state)
+					for key in resource_keys:
+						stats.total_delta[key] = stats.total_delta.get(key, 0) + ending[key] - starting[key]
+					for visit in played.events:
+						if visit.act != 1:
+							continue
+						stats.events += 1
+						stats.new_events += int(visit.event_id != CampaignEvents.ASH_COLLECTOR)
+						for key in resource_keys:
+							stats.event_delta[key] = stats.event_delta.get(key, 0) + visit[key]
+						var choice := "%s/%s" % [visit.event_id, visit.choice]
+						stats.choices[choice] = stats.choices.get(choice, 0) + 1
+						if variant == 1:
+							seen[visit.event_id] = seen.get(visit.event_id, 0) + 1
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Kilnward comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Kilnward comparison enters Act II with identical state and Tideworks decisions" % oath,
+			matched_entry and results[0].arrivals > 0 and results[0].new_events == 0 and results[1].new_events > 0)
+		for variant in 2:
+			print("Kilnward events %s v%d %d–%d: %s" % [oath, latest - 1 + variant, first_seed,
+				first_seed + count - 1, results[variant]])
+	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
+	print("Kilnward event visits: ", seen)
 
 func _report_lockwarden(first_seed: int, count: int) -> void:
 	var versions := [Campaign.LOCKWARDEN_VERSION - 1, Campaign.LOCKWARDEN_VERSION]
