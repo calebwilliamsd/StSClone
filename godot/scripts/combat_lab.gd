@@ -9,6 +9,20 @@ const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
+const GUILD_RELIC_FEEDBACK := {
+	"fractureGauge": "Draw 1 after breaking Block",
+	"nightGlass": "+1 Energy from Retain",
+	"engraversLens": "+4 Block from an upgrade",
+	"wickCoil": "Draw 2 after potion",
+	"routStandard": "+1 Energy after a kill",
+	"thirdBell": "+1 Strength on turn 3"
+}
+const GUILD_DECK := [
+	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
+	"neutralBulwarkLash", "neutralSparksplitter", "neutralForkedGust", "neutralWaypostLantern",
+	"neutralTravelingForge", "neutralAnchorPin", "neutralRidgeLine", "neutralSplinterArc",
+	"neutralStormmark", "neutralTrailRations"
+]
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
@@ -26,6 +40,9 @@ const LAB_DECKS := [
 	{"key": "stormbreak", "label": "Bellkeeper · Stormbreak", "relics": ["copperLatch"]},
 	{"key": "secondwatch", "label": "Bellkeeper · Second Watch", "relics": ["copperLatch"]},
 	{"key": "lastlight", "label": "Bellkeeper · Last Light", "relics": ["copperLatch"]},
+	{"key": "guildrelics", "label": "Bellkeeper · Guild Relics", "deck": GUILD_DECK,
+		"relics": ["fractureGauge", "nightGlass", "engraversLens", "wickCoil", "routStandard", "thirdBell"],
+		"enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -232,6 +249,7 @@ func _build_interface() -> void:
 	hero_stack.add_child(potion_row)
 	relic_label = _label("", 16, Color("#d0b98c"))
 	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	relic_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(relic_label)
 
 	var battlefield := VBoxContainer.new()
@@ -366,8 +384,9 @@ func _start_fight() -> void:
 	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
 	var preset: Dictionary = LAB_DECKS[deck_picker.selected]
 	var character: String = preset.get("character", Characters.BELLKEEPER)
-	var deck: Array = GameContent.starting_deck(character) if preset.key == "starter" else GameContent.deck_presets()[preset.key]
-	combat = rules.start({
+	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character) \
+		if preset.key == "starter" else GameContent.deck_presets()[preset.key])
+	var setup := {
 		"seed": int(seed_text),
 		"encounter": encounter_id,
 		"character": character,
@@ -375,7 +394,10 @@ func _start_fight() -> void:
 		"relics": preset.relics,
 		"reserveSiphonEnergy": encounter_id == "hollow_crown",
 		"potions": ["sparkVial"]
-	})
+	}
+	if preset.has("enemyStartBlock"):
+		setup["enemyStartBlock"] = preset.enemyStartBlock
+	combat = rules.start(setup)
 	stage.set_encounter(combat.encounter, combat.enemies, true, character)
 	selected_uid = -1
 	hero_panel.modulate = Color.WHITE
@@ -427,13 +449,21 @@ func _render() -> void:
 		var previous_type: String = current.last_card_type
 		follow_label.text = "FOLLOW  %s" % ("—" if previous_type.is_empty() else previous_type.capitalize())
 	_render_omens(current)
+	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
-	for relic in current.get("relics", []):
-		relic_lines.append("RELIC  %s%s" % [relic.name, " (spent)" if relic.used else ""])
-	relic_label.text = "\n".join(relic_lines)
-	relic_label.tooltip_text = "\n".join(
-		current.get("relics", []).map(func(relic: Dictionary) -> String: return relic.description)
-	)
+	var relic_details: Array[String] = []
+	var relic_prefix := "RELIC  " if relics.size() == 1 else ""
+	var spent_relics := 0
+	for relic in relics:
+		var name_and_status := "%s%s" % [relic.name, " (spent)" if relic.used else ""]
+		relic_lines.append(relic_prefix + name_and_status)
+		relic_details.append("%s — %s" % [name_and_status, relic.description])
+		if relic.used:
+			spent_relics += 1
+	relic_label.text = "RELICS  %d  ·  %d spent" % [relics.size(), spent_relics] \
+		if relics.size() > 6 else "\n".join(relic_lines)
+	relic_label.tooltip_text = "\n".join(relic_details)
+	relic_label.accessibility_name = relic_label.text + ". " + relic_label.tooltip_text
 	_clear(potion_row)
 	var potions: Array = current.get("potions", [])
 	for slot in range(potions.size()):
@@ -509,7 +539,9 @@ func _render() -> void:
 			elif event.absorbed > 0:
 				lines.append("%s blocked %d" % [event.actor, event.absorbed])
 		elif event.kind == "relic":
-			lines.append("%s triggered" % rules.relic_definitions[event.id].name)
+			var relic_name: String = rules.relic_definitions[event.id].name
+			lines.append("%s  ·  %s" % [relic_name, GUILD_RELIC_FEEDBACK[event.id]] \
+				if GUILD_RELIC_FEEDBACK.has(event.id) else "%s triggered" % relic_name)
 		elif event.kind == "potion":
 			lines.append("Used %s" % rules.potion_definitions[event.id].name)
 		elif event.kind == "guard_break":
@@ -852,6 +884,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "draw_bonus" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#f4d9a2")
+		elif event.kind == "relic" and GUILD_RELIC_FEEDBACK.has(event.id):
+			panel = hero_panel
+			tint = Color("#d6d9a6") if event.id in ["routStandard", "thirdBell"] else Color("#b7d9eb")
 		elif event.kind in ["breach_bonus", "exhaust_basic", "exhaust_strength"]:
 			panel = hero_panel
 			tint = Color("#f0c99d")

@@ -254,6 +254,95 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_guild_relics(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var upgraded_hammer := {"card": "bellHammer", "upgraded": true}
+	var guard_options := _options(["steadyRinging", {"card": "hushCloth", "upgraded": true}, "hushCloth", upgraded_hammer])
+	guard_options.relics = ["nightGlass", "engraversLens"]
+	var guard: Dictionary = rules.start(guard_options)
+	_check("unupgraded play and keeping a Retain card in hand spend neither relic",
+		_play(rules, guard, "steadyRinging") and rules.dispatch(guard, end).ok
+		and guard.relicUsed == {"nightGlass": false, "engraversLens": false})
+	var upgraded_hush: Dictionary = guard.piles.hand.filter(func(card): return card.card == "hushCloth" and card.upgraded)[0]
+	_check("first upgraded Retain play grants flat Block and refunds 1 Energy",
+		rules.dispatch(guard, {"type": "play", "uid": upgraded_hush.uid}).ok and guard.player.block == 15 and guard.energy == 3
+		and guard.events.slice(-5).map(func(event): return event.kind) == ["move", "relic", "block", "relic", "energy"]
+		and rules.view(guard).relics.all(func(relic): return relic.used))
+	_check("later upgraded and Retain cards get no extra Block or Energy",
+		_play(rules, guard, "hushCloth") and _play(rules, guard, "bellHammer")
+		and guard.player.block == 24 and guard.energy == 1 and rules.replay(guard_options, guard.commands) == guard)
+
+	var potion_options := _options(["bellHammer", "closeShutters", "hushCloth", "hookAndBrace", "bellHammer",
+		"closeShutters", "hushCloth", "hookAndBrace", "bellHammer", "closeShutters", "bellHammer"])
+	potion_options.merge({"relics": ["wickCoil"], "potions": [null, "sparkVial", "wardglass"]})
+	var mix: Dictionary = rules.start(potion_options)
+	_check("missing potion slot preserves Wick Coil", not rules.dispatch(mix, {"type": "potion", "slot": 0}).ok
+		and not mix.relicUsed.wickCoil and mix.commands.is_empty())
+	_check("Spark Vial resolves fully before Wick Coil draws two cards",
+		rules.dispatch(mix, {"type": "potion", "slot": 1}).ok and mix.energy == 5 and mix.piles.hand.size() == 8
+		and mix.events.slice(-3) == [{"kind": "draw", "source": "sparkVial", "amount": 1},
+			{"kind": "relic", "id": "wickCoil"}, {"kind": "draw", "source": "wickCoil", "amount": 2}])
+	_check("second potion gets its own effect only", rules.dispatch(mix, {"type": "potion", "slot": 2}).ok
+		and mix.player.block == 10 and mix.piles.hand.size() == 8 and rules.replay(potion_options, mix.commands) == mix)
+	var capped_options := potion_options.duplicate(true)
+	capped_options.openingHandSize = 9
+	var capped: Dictionary = rules.start(capped_options)
+	_check("Wick Coil spends on first potion even when its draw reaches the ten-card limit",
+		rules.dispatch(capped, {"type": "potion", "slot": 1}).ok and capped.piles.hand.size() == 10
+		and capped.relicUsed.wickCoil and capped.events.back().amount == 0)
+
+	var breach_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"])
+	breach_options.merge({"relics": ["fractureGauge"], "enemyStartBlock": 8})
+	var breach: Dictionary = rules.start(breach_options)
+	_check("Fracture Gauge waits for the last Block and follows a resolved hit",
+		_play(rules, breach, "bellHammer") and breach.enemies[0].block == 1 and not breach.relicUsed.fractureGauge
+		and _play(rules, breach, "bellHammer") and breach.enemies[0].block == 0 and breach.enemies[0].hp == 32
+		and breach.events.back() == {"kind": "draw", "source": "fractureGauge", "amount": 1}
+		and rules.replay(breach_options, breach.commands) == breach)
+	var strip_options := _options(["breachPlate", "breachPlate"], "rookery")
+	strip_options.merge({"relics": ["fractureGauge"], "enemyStartBlock": 7})
+	var strip: Dictionary = rules.start(strip_options)
+	_check("removing Block without a hit triggers Fracture Gauge once even with another target",
+		_play(rules, strip, "breachPlate", 0) and _play(rules, strip, "breachPlate", 1)
+		and strip.enemies[0].hp == 22 and strip.enemies[1].hp == 27
+		and strip.enemies.all(func(enemy): return enemy.block == 0)
+		and strip.events.filter(func(event): return event.kind == "relic").size() == 1
+		and rules.replay(strip_options, strip.commands) == strip)
+
+	var rout_options := _options([upgraded_hammer, upgraded_hammer, "copperSplinter", "bitterOil"], "rookery")
+	rout_options.relics = ["routStandard"]
+	var rout: Dictionary = rules.start(rout_options)
+	_check("Rout Standard refunds 1 Energy after the first of two enemies is defeated by a card",
+		_play(rules, rout, "bellHammer") and _play(rules, rout, "bellHammer") and not rout.relicUsed.routStandard
+		and _play(rules, rout, "copperSplinter") and rout.enemies[0].hp == 0 and rout.enemies[1].hp == 27
+		and rout.energy == 2 and rout.relicUsed.routStandard and rules.replay(rout_options, rout.commands) == rout)
+	var poison: Dictionary = rules.start(rout_options)
+	_check("end-turn Poison defeat bypasses Rout Standard",
+		_play(rules, poison, "bellHammer") and _play(rules, poison, "bellHammer") and _play(rules, poison, "bitterOil")
+		and rules.dispatch(poison, end).ok and poison.enemies[0].hp == 0 and not poison.relicUsed.routStandard)
+	var pair := [{"name": "First Sentry", "hp": 5, "moves": [{"kind": "block", "amount": 1}]},
+		{"name": "Second Sentry", "hp": 5, "moves": [{"kind": "block", "amount": 1}]}]
+	var group_rules := Rules.new({}, {"sentries": pair})
+	var sweep_options := _options(["cathedralSweep"], "sentries")
+	sweep_options.relics = ["routStandard"]
+	var sweep := group_rules.start(sweep_options)
+	_check("a card that defeats the entire group in one play leaves Rout Standard ready",
+		_play(group_rules, sweep, "cathedralSweep") and sweep.result == "victory" and not sweep.relicUsed.routStandard)
+
+	var dawn_options := _options(["starRise", "starStrike"])
+	dawn_options.merge({"character": "starreader", "relics": ["thirdBell", "fractureGauge"]})
+	var dawn: Dictionary = rules.start(dawn_options)
+	_check("Third Bell stays ready through the opening of turn two", rules.dispatch(dawn, end).ok
+		and dawn.turn == 2 and dawn.player.status.strength == 0 and not dawn.relicUsed.thirdBell)
+	_check("Third Bell strengthens dawn Omens, which do not spend the played-card Fracture Gauge",
+		_play(rules, dawn, "starRise") and rules.dispatch(dawn, end).ok and dawn.turn == 3
+		and dawn.player.status.strength == 1 and dawn.relicUsed.thirdBell and not dawn.relicUsed.fractureGauge
+		and dawn.enemies[0].block == 0 and dawn.enemies[0].hp == 33
+		and dawn.events.slice(-5).map(func(event): return event.kind) == ["turn", "relic", "status", "omen_resolve", "damage"])
+	_check("Fourth turn keeps the one Strength from Third Bell",
+		rules.dispatch(dawn, end).ok and dawn.turn == 4 and dawn.player.status.strength == 1
+		and rules.replay(dawn_options, dawn.commands) == dawn)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -268,6 +357,7 @@ func _initialize() -> void:
 	_verify_sounding(rules)
 	_verify_spill(rules)
 	_verify_verdict(rules)
+	_verify_guild_relics(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

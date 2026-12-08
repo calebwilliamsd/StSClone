@@ -57,7 +57,7 @@ func _valid_item_effects(effects: Variant) -> bool:
 		return false
 	for effect in effects:
 		if typeof(effect) != TYPE_DICTIONARY \
-				or not ["energy", "draw", "block", "heal", "heat"].has(effect.get("kind")) \
+				or not ["energy", "draw", "block", "heal", "heat", "strength"].has(effect.get("kind")) \
 				or not _natural(effect.get("amount")) or effect["amount"] == 0:
 			return false
 	return true
@@ -194,8 +194,10 @@ func validate_content() -> String:
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
-					"first_follow", "first_omen"] \
+					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
+					"first_partial_kill", "turn_three", "first_potion"] \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
+				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
 				or not _valid_item_effects(relic.get("effects")):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:
@@ -399,6 +401,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_apply_opening_powers(state, retained_count)
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
+	if state["turn"] == 3:
+		_trigger_relics(state, "turn_three")
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
 	if state.turn == 4 and rising_strength > 0:
 		for enemy in state.enemies:
@@ -720,6 +724,8 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String) -
 			_log(state, "draw", {"source": source, "amount": state["piles"]["hand"].size() - before})
 		"block":
 			_gain_block(state, state["player"], effect["amount"])
+		"strength":
+			_give_status(state, state["player"], "strength", effect["amount"])
 		"heal", "heat":
 			_card_effect(state, effect, -1)
 
@@ -769,6 +775,7 @@ func _use_potion(state: Dictionary, slot: int) -> void:
 		state.potionsRemaining -= 1
 	_log(state, "potion", {"id": id, "slot": slot})
 	_queue_item_effects(state, potion_definitions[id]["effects"], id)
+	_trigger_relics(state, "first_potion")
 
 func _play(state: Dictionary, command: Dictionary) -> void:
 	var hand: Array = state["piles"]["hand"]
@@ -818,6 +825,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_guard_powers(state, "follow_guard")
 	elif state.has("omens") and _play_emitted_event(state, first_effect, "omen_set"):
 		_trigger_relics(state, "first_omen")
+	if instance.upgraded:
+		_trigger_relics(state, "first_upgraded_card")
+	if card.get("retain", false):
+		_trigger_relics(state, "first_played_retain")
+	if _play_removed_last_enemy_block(state, first_effect):
+		_trigger_relics(state, "first_block_break")
+	if _play_emitted_event(state, first_effect, "death") and state.enemies.any(func(enemy): return enemy.hp > 0):
+		_trigger_relics(state, "first_partial_kill")
 	_settle(state)
 	if state.has("cardsPlayedThisTurn"):
 		state.cardsPlayedThisTurn += 1
@@ -831,6 +846,15 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 func _play_emitted_event(state: Dictionary, first_effect: int, event_kind: String) -> bool:
 	for event_index in range(first_effect, state.events.size()):
 		if state.events[event_index].kind == event_kind:
+			return true
+	return false
+
+func _play_removed_last_enemy_block(state: Dictionary, first_effect: int) -> bool:
+	for event_index in range(first_effect, state.events.size()):
+		var event: Dictionary = state.events[event_index]
+		if ((event.kind == "damage" and event.absorbed > 0)
+				or (event.kind == "strip_block" and event.amount > 0)) \
+				and event.target >= 0 and state.enemies[event.target].block == 0:
 			return true
 	return false
 

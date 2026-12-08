@@ -42,6 +42,7 @@ var ringfall := false
 var meridian := false
 var skyturn := false
 var astral_vigil := false
+var guild_relics := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -80,6 +81,7 @@ func _initialize() -> void:
 	meridian = "--meridian" in OS.get_cmdline_user_args()
 	skyturn = "--skyturn" in OS.get_cmdline_user_args()
 	astral_vigil = "--astral-vigil" in OS.get_cmdline_user_args()
+	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -141,6 +143,15 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if guild_relics:
+		options["seed"] = 3
+		options["encounter"] = "kiln_choir"
+		options["regionName"] = "Kilnward"
+		options["deck"] = screen.GUILD_DECK
+		options["relics"] = ["fractureGauge", "nightGlass", "engraversLens", "wickCoil",
+			"routStandard", "thirdBell"]
+		options["potions"] = ["sparkVial"]
+		options["enemyStartBlock"] = 6
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
 		options["regionName"] = Campaign.TRIAL_REGION
@@ -334,6 +345,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif guild_relics:
+		if not await _play_guild_relics_showcase():
+			push_error("Guild relic showcase missed triggers, native combat effects, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1695,6 +1711,103 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_guild_relics_showcase() -> bool:
+	if screen.combat.encounter != "kiln_choir" or screen.stage.opponents.size() != 2 \
+			or not screen.combat.enemies.all(func(enemy): return enemy.block == 6) \
+			or screen.rules.view(screen.combat).hand.map(func(card): return card.name) != [
+				"Passage Wedge", "Cloudbrace+", "Fuse Coil", "Trail Rations", "Sparksplitter"]:
+		return false
+	if not screen.LAB_DECKS.any(func(preset): return preset.key == "guildrelics" \
+			and preset.deck == screen.GUILD_DECK and preset.enemyStartBlock == 6) \
+			or screen.relic_label.text.split("\n").size() != 6 \
+			or screen.relic_label.get_global_rect().end.y > screen.hero_panel.get_global_rect().end.y \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.text.contains(relic.name) \
+				or not screen.relic_label.tooltip_text.contains(relic.name) \
+				or not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	var before: int = screen.combat.events.size()
+	if not await _play_named("Passage Wedge") or screen.combat.enemies[0].block != 0:
+		return false
+	var events: Array = screen.combat.events.slice(before)
+	if events.map(func(event): return event.kind) != ["play", "strip_block", "move", "relic", "draw"] \
+			or events[3].id != "fractureGauge" or events[4].source != "fractureGauge" \
+			or not screen.event_label.text.contains("Fracture Gauge  ·  Draw 1 after breaking Block"):
+		return false
+	await _beat(0.52)
+	before = screen.combat.events.size()
+	if not await _play_named("Cloudbrace+") or screen.combat.player.block != 11:
+		return false
+	events = screen.combat.events.slice(before)
+	if events[-2].kind != "relic" or events[-2].id != "engraversLens" \
+			or events[-1].kind != "block" or events[-1].amount != 4 \
+			or not screen.event_label.text.contains("Engraver’s Lens  ·  +4 Block from an upgrade"):
+		return false
+	await _beat(0.52)
+	before = screen.combat.events.size()
+	if not await _play_named("Fuse Coil") or screen.combat.energy != 4:
+		return false
+	events = screen.combat.events.slice(before)
+	if events[-2].kind != "relic" or events[-2].id != "nightGlass" \
+			or events[-1].kind != "energy" or events[-1].source != "nightGlass" \
+			or not screen.event_label.text.contains("Night Glass  ·  +1 Energy from Retain"):
+		return false
+	await _beat(0.52)
+	before = screen.combat.events.size()
+	if not await _play_named("Spark Vial") or screen.combat.energy != 6 \
+			or screen.combat.potions[0] != null:
+		return false
+	events = screen.combat.events.slice(before)
+	if events.map(func(event): return event.kind) != ["potion", "energy", "draw", "relic", "draw"] \
+			or events[3].id != "wickCoil" or events[4].source != "wickCoil" \
+			or events[4].amount != 2 \
+			or not screen.event_label.text.contains("Wick Coil  ·  Draw 2 after potion"):
+		return false
+	await _beat(0.55)
+	if not await _play_named("Trail Rations"):
+		return false
+	screen._end_turn()
+	await _beat(1.16)
+	if screen.combat.turn != 2 or screen.combat.result != null:
+		return false
+	for name in ["Waypost Lantern", "Anchor Pin", "Cloudbrace+"]:
+		if not await _play_named(name):
+			return false
+		await _beat(0.52)
+	if screen.combat.enemies[0].hp != 23 or screen.combat.enemies[1].hp != 28 \
+			or screen.combat.player.block != 13:
+		return false
+	screen._end_turn()
+	await _beat(1.16)
+	if screen.combat.turn != 3 or screen.combat.player.status.strength != 1 \
+			or not screen.event_label.text.contains("Third Bell  ·  +1 Strength on turn 3"):
+		return false
+	var bell_events: Array = screen.combat.events.filter(func(event): return event.kind == "relic" \
+		and event.id == "thirdBell")
+	if bell_events.size() != 1:
+		return false
+	await _beat(0.58)
+	var won := await _play_tactical_showcase(["block", "damage", "death"])
+	var relic_ids: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(
+		func(event): return event.id)
+	if not won or screen.combat.result != "victory" or screen.combat.turn != 3 \
+			or relic_ids != ["fractureGauge", "engraversLens", "nightGlass", "wickCoil",
+				"thirdBell", "routStandard"] \
+			or screen.combat.events.filter(func(event): return event.kind == "death").size() != 2 \
+			or not screen.event_label.text.contains("Rout Standard  ·  +1 Energy after a kill"):
+		return false
+	var rout_index: int = screen.combat.events.find(screen.combat.events.filter(
+		func(event): return event.kind == "relic" and event.id == "routStandard")[0])
+	if rout_index <= 0 or rout_index >= screen.combat.events.size() - 1 \
+			or screen.combat.events[rout_index - 1].kind != "move" \
+			or screen.combat.events[rout_index + 1].kind != "energy" \
+			or screen.combat.events[rout_index + 1].amount != 1:
+		return false
+	print("Guild relics: all six triggers in order; native ward, damage, and two deaths; victory on turn 3.")
+	return true
 
 func _play_astral_vigil_showcase() -> bool:
 	if screen.combat.encounter != "carillon_trial" \

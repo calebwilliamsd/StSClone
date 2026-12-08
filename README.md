@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Astral-Vigil-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Astral-Vigil-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Guild-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Guild-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -60,7 +60,9 @@ Choose **The Dross Saint**, **Iron Ward** and seed 42 in the combat demo. Play H
 
 Choose **The Last Witness**, **Iron Ward** and seed 42 in the combat demo. Play Hook and Brace on the Witness to light the Attack pan, then play Close Shutters to light the Skill pan. End the turn to give the Witness 14 Block and enter turn two at full HP. In a new campaign, seeds 47 and 85 preview the Witness when you reach the Mute Belfry. The full fight is recorded in `dist/Bellwrought-Last-Witness.mp4`.
 
-New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. Runs already in progress from the previous preview keep their original economy when resumed.
+New runs can collect a potion and choose one card from the same fight. Open **Potions** on the route screen to read their effects or free a slot. Merchants sell cards, potions and an unowned relic while stock lasts. Each merchant can remove one card for a fee. The six Guild relics join the treasure, elite, passage cache and merchant pools in new runs. Existing saves keep their original pools.
+
+Choose **Kiln Choir**, **Bellkeeper · Guild Relics** and seed 3 in the 3D combat demo. Target the Choir's first enemy with Passage Wedge to clear its guard and draw a card. Play Cloudbrace+ for 4 extra Block and Fuse Coil for 1 extra Energy, then use Spark Vial to trigger Wick Coil. Third Bell grants Strength on turn three and Rout Standard refunds Energy when the first enemy falls. The full fight is recorded in `dist/Bellwrought-Guild-Relics.mp4`.
 
 After clearing the third act in a new run, choose **Finish campaign** or descend into **The Underworks**. The Still Engine also appears in the **3D combat demo** encounter picker. On Return Stroke turns, reach 12 Block to send the attack back. The full native recording is `dist/Bellwrought-Underworks.mp4`.
 
@@ -96,6 +98,7 @@ Run from this folder:
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --kiln-reserve-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --silken-rhythm-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --astral-vigil-matrix
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --guild-relics-matrix
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --crown-reserve
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-probe
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --script res://tests/test_act_run.gd -- --mothbinder-tideworks

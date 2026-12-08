@@ -8,6 +8,7 @@ const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
+const GUILD_RELICS_VERSION := 38
 
 # Original Bellwrought development content. Return fresh containers so callers
 # cannot change the definitions used by another combat.
@@ -199,6 +200,42 @@ static func relics() -> Dictionary:
 			"description": "Gain 8 Block after the first Power you play each combat.",
 			"trigger": "first_played_power",
 			"effects": [_block(8)]
+		},
+		"engraversLens": {
+			"name": "Engraver’s Lens",
+			"description": "Gain 4 Block after the first upgraded card you play each combat.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_upgraded_card",
+			"effects": [_block(4)]
+		},
+		"fractureGauge": {
+			"name": "Fracture Gauge",
+			"description": "Once per fight, draw 1 card after a card you play removes an enemy’s last Block.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_block_break",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"nightGlass": {
+			"name": "Night Glass",
+			"description": "The first time you play a Retain card each combat, gain 1 Energy.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_played_retain",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"routStandard": {
+			"name": "Rout Standard",
+			"description": "Once per fight, gain 1 Energy after a card you play defeats an enemy and leaves another alive.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_partial_kill",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"thirdBell": {
+			"name": "Third Bell",
+			"description": "Gain 1 Strength at the start of your third turn, before any Omens resolve.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"wickCoil": {
+			"name": "Wick Coil",
+			"description": "Draw 2 cards after the first potion you use each combat.",
+			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_potion",
+			"effects": [{"kind": "draw", "amount": 2}]
 		}
 	}
 

@@ -1,5 +1,31 @@
 # Validation
 
+## December 7, 2026 — Guild relics
+
+- Campaign version 38 adds six shared relics for a total of 12. All 248 combat checks passed, including 15 new checks for card move order, the draw cap, a fully absorbed hit, direct Block removal, Poison, a simultaneous wipe and Strength before dawn Omens. Elite wins, treasure claims, passage cache choices and merchant purchases placed the new relics in the campaign inventory.
+- Independent verification restored 24 authentic v37 snapshots from `d533d92` exactly and matched all 1,600 archived offer streams. The stream sample included 512 v37 streams and 1,088 earlier streams. In 384 paired v37 and v38 offer streams with eligible relics in both pools, the non-relic offers, prices and RNG matched. The expanded pool can still provide a relic after the old pool would have run out.
+- All 256 matched campaigns on seeds 8600–8615 used legal actions, reproduced every simulated combat and restored the terminal save exactly. Pilgrim clears rose from 55/64 to 57/64 and Final measure clears from 13/64 to 15/64. The adaptive shopper priced Retain, upgrades and held potions when comparing purchases. These samples used heuristic policies. Human balance remains open.
+
+| Character | Pilgrim clears, v37 → v38 | Final measure clears, v37 → v38 |
+|---|---:|---:|
+| Bellkeeper | 15 → 14 | 3 → 3 |
+| Glasswright | 11 → 13 | 1 → 1 |
+| Mothbinder | 15 → 15 | 4 → 6 |
+| Starreader | 14 → 15 | 5 → 5 |
+
+| Relic | Merchant purchases / offers | Fights triggered / carried | Campaigns acquired |
+|---|---:|---:|---:|
+| Engraver’s Lens | 1/17 | 84/211 | 36 |
+| Fracture Gauge | 5/23 | 104/261 | 44 |
+| Night Glass | 7/18 | 172/209 | 45 |
+| Rout Standard | 9/27 | 126/217 | 38 |
+| Third Bell | 14/22 | 266/270 | 47 |
+| Wick Coil | 5/20 | 46/149 | 27 |
+
+- The native Kiln Choir fight on seed 3 activated all six relics once and won on turn three with 61 HP. The 11.70-second capture shows lit 3D models, target selection, ward and hit effects, and both enemy death animations at 1440×900 and 60 FPS. The relic panel kept all six names and spent states visible in the sampled capture frames. All 36 instant showcases and the 900×700 timed and reduced-motion Guild showcase passed.
+- Desktop input bought Third Bell for 110 gold in Kilnward. The 900×700 fight resumed on turn two, gained 1 Strength on turn three and saved the spent relic. Both saves matched the expected replays and reopened in the final Windows executable. A v37 active Starreader run also reopened. The ZIP contains the verified executable and both Godot notices.
+- The campaign, combat, save, live act screen, oath, neutral, character and 10,000-seed map suites passed. The matched campaign comparisons used the actual engine and visible-state policies. Reference pacing, human playtests, final content counts, production assets and audio remain open.
+
 ## December 7, 2026 — Astral Vigil Starreader cards
 
 - Campaign version 37 adds six draftable Starreader cards, bringing the class pool from 28 to 34. All 61 Starreader checks and 11 independent edge checks passed. Far Seal resolved the last queued Omen and respected Rechart and saved targets. Vigil Mantle used two Block per Omen up to six bonus Block. Astral Vigil applied Dexterity per copy after the first natural Omen each turn.

@@ -111,6 +111,9 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 static func _direct_attack(intent: Dictionary) -> bool:
 	return intent.kind in DIRECT_ATTACKS or (intent.kind == "verdict" and not intent.answered)
 
+static func _relic_ready(visible: Dictionary, id: String) -> bool:
+	return visible.relics.any(func(relic): return relic.id == id and not relic.used)
+
 static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> float:
 	var enemies: Array = visible.enemies.duplicate(true)
 	var player: Dictionary = visible.player
@@ -132,7 +135,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var exhaust_count: int = visible.counts.exhaust
 	var steps: Array = card.effects.map(func(effect): return {"effect": effect, "target": target})
 	var omens: Array = visible.get("omens", []).duplicate()
-	var compass: bool = visible.relics.any(func(relic): return relic.id == "dawnCompass" and not relic.used)
+	var compass := _relic_ready(visible, "dawnCompass")
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
 	while cursor < steps.size():
@@ -148,7 +151,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"follow":
 				if visible.get("last_card_type", "") == effect.after:
 					triggered_follow = true
-					if visible.relics.any(func(relic): return relic.id == "spindleCharm" and not relic.used):
+					if _relic_ready(visible, "spindleCharm"):
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"omen":
@@ -324,6 +327,21 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
 	if triggered_follow:
 		block_gain += int(visible.get("follow_guard", 0))
+	if card.upgraded and _relic_ready(visible, "engraversLens"):
+		block_gain += 4
+	if card.get("retain", false) and _relic_ready(visible, "nightGlass"):
+		score += 2.8
+	if _relic_ready(visible, "fractureGauge") and hand_space > 0 and draw_available > 0:
+		for index in range(enemies.size()):
+			if visible.enemies[index].block > 0 and enemies[index].block == 0:
+				adds_to_hand = true
+				score += 2.0
+				break
+	if _relic_ready(visible, "routStandard") and enemies.any(func(enemy): return enemy.hp > 0):
+		for index in range(enemies.size()):
+			if visible.enemies[index].hp > 0 and enemies[index].hp == 0:
+				score += 2.8
+				break
 	if not adds_to_hand:
 		for index in range(enemies.size()):
 			var enemy: Dictionary = enemies[index]

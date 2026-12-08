@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.ASTRAL_VIGIL_REWARDS_VERSION
+const VERSION := Content.GUILD_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -179,6 +179,7 @@ func _available_relics() -> Array:
 	var character := character_id()
 	for id in _relics:
 		if not state["relics"].has(id) and not _relics[id].get("starter_only", false) \
+				and _relics[id].get("introduced_in", 0) <= state.version \
 				and _relics[id].get("character", character) == character:
 			pool.append(id)
 	pool.sort()

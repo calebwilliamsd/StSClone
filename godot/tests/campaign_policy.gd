@@ -177,11 +177,29 @@ func upgrade(visible: Dictionary, indices: Array) -> int:
 			best_value = gain
 	return best_index
 
+func _guild_relic_value(id: String, visible: Dictionary) -> float:
+	match id:
+		"engraversLens":
+			var upgraded: bool = visible.deck.any(func(entry): return entry is Dictionary and entry.get("upgraded", false))
+			return 4.8 if upgraded else 2.0
+		"nightGlass":
+			var retained: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(5.1, retained * 1.6 + (2.3 if retained > 0 else 0.0))
+		"wickCoil":
+			return 4.6 if visible.potions.any(func(potion): return potion != null) else 2.5
+		"fractureGauge", "routStandard":
+			return 4.0
+		"thirdBell":
+			return 5.1
+	return INF
+
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 	if offers.get("transactions_left", 1) == 0:
 		return {}
 	var relic: Variant = offers.get("relic")
-	if relic != null and visible.gold >= relic.price:
+	var relic_value := _guild_relic_value(relic.id, visible) if relic != null and visible.gold >= relic.price else -INF
+	if relic_value == INF:
 		return {"action": "buy_relic", "index": -1}
 	if visible.hp <= 36 and null in visible.potions:
 		for index in range(offers.potions.size()):
@@ -198,6 +216,8 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 		if value > best_value:
 			best_index = index
 			best_value = value
+	if relic_value >= best_value:
+		return {"action": "buy_relic", "index": -1}
 	if best_index >= 0:
 		return {"action": "buy_card", "index": best_index}
 	if visible.deck.size() >= 12 and visible.gold >= offers.remove_cost:

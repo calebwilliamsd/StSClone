@@ -194,6 +194,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var turns_by_encounter := {}
 	var drafts := []
 	var market_drafts := []
+	var relic_samples := {}
+	for id in config.get("watch_relics", []):
+		relic_samples[id] = [0, 0, 0, 0]
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -228,6 +231,10 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if combat.is_empty() or not _play_visible_combat(rules, combat, first_legal, config.get("tactical", false)):
 					all_actions_ok = false
 					break
+				for id in relic_samples:
+					if combat.relicUsed.has(id):
+						relic_samples[id][2] += 1
+						relic_samples[id][3] += int(combat.relicUsed[id])
 				if options.encounter == "carillon_trial":
 					carillon_deck = options.deck
 					carillon_interruptions = combat.events.filter(func(event): return event.kind == "guard_break").size()
@@ -293,6 +300,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					break
 			"shop":
 				var stock: Array = []
+				var relic_stock: Variant = run.state.offers.get("relic")
 				if config.get("track_markets", false):
 					stock = run.state.offers.cards.map(func(offer): return offer.id)
 				while planner != null:
@@ -336,6 +344,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						if run.state.offers.cards[stock_index] == null:
 							taken.append(stock[stock_index])
 					market_drafts.append({"offers": stock, "picks": taken})
+				if relic_stock != null and relic_samples.has(relic_stock.id):
+					relic_samples[relic_stock.id][0] += 1
+					relic_samples[relic_stock.id][1] += int(run.state.relics.has(relic_stock.id))
 				if not run.shop_action("leave")["ok"]:
 					all_actions_ok = false
 					break
@@ -365,7 +376,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"purchases": purchases, "supplies": supplies,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
-		"market_drafts": market_drafts}
+		"market_drafts": market_drafts, "relic_samples": relic_samples}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -723,6 +734,8 @@ func _initialize() -> void:
 	if "--astral-vigil-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8200, 24)
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
+	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(8600, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1125,6 +1138,46 @@ func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void
 		and restored.run.state == run.state and run.state.result == "victory"
 		and (run.state.trial_result == "victory" if expanded else run.state.trial_result != null))
 	print("Glasswright %s Underworks seed %d: %s at %d HP" % [Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
+
+func _report_guild_relics(first_seed: int, count: int) -> void:
+	var definitions := Content.relics()
+	var current := Content.GUILD_RELICS_VERSION
+	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
+	var totals := {}
+	for id in added:
+		totals[id] = [0, 0, 0, 0, 0]
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true,
+			"repeat_shop_purchases": true, "watch_relics": added}
+		for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+			for version in [current - 1, current]:
+				var wins := 0
+				var arrivals := 0
+				var held := 0
+				var exact := true
+				for seed in range(first_seed, first_seed + count):
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, version, config)
+					var run = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					wins += int(run.state.result == "victory")
+					arrivals += int(played.boss_entries.size() == Campaign.ACTS.size())
+					for id in added:
+						held += int(run.state.relics.has(id))
+						if version == current:
+							for column in range(4):
+								totals[id][column] += played.relic_samples[id][column]
+							totals[id][4] += int(run.state.relics.has(id))
+						else:
+							exact = exact and played.relic_samples[id] == [0, 0, 0, 0]
+				var label := "%s v%d %s" % [Characters.profile(character).label, version, Campaign.oath(difficulty).name]
+				_check(label + " legal and exactly restorable with the correct relic pool", exact and (held > 0) == (version == current))
+				print(label, ": ", wins, "/", count, " clears, ", arrivals, " final boss arrivals, ", held, " new relics acquired")
+	for id in added:
+		_check(id + " acquired, stocked and triggered in matched runs", totals[id][0] > 0 and totals[id][3] > 0 and totals[id][4] > 0)
+	print("Guild relics shop offers/buys, fights carried/triggered, campaigns acquired: ", totals)
 
 func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
 	var config := {"character": character, "tactical": true, "adaptive": true,

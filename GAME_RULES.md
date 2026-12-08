@@ -64,6 +64,21 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Guild relics
+
+Campaign version 38 adds six shared relics to elite victories, treasure, passage caches and 110-gold merchant stock. The roll selects from unowned relics available to the character. Version 37 and older journals keep their original pools. Each Guild relic can trigger once per combat and becomes ready for the next fight.
+
+| Relic | Effect |
+|---|---|
+| Engraver’s Lens | Gain 4 Block after playing the first upgraded card. Dexterity affects the card's own Block and leaves the relic's 4 Block fixed. |
+| Fracture Gauge | Draw 1 after the first played card removes the last point of an enemy's Block. Both damage absorbed by Block and direct Block removal qualify. |
+| Night Glass | Gain 1 Energy after playing the first card with Retain. It can trigger on the turn you draw that card. |
+| Rout Standard | Gain 1 Energy the first time a played card defeats an enemy while another enemy is still alive after that card resolves. |
+| Third Bell | Gain 1 Strength at the start of player turn three, after the normal draw and before Omens resolve. |
+| Wick Coil | Draw 2 after the first successfully used potion finishes resolving. The normal ten-card hand limit still applies. |
+
+Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
+
 ## Neutral cards
 
 Starting in campaign version 29, all four characters can take neutral cards. An elite victory offers two class cards and one neutral card, with the usual elite rarity rolls. A merchant stocks two class cards and one neutral card at the standard rarity price. The third slot uses the original number of RNG draws. Normal fight rewards and the starting decks keep their class pools. Versions through 28 keep their original offers.
