@@ -26,11 +26,11 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir"]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
-	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir"]
+	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -195,6 +195,7 @@ func _build_interface() -> void:
 			Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
 			Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
 			Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
+			Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -523,7 +524,7 @@ func _render() -> void:
 		selected_potion = potions[selected_potion_slot]
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
-		var intent_text := _intent_text(enemy.intent, current.get("omens", []))
+		var intent_text := _intent_text(enemy.intent, current.get("omens", []), enemy.name)
 		var predicted_damage := 0
 		var predicted_block := 0
 		var predicted_glaze := 0
@@ -549,6 +550,10 @@ func _render() -> void:
 				intent_text += "  ·  Breaks the guard"
 			if predicted_glaze > 0:
 				intent_text += "  ·  %d absorbed by Glaze" % predicted_glaze
+		if enemy.hp > 0 and enemy.intent.kind == "undertow" and predicted_damage < enemy.hp and predicted_block > 0:
+			var bonus := mini(enemy.intent.limit, maxi(0, int(enemy.block) - predicted_block))
+			if bonus < enemy.intent.bonus:
+				intent_text += "  ·  Block bonus → +%d" % bonus
 		var enemy_button := _intent_panel(enemy, intent_text)
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
@@ -596,6 +601,8 @@ func _render() -> void:
 			lines.append("Aftertone counted %d/%d cards" % [event.charges, event.limit])
 		elif event.kind == "sounding_strike":
 			lines.append("Tide Anchor powered Sounding" if event.linked else "Sounding struck without the Anchor")
+		elif event.kind == "undertow_strike":
+			lines.append("Undertow  ·  +%d from Block (max +%d)" % [event.bonus, event.limit])
 		elif event.kind == "final_measure":
 			lines.append("Final Measure  ·  +%d Block to living enemies" % event.amount)
 		elif event.kind == "heal":
@@ -809,7 +816,7 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 			return true
 	return false
 
-func _intent_text(intent: Variant, omens: Array) -> String:
+func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 	if intent == null:
 		return "Defeated"
 	match intent.kind:
@@ -828,6 +835,9 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 				return "Sounding  ·  %d damage. Destroy %s to reduce it to %d." % [
 					intent.amount, intent.anchor_name, intent.unlinked_amount]
 			return "Sounding  ·  %d damage. The anchor link is broken." % intent.amount
+		"undertow":
+			return "Undertow  ·  %d damage\n%d without Block  ·  +%d base from Block (max %d)" % [
+				intent.amount, intent.base_damage, intent.bonus, intent.limit]
 		"return_stroke":
 			if intent.braced:
 				return "Return Stroke  ·  Braced. Engine recoils for %d HP." % intent.recoil
@@ -838,9 +848,10 @@ func _intent_text(intent: Variant, omens: Array) -> String:
 		"sear":
 			return "Scorch %d  ·  Lose HP at turn start, then Scorch falls by 1." % intent.amount
 		"ward_ally":
+			var ward_name := "Fen Ward" if actor_name == Campaign.SILT_LANTERN_NAME else "Thread Ward"
 			if intent.has("recipient"):
-				return "Thread Ward  ·  Give %s %d Block." % [intent.recipient, intent.amount]
-			return "Thread Ward  ·  Gain %d Block." % intent.amount
+				return "%s  ·  Give %s %d Block." % [ward_name, intent.recipient, intent.amount]
+			return "%s  ·  Gain %d Block." % [ward_name, intent.amount]
 		"refire":
 			return "Refire  ·  Set %d Glaze layers. Each absorbs up to %d from one hit." % [intent.amount, intent.absorb]
 		"spill":
@@ -924,6 +935,9 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "energy_burst" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#aad7f4")
+		elif event.kind == "undertow_strike":
+			panel = enemy_row.get_child(0)
+			tint = Color("#e9c18a") if event.bonus > 0 else Color("#8ddbe7")
 		elif event.kind == "return_discard" or (event.kind == "exhaust_guard" and event.amount > 0):
 			panel = hero_panel
 			tint = Color("#e4c7f4")

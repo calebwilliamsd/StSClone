@@ -124,7 +124,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 			if enemy["hp"] <= 0:
 				continue
 			targets.append({"index": index, "hp": enemy["hp"]})
-			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack"]:
+			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack", "undertow"]:
 				incoming += enemy["intent"]["amount"] * enemy["intent"].get("hits", 1)
 		targets.sort_custom(func(a, b): return a["hp"] < b["hp"])
 		var target: int = targets[0]["index"]
@@ -487,6 +487,7 @@ func _initialize() -> void:
 		room_a.enter(room_id)["ok"] and room_b.enter(room_id)["ok"]
 		and room_a.combat_options() == room_b.combat_options())
 	_verify_duet_route()
+	_verify_tideglass_rotation()
 	var distinct_starts := false
 	for seed in range(42, 50):
 		var opening := {}
@@ -795,6 +796,8 @@ func _initialize() -> void:
 		_report_apothecary(9000, 16)
 	if "--apothecary-holdout" in OS.get_cmdline_user_args():
 		_report_apothecary(9100, 16)
+	if "--tideglass-matrix" in OS.get_cmdline_user_args():
+		_report_tideglass_patrol(9500, 32)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1197,6 +1200,45 @@ func _verify_glasswright_trial(version: int, seed: int, difficulty := 0) -> void
 		and restored.run.state == run.state and run.state.result == "victory"
 		and (run.state.trial_result == "victory" if expanded else run.state.trial_result != null))
 	print("Glasswright %s Underworks seed %d: %s at %d HP" % [Campaign.oath(difficulty).name, seed, run.state.trial_result, run.state.hp])
+
+func _report_tideglass_patrol(first_seed: int, count: int) -> void:
+	var new_version := Campaign.TIDEGLASS_PATROL_VERSION
+	var ordinary := ["corroded", "rookery", "bell_escort", Campaign.TIDEGLASS_PATROL]
+	for character in Characters.IDS:
+		var config := {"character": character, "tactical": true, "adaptive": true, "repeat_shop_purchases": true}
+		for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+			for version in [new_version - 1, new_version]:
+				var totals := {"wins": 0, "boss_arrivals": 0, "boss_entry_hp": 0, "ordinary_fights": 0,
+					"ordinary_turns": 0, "net_hp_lost": 0, "patrol_fights": 0, "patrol_turns": 0,
+					"patrol_hp_lost": 0, "patrol_deaths": 0}
+				var exact := true
+				for seed in range(first_seed, first_seed + count):
+					var played := _run_visible_act(seed, [], false, false, 1, difficulty, false, version, config)
+					var run = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					totals.wins += int(run.state.result == "victory")
+					if played.boss_entry_hp >= 0:
+						totals.boss_arrivals += 1
+						totals.boss_entry_hp += played.boss_entry_hp
+					for id in ordinary:
+						var loss: Array = played.losses.get(id, [0, 0, 0])
+						var turns: int = played.encounter_turns.get(id, 0)
+						totals.ordinary_fights += loss[0]
+						totals.net_hp_lost += loss[1]
+						totals.ordinary_turns += turns
+						if id == Campaign.TIDEGLASS_PATROL:
+							totals.patrol_fights += loss[0]
+							totals.patrol_hp_lost += loss[1]
+							totals.patrol_deaths += loss[2]
+							totals.patrol_turns += turns
+				var label := "%s v%d %s %d–%d" % [Characters.profile(character).label, version,
+					Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
+				_check(label + " legal and exactly restorable with versioned patrols", exact
+					and (totals.patrol_fights > 0) == (version == new_version))
+				print(label, ": ", totals)
 
 func _report_apothecary(first_seed: int, count: int) -> void:
 	var definitions := Content.potions()
@@ -1601,6 +1643,21 @@ func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
 			_check("Starreader reward pool %s completes and restores exactly" % label, clean)
 			print("Starreader %s: %d/48 wins, %d Crown arrivals at %.1f HP, defeats by act %s. Drafted Crown cards %s." % [
 				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
+
+func _verify_tideglass_rotation() -> void:
+	var original := Run.new(63, [], 3, 0, Content.APOTHECARY_VERSION)
+	var expanded := Run.new(63)
+	var room: Dictionary = expanded._rooms["f3-l2"]
+	var rng: int = expanded.state.rng
+	_check("seed 63 admits a Patrol in its ordinary fourth-floor Tideworks lane only in v40",
+		room.kind == "fight" and original._encounter(room) == "corroded"
+		and expanded._encounter(room) == Campaign.TIDEGLASS_PATROL)
+	var stable := true
+	for slot in expanded._rooms.values():
+		if slot.kind in ["fight", "elite", "boss"] and expanded._encounter(slot) != original._encounter(slot):
+			stable = stable and slot.kind == "fight" and slot.floor in [3, 5]
+	_check("Patrol allocation leaves the map, reward RNG, early fights, elite and boss untouched",
+		stable and expanded.state.map == original.state.map and expanded.state.rng == rng and rng == original.state.rng)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Rules = preload("res://scripts/combat_rules.gd")
 const Content = preload("res://scripts/game_content.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 
 var checks := 0
 var failures := 0
@@ -428,6 +429,69 @@ func _verify_apothecary(rules: RefCounted) -> void:
 		and rules.dispatch(tonic, end).ok and tonic.player.status.strength == 1 and tonic.player.status.dexterity == 2
 		and rules.replay(tonic_options, tonic.commands) == tonic)
 
+func _verify_tideglass_patrol(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var options := _options(["closeShutters", "hookAndBrace", "breachPlate", "bellHammer", "hushCloth"],
+		Campaign.TIDEGLASS_PATROL)
+	options.merge({"potions": ["seambreakSolvent", "hushExtract"], "relics": ["fractureGauge"]})
+	var intact: Dictionary = rules.start(options)
+	var opening: Array = rules.view(intact).enemies
+	_check("Patrol opens with a 6-point strike and a 7-point cross-ward",
+		opening[0].name == "Tideglass Crawler" and opening[0].hp == 32 and opening[0].intent.amount == 6
+		and opening[1].name == "Silt Lantern" and opening[1].hp == 24
+		and opening[1].intent == {"kind": "ward_ally", "amount": 7, "recipient": "Tideglass Crawler"})
+	_check("the Lantern wards after the Crawler attacks, charging its next Undertow",
+		_play(rules, intact, "closeShutters") and rules.dispatch(intact, end).ok and intact.player.hp == 64
+		and intact.enemies[0].block == 7 and intact.enemies[1].block == 0
+		and rules.view(intact).enemies[0].intent == {"kind": "undertow", "amount": 11, "limit": 5, "bonus": 5, "base_damage": 6}
+		and intact.events.any(func(event): return event.kind == "ward_link" and event.recipient == "Tideglass Crawler"))
+	var pressured := intact.duplicate(true)
+	_check("partial Block removal lowers Undertow without interrupting the strike",
+		_play(rules, pressured, "hookAndBrace") and pressured.enemies[0].block == 3 and pressured.enemies[0].hp == 32
+		and rules.view(pressured).enemies[0].intent.amount == 9 and rules.view(pressured).enemies[0].intent.bonus == 3
+		and rules.dispatch(pressured, end).ok and pressured.player.hp == 53 and pressured.enemies[0].block == 0
+		and pressured.events.any(func(event): return event == {
+			"kind": "undertow_strike", "actor": "Tideglass Crawler", "bonus": 3, "limit": 5})
+		and rules.replay(options, pressured.commands) == pressured)
+	_check("self-Block and a later Ward stack while Undertow stays capped",
+		rules.dispatch(pressured, end).ok and pressured.turn == 4 and pressured.enemies[0].block == 12
+		and rules.view(pressured).enemies[0].intent.amount == 11)
+	var counter := intact.duplicate(true)
+	_check("Breach Plate removes the whole ward and activates Fracture Gauge but leaves a 6-point Undertow",
+		_play(rules, counter, "breachPlate") and counter.enemies[0].block == 0 and counter.relicUsed.fractureGauge
+		and rules.view(counter).enemies[0].intent.amount == 6 and rules.view(counter).enemies[0].intent.kind == "undertow"
+		and not counter.events.any(func(event): return event.kind == "guard_break"))
+	_check("Solvent also removes the ward without spending the played-card relic",
+		rules.dispatch(intact, {"type": "potion", "slot": 0, "target": 0}).ok and intact.enemies[0].block == 0
+		and not intact.relicUsed.fractureGauge and rules.view(intact).enemies[0].intent.amount == 6
+		and rules.replay(options, intact.commands) == intact)
+	var oath_options := options.duplicate(true)
+	oath_options.enemyAttackBonus = 1
+	var oath: Dictionary = rules.start(oath_options)
+	rules.dispatch(oath, end)
+	_check("the attack oath and Weak scale the whole Undertow once",
+		rules.view(oath).enemies[0].intent.amount == 12 and rules.view(oath).enemies[0].intent.base_damage == 7
+		and rules.dispatch(oath, {"type": "potion", "slot": 1, "target": 0}).ok
+		and rules.view(oath).enemies[0].intent.amount == 9 and rules.view(oath).enemies[0].intent.base_damage == 5
+		and rules.dispatch(oath, end).ok and oath.player.hp == 41)
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var focus_options := _options([hammer, hammer, "copperSplinter", "markTheSeam"], Campaign.TIDEGLASS_PATROL)
+	var focus: Dictionary = rules.start(focus_options)
+	_check("defeating the Lantern denies the first ward, while the Crawler can still defend itself later",
+		_play(rules, focus, "markTheSeam", 1) and _play(rules, focus, "bellHammer", 1)
+		and _play(rules, focus, "bellHammer", 1) and focus.enemies[1].hp == 0 and rules.dispatch(focus, end).ok
+		and rules.view(focus).enemies[0].intent.amount == 6 and rules.dispatch(focus, end).ok
+		and rules.dispatch(focus, end).ok and focus.enemies[0].block == 6 and rules.view(focus).enemies[0].intent.amount == 11)
+	var lone: Dictionary = rules.start(focus_options)
+	_check("a surviving Lantern redirects Ward to itself when the Crawler falls before its turn",
+		_play(rules, lone, "markTheSeam") and _play(rules, lone, "bellHammer") and _play(rules, lone, "bellHammer")
+		and _play(rules, lone, "copperSplinter") and lone.enemies[0].hp == 0
+		and not rules.view(lone).enemies[1].intent.has("recipient") and rules.dispatch(lone, end).ok
+		and lone.enemies[1].block == 7 and lone.player.hp == 64 and rules.replay(focus_options, lone.commands) == lone)
+	var invalid := Rules.new({}, {"broken": [{"name": "Bad current", "hp": 12,
+		"moves": [{"kind": "undertow", "amount": 6, "limit": 5, "hits": 2}]}]})
+	_check("Undertow definitions require a single hit", "Undertow" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -444,6 +508,7 @@ func _initialize() -> void:
 	_verify_verdict(rules)
 	_verify_guild_relics(rules)
 	_verify_apothecary(rules)
+	_verify_tideglass_patrol(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

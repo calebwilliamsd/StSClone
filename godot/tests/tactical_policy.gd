@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -117,6 +117,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						score += 12.0
 					elif enemy.intent.kind == "charged_attack" and damage >= enemy.block:
 						score += 10.0
+					elif enemy.intent.kind == "undertow":
+						score += enemy.intent.amount - _undertow_at_block(enemy.intent, maxi(0, enemy.block - damage))
 			"seambreakSolvent", "hushExtract", "verdigrisOil":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
@@ -128,6 +130,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 								value = 8.5 + intent.amount * intent.get("hits", 1) * 0.3
 							elif attacks:
 								value = mini(int(enemy.block), 12) * 0.5 + (2.7 if enemy.hp >= 14 and enemy.status.vulnerable == 0 else 0.0)
+							if intent.kind == "undertow":
+								value += (intent.amount - _undertow_at_block(intent, maxi(0, enemy.block - 12))) * 1.3
 						"hushExtract":
 							if _direct_attack(intent) and enemy.status.weak == 0 and gap > 0:
 								var prevented := ceili(intent.amount * 0.25) * int(intent.get("hits", 1))
@@ -179,6 +183,13 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 
 static func _direct_attack(intent: Dictionary) -> bool:
 	return intent.kind in DIRECT_ATTACKS or (intent.kind == "verdict" and not intent.answered)
+
+static func _undertow_at_block(intent: Dictionary, block: int) -> int:
+	var bonus := mini(block, intent.limit)
+	if bonus >= intent.bonus:
+		return intent.amount
+	# Estimate intermediate Weak and Vulnerable rounding from the visible endpoints.
+	return intent.base_damage + roundi(float(intent.amount - intent.base_damage) * bonus / intent.bonus)
 
 static func _relic_ready(visible: Dictionary, id: String) -> bool:
 	return visible.relics.any(func(relic): return relic.id == id and not relic.used)
@@ -423,6 +434,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			enemy.intent.amount = next_amount
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
+		if enemy.hp > 0 and enemy.intent.kind == "undertow" and enemy.block != visible.enemies[index].block:
+			var original: Dictionary = visible.enemies[index]
+			var revised := _undertow_at_block(original.intent, enemy.block)
+			if enemy.status.weak > 0 and original.status.weak == 0:
+				revised = floori(revised * 0.75)
+			enemy.intent.amount = revised
 		if enemy.hp <= 0 or enemy.intent == null or enemy.intent.kind != "sounding" or not enemy.intent.linked \
 				or enemies[enemy.intent.anchor].hp > 0:
 			continue

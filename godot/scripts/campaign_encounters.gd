@@ -1,8 +1,19 @@
 extends RefCounted
 
-# Original encounter loops for the later regions and the Underworks.
+const Campaign = preload("res://scripts/campaign.gd")
+
+# Original encounters for the regional rotations and the Underworks.
 static func encounters() -> Dictionary:
 	return {
+		Campaign.TIDEGLASS_PATROL: [
+			_enemy(Campaign.TIDEGLASS_CRAWLER_NAME, 32, [
+				_move("attack", 6), {"kind": "undertow", "amount": 6, "limit": 5},
+				_move("block", 6), {"kind": "undertow", "amount": 6, "limit": 5}
+			]),
+			_enemy(Campaign.SILT_LANTERN_NAME, 24, [
+				_move("ward_ally", 7), _move("attack", 6), _move("ward_ally", 6), _move("weak", 1)
+			])
+		],
 		"sluiceheart": [
 			_enemy("The Sluiceheart", 112, [
 				{"kind": "backpressure", "amount": 12, "step": 4, "limit": 3},

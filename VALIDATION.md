@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — Tideglass Patrol
+
+- Version 40 adds the Tideglass Crawler and Silt Lantern, bringing the roster to 15 ordinary enemy types. All 270 combat checks passed, including 10 for Ward timing, partial or full Block removal, Undertow's cap, potion and relic interactions, damage modifiers and killing either enemy first. Seven independent mechanic checks also passed.
+- All 21 authentic v39 saves from `7082191` and 3,648 archived encounter streams matched exactly, covering 44,376 assignments. Across 18,680 paired v39 and v40 combat rooms, Patrol replaced 444 eligible ordinary fights on displayed Tideworks floors four and six. The map, boss rolls, shuffle seeds and other encounter assignments matched. The same seed 63 route reaches Corroded Beadle in v39 and Tideglass Patrol in v40.
+- The 512 matched Tideworks runs across all four characters replayed every combat and restored each terminal save exactly. All 128 runs per version and oath reached the boss. On Pilgrim, the Patrol appeared in 47 fights and averaged 3.89 turns and 2.91 net HP lost per fight. On Final measure it appeared in 59 and averaged 4.29 turns and 5.27 net HP lost. The policy won all 106 Patrol fights. Human balance and reference pacing remain open.
+
+| Oath, seeds 9500–9531 | Act clears, v39 → v40 | Mean turns per ordinary fight | Mean net HP lost per ordinary fight | Mean HP entering boss |
+|---|---:|---:|---:|---:|
+| Pilgrim | 120/128 → 119/128 | 3.31 → 3.36 | 2.66 → 2.59 | 58.51 → 58.70 |
+| Final measure | 60/128 → 62/128 | 3.44 → 3.52 | 3.61 → 3.71 | 51.51 → 51.27 |
+
+- The native seed 3 Guard Break showcase won on turn seven with 38 HP. It shows the two original shadow-casting rigs, Fen Ward, the 11 → 9 → 6 Undertow forecast, the unboosted and fully charged sweeps, and both fall animations. The 17.97-second capture at 1440×900 and 60 FPS kept the intent, hand and combat log visible during targeting. All 38 instant showcases passed. Patrol passed the 900×700, 1440×900, 1920×1080 and reduced-motion checks.
+- The shipped executable's embedded game pack entered the Patrol from the seed 63 route and used Seambreak Solvent through the scene's button signals. The target lost 7 Block and its forecast fell from 11 to 6. Both saves matched the expected replays and reopened in the executable. An archived v39 fight also reopened. The executable's own recording showed the resumed 3D scene, and the ZIP contains the checked executable and both Godot notices.
+- The campaign, combat, save, act screen, oath, neutral, class and 10,000-seed map suites passed.
+
 ## December 7, 2026 — Apothecary potions
 
 - Campaign version 39 adds six potions, for nine total. All 260 rules checks passed, including 12 new checks for rejected targets, exact previews, charged guard interruption, Glaze, flat blast damage, Weak, Poison, Strength, Dexterity, belt limits and victory from a potion. The Wick Coil draw follows the potion effects. The targeted command records its enemy index, and untargeted commands retain their existing shape.

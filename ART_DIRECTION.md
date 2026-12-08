@@ -12,6 +12,8 @@ Siphon uses a two-arm cast pose and a violet pull from the player to the caster.
 
 Apothecary throws use a faceted luminous flask that arcs from the Bellkeeper to the chosen target. At impact, 3D fragments and a spreading ring carry the potion's color while the existing hit, guard-break and defeat poses carry the result. Tonics use a rising ring around the player. Reduced motion keeps targeting, forecasts, status changes and the battle log available.
 
+The Tideglass Patrol stands among shallow glass-strewn channels in the Tideworks vault. The Crawler has six jointed legs, a layered sea-glass shell and pale pincers. The Silt Lantern floats above the floor in a bronze cage with hanging fins and a rotating, warm-lit core. Both original procedural rigs are in `tideglass_patrol_models.gd`. The Ward travels between them in amber, and Undertow carries a low teal crest across the floor with one mote per point of bonus damage.
+
 ## Asset provenance
 
 `godot/assets/drowned_carillon.png` was generated for Bellwrought using the built-in OpenAI ImageGen tool with no reference assets. The source is an original illustration of the project's walking belfry automaton.

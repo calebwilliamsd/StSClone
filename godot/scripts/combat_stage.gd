@@ -13,6 +13,7 @@ const MourningHarpModel = preload("res://scripts/mourning_harp_model.gd")
 const SaltcoilModels = preload("res://scripts/saltcoil_models.gd")
 const DrossSaintModel = preload("res://scripts/dross_saint_model.gd")
 const LastWitnessModel = preload("res://scripts/last_witness_model.gd")
+const TideglassPatrolModels = preload("res://scripts/tideglass_patrol_models.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -29,6 +30,8 @@ const BRINE_LIGHT := Color("#87f1df")
 const SLAG_LIGHT := Color("#ff8852")
 const ATTACK_EVIDENCE_LIGHT := Color("#ffd279")
 const SKILL_EVIDENCE_LIGHT := Color("#8ce3e2")
+const TIDEGLASS_LIGHT := Color("#82d4e4")
+const FEN_LANTERN_LIGHT := Color("#f3ba70")
 const POTION_TINTS := {
 	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
@@ -64,6 +67,9 @@ var aftertone_charges := 0
 var sounding_link: MeshInstance3D
 var brine_light: OmniLight3D
 var press_light: OmniLight3D
+var patrol_lantern: Node3D
+var patrol_lamp_core: Node3D
+var patrol_lamp_light: OmniLight3D
 var verdict_pans: Array[Node3D] = []
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
@@ -282,6 +288,8 @@ func _show_region(encounter: String) -> void:
 		_show_casting_floor()
 	elif encounter == Campaign.SALTCOIL:
 		_show_saltwater_lock()
+	elif encounter == Campaign.TIDEGLASS_PATROL:
+		_show_patrol_shoal()
 	elif encounter == Campaign.MOURNING_HARP:
 		_show_mourning_chantry()
 	elif encounter == Campaign.LAST_WITNESS:
@@ -395,6 +403,31 @@ func _show_saltwater_lock() -> void:
 	_box(region_details, Vector3(4.28, 0.085, 0.12), Vector3(0, 1.13, -6.82), copper)
 	var backlight := _lamp(Vector3(0, 0.62, -7.1), Color("#6edcca"), 4.8, 8.2)
 	backlight.reparent(region_details)
+
+func _show_patrol_shoal() -> void:
+	fill_light.light_color = Color("#79c7d2")
+	rim_light.light_color = Color("#e4ba82")
+	vault_environment.fog_light_color = Color("#263b47")
+	var stone := _stone("#3d5964", 0.51)
+	var seawater := _material(Color("#277387"), 0.37, 0.23)
+	var glass := _material(Color("#6bc4d1"), 0.27, 0.16)
+	var bronze := _material(Color("#907b61"), 0.49, 0.48)
+	# Three offset channels mark the patrol path while leaving the near floor
+	# clear for the two shadow-casting rigs and their target circles.
+	for row in range(3):
+		var z := -1.55 - row * 1.21
+		_box(region_details, Vector3(6.10, 0.080, 0.78), Vector3(1.05, 0.015, z), stone)
+		_box(region_details, Vector3(5.73, 0.025, 0.53), Vector3(1.05, 0.067, z), seawater)
+		for tile in range(5):
+			var x := -1.19 + tile * 1.12 + (0.43 if row % 2 else 0.0)
+			_box(region_details, Vector3(0.40, 0.018, 0.16),
+				Vector3(x, 0.084, z + 0.10), glass,
+				Vector3(0, 0, (tile % 3 - 1) * 0.16))
+	for side in [-1, 1]:
+		var x: float = side * 4.16
+		_box(region_details, Vector3(0.47, 0.18, 2.05), Vector3(x, 0.09, -3.30), stone)
+		_column(region_details, 0.18, 0.22, 1.32, Vector3(x, 0.76, -5.28), bronze, 7)
+		_ring(region_details, 0.26, 0.036, Vector3(x, 1.45, -5.28), bronze, PI * 0.5)
 
 func _show_mourning_chantry() -> void:
 	fill_light.light_color = Color("#8f93db")
@@ -619,6 +652,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	sounding_link = null
 	brine_light = null
 	press_light = null
+	patrol_lantern = null
+	patrol_lamp_core = null
+	patrol_lamp_light = null
 	verdict_pans.clear()
 	if glasswright:
 		crucible_light = OmniLight3D.new()
@@ -643,6 +679,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_press := encounter == Campaign.DROSS_SAINT
 		var is_saltcoil := encounter == Campaign.SALTCOIL and index == 0
 		var is_anchor := encounter == Campaign.SALTCOIL and index == 1
+		var is_crawler := encounter == Campaign.TIDEGLASS_PATROL and index == 0
+		var is_lantern := encounter == Campaign.TIDEGLASS_PATROL and index == 1
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
@@ -662,6 +700,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = SaltcoilModels.saltcoil()
 		elif is_anchor:
 			unit = SaltcoilModels.tide_anchor()
+		elif is_crawler:
+			unit = TideglassPatrolModels.crawler()
+		elif is_lantern:
+			unit = TideglassPatrolModels.lantern()
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -677,7 +719,24 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			height = 1.65
 		if encounter == Campaign.DUET_ENCOUNTER:
 			height = 2.30 if name == "Knellbearer" else 2.15
+		elif is_crawler:
+			x = 1.68
+			depth = 0.08
+			height = 1.42
+		elif is_lantern:
+			x = 3.42
+			depth = -0.58
+			height = 2.43
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_lantern:
+			patrol_lantern = unit
+			patrol_lamp_core = unit.get_node("Body/LampCore") as Node3D
+			patrol_lamp_light = OmniLight3D.new()
+			patrol_lamp_light.light_color = FEN_LANTERN_LIGHT
+			patrol_lamp_light.light_energy = 1.56
+			patrol_lamp_light.omni_range = 3.0
+			patrol_lamp_light.position = Vector3(0, 1.44, 0.23)
+			patrol_lamp_core.add_child(patrol_lamp_light)
 		if is_sluiceheart:
 			sluiceheart = unit
 			reservoir_light = OmniLight3D.new()
@@ -720,7 +779,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 				pan.hide()
 				verdict_pans.append(pan)
 		opponents.append(unit)
-		var mark := _ring(world, 0.95 if is_boss else 0.58, 0.032,
+		var mark := _ring(world, 0.95 if is_boss else (0.69 if is_crawler else 0.58), 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
 		mark.hide()
 		target_marks.append(mark)
@@ -819,6 +878,9 @@ func set_reduced_motion(enabled: bool) -> void:
 		baseline.dead = false
 		if baseline.defeated:
 			_play_pose(actor, "death")
+	if is_instance_valid(patrol_lamp_core):
+		patrol_lamp_core.rotation.y = 0.0
+		patrol_lamp_light.light_energy = 0.0 if home[patrol_lantern].defeated else 1.56
 
 func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -> void:
 	actor.position = point
@@ -868,6 +930,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var pressure_strike := {}
 	var aftertone := -1
 	var sounding := {}
+	var undertow := {}
 	var verdict_strike := ""
 	var verdict_guards: Array[Dictionary] = []
 	var spills: Array[Dictionary] = []
@@ -895,6 +958,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
 					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0)})
+				if not undertow.is_empty() and event.target == -1 and event.get("source", "") == undertow.actor:
+					packets[-1]["undertow"] = undertow
+					undertow = {}
 				if aftertone >= 0:
 					packets[-1]["aftertone"] = aftertone
 					aftertone = -1
@@ -936,6 +1002,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				aftertone = event.charges
 			"sounding_strike":
 				sounding = event
+			"undertow_strike":
+				undertow = event
 			"verdict":
 				if event.answered:
 					var judge := _actor_named(event.actor)
@@ -1108,6 +1176,8 @@ func _begin_strike(packet: Dictionary) -> void:
 		_show_aftertone(packet.source, packet.target, packet.aftertone)
 	elif packet.has("sounding"):
 		_show_sounding(packet.source, packet.target, packet.sounding)
+	elif packet.has("undertow"):
+		_show_undertow(packet.source, packet.target, packet.undertow)
 	elif packet.has("verdict"):
 		_show_verdict_strike(packet.target)
 	else:
@@ -1144,6 +1214,8 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var starreader := actor == hero and hero_character == Characters.STARREADER
 	var saltcoil: bool = actor.get_meta("combat_name", "") == Campaign.SALTCOIL_NAME
 	var witness: bool = actor.get_meta("combat_name", "") == Campaign.LAST_WITNESS_NAME
+	var crawler: bool = actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME
+	var lantern := actor == patrol_lantern
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -1187,6 +1259,21 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose.x -= 0.51
 				head_pose.x -= 0.23
 				position_delta.x *= 0.48
+			elif crawler:
+				body_pose.z = toward * -0.10
+				body_pose.x -= 0.18
+				left_pose.z += 0.43
+				right_pose.z -= 0.38
+				right_pose.x -= 0.27
+				position_delta.x *= 0.68
+				position_delta.y = -0.07
+				duration = 0.31
+			elif lantern:
+				body_pose.z = toward * -0.17
+				left_pose.x -= 0.78
+				right_pose.x -= 0.37
+				position_delta.x *= 0.43
+				position_delta.y = 0.15
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -1214,6 +1301,16 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose = rest.right + Vector3(-0.39, 0.28, 0.25)
 				body_pose.z *= 0.2
 				position_delta.y -= 0.07
+			elif crawler:
+				body_pose.x += 0.25
+				left_pose.z -= 0.58
+				right_pose.z += 0.58
+				position_delta.y = -0.12
+			elif lantern:
+				left_pose.x -= 0.72
+				right_pose.x -= 0.76
+				body_pose.y += 0.21
+				position_delta.y = 0.09
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -1222,6 +1319,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x -= 0.29
 			position_delta.x = toward * -0.28
 			right_pose.x += 0.51
+			if crawler:
+				body_pose.x += 0.21
+				left_pose.z -= 0.25
+			elif lantern:
+				body_pose.y -= 0.26
+				left_pose.x += 0.45
+				position_delta.y = -0.13
 		"siphon":
 			body_pose.y += toward * 0.26
 			body_pose.z = toward * -0.13
@@ -1238,6 +1342,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.y -= 0.30
 			position_delta.y = 0.10
 			duration = 0.56
+			if lantern:
+				body_pose.y += 0.27
+				left_pose = rest.left + Vector3(-1.01, -0.23, -0.35)
+				right_pose = rest.right + Vector3(-1.01, 0.23, 0.35)
+				position_delta.y = 0.22
 		"spill":
 			body_pose.x += 0.19
 			body_pose.z -= 0.26
@@ -1255,6 +1364,17 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x += 0.35
 			position_delta = Vector3(-toward * 0.43, 0.04, -0.23)
 			duration = 0.62
+			if crawler:
+				body_pose.z = toward * 0.68
+				body_pose.x = -0.19
+				left_pose.z -= 0.90
+				right_pose.z += 0.90
+				position_delta.y = -0.08
+			elif lantern:
+				body_pose.z = toward * 1.16
+				left_pose.x += 0.52
+				right_pose.x += 0.52
+				position_delta.y = -0.35
 	if reduced_motion:
 		if action == "death":
 			actor.position = rest.position + position_delta
@@ -1690,6 +1810,36 @@ func _show_flood_wave(source: Node3D, charges: int) -> void:
 	impact_light.light_color = FLOOD_LIGHT
 	impact_light.light_energy = 2.5 + charges * 0.32
 
+func _show_undertow(source: Node3D, target: Node3D, strike: Dictionary) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := source.position + Vector3(0.0, 0.43, 0.46)
+	var destination := target.position + Vector3(0.0, 0.52, 0.48)
+	var tide := _material(TIDEGLASS_LIGHT, 0.13, 1.65)
+	var crest := _material(FEN_LANTERN_LIGHT, 0.12, 1.25)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD)
+	for index in range(3):
+		var wave := _ring(effect, 0.31 + index * 0.11, 0.031, origin, tide,
+			0.12 + index * 0.13)
+		wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wave.scale = Vector3(0.62, 0.75, 0.72)
+		tween.tween_property(wave, "position", destination, IMPACT_TIME + index * 0.065)
+		tween.tween_property(wave, "scale", Vector3(1.64, 0.72, 1.13), 0.36 + index * 0.05)
+	for index in range(mini(5, strike.bonus)):
+		var point := origin + Vector3((index - 2) * 0.14, 0.48, -0.04)
+		var bead := _box(effect, Vector3(0.10, 0.10, 0.10), point, crest)
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(bead, "position", destination + Vector3((index - 2) * 0.12, 0.16, 0.04),
+			IMPACT_TIME + index * 0.04)
+	var caption := "UNDERTOW  +%d" % strike.bonus if strike.bonus > 0 else "UNDERTOW"
+	_float_caption(effect, tween, caption, FEN_LANTERN_LIGHT if strike.bonus > 0 else TIDEGLASS_LIGHT,
+		origin + Vector3(0, 0.76, 0.12))
+	tween.tween_property(tide, "emission_energy_multiplier", 0.0, 0.18).set_delay(0.30)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = origin
+	impact_light.light_color = TIDEGLASS_LIGHT
+	impact_light.light_energy = 2.1 + strike.bonus * 0.22
+
 func _show_ward_link(caster: Node3D, recipient: Node3D, amount: int, revision: int) -> void:
 	if home[caster].dead or home[recipient].dead:
 		return
@@ -1698,7 +1848,8 @@ func _show_ward_link(caster: Node3D, recipient: Node3D, amount: int, revision: i
 	effects.add_child(effect)
 	var start := caster.position + Vector3(0, 1.39, 0.22)
 	var finish := recipient.position + Vector3(0, 1.12, 0.48)
-	var filament := _material(THREAD_LIGHT, 0.0, 1.50)
+	var tint: Color = FEN_LANTERN_LIGHT if caster == patrol_lantern else THREAD_LIGHT
+	var filament := _material(tint, 0.0, 1.50)
 	filament.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var tween := effect.create_tween().set_parallel()
 	for line in range(3):
@@ -1719,19 +1870,19 @@ func _show_ward_link(caster: Node3D, recipient: Node3D, amount: int, revision: i
 			0.0, 1.0, 0.26 + index * 0.025)
 	var clear := Color(THREAD_LIGHT, 0.0)
 	tween.tween_property(filament, "albedo_color", clear, 0.25).set_delay(0.22)
-	_schedule_visual(0.31, revision, _ward_link_arrival.bind(recipient, amount))
+	_schedule_visual(0.31, revision, _ward_link_arrival.bind(recipient, amount, tint))
 	tween.chain().tween_callback(effect.queue_free)
 
-func _ward_link_arrival(recipient: Node3D, amount: int) -> void:
+func _ward_link_arrival(recipient: Node3D, amount: int, tint: Color) -> void:
 	if home[recipient].dead:
 		return
 	_play_pose(recipient, "defend")
 	var effect := Node3D.new()
 	effects.add_child(effect)
 	var tween := effect.create_tween().set_parallel()
-	_float_caption(effect, tween, "+%d BLOCK" % amount, THREAD_LIGHT, recipient.position + Vector3(0, 2.14, 0.6))
+	_float_caption(effect, tween, "+%d BLOCK" % amount, tint, recipient.position + Vector3(0, 2.14, 0.6))
 	impact_light.position = recipient.position + Vector3.UP * 1.0
-	impact_light.light_color = THREAD_LIGHT
+	impact_light.light_color = tint
 	impact_light.light_energy = 2.4
 	tween.chain().tween_callback(effect.queue_free)
 
@@ -1773,8 +1924,13 @@ func _process(delta: float) -> void:
 			continue
 		var torso := actor.get_node("Body") as Node3D
 		var sway := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x)
-		var drift := sway * 0.026
+		var drift := sway * (0.11 if actor == patrol_lantern else 0.026)
 		torso.position = baseline.body + Vector3.UP * drift
+		if actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME:
+			var left := torso.get_node("LeftArm") as Node3D
+			var right := torso.get_node("RightArm") as Node3D
+			left.rotation = baseline.left + Vector3(0.0, 0.0, sway * 0.065)
+			right.rotation = baseline.right - Vector3(0.0, 0.0, sway * 0.065)
 		var head := torso.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)
@@ -1791,6 +1947,12 @@ func _process(delta: float) -> void:
 		harp_strings.rotation.x = vibration
 		var energy := (0.68 + aftertone_charges * 0.26 if active else 0.0)
 		harp_light.light_energy = move_toward(harp_light.light_energy, energy, delta * 3.4)
+	if is_instance_valid(patrol_lamp_core):
+		var active: bool = not home[patrol_lantern].defeated
+		patrol_lamp_core.rotation.y = 0.0 if reduced_motion or not active else sin(elapsed * 1.48) * 0.13
+		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
+		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
+			light_energy, delta * 4.0)
 	if is_instance_valid(sounding_link) and sounding_link.visible:
 		var from: Vector3 = opponents[1].position + Vector3(0, 1.13, 0.56)
 		var to: Vector3 = opponents[0].position + Vector3(0, 1.55, 0.57)

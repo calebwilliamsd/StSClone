@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -171,7 +171,7 @@ func validate_content() -> String:
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -194,6 +194,9 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "undertow" and (move.amount == 0 or not _natural(move.get("limit"))
+						or move.limit == 0 or move.has("hits")):
+					return "Undertow requires a positive attack and Block limit on one hit: " + str(id)
 				if move.kind == "spill" and (move.amount == 0 or not definitions.has(move.get("card"))
 						or definitions[move.card].type != "status" or not definitions[move.card].get("combat_only", false)):
 					return "Spill requires a positive number of combat-only status cards: " + str(id)
@@ -666,13 +669,15 @@ func _resolve_omen(state: Dictionary, unsealed := false, latest := false) -> voi
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	match move["kind"]:
-		"attack", "charged_attack", "backpressure", "aftertone", "sounding":
+		"attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow":
 			if move.kind == "backpressure":
 				_log(state, "backpressure_strike", {"actor": enemy.name, "charges": move.charges})
 			elif move.kind == "aftertone":
 				_log(state, "aftertone_strike", {"actor": enemy.name, "charges": move.charges, "limit": move.limit})
 			elif move.kind == "sounding":
 				_log(state, "sounding_strike", {"actor": enemy.name, "anchor": move.anchor, "linked": move.linked})
+			elif move.kind == "undertow":
+				_log(state, "undertow_strike", {"actor": enemy.name, "bonus": move.bonus, "limit": move.limit})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
 		"return_stroke":
 			if state.player.block >= move.threshold:
@@ -887,7 +892,7 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if move.kind in ["backpressure", "aftertone", "sounding", "verdict"] \
+	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow"] \
 			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
@@ -902,6 +907,9 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 			adjusted.linked = state.enemies[move.anchor].hp > 0
 			if adjusted.linked:
 				adjusted.amount += move.surge
+		elif move.kind == "undertow":
+			adjusted.bonus = mini(state.enemies[index].block, move.limit)
+			adjusted.amount += adjusted.bonus
 		elif move.kind == "verdict":
 			adjusted.evidence = state.verdictEvidence
 			adjusted.answered = state.verdictEvidence == FULL_VERDICT_EVIDENCE
@@ -912,7 +920,7 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	if enemy["hp"] == 0:
 		return
-	# Read the charged intent before the owner's Block expires.
+	# Charged attacks and Undertow read the owner's Block before it expires.
 	var move := _enemy_move(state, index, hand_size)
 	enemy["block"] = 0
 	_tick_damage_over_time(state, enemy, index)
@@ -1229,6 +1237,8 @@ func view(state: Dictionary) -> Dictionary:
 			elif move.kind == "sounding" and move.linked:
 				intent["unlinked_amount"] = _attack_value(move.amount - move.surge, enemy, player_at_enemy_phase)
 				intent["anchor_name"] = state.enemies[move.anchor].name
+			elif move.kind == "undertow":
+				intent["base_damage"] = _attack_value(move.amount - move.bonus, enemy, player_at_enemy_phase)
 			elif move.kind == "spill":
 				intent["card_name"] = definitions[move.card].name
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):

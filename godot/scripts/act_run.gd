@@ -19,7 +19,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.APOTHECARY_VERSION
+const VERSION := Campaign.TIDEGLASS_PATROL_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -138,6 +138,9 @@ func _encounter(room: Dictionary) -> String:
 			return region.elite
 	var late: bool = room.floor >= 5
 	var roll := _room_roll(room, ENCOUNTER_SALT)
+	if state.version >= Campaign.TIDEGLASS_PATROL_VERSION and state.act == 0 and room.kind == "fight" \
+			and room.floor in [3, 5] and (roll >> 12) % 4 == 0:
+		return Campaign.TIDEGLASS_PATROL
 	if state.version >= BELFRY_DUET_VERSION and state.act == 2 and late and roll % 3 == 0:
 		return Campaign.DUET_ENCOUNTER
 	var choices: Array = region.late if late else region.opening

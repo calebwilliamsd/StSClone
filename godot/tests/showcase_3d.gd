@@ -44,6 +44,7 @@ var skyturn := false
 var astral_vigil := false
 var guild_relics := false
 var apothecary := false
+var tideglass_patrol := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -84,6 +85,7 @@ func _initialize() -> void:
 	astral_vigil = "--astral-vigil" in OS.get_cmdline_user_args()
 	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
+	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -162,6 +164,13 @@ func _play_showcase() -> void:
 		options["relics"] = ["copperLatch", "spareRatchet"]
 		options["potions"] = ["seambreakSolvent", "cinderSalts", "hushExtract", "verdigrisOil",
 			"glassrootTonic", "brassleafCordial"]
+	if tideglass_patrol:
+		options["seed"] = 3
+		options["encounter"] = Campaign.TIDEGLASS_PATROL
+		options["regionName"] = "The Tideworks"
+		options["deck"] = Content.deck_presets().pressure
+		options["relics"] = ["copperLatch", "spareRatchet"]
+		options["potions"] = ["sparkVial"]
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
 		options["regionName"] = Campaign.TRIAL_REGION
@@ -365,6 +374,11 @@ func _play_showcase() -> void:
 	elif apothecary:
 		if not await _play_apothecary_showcase():
 			push_error("Apothecary showcase missed target selection, guard interruption, blast, or victory.")
+			quit(1)
+			return
+	elif tideglass_patrol:
+		if not await _play_tideglass_patrol_showcase():
+			push_error("Tideglass Patrol showcase missed ward, Undertow, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1726,6 +1740,66 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_tideglass_patrol_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["TideglassCrawler", "SiltLantern"] \
+			or not is_instance_valid(screen.stage.patrol_lamp_light) \
+			or not screen.enemy_row.get_child(1).accessibility_name.contains("Fen Ward") \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	if not await _play_named("Close Shutters") or screen.combat.player.block != 6:
+		return false
+	await _beat(0.44)
+	screen._end_turn()
+	await _beat(1.10)
+	if screen.combat.turn != 2 or screen.combat.player.hp != 64 or screen.combat.enemies[0].block != 7 \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("11 damage") \
+			or not screen.combat.events.any(func(event): return event.kind == "ward_link" and event.amount == 7):
+		return false
+	var latchkey: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Latchkey")[0]
+	screen._on_card_pressed(latchkey.uid)
+	if not screen.stage.target_marks[0].visible or not screen.enemy_row.get_child(0).accessibility_name.contains("Block bonus → +3"):
+		return false
+	await _beat(0.34)
+	screen._on_enemy_pressed(0)
+	if screen.combat.enemies[0].block != 3 or not screen.enemy_row.get_child(0).accessibility_name.contains("9 damage"):
+		return false
+	await _beat(0.58)
+	if not await _play_named("Ratchet Step") or screen.combat.enemies[0].block != 0 \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("6 damage"):
+		return false
+	await _beat(0.55)
+	if not await _play_named("Spark Vial"):
+		return false
+	await _beat(0.44)
+	screen._end_turn()
+	await _beat(1.08)
+	if screen.combat.turn != 3 or screen.combat.player.hp != 52 \
+			or not screen.combat.events.any(func(event): return event.kind == "undertow_strike" and event.bonus == 0):
+		return false
+	if not await _play_named("Hanging Weight"):
+		return false
+	await _beat(0.52)
+	if not await _play_named("Bell Hammer") or screen.combat.enemies[0].hp != 8:
+		return false
+	await _beat(0.48)
+	screen._end_turn()
+	await _beat(1.05)
+	if screen.combat.turn != 4 or screen.combat.enemies[0].block != 12 \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("11 damage"):
+		return false
+	screen._end_turn()
+	await _beat(1.03)
+	if screen.combat.player.hp != 41 or not screen.combat.events.any(func(event):
+			return event.kind == "undertow_strike" and event.bonus == 5):
+		return false
+	if not await _play_tactical_showcase(["ward_link", "undertow_strike", "death"]) or screen.combat.result != "victory":
+		return false
+	await _beat(0.72)
+	if not instant and screen.stage.patrol_lamp_light.light_energy > 0.02:
+		return false
+	print("Tideglass Patrol: Ward adds 7 Block, the target forecast drops from 11 to 9 to 6, a later Ward caps at +5, and both rigs fall.")
+	return true
 
 func _play_apothecary_showcase() -> bool:
 	var ids := ["seambreakSolvent", "cinderSalts", "hushExtract", "verdigrisOil",

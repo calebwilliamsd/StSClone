@@ -64,6 +64,14 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Tideglass Patrol
+
+Starting in version 40, ordinary Tideworks fights on displayed floors four and six can roll the Tideglass Patrol. Its seeded roll selects it in one quarter of eligible rooms. It shares the ordinary reward table. Earlier campaigns keep their encounter selections. Room paths, bosses, opening fights and later acts use their existing tables.
+
+The 32-HP Tideglass Crawler acts before the 24-HP Silt Lantern. The Crawler cycles through a 6-damage attack, Undertow, 6 Block and Undertow. The Lantern gives it 7 Block after the opening attack, then cycles through a 6-damage attack, a 6-Block Ward and 1 Weak. The Lantern wards itself when the Crawler is gone.
+
+Undertow deals 6 base damage plus one per point of the Crawler’s remaining Block, up to five bonus damage. It reads the Block before the enemy turn clears it. Honed edges adds one base damage. Weak and Vulnerable apply after both adjustments. Chipping below five Block lowers the forecast as each point is removed. Clearing all Block leaves the base attack. Defeating the Lantern stops its future wards, while the Crawler can still use its own Block.
+
 ## Apothecary potions
 
 Campaign version 39 expands the potion pool to nine items. Normal and elite drop rates, belt capacity and shop stock size follow their existing rules. Merchants stock two distinct potions. Earlier saves keep their original potion availability and rolls.
