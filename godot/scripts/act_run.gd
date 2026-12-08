@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.TIDEWORKS_EVENTS_VERSION
+const VERSION := Campaign.LOCKWARDEN_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -35,6 +35,7 @@ const TRIAL_SHUFFLE_SALT := 0xe88961cb
 const EVENT_SALT := 0x45e1cf39
 const EVENT_RELIC_SALT := 0xad31ba91
 const EVENT_POTION_SALT := 0x7432b105
+const ELITE_SALT := 0x219e74b5
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -139,6 +140,8 @@ func _encounter(room: Dictionary) -> String:
 		"boss":
 			return boss_encounter()
 		"elite":
+			if state.act == 0 and state.version >= Campaign.LOCKWARDEN_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
+				return Campaign.LOCKWARDEN
 			return region.elite
 	var late: bool = room.floor >= 5
 	var roll := _room_roll(room, ENCOUNTER_SALT)

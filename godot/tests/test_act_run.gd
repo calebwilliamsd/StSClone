@@ -125,7 +125,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 			if enemy["hp"] <= 0:
 				continue
 			targets.append({"index": index, "hp": enemy["hp"]})
-			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack", "undertow"]:
+			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack", "undertow", "gatefall"]:
 				incoming += enemy["intent"]["amount"] * enemy["intent"].get("hits", 1)
 		targets.sort_custom(func(a, b): return a["hp"] < b["hp"])
 		var target: int = targets[0]["index"]
@@ -205,6 +205,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var run := Run.new(seed, deck, act_count, difficulty, version, config.get("character", Characters.BELLKEEPER))
 	var rules := Rules.new()
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
+	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
 	var combat_count := 0
 	var combat_turns := 0
 	var boss_entry_hp := -1
@@ -229,6 +230,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		potion_samples[id] = [0, 0, 0, 0, 0, 0]
 	var potion_replacements := 0
 	var event_visits := []
+	var fight_samples := {}
 	var replays_ok := true
 	var all_actions_ok := true
 	for _room in range(run.state["map"].size() * act_count):
@@ -247,7 +249,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			legal.sort_custom(func(a, b): return priority[index[a]["kind"]] < priority[index[b]["kind"]])
 			room_id = legal[0]
 		else:
-			room_id = planner.route(_observe_campaign(run), legal, config.get("favor_events", false))
+			room_id = planner.route(_observe_campaign(run), legal, route_preference)
 		if not run.enter(room_id)["ok"]:
 			all_actions_ok = false
 			break
@@ -290,6 +292,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if not run.finish_combat(combat)["ok"]:
 					all_actions_ok = false
 					break
+				if config.get("track_fights", false) and run.state.roomKind in ["fight", "elite"]:
+					fight_samples[room_id] = {"options": options, "kind": run.state.roomKind,
+						"turns": combat.turn, "hp_lost": options.hp - combat.player.hp,
+						"defeat": combat.result == "defeat", "reward": run.state.offers.duplicate(true),
+						"potions_used": combat.events.filter(func(event): return event.kind == "potion").size()}
 				if run.state["phase"] == "reward":
 					if not potion_samples.is_empty():
 						var offered: Variant = run.state.offers.get("potion")
@@ -444,7 +451,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		"encounters": encounters, "losses": losses_by_encounter, "encounter_turns": turns_by_encounter,
 		"potions_claimed": potions_claimed, "relics_bought": relics_bought, "drafts": drafts,
 		"market_drafts": market_drafts, "relic_samples": relic_samples,
-		"potion_samples": potion_samples, "potion_replacements": potion_replacements, "events": event_visits}
+		"potion_samples": potion_samples, "potion_replacements": potion_replacements, "events": event_visits,
+		"fight_samples": fight_samples}
 
 func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	var wins := 0
@@ -816,6 +824,10 @@ func _initialize() -> void:
 		_report_tideworks_events(9800, 32)
 	if "--tideworks-events-holdout" in OS.get_cmdline_user_args():
 		_report_tideworks_events(9900, 16)
+	if "--lockwarden-matrix" in OS.get_cmdline_user_args():
+		_report_lockwarden(10000, 32)
+	if "--lockwarden-holdout" in OS.get_cmdline_user_args():
+		_report_lockwarden(10100, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1264,6 +1276,65 @@ func _report_tideworks_events(first_seed: int, count: int) -> void:
 				print(label, " ", first_seed, "–", first_seed + count - 1, ": ", totals, " choices ", choices)
 	_check("all four Tideworks events occur naturally in v41 routes", seen_events.size() == CampaignEvents.TIDEWORKS.size())
 	print("Tideworks event visits: ", seen_events)
+
+func _report_lockwarden(first_seed: int, count: int) -> void:
+	var versions := [Campaign.LOCKWARDEN_VERSION - 1, Campaign.LOCKWARDEN_VERSION]
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"clears": 0, "boss_arrivals": 0, "boss_hp": 0}, {"clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0},
+			{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0}]
+		var pairs := 0
+		var shared_rewards := 0
+		var reward_gold := 0
+		var reward_relics := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "track_fights": true}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in range(versions.size()):
+					var played := _run_visible_act(seed, [], false, false, 1, difficulty, false, versions[variant], config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].clears += int(run.state.result == "victory")
+					acts[variant].boss_arrivals += int(played.boss_entry_hp >= 0)
+					acts[variant].boss_hp += maxi(0, played.boss_entry_hp)
+					outcomes.append(played.fight_samples)
+				for room in outcomes[1]:
+					var warden: Dictionary = outcomes[1][room]
+					if warden.options.encounter != Campaign.LOCKWARDEN:
+						continue
+					var sexton: Dictionary = outcomes[0].get(room, {})
+					if sexton.is_empty() or sexton.options.encounter != "sexton" \
+							or sexton.options.merged({"encounter": Campaign.LOCKWARDEN}, true) != warden.options:
+						matched_entry = false
+						break
+					pairs += 1
+					var matched := [sexton, warden]
+					for variant in range(matched.size()):
+						var sample: Dictionary = matched[variant]
+						for key in ["turns", "hp_lost", "potions_used"]:
+							elite[variant][key] += sample[key]
+						elite[variant].defeats += int(sample.defeat)
+					if not sexton.defeat and not warden.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and sexton.reward == warden.reward
+						reward_gold += warden.reward.gold_gained
+						reward_relics += int(warden.reward.relic_gained != null)
+					# Later fights may start with different HP or inventory after this encounter.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Lockwarden comparison replays and restores every run" % oath, exact)
+		_check("%s compares the first substitution with identical entry state and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Lockwarden %s %d–%d: acts %s, pairs %d, elites %s, shared rewards %d, gold %d, relics %d" % [
+			oath, first_seed, first_seed + count - 1, acts, pairs, elite, shared_rewards, reward_gold, reward_relics])
 
 func _report_tideglass_patrol(first_seed: int, count: int) -> void:
 	var new_version := Campaign.TIDEGLASS_PATROL_VERSION

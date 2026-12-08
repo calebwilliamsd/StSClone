@@ -492,6 +492,70 @@ func _verify_tideglass_patrol(rules: RefCounted) -> void:
 		"moves": [{"kind": "undertow", "amount": 6, "limit": 5, "hits": 2}]}]})
 	_check("Undertow definitions require a single hit", "Undertow" in invalid.validation_error)
 
+func _verify_lockwarden(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, "tollTwice", "closeShutters", "bitterOil", "copperSplinter"], Campaign.LOCKWARDEN)
+	var end := {"type": "end"}
+	var fresh: Dictionary = rules.start(options)
+	var opening: Dictionary = rules.view(fresh).enemies[0]
+	_check("the Lockwarden opens with two seals and a 20-point Gatefall",
+		opening.hp == 66 and opening.gate_seals == [48, 24] and opening.intent.kind == "gatefall"
+		and opening.intent.damage_by_seals == [8, 14, 20] and opening.intent.amount == 20)
+	_check("Gatefall resolves as one strike through player Block, then the Lockwarden guards",
+		_play(rules, fresh, "closeShutters") and rules.dispatch(fresh, end).ok and fresh.player.hp == 50
+		and fresh.events.any(func(event): return event.kind == "gatefall_strike" and event.seals == 2)
+		and rules.view(fresh).enemies[0].intent == {"kind": "block", "amount": 10}
+		and rules.dispatch(fresh, end).ok and fresh.enemies[0].block == 10
+		and rules.view(fresh).enemies[0].intent == {"kind": "attack", "amount": 6, "hits": 2})
+	var split: Dictionary = rules.start(options)
+	_check("the second hit of Toll Twice breaks the upper seal exactly on 48 HP",
+		_play(rules, split, "bellHammer") and split.enemies[0].hp == 56
+		and rules.view(split).enemies[0].intent.amount == 20
+		and _play(rules, split, "tollTwice") and split.enemies[0].hp == 48
+		and rules.view(split).enemies[0].gate_seals == [24]
+		and rules.view(split).enemies[0].intent.amount == 14
+		and split.events[-3].kind == "damage" and split.events[-2].kind == "gate_seal_break"
+		and split.events[-2].seals == [48])
+	_check("a weakened Gatefall resolves at the forecast and its cycle replays exactly",
+		rules.dispatch(split, end).ok and split.player.hp == 50
+		and split.events.any(func(event): return event.kind == "gatefall_strike" and event.seals == 1)
+		and rules.dispatch(split, end).ok and rules.dispatch(split, end).ok and split.player.hp == 38
+		and rules.view(split).enemies[0].intent.amount == 14 and rules.replay(options, split.commands) == split)
+	var shielded: Dictionary = rules.start(options.merged({"enemyStartBlock": 18}))
+	_check("hits absorbed by enemy Block leave both seals intact",
+		_play(rules, shielded, "bellHammer") and _play(rules, shielded, "tollTwice")
+		and shielded.enemies[0].block == 0 and rules.view(shielded).enemies[0].intent.amount == 20
+		and not shielded.events.any(func(event): return event.kind == "gate_seal_break"))
+	var poisoned: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	_check("Poison that leaves 50 HP keeps both seals, with Weak and the oath applied once",
+		_play(rules, poisoned, "bellHammer") and _play(rules, poisoned, "copperSplinter")
+		and poisoned.enemies[0].hp == 53 and _play(rules, poisoned, "bitterOil")
+		and poisoned.enemies[0].status.poison == 3 and rules.view(poisoned).enemies[0].intent.amount == 15)
+	var oil := {"card": "bitterOil", "upgraded": true}
+	var venom_options := _options([hammer, oil, "copperSplinter"], Campaign.LOCKWARDEN).merged({"enemyAttackBonus": 1})
+	var venom: Dictionary = rules.start(venom_options)
+	_check("a projected Poison break leaves the 3D seal intact until damage actually lands",
+		_play(rules, venom, "bellHammer") and _play(rules, venom, "copperSplinter") and _play(rules, venom, "bitterOil")
+		and venom.enemies[0].hp == 53 and rules.view(venom).enemies[0].gate_seals == [48, 24]
+		and rules.view(venom).enemies[0].intent.gate_hp == 48 and rules.view(venom).enemies[0].intent.amount == 11
+		and rules.dispatch(venom, end).ok and venom.player.hp == 53 and venom.enemies[0].hp == 48
+		and rules.view(venom).enemies[0].gate_seals == [24] and rules.replay(venom_options, venom.commands) == venom)
+	var heavy: Dictionary = rules.start(options)
+	heavy.player.status.strength = 32
+	_check("a single blow may break both seals together, leaving an 8-point Gatefall at 24 HP",
+		_play(rules, heavy, "bellHammer") and heavy.enemies[0].hp == 24 and heavy.events[-2].seals == [48, 24]
+		and rules.view(heavy).enemies[0].gate_seals.is_empty() and rules.view(heavy).enemies[0].intent.amount == 8
+		and rules.dispatch(heavy, end).ok and heavy.player.hp == 56)
+	var doomed: Dictionary = rules.start(options)
+	doomed.enemies[0].hp = 2
+	doomed.enemies[0].status.scorch = 2
+	_check("lethal Scorch prevents Gatefall and wins the fight", rules.view(doomed).enemies[0].intent.gate_hp == 0
+		and rules.dispatch(doomed, end).ok and doomed.result == "victory" and doomed.player.hp == 64
+		and not doomed.events.any(func(event): return event.kind == "gatefall_strike"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Bad seals", "hp": 66, "gate_seals": [24, 48],
+		"moves": [{"kind": "gatefall", "amount": 8, "per_seal": 6}]}]})
+	_check("Gatefall rejects reversed seal thresholds", "Gatefall" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -509,6 +573,7 @@ func _initialize() -> void:
 	_verify_guild_relics(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
+	_verify_lockwarden(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

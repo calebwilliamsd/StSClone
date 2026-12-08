@@ -1,5 +1,21 @@
 # Validation
 
+## December 8, 2026 — The Lockwarden
+
+- All 280 combat checks passed. Ten cover Gatefall and the HP seals, including multihit ordering, a hit that breaks both seals, enemy Block, Weak, oath bonuses, tick damage and lethal Scorch. The native replay includes canceling an aimed card, comparing the live 14-damage intent with the targeted 8-damage forecast, and breaking the second seal on impact.
+- Independent archival checks captured 24 authentic v41 saves from `1b413d8`, including pending routes, active Sexton fights, events and completed campaigns for all four characters. All 24 restored in v42 and reproduced their continuations. The 2,304 archived streams matched. Among 14,008 paired combat and shuffle assignments, the Lockwarden replaced the Sexton in 297 of 593 eligible Tideworks elite rooms. The 12,856 reward rolls, 1,752 shop offers and 2,672 event offers matched between versions.
+- The main and holdout samples used seeds 10000–10031 and 10100–10115 across all four characters and two oaths. The same policy favored visible elite rooms in both versions. All 768 Act I runs replayed each fight and restored their terminal journals and state exactly. The table compares the first substituted elite per run with matching decks, potion belts, relics, HP and shuffle seeds. All 180 matched elite pairs survived both fights and granted identical reward offers, including 5,523 gold and 180 relics in each version.
+
+| Oath | Matched elite pairs | Mean turns, Sexton → Lockwarden | Mean net HP lost, Sexton → Lockwarden | Potions used, Sexton → Lockwarden | Act clears, v41 → v42 |
+|---|---:|---:|---:|---:|---:|
+| Pilgrim | 96 | 5.31 → 5.18 | 8.17 → 9.63 | 54 → 54 | 180/192 → 181/192 |
+| Final measure | 84 | 6.75 → 6.85 | 15.20 → 16.38 | 35 → 34 | 109/192 → 104/192 |
+
+- On Final measure the Lockwarden cost more HP in the main sample and less in the holdout. Both versions reached the boss on 190 of 192 runs on that oath and 192 of 192 on Pilgrim. Human difficulty and reference pacing remain open.
+- The seed 3 native showcase won on turn five with 39 HP. The 14.72-second recording shows the original shadow-casting rig at idle, the portcullis strike and defensive pose, the hit reaction, both seal bursts and the fall. The 1440×900 recording uses 60 FPS. Native timing passes at 900×700 and 1920×1080 measured 16.67 ms median frame intervals on the tested PC. The 900×700 reduced-motion pass verified that the seals and intent reflect the rules without the particle bursts. [Full encounter recording](dist/Bellwrought-Lockwarden.mp4)
+- The Windows executable’s embedded game pack entered the new fight from seed 44, saved after the first seal broke and resumed with one visible seal. Completing the resumed fight awarded 27 gold, Wick Coil and the expected three-card offer. The active save and reward save matched exact replay and reopened in the standalone executable. An archived v41 Sexton reopened with its original rig. The ZIP contains the verified executable and both Godot notices.
+- All 38 prior combat showcases passed. The combat, act screen, save, oath, neutral, class and 10,000-seed map suites also passed.
+
 ## December 8, 2026 — Tideworks events
 
 - Campaign version 41 adds the Silt Sieve, the Floodglass Bench and the Lamplighter’s Cache. The 136 campaign checks passed, including exact deck-slot edits, rejected payments, save replay and the Silt Knot curse. An independent run drew Silt Knot in the following Sexton fight and verified that trying to play it left combat state unchanged. The native act screen passed the 900×700 tests for the card picker, cancellation, autosave and freeing a Cache potion slot.

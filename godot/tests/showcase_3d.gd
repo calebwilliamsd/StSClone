@@ -45,6 +45,7 @@ var astral_vigil := false
 var guild_relics := false
 var apothecary := false
 var tideglass_patrol := false
+var lockwarden := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -86,6 +87,7 @@ func _initialize() -> void:
 	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
+	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -171,6 +173,9 @@ func _play_showcase() -> void:
 		options["deck"] = Content.deck_presets().pressure
 		options["relics"] = ["copperLatch", "spareRatchet"]
 		options["potions"] = ["sparkVial"]
+	if lockwarden:
+		options = {"seed": 3, "encounter": Campaign.LOCKWARDEN, "regionName": "The Tideworks",
+			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
 		options["regionName"] = Campaign.TRIAL_REGION
@@ -379,6 +384,11 @@ func _play_showcase() -> void:
 	elif tideglass_patrol:
 		if not await _play_tideglass_patrol_showcase():
 			push_error("Tideglass Patrol showcase missed ward, Undertow, or victory.")
+			quit(1)
+			return
+	elif lockwarden:
+		if not await _play_lockwarden_showcase():
+			push_error("Lockwarden showcase missed targeting, both seals, an unsealed strike, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1740,6 +1750,65 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_lockwarden_showcase() -> bool:
+	if screen.stage.opponents[0].name != "Lockwarden" or screen.stage.lockwarden_crystals.size() != 2 \
+			or not screen.stage.lockwarden_crystals.all(func(crystal): return crystal.visible) \
+			or screen.stage.lockwarden_light.light_energy < 1.3 \
+			or not _lockwarden_intent_has("20 damage", "48 HP") \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	var hand: Array = screen.rules.view(screen.combat).hand
+	var hammer: Dictionary = hand.filter(func(card): return card.name == "Bell Hammer")[0]
+	screen._on_card_pressed(hammer.uid)
+	if not screen.stage.target_marks[0].visible:
+		return false
+	await _beat(0.45)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	screen._input(escape)
+	if screen.stage.target_marks[0].visible or not screen.combat.commands.is_empty():
+		return false
+	if not await _play_named("Close Shutters") or screen.combat.player.block != 6:
+		return false
+	await _beat(0.48)
+	screen._end_turn()
+	await _beat(1.10)
+	if screen.combat.turn != 2 or screen.combat.player.hp != 50 or not _lockwarden_intent_has("10 Block", ""):
+		return false
+	if not await _play_tactical_showcase(["gate_seal_break"], 4) or not _lockwarden_intent_has("14 damage", "24 HP"):
+		return false
+	if screen.stage.lockwarden_crystals[0].visible or not screen.stage.lockwarden_crystals[1].visible:
+		return false
+	var weight: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Hanging Weight")[0]
+	screen._on_card_pressed(weight.uid)
+	if not _lockwarden_intent_has("Gatefall → 8", ""):
+		return false
+	await _beat(0.70)
+	screen._on_enemy_pressed(0)
+	await _beat(0.80)
+	if not _lockwarden_intent_has("8 damage", ""):
+		return false
+	if (not instant or reduce_motion_showcase) and (screen.stage.lockwarden_light.light_energy > 0.0 \
+			or screen.stage.lockwarden_crystals.any(func(crystal): return crystal.visible)):
+		return false
+	if not await _play_named("Ring the Fault"):
+		return false
+	await _beat(0.50)
+	screen._end_turn()
+	await _beat(1.10)
+	var strikes: Array = screen.combat.events.filter(func(event): return event.kind == "gatefall_strike")
+	if strikes.map(func(event): return event.seals) != [2, 0]:
+		return false
+	if not await _play_tactical_showcase(["gate_seal_break", "gatefall_strike", "death"]) or screen.combat.result != "victory":
+		return false
+	print("Lockwarden: Gatefall resolved at 20 and 8, both HP seals shattered, and targeting forecast the second break.")
+	return true
+
+func _lockwarden_intent_has(first: String, second: String) -> bool:
+	var label: String = screen.enemy_row.get_child(0).accessibility_name
+	return label.contains(first) and (second.is_empty() or label.contains(second))
 
 func _play_tideglass_patrol_showcase() -> bool:
 	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["TideglassCrawler", "SiltLantern"] \

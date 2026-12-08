@@ -14,6 +14,7 @@ const SaltcoilModels = preload("res://scripts/saltcoil_models.gd")
 const DrossSaintModel = preload("res://scripts/dross_saint_model.gd")
 const LastWitnessModel = preload("res://scripts/last_witness_model.gd")
 const TideglassPatrolModels = preload("res://scripts/tideglass_patrol_models.gd")
+const LockwardenModel = preload("res://scripts/lockwarden_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -32,6 +33,8 @@ const ATTACK_EVIDENCE_LIGHT := Color("#ffd279")
 const SKILL_EVIDENCE_LIGHT := Color("#8ce3e2")
 const TIDEGLASS_LIGHT := Color("#82d4e4")
 const FEN_LANTERN_LIGHT := Color("#f3ba70")
+const GATEFALL_LIGHT := Color("#efb467")
+const SEAL_LIGHT := Color("#92dce1")
 const POTION_TINTS := {
 	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
@@ -70,6 +73,11 @@ var press_light: OmniLight3D
 var patrol_lantern: Node3D
 var patrol_lamp_core: Node3D
 var patrol_lamp_light: OmniLight3D
+var lockwarden: Node3D
+var lockwarden_crystals: Array[Node3D] = []
+var lockwarden_seals: Array = []
+var lockwarden_seals_ready := false
+var lockwarden_light: OmniLight3D
 var verdict_pans: Array[Node3D] = []
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
@@ -290,6 +298,8 @@ func _show_region(encounter: String) -> void:
 		_show_saltwater_lock()
 	elif encounter == Campaign.TIDEGLASS_PATROL:
 		_show_patrol_shoal()
+	elif encounter == Campaign.LOCKWARDEN:
+		_show_lock_gate()
 	elif encounter == Campaign.MOURNING_HARP:
 		_show_mourning_chantry()
 	elif encounter == Campaign.LAST_WITNESS:
@@ -428,6 +438,38 @@ func _show_patrol_shoal() -> void:
 		_box(region_details, Vector3(0.47, 0.18, 2.05), Vector3(x, 0.09, -3.30), stone)
 		_column(region_details, 0.18, 0.22, 1.32, Vector3(x, 0.76, -5.28), bronze, 7)
 		_ring(region_details, 0.26, 0.036, Vector3(x, 1.45, -5.28), bronze, PI * 0.5)
+
+func _show_lock_gate() -> void:
+	fill_light.light_color = Color("#8bbdc7")
+	rim_light.light_color = Color("#ffc68d")
+	vault_environment.fog_light_color = Color("#28393e")
+	var stone := _stone("#46575d", 0.61)
+	var iron := _material(Color("#3c4246"), 0.52)
+	var brass := _material(Color("#a0815e"), 0.58)
+	var channel := _material(Color("#245766"), 0.30, 0.18)
+	var glint := _material(Color("#4b8f9b"), 0.21, 0.65)
+	for side in [-1, 1]:
+		var frame_x: float = side * 3.74
+		_box(region_details, Vector3(0.61, 0.20, 4.80), Vector3(frame_x, 0.071, -3.54), stone)
+		_box(region_details, Vector3(0.35, 0.058, 4.65), Vector3(frame_x, 0.19, -3.54), channel)
+		for plate in range(7):
+			var depth := -1.56 - plate * 0.68
+			_box(region_details, Vector3(0.43, 0.025, 0.085), Vector3(frame_x, 0.222, depth),
+				brass if plate % 2 else iron)
+		_box(region_details, Vector3(0.76, 0.31, 0.68), Vector3(frame_x, 0.27, -6.13), stone)
+		_box(region_details, Vector3(0.13, 2.34, 0.24), Vector3(frame_x - side * 0.31, 1.42, -6.11), iron)
+		var pulley := Vector3(frame_x, 2.45, -6.08)
+		_ring(region_details, 0.38, 0.050, pulley, brass, PI * 0.5)
+		_box(region_details, Vector3(0.13, 0.13, 0.19), pulley, brass)
+		for cord in [-1, 1]:
+			var cord_x: float = frame_x + cord * 0.245
+			_box(region_details, Vector3(0.027, 1.58, 0.03), Vector3(cord_x, 1.58, -6.07), brass)
+		_box(region_details, Vector3(0.48, 0.52, 0.26), Vector3(frame_x, 0.88, -6.05), iron)
+		_box(region_details, Vector3(0.30, 0.096, 0.31), Vector3(frame_x, 0.94, -6.04), glint)
+		var guide_lamp := _lamp(Vector3(frame_x, 0.52, -5.76), Color("#5cadaf"), 2.6, 4.4)
+		guide_lamp.reparent(region_details)
+	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
+	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
 
 func _show_mourning_chantry() -> void:
 	fill_light.light_color = Color("#8f93db")
@@ -655,6 +697,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	patrol_lantern = null
 	patrol_lamp_core = null
 	patrol_lamp_light = null
+	lockwarden = null
+	lockwarden_crystals.clear()
+	lockwarden_seals = []
+	lockwarden_seals_ready = false
+	lockwarden_light = null
 	verdict_pans.clear()
 	if glasswright:
 		crucible_light = OmniLight3D.new()
@@ -681,6 +728,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_anchor := encounter == Campaign.SALTCOIL and index == 1
 		var is_crawler := encounter == Campaign.TIDEGLASS_PATROL and index == 0
 		var is_lantern := encounter == Campaign.TIDEGLASS_PATROL and index == 1
+		var is_lockwarden := encounter == Campaign.LOCKWARDEN
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
@@ -704,6 +752,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = TideglassPatrolModels.crawler()
 		elif is_lantern:
 			unit = TideglassPatrolModels.lantern()
+		elif is_lockwarden:
+			unit = LockwardenModel.lockwarden()
+			lockwarden = unit
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -727,7 +778,21 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.42
 			depth = -0.58
 			height = 2.43
+		elif is_lockwarden:
+			x = 2.37
+			depth = -0.10
+			height = 2.98
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_lockwarden:
+			var sockets := unit.get_node("Body/GateSeals")
+			for socket in sockets.get_children():
+				lockwarden_crystals.append(socket.get_node("Crystal") as Node3D)
+			lockwarden_light = OmniLight3D.new()
+			lockwarden_light.light_color = SEAL_LIGHT
+			lockwarden_light.light_energy = 1.4
+			lockwarden_light.omni_range = 2.4
+			lockwarden_light.position = Vector3(0, 1.86, 0.72)
+			sockets.add_child(lockwarden_light)
 		if is_lantern:
 			patrol_lantern = unit
 			patrol_lamp_core = unit.get_node("Body/LampCore") as Node3D
@@ -779,7 +844,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 				pan.hide()
 				verdict_pans.append(pan)
 		opponents.append(unit)
-		var mark := _ring(world, 0.95 if is_boss else (0.69 if is_crawler else 0.58), 0.032,
+		var mark := _ring(world, 0.95 if is_boss or is_lockwarden else (0.69 if is_crawler else 0.58), 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
 		mark.hide()
 		target_marks.append(mark)
@@ -812,6 +877,25 @@ func set_backpressure(intent: Variant) -> void:
 		return
 	pressure_charges = int(intent.charges) if intent != null and intent.kind == "backpressure" else 0
 	reservoir_light.light_energy = 0.38 + pressure_charges * 0.47 if intent != null else 0.0
+
+func set_lockwarden_seals(seals: Array) -> void:
+	if lockwarden_crystals.is_empty():
+		return
+	lockwarden_seals = seals
+	# The HUD receives resolved state before present() schedules per-hit swaps.
+	# On initialization and reduced motion there are no pending hit effects.
+	if not lockwarden_seals_ready or reduced_motion:
+		lockwarden_seals_ready = true
+		_show_intact_seals(seals)
+
+func _show_intact_seals(intact: Array) -> void:
+	for slot in range(lockwarden_crystals.size()):
+		lockwarden_crystals[slot].visible = intact.has(Campaign.LOCKWARDEN_SEALS[slot])
+	_update_seal_light()
+
+func _update_seal_light() -> void:
+	if is_instance_valid(lockwarden_light):
+		lockwarden_light.light_energy = 0.68 * lockwarden_crystals.filter(func(crystal): return crystal.visible).size()
 
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
@@ -853,6 +937,7 @@ func set_reduced_motion(enabled: bool) -> void:
 	presentation_revision += 1
 	impact_light.light_energy = 0.0
 	_set_glaze(resolved_glaze)
+	_show_intact_seals(lockwarden_seals)
 	for effect in effects.get_children():
 		effect.hide()
 		effect.queue_free()
@@ -931,6 +1016,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var aftertone := -1
 	var sounding := {}
 	var undertow := {}
+	var gatefall := {}
+	var broken_seals := []
 	var verdict_strike := ""
 	var verdict_guards: Array[Dictionary] = []
 	var spills: Array[Dictionary] = []
@@ -961,6 +1048,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				if not undertow.is_empty() and event.target == -1 and event.get("source", "") == undertow.actor:
 					packets[-1]["undertow"] = undertow
 					undertow = {}
+				if not gatefall.is_empty() and event.target == -1 and source == lockwarden:
+					packets[-1]["gatefall"] = gatefall.seals
+					gatefall = {}
 				if aftertone >= 0:
 					packets[-1]["aftertone"] = aftertone
 					aftertone = -1
@@ -1004,6 +1094,12 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				sounding = event
 			"undertow_strike":
 				undertow = event
+			"gatefall_strike":
+				gatefall = event
+			"gate_seal_break":
+				if not packets.is_empty() and packets[-1].target == lockwarden:
+					packets[-1]["broken_seals"] = event.seals
+					broken_seals.append_array(event.seals)
 			"verdict":
 				if event.answered:
 					var judge := _actor_named(event.actor)
@@ -1053,11 +1149,15 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 		_play_pose(actor, "defend")
 	if reduced_motion:
 		_set_glaze(resolved_glaze)
+		_show_intact_seals(lockwarden_seals)
 		for packet in packets:
 			if packet.death:
 				_play_pose(packet.target, "death")
 		return
 	_set_glaze(previous_glaze)
+	# Restore the visible state at the start of this command, including any
+	# seals its later hit packets remove. Fast input can cancel older packets.
+	_show_intact_seals(lockwarden_seals + broken_seals)
 	if not potion.is_empty():
 		_present_potion(potion, packets, thrown, revision)
 	if restored_hp > 0:
@@ -1171,8 +1271,11 @@ func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
 
 func _begin_strike(packet: Dictionary) -> void:
 	var heavy: bool = packet.damage + packet.absorbed >= 12 or home[packet.source].height > 3.0
-	_play_pose(packet.source, "heavy_attack" if heavy else "attack")
-	if packet.has("aftertone"):
+	var action := "gatefall" if packet.has("gatefall") else ("heavy_attack" if heavy else "attack")
+	_play_pose(packet.source, action)
+	if packet.has("gatefall"):
+		_show_gatefall(packet.source, packet.target, packet.gatefall)
+	elif packet.has("aftertone"):
 		_show_aftertone(packet.source, packet.target, packet.aftertone)
 	elif packet.has("sounding"):
 		_show_sounding(packet.source, packet.target, packet.sounding)
@@ -1189,6 +1292,8 @@ func _finish_strike(packet: Dictionary) -> void:
 	var pose := "death" if packet.death else ("hit" if packet.damage > 0 or packet.get("stripped", false) else "defend")
 	_play_pose(packet.target, pose)
 	_impact(packet.target, packet)
+	if packet.has("broken_seals"):
+		_shatter_gate_seals(packet.broken_seals)
 
 func _actor_named(actor_name: String) -> Node3D:
 	if actor_name == hero.get_meta("combat_name", ""):
@@ -1216,6 +1321,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var witness: bool = actor.get_meta("combat_name", "") == Campaign.LAST_WITNESS_NAME
 	var crawler: bool = actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME
 	var lantern := actor == patrol_lantern
+	var warden := actor == lockwarden
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -1274,6 +1380,19 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.x -= 0.37
 				position_delta.x *= 0.43
 				position_delta.y = 0.15
+			elif warden:
+				body_pose.x += 0.15
+				body_pose.y -= 0.25
+				right_pose = rest.right + Vector3(-0.97, 0.42, -0.38)
+				left_pose = rest.left + Vector3(-0.34, -0.12, 0.17)
+				position_delta = Vector3(-0.73, -0.048, 0.03)
+		"gatefall":
+			body_pose += Vector3(0.34, -0.33, 0.26)
+			left_pose += Vector3(-0.53, -0.14, 0.12)
+			right_pose += Vector3(-1.37, 0.23, -0.37)
+			head_pose.x -= 0.25
+			position_delta = Vector3(-1.12, -0.14, 0.15)
+			duration = 0.43
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -1311,6 +1430,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.x -= 0.76
 				body_pose.y += 0.21
 				position_delta.y = 0.09
+			elif warden:
+				body_pose += Vector3(0.14, 0.30, -0.02)
+				right_pose = rest.right + Vector3(-0.46, 0.04, -0.73)
+				left_pose = rest.left + Vector3(-0.94, -0.18, 0.51)
+				head_pose.x += 0.27
+				position_delta.y = -0.17
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -1326,6 +1451,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				body_pose.y -= 0.26
 				left_pose.x += 0.45
 				position_delta.y = -0.13
+			elif warden:
+				body_pose += Vector3(-0.25, 0.24, -0.07)
+				right_pose.z -= 0.34
+				left_pose.y -= 0.25
+				position_delta.y = -0.09
 		"siphon":
 			body_pose.y += toward * 0.26
 			body_pose.z = toward * -0.13
@@ -1375,6 +1505,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose.x += 0.52
 				right_pose.x += 0.52
 				position_delta.y = -0.35
+			elif warden:
+				body_pose = rest.body_rotation + Vector3(-0.31, 0.32, -1.32)
+				left_pose += Vector3(0.28, -0.17, -0.52)
+				right_pose += Vector3(-0.45, 0.15, 0.65)
+				position_delta = Vector3(0.55, 0.11, -0.15)
+				duration = 0.73
 	if reduced_motion:
 		if action == "death":
 			actor.position = rest.position + position_delta
@@ -1387,7 +1523,10 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var tween := create_tween()
 	actor_motion[actor] = tween
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if action in ["attack", "heavy_attack"]:
+	if action == "gatefall":
+		tween.tween_property(right, "rotation", rest.right + Vector3(0.59, 0.11, 0.27), 0.065)
+		tween.parallel().tween_property(torso, "rotation", rest.body_rotation + Vector3(-0.17, 0.15, -0.10), 0.065)
+	elif action in ["attack", "heavy_attack"]:
 		var windup := 0.82 if action == "heavy_attack" else 0.50
 		tween.tween_property(right, "rotation", rest.right + Vector3(windup, 0.06, 0.12), 0.085)
 		tween.parallel().tween_property(torso, "rotation",
@@ -1596,6 +1735,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		color = BRINE_LIGHT
 	if result.has("verdict"):
 		color = ATTACK_EVIDENCE_LIGHT
+	if result.has("gatefall") and result.damage > 0:
+		color = GATEFALL_LIGHT
 	var glazed: bool = result.get("glazed", 0) > 0
 	if glazed:
 		color = GLAZE_LIGHT
@@ -1810,6 +1951,79 @@ func _show_flood_wave(source: Node3D, charges: int) -> void:
 	impact_light.light_color = FLOOD_LIGHT
 	impact_light.light_energy = 2.5 + charges * 0.32
 
+func _show_gatefall(source: Node3D, target: Node3D, seals: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var origin := source.position + Vector3(-0.58, 0.65, 0.37)
+	var finish := target.position + Vector3(0.16, 0.82, 0.28)
+	effect.position = origin
+	var stroke := Node3D.new()
+	effect.add_child(stroke)
+	var brass := _material(GATEFALL_LIGHT, 0.16, 1.75)
+	var pressure := _material(SEAL_LIGHT, 0.12, 1.38)
+	var width := 0.62 + 0.22 * seals
+	for index in range(4):
+		var fraction := float(index) / 3.0
+		var bar := _box(stroke, Vector3(0.055, 0.81, 0.065),
+			Vector3(0.045, 0.06, (fraction - 0.5) * width), brass, Vector3(0, 0, -0.26))
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for beam in [-1, 1]:
+		var bar := _box(stroke, Vector3(0.060, 0.065, width + 0.22),
+			Vector3(beam * 0.072, beam * 0.225, 0), brass)
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for index in range(seals):
+		var plane := _box(stroke, Vector3(0.48, 0.03, width * 0.77),
+			Vector3(index * 0.23, -0.38, 0), pressure)
+		plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := _lamp(origin, GATEFALL_LIGHT, 2.1 + 0.84 * seals, 3.8)
+	light.reparent(stroke)
+	var travel := stroke.create_tween()
+	travel.tween_interval(0.06)
+	travel.tween_property(stroke, "position", finish - origin, IMPACT_TIME - 0.06) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	travel.tween_property(stroke, "scale", Vector3(1.72, 0.075, 1.72), 0.25)
+	travel.parallel().tween_property(light, "light_energy", 0.0, 0.21)
+	travel.parallel().tween_property(brass, "emission_energy_multiplier", 0.0, 0.14)
+	travel.parallel().tween_property(pressure, "emission_energy_multiplier", 0.0, 0.16)
+	travel.tween_callback(stroke.hide)
+	var label_motion := effect.create_tween().set_parallel()
+	_float_caption(effect, label_motion, "GATEFALL", GATEFALL_LIGHT, Vector3(0.02, 1.51, 0.14))
+	label_motion.chain().tween_callback(effect.queue_free)
+
+func _shatter_gate_seals(thresholds: Array) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var glass := _material(SEAL_LIGHT, 0.18, 1.72)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var center := Vector3.ZERO
+	for threshold in thresholds:
+		var slot: int = Campaign.LOCKWARDEN_SEALS.find(threshold)
+		var crystal := lockwarden_crystals[slot]
+		var origin := crystal.global_position
+		center += origin
+		crystal.hide()
+		var ring := _ring(effect, 0.22, 0.022, origin, glass, PI * 0.5)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(ring, "scale", Vector3.ONE * 2.58, 0.31)
+		for index in range(5):
+			var angle := index * TAU / 5.0 + slot * 0.63
+			var shard := _box(effect, Vector3(0.052, 0.158, 0.062), origin, glass,
+				Vector3(0.42, angle, angle + 0.23))
+			shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var scatter := Vector3(cos(angle) * 0.45, sin(angle) * 0.52 + 0.19, 0.31)
+			tween.tween_property(shard, "position", origin + scatter, 0.41)
+			tween.tween_property(shard, "rotation:z", angle + 2.40, 0.36)
+			tween.tween_property(shard, "scale", Vector3.ZERO, 0.20).set_delay(0.22)
+	_update_seal_light()
+	center /= thresholds.size()
+	var message := "SEALS BROKEN" if thresholds.size() > 1 else "SEAL BROKEN"
+	_float_caption(effect, tween, message, SEAL_LIGHT, center + Vector3(0, 0.75, 0.11))
+	var light := _lamp(center, SEAL_LIGHT, 2.2 + 0.62 * thresholds.size(), 2.7)
+	light.reparent(effect)
+	tween.tween_property(light, "light_energy", 0.0, 0.23)
+	tween.tween_property(glass, "emission_energy_multiplier", 0.06, 0.21).set_delay(0.19)
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_undertow(source: Node3D, target: Node3D, strike: Dictionary) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -1931,6 +2145,9 @@ func _process(delta: float) -> void:
 			var right := torso.get_node("RightArm") as Node3D
 			left.rotation = baseline.left + Vector3(0.0, 0.0, sway * 0.065)
 			right.rotation = baseline.right - Vector3(0.0, 0.0, sway * 0.065)
+		elif actor == lockwarden:
+			var ram := torso.get_node("RightArm") as Node3D
+			ram.rotation = baseline.right + Vector3(sway * 0.022, 0.0, sway * 0.034)
 		var head := torso.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)

@@ -6,13 +6,14 @@ const Rules = preload("res://scripts/combat_rules.gd")
 
 var cards := Content.cards()
 
-func route(visible: Dictionary, legal: Array, favor_events := false) -> String:
+func route(visible: Dictionary, legal: Array, preferred_kind := "") -> String:
+	var preference := {"event": 8.0, "elite": 26.0}
 	var scores := {}
 	for floor_index in range(visible.map.size() - 1, -1, -1):
 		for room in visible.map[floor_index]:
 			var score := _room_value(room.kind, visible)
-			if favor_events and room.kind == "event":
-				score += 8.0
+			if room.kind == preferred_kind:
+				score += preference.get(preferred_kind, 0.0)
 			if not room.next.is_empty():
 				var onward := -INF
 				for destination in room.next:

@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Lockwarden
+
+Starting in version 42, half of Tideworks elite rooms roll the Lockwarden in place of the Sexton of Glass. The elite has 66 HP and alternates Gatefall, 10 Block and two 6-damage hits. Other rooms and earlier saves retain their encounter selection. Both elites use the same seeded reward table.
+
+Gatefall deals 8 base damage plus 6 for each intact seal. The first seal breaks at 48 HP and the second at 24 HP, reducing the strike from 20 to 14 to 8 before attack modifiers. Block absorbs hits before they can break a seal. Poison and Scorch resolve before the attack, and the forecast includes their damage. A lethal tick stops Gatefall entirely. Cards that would break another seal show the reduced damage while aiming.
+
 ## Tideworks events
 
 Version 41 selects from the existing ferryman and three new events when a Tideworks event room opens. Encounter selection and the Cache's stock use room-seeded rolls. Visiting or leaving an event consumes no campaign reward RNG. Earlier saves and the events in Kilnward and the Mute Belfry use their original offers.

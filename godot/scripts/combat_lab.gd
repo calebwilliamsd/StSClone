@@ -26,11 +26,11 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
-	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME]
+	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME, Campaign.LOCKWARDEN_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -512,6 +512,8 @@ func _render() -> void:
 	stage.set_aftertone(enemies[0].intent)
 	stage.set_sounding(enemies)
 	stage.set_verdict(enemies[0])
+	if enemies[0].has("gate_seals"):
+		stage.set_lockwarden_seals(enemies[0].gate_seals)
 	var selected_instance: Dictionary = {}
 	var selected_potion: Dictionary = {}
 	if selected_uid >= 0:
@@ -554,6 +556,11 @@ func _render() -> void:
 			var bonus := mini(enemy.intent.limit, maxi(0, int(enemy.block) - predicted_block))
 			if bonus < enemy.intent.bonus:
 				intent_text += "  ·  Block bonus → +%d" % bonus
+		if enemy.hp > 0 and enemy.intent.kind == "gatefall" and predicted_damage > 0 and predicted_damage < enemy.hp:
+			var remaining_hp: int = enemy.intent.gate_hp - predicted_damage
+			var remaining_seals: int = enemy.intent.sealed_thresholds.filter(func(seal): return remaining_hp > seal).size()
+			if remaining_hp > 0 and remaining_seals < enemy.intent.sealed_thresholds.size():
+				intent_text += "  ·  Gatefall → %d" % enemy.intent.damage_by_seals[remaining_seals]
 		var enemy_button := _intent_panel(enemy, intent_text)
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
@@ -603,6 +610,10 @@ func _render() -> void:
 			lines.append("Tide Anchor powered Sounding" if event.linked else "Sounding struck without the Anchor")
 		elif event.kind == "undertow_strike":
 			lines.append("Undertow  ·  +%d from Block (max +%d)" % [event.bonus, event.limit])
+		elif event.kind == "gate_seal_break":
+			lines.append("%s shattered" % ("Both gate seals" if event.seals.size() == 2 else "%d HP gate seal" % event.seals[0]))
+		elif event.kind == "gatefall_strike":
+			lines.append("Gatefall  ·  %d live seals" % event.seals)
 		elif event.kind == "final_measure":
 			lines.append("Final Measure  ·  +%d Block to living enemies" % event.amount)
 		elif event.kind == "heal":
@@ -819,6 +830,11 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 	if intent == null:
 		return "Defeated"
+	if actor_name == Campaign.LOCKWARDEN_NAME:
+		if intent.kind == "block":
+			return "Close the Gate  ·  Gain %d Block." % intent.amount
+		if intent.kind == "attack":
+			return "Double Ram  ·  %d × %d damage." % [intent.amount, intent.hits]
 	match intent.kind:
 		"brace":
 			return "Brace  ·  Gain %d Block. Double Toll follows next turn." % intent.amount
@@ -838,6 +854,14 @@ func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 		"undertow":
 			return "Undertow  ·  %d damage\n%d without Block  ·  +%d base from Block (max %d)" % [
 				intent.amount, intent.base_damage, intent.bonus, intent.limit]
+		"gatefall":
+			if intent.gate_hp == 0:
+				return "Gatefall  ·  Damage over time defeats the Lockwarden before it strikes."
+			if intent.sealed_thresholds.is_empty():
+				return "Gatefall  ·  %d damage. It strikes without either seal." % intent.amount
+			var next_seal: int = intent.sealed_thresholds[0]
+			var weaker_hit: int = intent.damage_by_seals[intent.sealed_thresholds.size() - 1]
+			return "Gatefall  ·  %d damage. Bring it to %d HP to cut the strike to %d." % [intent.amount, next_seal, weaker_hit]
 		"return_stroke":
 			if intent.braced:
 				return "Return Stroke  ·  Braced. Engine recoils for %d HP." % intent.recoil

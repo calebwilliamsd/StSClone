@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -165,13 +165,18 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("gate_seals"):
+				var seals: Variant = enemy.gate_seals
+				if not (seals is Array and seals.size() == 2 and seals.all(_natural)) \
+						or not (enemy.hp > seals[0] and seals[0] > seals[1] and seals[1] > 0):
+					return "Gatefall requires two descending HP thresholds: " + str(id)
 			var moves: Array = enemy["moves"]
 			for index in range(moves.size()):
 				var move: Variant = moves[index]
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -197,6 +202,9 @@ func validate_content() -> String:
 				if move.kind == "undertow" and (move.amount == 0 or not _natural(move.get("limit"))
 						or move.limit == 0 or move.has("hits")):
 					return "Undertow requires a positive attack and Block limit on one hit: " + str(id)
+				if move.kind == "gatefall" and (not enemy.has("gate_seals") or move.amount == 0
+						or not _natural(move.get("per_seal")) or move.per_seal == 0 or move.has("hits")):
+					return "Gatefall requires seals and a positive bonus on one hit: " + str(id)
 				if move.kind == "spill" and (move.amount == 0 or not definitions.has(move.get("card"))
 						or definitions[move.card].type != "status" or not definitions[move.card].get("combat_only", false)):
 					return "Spill requires a positive number of combat-only status cards: " + str(id)
@@ -320,6 +328,11 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if glazed > 0:
 		hit["glazed"] = glazed
 	_log(state, "damage", hit)
+	if loss > 0 and defender.has("gate_seals"):
+		var hp_before: int = defender.hp + loss
+		var broken: Array = defender.gate_seals.filter(func(seal): return defender.hp <= seal and hp_before > seal)
+		if not broken.is_empty():
+			_log(state, "gate_seal_break", {"actor": defender.name, "target": target_index, "seals": broken})
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 
@@ -669,7 +682,7 @@ func _resolve_omen(state: Dictionary, unsealed := false, latest := false) -> voi
 func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	match move["kind"]:
-		"attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow":
+		"attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall":
 			if move.kind == "backpressure":
 				_log(state, "backpressure_strike", {"actor": enemy.name, "charges": move.charges})
 			elif move.kind == "aftertone":
@@ -678,6 +691,8 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 				_log(state, "sounding_strike", {"actor": enemy.name, "anchor": move.anchor, "linked": move.linked})
 			elif move.kind == "undertow":
 				_log(state, "undertow_strike", {"actor": enemy.name, "bonus": move.bonus, "limit": move.limit})
+			elif move.kind == "gatefall":
+				_log(state, "gatefall_strike", {"actor": enemy.name, "seals": move.sealed_thresholds.size()})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
 		"return_stroke":
 			if state.player.block >= move.threshold:
@@ -892,7 +907,7 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow"] \
+	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall"] \
 			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
@@ -910,6 +925,12 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 		elif move.kind == "undertow":
 			adjusted.bonus = mini(state.enemies[index].block, move.limit)
 			adjusted.amount += adjusted.bonus
+		elif move.kind == "gatefall":
+			var enemy: Dictionary = state.enemies[index]
+			# Poison and Scorch resolve before the strike and bypass Block.
+			adjusted.gate_hp = maxi(0, enemy.hp - enemy.status.poison - enemy.status.scorch)
+			adjusted.sealed_thresholds = enemy.gate_seals.filter(func(seal): return adjusted.gate_hp > seal)
+			adjusted.amount += adjusted.sealed_thresholds.size() * move.per_seal
 		elif move.kind == "verdict":
 			adjusted.evidence = state.verdictEvidence
 			adjusted.answered = state.verdictEvidence == FULL_VERDICT_EVIDENCE
@@ -1063,6 +1084,8 @@ func start(options: Dictionary) -> Dictionary:
 	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
 		var actor := _actor(enemy["name"], enemy["hp"])
+		if enemy.has("gate_seals"):
+			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		state["enemies"].append(actor)
 		if opening_block > 0:
 			_gain_block(state, actor, opening_block)
@@ -1239,6 +1262,10 @@ func view(state: Dictionary) -> Dictionary:
 				intent["anchor_name"] = state.enemies[move.anchor].name
 			elif move.kind == "undertow":
 				intent["base_damage"] = _attack_value(move.amount - move.bonus, enemy, player_at_enemy_phase)
+			elif move.kind == "gatefall":
+				var base: int = move.amount - move.sealed_thresholds.size() * move.per_seal
+				intent["damage_by_seals"] = [0, 1, 2].map(
+					func(count): return _attack_value(base + count * move.per_seal, enemy, player_at_enemy_phase))
 			elif move.kind == "spill":
 				intent["card_name"] = definitions[move.card].name
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
@@ -1254,6 +1281,8 @@ func view(state: Dictionary) -> Dictionary:
 		}
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
+		if enemy.has("gate_seals"):
+			shown["gate_seals"] = enemy.gate_seals.filter(func(seal): return enemy.hp > seal)
 		enemies.append(shown)
 	var visible := {
 		"player": state["player"].duplicate(true), "turn": state["turn"],

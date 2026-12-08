@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -119,6 +119,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						score += 10.0
 					elif enemy.intent.kind == "undertow":
 						score += enemy.intent.amount - _undertow_at_block(enemy.intent, maxi(0, enemy.block - damage))
+					elif enemy.intent.kind == "gatefall":
+						score += enemy.intent.amount - _gatefall_at_health(enemy.intent, enemy.intent.gate_hp - dealt)
 			"seambreakSolvent", "hushExtract", "verdigrisOil":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
@@ -139,6 +141,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						"verdigrisOil":
 							if enemy.hp >= 16 and (enemy.hp >= 30 or enemy.block > 0 or visible.turn <= 2):
 								value = minf(9.0, (enemy.hp - enemy.status.poison) * 0.24 + enemy.block * 0.12)
+							if intent.kind == "gatefall":
+								value += intent.amount - _gatefall_at_health(intent, intent.gate_hp - 6)
 					if value > score:
 						score = value
 						target = index
@@ -182,7 +186,8 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	return total
 
 static func _direct_attack(intent: Dictionary) -> bool:
-	return intent.kind in DIRECT_ATTACKS or (intent.kind == "verdict" and not intent.answered)
+	return (intent.kind in DIRECT_ATTACKS and (intent.kind != "gatefall" or intent.gate_hp > 0)) \
+		or (intent.kind == "verdict" and not intent.answered)
 
 static func _undertow_at_block(intent: Dictionary, block: int) -> int:
 	var bonus := mini(block, intent.limit)
@@ -190,6 +195,12 @@ static func _undertow_at_block(intent: Dictionary, block: int) -> int:
 		return intent.amount
 	# Estimate intermediate Weak and Vulnerable rounding from the visible endpoints.
 	return intent.base_damage + roundi(float(intent.amount - intent.base_damage) * bonus / intent.bonus)
+
+static func _gatefall_at_health(intent: Dictionary, health: int) -> int:
+	if health <= 0:
+		return 0
+	var seals: int = intent.sealed_thresholds.filter(func(threshold): return health > threshold).size()
+	return intent.damage_by_seals[seals]
 
 static func _relic_ready(visible: Dictionary, id: String) -> bool:
 	return visible.relics.any(func(relic): return relic.id == id and not relic.used)
@@ -434,19 +445,25 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			enemy.intent.amount = next_amount
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
-		if enemy.hp > 0 and enemy.intent.kind == "undertow" and enemy.block != visible.enemies[index].block:
-			var original: Dictionary = visible.enemies[index]
+		if enemy.hp <= 0 or enemy.intent == null:
+			continue
+		var original: Dictionary = visible.enemies[index]
+		if enemy.intent.kind == "undertow" and enemy.block != original.block:
 			var revised := _undertow_at_block(original.intent, enemy.block)
 			if enemy.status.weak > 0 and original.status.weak == 0:
 				revised = floori(revised * 0.75)
 			enemy.intent.amount = revised
-		if enemy.hp <= 0 or enemy.intent == null or enemy.intent.kind != "sounding" or not enemy.intent.linked \
-				or enemies[enemy.intent.anchor].hp > 0:
-			continue
-		var amount: int = enemy.intent.unlinked_amount
-		if enemy.status.weak > 0 and visible.enemies[index].status.weak == 0:
-			amount = floori(amount * 0.75)
-		enemy.intent.amount = amount
+		elif enemy.intent.kind == "gatefall":
+			enemy.intent.gate_hp = maxi(0, enemy.hp - enemy.status.poison - enemy.status.get("scorch", 0))
+			var revised := _gatefall_at_health(original.intent, enemy.intent.gate_hp)
+			if enemy.status.weak > 0 and original.status.weak == 0:
+				revised = floori(revised * 0.75)
+			enemy.intent.amount = revised
+		elif enemy.intent.kind == "sounding" and enemy.intent.linked and enemies[enemy.intent.anchor].hp <= 0:
+			var revised: int = enemy.intent.unlinked_amount
+			if enemy.status.weak > 0 and original.status.weak == 0:
+				revised = floori(revised * 0.75)
+			enemy.intent.amount = revised
 	var evidence: int = CombatRules.VERDICT_EVIDENCE.get(card.type, 0)
 	if evidence != 0:
 		for enemy in enemies:
