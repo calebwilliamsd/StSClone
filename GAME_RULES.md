@@ -70,6 +70,12 @@ Starting in version 45, half of Kilnward elite rooms roll the Slagwright in plac
 
 Pour Mantle grants 6 Block and sets the Mantle to 3. Each hit from a player attack that deals at least 1 damage before Block and leaves the Slagwright standing sheds one Mantle and gives the player 1 Scorch, including hits absorbed by Block. A lethal hit sheds nothing. Poison, Scorch and potion damage do not shed. Slag Cast deals 8 damage plus 4 for each remaining Mantle before modifiers, then spends the Mantle. The intent and the aiming forecast show the Mantle shed, the Scorch gained and the resulting Slag Cast.
 
+## Knell Echoes
+
+Starting in version 46, one third of ordinary Mute Belfry fight rooms on displayed floors two and four roll Knell Echoes. The Rope Toller has 38 HP and cycles a 7-damage attack, 9 Block, a 5×2 attack and 2 Strength. The Echo Shade has 24 HP and cycles Echo, 1 Weak and Echo. The encounter shares the ordinary reward table and carries the same shuffle seed as the room it replaces.
+
+Echo strikes once. If the Toller attacked earlier in the same enemy phase, Echo copies one hit of that attack: its base damage, including the attack oath, plus the Toller's Strength, whether or not the hit got through Block. The Shade's own Strength and Weak and the player's Vulnerable then apply. If the Toller was defeated earlier, falls to Poison or Scorch before acting, or is not attacking, Echo strikes for 4 plus the attack oath. The forecast uses the Toller's visible intent and current Strength.
+
 ## Casting Crew
 
 Starting in version 44, one third of ordinary Kilnward fight rooms on displayed floors four and six roll the Casting Crew. The Slag Driver has 36 HP and the Draft Skimmer has 27. The crew shares the ordinary reward table and carries the same shuffle seed as the room it replaces.

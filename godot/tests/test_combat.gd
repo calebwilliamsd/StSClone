@@ -687,6 +687,59 @@ func _verify_casting_crew(rules: RefCounted) -> void:
 		"moves": [{"kind": "draft_guard", "amount": 3, "cap": 0}]}]})
 	_check("zero-cap Draft Guard definitions fail validation", "draft_guard" in invalid.validation_error)
 
+func _verify_knell_echoes(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, hammer, "closeShutters", "markTheSeam"], Campaign.KNELL_ECHOES)
+	var end := {"type": "end"}
+	var echoes: Dictionary = rules.start(options)
+	var opening: Array = rules.view(echoes).enemies
+	_check("Knell Echoes telegraphs a 7-damage toll and an Echo that copies it",
+		opening[0].hp == 38 and opening[0].intent == {"kind": "attack", "amount": 7}
+		and opening[1].hp == 24 and opening[1].intent == {"kind": "echo", "amount": 7, "source": 0,
+			"echoing": true, "source_name": Campaign.ROPE_TOLLER_NAME, "fallback": 4})
+	var next: int = echoes.events.size()
+	_check("an unguarded turn takes the toll and its Echo, then replays exactly",
+		rules.dispatch(echoes, end).ok and echoes.player.hp == 50
+		and echoes.events.slice(next).any(func(event): return event.kind == "echo_strike" and event.echoing)
+		and rules.replay(options, echoes.commands) == echoes)
+	_check("the Echo copies one hit of a two-hit toll and falls back when the Toller gains Strength",
+		rules.dispatch(echoes, end).ok and rules.view(echoes).enemies[1].intent.amount == 5
+		and rules.view(echoes).enemies[0].intent.hits == 2 and rules.dispatch(echoes, end).ok
+		and rules.view(echoes).enemies[0].intent.kind == "strength"
+		and rules.view(echoes).enemies[1].intent.amount == 4 and not rules.view(echoes).enemies[1].intent.echoing)
+	var silenced: Dictionary = rules.start(options)
+	_check("defeating the Toller drops the Echo to its own 4 damage",
+		_play(rules, silenced, "markTheSeam") and _play(rules, silenced, "bellHammer")
+		and _play(rules, silenced, "bellHammer") and _play(rules, silenced, "bellHammer")
+		and silenced.enemies[0].hp == 0 and rules.view(silenced).enemies[1].intent.amount == 4
+		and rules.dispatch(silenced, end).ok and silenced.player.hp == 60)
+	var weakened: Dictionary = rules.start(options.merged({"potions": ["hushExtract"]}))
+	_check("Weak on the Shade reduces only the Echo, and Block covers both strikes",
+		rules.dispatch(weakened, {"type": "potion", "slot": 0, "target": 1}).ok
+		and rules.view(weakened).enemies[0].intent.amount == 7 and rules.view(weakened).enemies[1].intent.amount == 5
+		and _play(rules, weakened, "closeShutters") and rules.dispatch(weakened, end).ok and weakened.player.hp == 58)
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	_check("the attack oath raises the toll once and the Echo copies it without doubling",
+		rules.view(honed).enemies[0].intent.amount == 8 and rules.view(honed).enemies[1].intent.amount == 8
+		and rules.view(honed).enemies[1].intent.fallback == 5 and rules.dispatch(honed, end).ok and honed.player.hp == 48)
+	var strong: Dictionary = rules.start(options)
+	strong.enemies[0].status.strength = 3
+	_check("the Echo copies the Toller's Strength in the forecast and the strike",
+		rules.view(strong).enemies[1].intent.amount == 10 and rules.dispatch(strong, end).ok and strong.player.hp == 44)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].hp = 2
+	poisoned.enemies[0].status.poison = 2
+	_check("a Toller set to fall from Poison leaves the Echo with nothing to copy",
+		not rules.view(poisoned).enemies[1].intent.echoing and rules.view(poisoned).enemies[1].intent.amount == 4
+		and rules.dispatch(poisoned, end).ok and poisoned.enemies[0].hp == 0 and poisoned.player.hp == 60)
+	var lethal: Dictionary = rules.start(options.merged({"hp": 7}, true))
+	_check("a lethal toll ends the fight before the Echo strikes",
+		rules.dispatch(lethal, end).ok and lethal.result == "defeat"
+		and not lethal.events.any(func(event): return event.kind == "echo_strike"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Lonely echo", "hp": 12,
+		"moves": [{"kind": "echo", "amount": 4, "source": 0}]}]})
+	_check("an Echo without an earlier enemy fails validation", "Echo" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -707,6 +760,7 @@ func _initialize() -> void:
 	_verify_lockwarden(rules)
 	_verify_casting_crew(rules)
 	_verify_slagwright(rules)
+	_verify_knell_echoes(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

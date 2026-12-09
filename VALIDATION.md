@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — Knell Echoes
+
+- Campaign version 46 adds Knell Echoes to one third of ordinary Mute Belfry rooms on displayed floors two and four. All 314 combat checks passed, including 10 Echo checks: the copied forecast, a two-hit toll copied once, the Strength fallback turn, defeating the Toller, Weak on the Shade, the attack oath, Toller Strength, a Poison death before acting, a lethal toll and validation. The 102 act run checks and 22 save checks passed. The Slagwright, Casting Crew and Carillon showcases still win.
+- An independent read-only review found no defect. It traced forecasts against resolution under Weak, Vulnerable, Strength, the attack oath, multi-hit tolls, fully blocked tolls and damage-over-time deaths. It confirmed that the new state keys exist only in this encounter, that pre-v46 runs never roll it, and that the policy reads only visible intents. Its notes on two line continuations and the rules wording were fixed.
+- The first tuning (a 10-damage toll and 6×2) cost about 10 HP per matched fight against 2–4 for the originals, so the Toller was lowered to 38 HP, 7 damage and 5×2. Matched three-act runs used seeds 11000–11031 and holdout seeds 11100–11115 across all four characters, with identical decks, HP and shuffle seeds; no matched fight ended in defeat.
+
+| Oath | Matched fights | Mean turns, original → Echoes | Mean net HP lost, original → Echoes | Three-act clears, v45 → v46 |
+|---|---:|---:|---:|---:|
+| Pilgrim | 56 | 4.09 → 3.70 | 2.88 → 5.59 | 163/192 → 162/192 |
+| Final measure | 9 | 4.67 → 4.78 | 5.00 → 4.78 | 21/192 → 21/192 |
+
+- The Rope Toller was killed first in 44 of 65 fights. Boss arrival HP in the Mute Belfry was within 1 HP per arrival. Human balance remains open.
+- The seed 3 native showcase won on turn four with 57 HP. The Shade copied one 7-damage toll, then struck for 4 after the Toller fell. The 12.9-second recording at 1440×900 and 60 FPS shows both new rigs in the rope loft, the echo rings and both defeats. [Full encounter recording](dist/Bellwrought-Knell-Echoes.mp4)
+- A genuine v46 route on seed 11001 entered Knell Echoes and autosaved on turn two at 54 HP. The exported game pack (`--main-pack`) restored that save exactly, resolved three Echo strikes to victory on turn five and granted the reward. The same decisions saved as version 45 restored to the original Hollow Watch fight. These checks used separate test save files, not the player's save. The ZIP contains the executable and both Godot notices.
+
 ## December 8, 2026 — One-fight vertical slice
 
 - `res://scenes/vertical_slice.tscn` presents one complete fight against the Drowned Carillon (campaign values) through a new full-screen battle interface. The rules are unchanged: the screen calls `CombatRules.start/dispatch/view` and only reads the results. The fight opens at 52 of 64 HP with a fixed 14-card deck, Copper Latch and Spark Vial.

@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -161,6 +161,8 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 			continue
 		if _direct_attack(enemy.intent):
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
+			if enemy.intent.kind == "echo" and enemy.intent.echoing 					and enemies.any(func(other): return other.name == enemy.intent.source_name and other.hp <= 0):
+				amount = int(enemy.intent.fallback)
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
 		elif enemy.intent.kind == "return_stroke" and remaining_block < int(enemy.intent.threshold):

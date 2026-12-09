@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -199,6 +199,7 @@ func _build_interface() -> void:
 			Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
 			Campaign.CASTING_CREW: encounter_name = Campaign.CASTING_CREW_NAME
 			Campaign.SLAGWRIGHT: encounter_name = Campaign.SLAGWRIGHT_NAME
+			Campaign.KNELL_ECHOES: encounter_name = Campaign.KNELL_ECHOES_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -517,6 +518,8 @@ func _render() -> void:
 	stage.set_verdict(enemies[0])
 	if enemies[0].has("gate_seals"):
 		stage.set_lockwarden_seals(enemies[0].gate_seals)
+	if combat.encounter == Campaign.KNELL_ECHOES:
+		stage.set_echo(enemies[1].intent)
 	if combat.encounter == Campaign.CASTING_CREW:
 		stage.set_casting_draft(enemies[1].intent)
 	if enemies[0].has("mantle"):
@@ -633,6 +636,8 @@ func _render() -> void:
 			lines.append("Pour Mantle  ·  %d layers" % event.mantle)
 		elif event.kind == "slag_cast_strike":
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
+		elif event.kind == "echo_strike":
+			lines.append("Echo  ·  Repeats the %s's toll" % event.source if event.echoing else "Echo  ·  Nothing to repeat")
 		elif event.kind == "draft_guard":
 			lines.append("Draw Draft  ·  Spent %d Scorch for %d Block each" % [event.spent, event.amount]
 				if event.spent > 0 else "Draw Draft  ·  No Scorch to draw")
@@ -887,6 +892,12 @@ func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 				return "Slag Cast  ·  %d damage. No Mantle remains." % intent.amount
 			return "Slag Cast  ·  %d damage. Each shed Mantle removes %d.\n%d with no Mantle." % [
 				intent.amount, intent.amount - intent.damage_by_mantle[intent.mantle - 1], intent.damage_by_mantle[0]]
+		"echo":
+			if intent.echoing:
+				return "Echo  ·  %d damage. Repeats one hit of the %s's attack.
+Defeat the %s first and it strikes for %d." % [
+					intent.amount, intent.source_name, intent.source_name, intent.fallback]
+			return "Echo  ·  %d damage. Nothing to repeat this turn." % intent.amount
 		"hot_rivet":
 			return "Hot Rivet  ·  %d damage. Scorch equals HP lost (max %d).\n%d Scorch at current Block." % [
 				intent.amount, intent.cap, intent.scorch]

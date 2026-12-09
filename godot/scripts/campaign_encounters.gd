@@ -9,6 +9,14 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.KNELL_ECHOES: [
+			_enemy(Campaign.ROPE_TOLLER_NAME, 38, [
+				_move("attack", 7), _move("block", 9), _move("attack", 5, 2), _move("strength", 2)
+			]),
+			_enemy(Campaign.ECHO_SHADE_NAME, 24, [
+				{"kind": "echo", "amount": 4, "source": 0}, _move("weak", 1), {"kind": "echo", "amount": 4, "source": 0}
+			])
+		],
 		Campaign.CASTING_CREW: [
 			_enemy(Campaign.SLAG_DRIVER_NAME, 36, [
 				{"kind": "hot_rivet", "amount": 8, "cap": 3}, _move("attack", 6),

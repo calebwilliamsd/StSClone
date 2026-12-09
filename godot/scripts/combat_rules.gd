@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,9 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "echo" and (move.amount == 0 or not _natural(move.get("source"))
+						or move.source >= enemy_index or move.has("hits")):
+					return "Echo requires an earlier enemy to copy and a positive fallback on one hit: " + str(id)
 				if move.kind == "undertow" and (move.amount == 0 or not _natural(move.get("limit"))
 						or move.limit == 0 or move.has("hits")):
 					return "Undertow requires a positive attack and Block limit on one hit: " + str(id)
@@ -722,6 +725,10 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "slag_cast_strike", {"actor": enemy.name, "mantle": move.mantle})
 			_strike(state, enemy, [-1], move.amount)
 			enemy.mantle = 0
+		"echo":
+			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
+				"source": state.enemies[move.source].name})
+			_strike(state, enemy, [-1], move.amount)
 		"hot_rivet":
 			var hp_before: int = state.player.hp
 			_log(state, "hot_rivet_strike", {"actor": enemy.name, "cap": move.cap})
@@ -960,6 +967,8 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
+	if move.kind == "echo":
+		return _echo_move(state, move)
 	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "slag_cast"] \
 			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
@@ -993,6 +1002,25 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 		return adjusted
 	return move
 
+# Echo copies one hit of its source's attack this enemy phase: the move's base
+# damage (including the attack oath) plus the source's Strength. Its own
+# Strength and Weak and the player's Vulnerable then apply as usual. With no
+# attacking source, it strikes for its own amount.
+func _echo_move(state: Dictionary, move: Dictionary) -> Dictionary:
+	var adjusted := move.duplicate()
+	var copied := -1
+	if state.get("echoPhase", false):
+		copied = state.echoHits[move.source]
+	else:
+		var source: Dictionary = state.enemies[move.source]
+		if source.hp - source.status.poison - source.status.scorch > 0:
+			var source_move := _enemy_move(state, move.source)
+			if source_move.kind in ATTACK_MOVES and source_move.kind != "echo":
+				copied = maxi(0, int(source_move.amount) + int(source.status.strength))
+	adjusted["echoing"] = copied >= 0
+	adjusted["amount"] = copied if copied >= 0 else move.amount + state.enemyAttackBonus
+	return adjusted
+
 func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	var enemy: Dictionary = state["enemies"][index]
 	if enemy["hp"] == 0:
@@ -1006,6 +1034,8 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 		return
 	var moves: Array = fights[state["encounter"]][index]["moves"]
 	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
+	if state.has("echoHits") and move.kind in ATTACK_MOVES and move.kind != "echo":
+		state.echoHits[index] = maxi(0, int(move.amount) + int(enemy.status.strength))
 	_drain_action_queue(state)
 	_tick_duration(enemy)
 	enemy["move"] = (int(enemy["move"]) + 1) % moves.size()
@@ -1027,10 +1057,15 @@ func _end_turn(state: Dictionary) -> void:
 			state["piles"]["discard"].append(instance)
 	state["piles"]["hand"] = retained
 	var retained_count := retained.size()
+	if state.has("echoHits"):
+		state.echoPhase = true
+		state.echoHits = state.enemies.map(func(_enemy): return -1)
 	for index in range(state["enemies"].size()):
 		if state["result"] != null:
 			break
 		_enemy_turn(state, index, hand_size)
+	if state.has("echoHits"):
+		state.echoPhase = false
 	if state["result"] == null:
 		_start_player(state, TURN_DRAW, retained_count)
 
@@ -1149,6 +1184,9 @@ func start(options: Dictionary) -> Dictionary:
 			_gain_block(state, actor, opening_block)
 		if enemy.moves.any(func(move): return move.kind == "backpressure"):
 			state.turnAttacks = 0
+		if enemy.moves.any(func(move): return move.kind == "echo"):
+			state.echoHits = []
+			state.echoPhase = false
 		if enemy.moves.any(func(move): return move.kind == "verdict"):
 			state.verdictEvidence = 0
 	for entry in deck:
@@ -1330,6 +1368,10 @@ func view(state: Dictionary) -> Dictionary:
 				var base: int = move.amount - move.mantle * move.per_mantle
 				intent["damage_by_mantle"] = range(move.mantle + 1).map(
 					func(layers): return _attack_value(base + layers * move.per_mantle, enemy, player_at_enemy_phase))
+			elif move.kind == "echo":
+				intent["source_name"] = state.enemies[move.source].name
+				intent["fallback"] = _attack_value(fights[state.encounter][index].moves[enemy.move].amount
+					+ state.enemyAttackBonus, enemy, player_at_enemy_phase)
 			elif move.kind == "hot_rivet":
 				var hp_loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))
 				intent["scorch"] = mini(move.cap, hp_loss) if hp_loss < player_at_enemy_phase.hp else 0
