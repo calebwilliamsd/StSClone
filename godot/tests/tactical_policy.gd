@@ -520,6 +520,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# Midnight comes on the twelfth card whatever is played, so it cannot be avoided by
+	# ending the turn; at the last hour, Block that lands before the strike is worth more.
+	for index in range(enemies.size()):
+		var clock: Dictionary = visible.enemies[index]
+		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
+			score += float(mini(block_gain, maxi(0, int(clock.midnight) - int(player.block)))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
 	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy"])
 	for index in range(enemies.size() if damaging else 0):

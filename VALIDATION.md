@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Tower Clock
+
+- Campaign version 59 adds the Tower Clock to one third of Mute Belfry elite rooms, the ninth of 15 elite encounters and the third elite in every region. All 406 combat checks passed, including 6 clock checks: the Clock opening at hour 0 of 12 with 14 Midnight damage shown, each card advancing the hour, the twelfth card striking Midnight at once through the card's own Block and resetting the hour, Midnight using the Clock's Strength in both forecast and damage, a lethal Midnight ending the fight in defeat, and validation of a clock without Midnight damage. The 114 default act checks passed, including a check that v59 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Tower Clock, Bellows Twins and Wreck Crew showcases still win.
+- An independent read-only review confirmed that every card play and no potion advances the hour, that unplayable cards cannot, that a lethal Midnight stops the fight cleanly, that no relic or power reacts wrongly to an enemy strike during the player's turn, and the routing and comparison. It found that the test policy penalised whichever card triggered Midnight, which made it end turns at hour 11 and stall, since the strike cannot be avoided. The policy now credits Block played before the strike instead. Earlier tunings measured with the stalled policy had looked far too hard, so the Clock was retuned after the fix.
+- Matched three-act runs for the final tuning (66 HP, Midnight 14) used seeds 13600–13631 and holdout seeds 13700–13715 across all four characters, compared against the original Mute Belfry elite or the Hush Abbess in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Clock | Total turns | Run clears, v58 → v59 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 31 | 242 → 238 | 166 → 134 | 104/128 → 103/128 |
+| Pilgrim | holdout | 38 | 225 → 290 | 200 → 158 | 54/64 → 54/64 |
+| Final measure | main | 7 | 59 → 65 | 47 → 40 | 16/128 → 18/128 |
+| Final measure | holdout | 14 | 88 → 132 | 80 → 73 | 10/64 → 9/64 |
+
+- One matched Final measure fight against the Clock was lost, against two against the originals. The Clock is even with the elites it replaces on the main sample and costs about 2 to 3 HP more on the holdout, in fewer turns; human balance remains open.
+- The seed 12 native showcase with the Iron Ward deck won on turn five with 61 HP after one Midnight absorbed by Block. The recording at 1440×900 and 60 FPS shows the new rig in the clock loft, the hands turning with each card, the Midnight peal and strike and the defeat. [Full encounter recording](dist/Bellwrought-Tower-Clock.mp4)
+- A genuine v59 route on seed 13601 entered the Tower Clock and autosaved on turn two at 45 HP. The exported game pack restored that save exactly, won after one Midnight and granted the reward. The same decisions saved as version 58 restored to the original Hush Abbess fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Bellows Twins
 
 - Campaign version 58 adds the Bellows Twins to one third of Kilnward elite rooms, the eighth of 15 elite encounters. All 400 combat checks passed, including 8 Stoke checks: both Bellows showing Stoke 6 unstruck, a strike marking only its target, only the untouched Bellows healing 6, the mark clearing on the next turn, damage absorbed entirely by Block still preventing the Stoke, enemy-phase Poison not preventing it, a Bellows killed by Poison not healing back, and validation of a zero Stoke. The 113 default act checks passed, including a check that v58 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Bellows Twins, Wreck Crew and Dirge Mourners showcases still win.

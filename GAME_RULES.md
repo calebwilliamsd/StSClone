@@ -76,6 +76,12 @@ Starting in version 45, half of Kilnward elite rooms roll the Slagwright in plac
 
 Pour Mantle grants 6 Block and sets the Mantle to 3. Each hit from a player attack that deals at least 1 damage before Block and leaves the Slagwright standing sheds one Mantle and gives the player 1 Scorch, including hits absorbed by Block. A lethal hit sheds nothing. Poison, Scorch and potion damage do not shed. Slag Cast deals 8 damage plus 4 for each remaining Mantle before modifiers, then spends the Mantle. The intent and the aiming forecast show the Mantle shed, the Scorch gained and the resulting Slag Cast.
 
+## The Tower Clock
+
+Starting in version 59, one third of Mute Belfry elite rooms roll the Tower Clock, checked before the Hush Abbess split. The Belfry Clock has 66 HP and cycles an 8-damage attack, 10 Block and two 5-damage hits.
+
+The Clock keeps an hour from 0 to 12. Every card you play advances it by one after the card resolves; potions do not. When it reaches 12 it strikes Midnight at once for 14 damage, during your turn, then starts again from 0. Midnight is an attack, so the Clock's Strength and Weak and your Vulnerable change it, and Block absorbs it. A Midnight that brings you to 0 HP is a defeat. The panel shows the hour and the Midnight damage. The encounter uses the same seeded elite reward table.
+
 ## The Hush Abbess
 
 Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in place of the original elite. She has 88 HP and cycles a 16-damage Requiem, two 8-damage hits, 12 Block, a 20-damage Requiem and 2 Strength. Both elites use the same seeded elite reward table. Earlier saves keep their elite.

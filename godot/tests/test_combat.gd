@@ -933,6 +933,36 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_tower_clock(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.TOWER_CLOCK)
+	var open: Dictionary = rules.start(options)
+	_check("the Belfry Clock starts at hour 0 of 12 and shows 14 Midnight damage",
+		rules.view(open).enemies[0].hour == 0 and rules.view(open).enemies[0].clock == 12 and rules.view(open).enemies[0].midnight == 14)
+	_check("each card played advances the hour",
+		_play(rules, open, "copperSplinter", 0) and open.enemies[0].hour == 1)
+	open.enemies[0].hour = 11
+	open.player.block = 5
+	_check("the card that reaches 12 strikes Midnight at once through Block and resets the hour",
+		_play(rules, open, "closeShutters", -1) and _check_midnight(open))
+	var strong: Dictionary = rules.start(options)
+	strong.enemies[0].status.strength = 2
+	strong.enemies[0].hour = 11
+	_check("Midnight uses the Clock's Strength and its forecast shows it",
+		rules.view(strong).enemies[0].midnight == 16 and _play(rules, strong, "copperSplinter", 0) and strong.player.hp == 64 - 16)
+	var lethal: Dictionary = rules.start(options)
+	lethal.enemies[0].hour = 11
+	lethal.player.hp = 7
+	_check("a Midnight that kills the player ends the fight in defeat",
+		_play(rules, lethal, "copperSplinter", 0) and lethal.result == "defeat")
+	var invalid := Rules.new({}, {"broken": [{"name": "Tick", "hp": 12, "clock": 4, "midnight": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a clock without Midnight damage fails validation", "clock" in invalid.validation_error)
+
+func _check_midnight(state: Dictionary) -> bool:
+	var strikes: Array = state.events.filter(func(event): return event.kind == "midnight")
+	var hits: Array = state.events.filter(func(event): return event.kind == "damage" and event.target == -1)
+	return strikes.size() == 1 and state.enemies[0].hour == 0 and not hits.is_empty() \
+		and hits.back().amount + hits.back().absorbed == 14 and hits.back().absorbed > 0
+
 func _verify_bellows_twins(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.BELLOWS_TWINS)
 	var open: Dictionary = rules.start(options)
@@ -1211,6 +1241,7 @@ func _initialize() -> void:
 	_verify_dirge_mourners(rules)
 	_verify_wreck_crew(rules)
 	_verify_bellows_twins(rules)
+	_verify_tower_clock(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

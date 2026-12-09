@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.BELLOWS_TWINS_VERSION
+const VERSION := Campaign.TOWER_CLOCK_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -50,6 +50,7 @@ const EMBER_HUSKS_SALT := 0x48b3c62f
 const DIRGE_MOURNERS_SALT := 0x2a9e5d73
 const WRECK_CREW_SALT := 0x6c1f83b5
 const BELLOWS_TWINS_SALT := 0x3d84e1a9
+const TOWER_CLOCK_SALT := 0x51c7a2e3
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -162,6 +163,8 @@ func _encounter(room: Dictionary) -> String:
 				return Campaign.BELLOWS_TWINS
 			if state.act == 1 and state.version >= Campaign.SLAGWRIGHT_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
 				return Campaign.SLAGWRIGHT
+			if state.act == 2 and state.version >= Campaign.TOWER_CLOCK_VERSION and _room_roll(room, TOWER_CLOCK_SALT) % 3 == 0:
+				return Campaign.TOWER_CLOCK
 			if state.act == 2 and state.version >= Campaign.HUSH_ABBESS_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
 				return Campaign.HUSH_ABBESS
 			return region.elite

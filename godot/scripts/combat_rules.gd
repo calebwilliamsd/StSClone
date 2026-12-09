@@ -165,6 +165,9 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("clock") and (not _natural(enemy.clock) or enemy.clock == 0
+					or not _natural(enemy.get("midnight")) or enemy.midnight == 0):
+				return "A clock requires a positive hour limit and Midnight damage: " + str(id)
 			if enemy.has("stoke") and (not _natural(enemy.stoke) or enemy.stoke == 0):
 				return "Stoke requires a positive heal value: " + str(id)
 			if enemy.has("grief") and (not _natural(enemy.grief) or enemy.grief == 0):
@@ -1059,6 +1062,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	if _play_emitted_event(state, first_effect, "death") and state.enemies.any(func(enemy): return enemy.hp > 0):
 		_trigger_relics(state, "first_partial_kill")
 	_settle(state)
+	if state.result == null:
+		_advance_clocks(state)
 	if state.has("cardsPlayedThisTurn"):
 		state.cardsPlayedThisTurn += 1
 		if state.result == null and state.cardsPlayedThisTurn == 4:
@@ -1067,6 +1072,21 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			for enemy in state.enemies:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
+
+# Each card played advances every living clock by one hour. At its limit it strikes
+# Midnight at once, through the player's Block, and starts over.
+func _advance_clocks(state: Dictionary) -> void:
+	for index in range(state.enemies.size()):
+		var clock: Dictionary = state.enemies[index]
+		if clock.hp <= 0 or not clock.has("clock") or state.result != null:
+			continue
+		clock.hour += 1
+		_log(state, "clock_tick", {"actor": clock.name, "target": index, "hour": clock.hour, "limit": clock.clock})
+		if clock.hour >= clock.clock:
+			clock.hour = 0
+			_log(state, "midnight", {"actor": clock.name, "target": index, "amount": clock.midnight})
+			_strike(state, clock, [-1], int(clock.midnight))
+			_settle(state)
 
 func _play_emitted_event(state: Dictionary, first_effect: int, event_kind: String) -> bool:
 	for event_index in range(first_effect, state.events.size()):
@@ -1339,6 +1359,10 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("clock"):
+			actor["clock"] = enemy.clock
+			actor["midnight"] = enemy.midnight
+			actor["hour"] = 0
 		if enemy.has("stoke"):
 			actor["stoke"] = enemy.stoke
 			actor["struck"] = false
@@ -1615,6 +1639,10 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("clock"):
+			shown["clock"] = enemy.clock
+			shown["hour"] = enemy.hour
+			shown["midnight"] = _attack_value(int(enemy.midnight), enemy, state.player)
 		if enemy.has("stoke"):
 			shown["stoke"] = enemy.stoke
 			shown["struck"] = enemy.struck
