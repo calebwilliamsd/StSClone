@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Dirge Mourners
+
+- Campaign version 56 adds Dirge Mourners to one third of ordinary Mute Belfry fight rooms on displayed floors two and three. With it, all 40 ordinary enemy types are in. All 385 combat checks passed, including 7 Grief checks: each Mourner showing Grief 2, survivors gaining 2 Strength and showing it in their intents when one dies, the stronger attacks landing, Grief stacking to 4, a Poison death granting Grief before later Mourners act, the intent forecasting that Poison Grief in advance, and validation of a zero Grief. The 111 default act checks passed, including a check that v56 changes only ordinary second- and third-floor Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Dirge Mourners, Ember Husks and Lantern Wake showcases still win.
+- An independent read-only review confirmed the death, Grief and Burst order, that Grief Strength persists and appears in intents, that pre-v56 saves and the Vesper Thieves and Knell Echoes comparisons are unaffected, and that no unrelated code moved. It found that intents did not include Grief from a Mourner that Poison or Scorch would kill earlier in the same enemy phase. Intents now add it, the same way the Slag Hounds pack forecast does, while the shown Strength stays the real value.
+- Matched three-act runs used seeds 13000–13031 and holdout seeds 13100–13115 across all four characters, with identical decks, HP and shuffle seeds. They were measured before the forecast fix, which changes only what the test policy sees.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Mourners | Total turns | Third-act clears, v55 → v56 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 45 | 150 → 188 | 180 → 147 | 109/128 → 109/128 |
+| Pilgrim | holdout | 8 | 37 → 42 | 31 → 28 | 51/64 → 51/64 |
+| Final measure | main | 18 | 76 → 76 | 80 → 71 | 26/128 → 26/128 |
+| Final measure | holdout | 1 | 0 → 14 | 5 → 4 | 12/64 → 11/64 |
+
+- No matched fight was lost. The Mourners cost under 1 HP more per fight than the fights they replace across the larger samples; human balance remains open.
+- The seed 9 native showcase with the Iron Ward deck won on turn three with 56 HP after three Grief gains. The recording at 1440×900 and 60 FPS shows the three new rigs in the funeral aisle, each Grief effect and every defeat. [Full encounter recording](dist/Bellwrought-Dirge-Mourners.mp4)
+- A genuine v56 route on seed 13004 entered Dirge Mourners and autosaved on turn two at 58 HP. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 55 restored to the original Hollow Watch fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Ember Husks
 
 - Campaign version 55 adds Ember Husks to one third of ordinary late Kilnward fight rooms. All 378 combat checks passed, including 6 Burst checks: a dying Husk bursting for 4, Block absorbing the burst, a Husk killed by Poison still bursting, a burst that kills the player counting as defeat even when the last enemy falls, the Kiln Tender having no Burst, and validation of a zero Burst. The 110 default act checks passed, including a check that v55 changes only ordinary late Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Ember Husks, Reef Shellbacks and Slag Hounds showcases still win.

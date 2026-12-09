@@ -510,6 +510,16 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if lit != null and lit.kind == "fuse" and visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
 			# Defusing early is worth more as the blast gets closer.
 			score += float(lit.blast) / float(lit.amount) * 0.7
+	# Each kill makes every surviving Mourner's attack hit harder by its Grief.
+	var mourned := 0
+	for index in range(enemies.size()):
+		if visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
+			mourned += 1
+	if mourned > 0:
+		for index in range(enemies.size()):
+			var grieving: Variant = enemies[index].intent
+			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
+				grieving.amount += mourned * int(enemies[index].grief)
 	# A Husk killed by this card bursts against the player's Block.
 	var burst_guard := int(player.block) + block_gain
 	var burst_taken := 0

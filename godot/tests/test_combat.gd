@@ -933,6 +933,37 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_dirge_mourners(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.DIRGE_MOURNERS)
+	var fresh: Dictionary = rules.start(options)
+	_check("each Mourner shows Grief 2 and opens without Strength",
+		rules.view(fresh).enemies.all(func(enemy): return enemy.grief == 2 and enemy.status.strength == 0)
+		and rules.view(fresh).enemies[0].intent.amount == 6)
+	var mourning: Dictionary = rules.start(options)
+	mourning.enemies[0].hp = 1
+	_check("killing a Mourner gives each survivor 2 Strength, shown in their intents",
+		_play(rules, mourning, "copperSplinter", 0) and mourning.enemies[0].hp == 0
+		and mourning.enemies[1].status.strength == 2 and mourning.enemies[2].status.strength == 2
+		and rules.view(mourning).enemies[2].intent.amount == 5
+		and mourning.events.filter(func(event): return event.kind == "grief").size() == 2)
+	_check("the grieving Mourners strike harder",
+		rules.dispatch(mourning, {"type": "end"}).ok and mourning.player.hp == 64 - 10)
+	var twice: Dictionary = rules.start(options)
+	twice.enemies[0].hp = 1
+	twice.enemies[1].hp = 1
+	_check("Grief stacks for each fallen Mourner",
+		_play(rules, twice, "copperSplinter", 0) and _play(rules, twice, "copperSplinter", 1)
+		and twice.enemies[2].status.strength == 4)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 18
+	_check("the intent forecasts Grief from a Mourner that Poison will kill first",
+		rules.view(poisoned).enemies[2].intent.amount == 5 and rules.view(poisoned).enemies[2].status.strength == 0)
+	_check("a Mourner killed by Poison still grieves the others before they act",
+		rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 0
+		and poisoned.enemies[2].status.strength == 2 and poisoned.player.hp == 64 - 10)
+	var invalid := Rules.new({}, {"broken": [{"name": "Weeper", "hp": 12, "grief": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a Grief of zero fails validation", "Grief" in invalid.validation_error)
+
 func _verify_ember_husks(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.EMBER_HUSKS)
 	var open: Dictionary = rules.start(options)
@@ -1109,6 +1140,7 @@ func _initialize() -> void:
 	_verify_lantern_wake(rules)
 	_verify_reef_shellbacks(rules)
 	_verify_ember_husks(rules)
+	_verify_dirge_mourners(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

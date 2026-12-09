@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Ember-Husks-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Ember-Husks-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Dirge-Mourners-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Dirge-Mourners-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -99,6 +99,8 @@ Choose **Lantern Wake**, **Iron Ward** and seed 6 in the 3D combat demo. The Lul
 Choose **Reef Shellbacks**, **Iron Ward** and seed 7 in the 3D combat demo. The Shellback's Shell caps every hit at 5 damage, so small hits and Poison work best on it. The fight is recorded in `dist/Bellwrought-Reef-Shellbacks.mp4`. New campaigns can meet the Shellbacks in late Tideworks fights.
 
 Choose **Ember Husks**, **Iron Ward** and seed 8 in the 3D combat demo. Each Husk bursts for 4 damage when it dies, so keep Block up when you finish one off. The fight is recorded in `dist/Bellwrought-Ember-Husks.mp4`. New campaigns can meet the Husks in late Kilnward fights.
+
+Choose **Dirge Mourners**, **Iron Ward** and seed 9 in the 3D combat demo. Each Mourner gains 2 Strength whenever another enemy dies, so the last one standing hits hardest. The fight is recorded in `dist/Bellwrought-Dirge-Mourners.mp4`. New campaigns can meet the Mourners on the second and third floors of the Mute Belfry.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 
@@ -216,8 +218,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Ember-Husks-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Ember-Husks-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Dirge-Mourners-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Dirge-Mourners-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

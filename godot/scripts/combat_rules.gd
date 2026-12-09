@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("grief") and (not _natural(enemy.grief) or enemy.grief == 0):
+				return "Grief requires a positive Strength value: " + str(id)
 			if enemy.has("burst") and (not _natural(enemy.burst) or enemy.burst == 0):
 				return "Burst requires a positive damage value: " + str(id)
 			if enemy.has("shell") and (not _natural(enemy.shell) or enemy.shell == 0):
@@ -370,6 +372,12 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 			_log(state, "gate_seal_break", {"actor": defender.name, "target": target_index, "seals": broken})
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
+		if target_index >= 0:
+			# Each surviving Mourner gains Strength when another enemy falls.
+			for ally in state.enemies:
+				if ally != defender and ally.hp > 0 and ally.has("grief"):
+					_log(state, "grief", {"actor": ally.name, "fallen": defender.name, "amount": ally.grief})
+					_give_status(state, ally, "strength", int(ally.grief))
 		if target_index >= 0 and defender.has("burst"):
 			# A dying Husk bursts against the player; Block absorbs it.
 			_log(state, "burst", {"actor": defender.name, "target": target_index, "amount": defender.burst})
@@ -1294,6 +1302,8 @@ func start(options: Dictionary) -> Dictionary:
 			actor["shell"] = enemy.shell
 		if enemy.has("burst"):
 			actor["burst"] = enemy.burst
+		if enemy.has("grief"):
+			actor["grief"] = enemy.grief
 		if enemy.has("gate_seals"):
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
@@ -1467,6 +1477,16 @@ func view(state: Dictionary) -> Dictionary:
 	for index in range(state["enemies"].size()):
 		var enemy: Dictionary = state["enemies"][index]
 		var intent: Variant = null
+		if enemy["hp"] > 0 and enemy.has("grief"):
+			# Earlier enemies that Poison or Scorch will kill before this Mourner acts add their Grief.
+			var mourned := 0
+			for other in range(index):
+				var ally: Dictionary = state.enemies[other]
+				if ally.hp > 0 and ally.hp - ally.status.poison - ally.status.scorch <= 0:
+					mourned += 1
+			if mourned > 0:
+				enemy = enemy.duplicate(true)
+				enemy.status.strength += mourned * int(enemy.grief)
 		if enemy["hp"] > 0:
 			var move := _enemy_move(state, index)
 			intent = move.duplicate(true)
@@ -1544,7 +1564,7 @@ func view(state: Dictionary) -> Dictionary:
 					intent["recipient"] = state.enemies[recipient].name
 		var shown := {
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
-			"block": enemy["block"], "status": enemy["status"].duplicate(true), "intent": intent
+			"block": enemy["block"], "status": state.enemies[index].status.duplicate(true), "intent": intent
 		}
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
@@ -1552,6 +1572,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["shell"] = enemy.shell
 		if enemy.has("burst"):
 			shown["burst"] = enemy.burst
+		if enemy.has("grief"):
+			shown["grief"] = enemy.grief
 		if enemy.has("mantle"):
 			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):

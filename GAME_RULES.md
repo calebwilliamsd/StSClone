@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Dirge Mourners
+
+Starting in version 56, one third of ordinary Mute Belfry fight rooms on displayed floors two and three roll Dirge Mourners, checked before the other Mute Belfry rules. The Hollow, Veiled and Ashen Mourners have 18 HP each. Their staggered cycles mix a 6-damage attack, two 3-damage hits, 6 Block and one Weak.
+
+Each Mourner has Grief 2: whenever another enemy dies, from any source, every surviving Mourner gains 2 Strength. Grief stacks, so the last Mourner standing has 4 Strength. Intents show the extra damage at once, and each Mourner's panel shows its Grief.
+
 ## Ember Husks
 
 Starting in version 55, one third of ordinary late Kilnward fight rooms roll Ember Husks, checked before the Casting Crew. The Ember Husk and Cinder Husk have 14 HP each and the Kiln Tender has 22. The Husks alternate 5-damage attacks, two 3-damage hits and 4 Block, staggered against each other. The Tender cycles a 7-damage attack, 6 Block and two 4-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

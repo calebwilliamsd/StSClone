@@ -27,6 +27,7 @@ const SlagHoundsModels = preload("res://scripts/slag_hounds_models.gd")
 const LanternWakeModels = preload("res://scripts/lantern_wake_models.gd")
 const ReefShellbacksModels = preload("res://scripts/reef_shellbacks_models.gd")
 const EmberHusksModels = preload("res://scripts/ember_husks_models.gd")
+const DirgeMournersModels = preload("res://scripts/dirge_mourners_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -59,6 +60,7 @@ const PILFER_LEAD := 0.45
 const PACK_LIGHT := Color("#ff7a2a")
 const LULL_LIGHT := Color("#c9b7ff")
 const SHELL_LIGHT := Color("#e8cf96")
+const GRIEF_LIGHT := Color("#9fb8ff")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -398,6 +400,8 @@ func _show_region(encounter: String) -> void:
 		_show_reef_shelf()
 	elif encounter == Campaign.EMBER_HUSKS:
 		_show_husk_yard()
+	elif encounter == Campaign.DIRGE_MOURNERS:
+		_show_dirge_aisle()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -570,6 +574,27 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_dirge_aisle() -> void:
+	fill_light.light_color = Color("#8a90b8")
+	rim_light.light_color = Color("#dce2ff")
+	vault_environment.fog_light_color = Color("#262a3c")
+	var stone := _stone("#4a4a56", 0.30)
+	var wood := _material(Color("#3a2c26"), 0.05)
+	var cloth := _material(Color("#1e1c24"), 0.0)
+	var wax := _material(Color("#e4d8bc"), 0.0, 0.3)
+	# A funeral aisle: a black-draped bell on a low frame between rows of mourning candles.
+	_box(region_details, Vector3(6.4, 2.6, 0.4), Vector3(0.3, 1.3, -6.0), stone)
+	_box(region_details, Vector3(1.6, 0.12, 0.12), Vector3(0.3, 2.0, -5.0), wood)
+	for side in [-1, 1]:
+		_box(region_details, Vector3(0.12, 2.0, 0.12), Vector3(0.3 + side * 0.75, 1.0, -5.0), wood)
+	_column(region_details, 0.48, 0.22, 0.8, Vector3(0.3, 1.5, -5.0), cloth, 14)
+	for row in range(2):
+		for slot in range(6):
+			var at := Vector3(-2.4 + slot * 0.55 + (3.2 if slot >= 3 else 0.0), 0.0, -4.6 + row * 0.4)
+			_box(region_details, Vector3(0.06, 0.24 + (slot % 2) * 0.1, 0.06), at + Vector3(0, 0.14, 0), wax)
+	var glow := _lamp(Vector3(0.3, 0.6, -4.6), GRIEF_LIGHT, 1.2, 4.0)
+	glow.reparent(region_details)
 
 func _show_husk_yard() -> void:
 	fill_light.light_color = Color("#c48058")
@@ -1201,6 +1226,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_lull := encounter == Campaign.LANTERN_WAKE and index == 0
 		var is_shellback := encounter == Campaign.REEF_SHELLBACKS and index == 0
 		var is_husk := encounter == Campaign.EMBER_HUSKS and index < 2
+		var is_mourner := encounter == Campaign.DIRGE_MOURNERS
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
 		var is_bearer := encounter == Campaign.LANTERN_WAKE and index == 1
@@ -1238,6 +1264,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_mourner:
+			unit = DirgeMournersModels.mourner(index)
 		elif is_husk:
 			unit = EmberHusksModels.husk(index)
 		elif is_tender:
@@ -1321,6 +1349,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_mourner:
+			x = HOUND_SPOTS[index].x
+			depth = HOUND_SPOTS[index].z
+			height = 2.45
 		elif is_husk or is_tender:
 			x = HOUND_SPOTS[index].x
 			depth = HOUND_SPOTS[index].z
@@ -2000,6 +2032,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"grief":
+				var mourner := _actor_named(event.actor)
+				if mourner != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_grief.bind(mourner, int(event.amount)))
 			"burst":
 				var husk := _actor_named(event.actor)
 				if husk != null:
@@ -3195,6 +3231,24 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_grief(mourner: Node3D, amount: int) -> void:
+	if not is_instance_valid(mourner) or home[mourner].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var sorrow := _material(GRIEF_LIGHT, 0.0, 1.6)
+	var tween := effect.create_tween().set_parallel()
+	# Pale motes rise around the grieving Mourner as its Strength grows.
+	for index in range(6):
+		var angle := index * TAU / 6.0
+		var start := mourner.position + Vector3(cos(angle) * 0.45, 0.3, sin(angle) * 0.35)
+		var mote := _ring(effect, 0.05, 0.02, start, sorrow)
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(mote, "position", start + Vector3(0, 1.7, 0), 0.5).set_delay(index * 0.04)
+		tween.tween_property(mote, "scale", Vector3.ZERO, 0.12).set_delay(0.46 + index * 0.04)
+	_float_caption(effect, tween, "+%d Strength" % amount, GRIEF_LIGHT, mourner.position + Vector3(0, 2.4, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_lull(source: Node3D, amount: int) -> void:
 	if home[source].dead:

@@ -9,6 +9,10 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.DIRGE_MOURNERS: [
+			_enemy(Campaign.HOLLOW_MOURNER_NAME, 18, [_move("attack", 6), _move("weak", 1), _move("attack", 3, 2)]).merged({"grief": 2}),
+			_enemy(Campaign.VEILED_MOURNER_NAME, 18, [_move("block", 6), _move("attack", 6), _move("attack", 3, 2)]).merged({"grief": 2}),
+			_enemy(Campaign.ASHEN_MOURNER_NAME, 18, [_move("attack", 3, 2), _move("block", 6), _move("attack", 6)]).merged({"grief": 2})],
 		Campaign.EMBER_HUSKS: [
 			_enemy(Campaign.EMBER_HUSK_NAME, 14, [_move("attack", 5), _move("attack", 3, 2), _move("block", 4)]).merged({"burst": 4}),
 			_enemy(Campaign.CINDER_HUSK_NAME, 14, [_move("block", 4), _move("attack", 5), _move("attack", 3, 2)]).merged({"burst": 4}),
