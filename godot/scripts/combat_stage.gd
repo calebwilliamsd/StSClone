@@ -1,6 +1,7 @@
 extends SubViewportContainer
 
 const Models = preload("res://scripts/stage_models.gd")
+const SliceModels = preload("res://scripts/slice/slice_models.gd")
 const CampaignModels = preload("res://scripts/campaign_models.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const EndgameModel = preload("res://scripts/endgame_model.gd")
@@ -105,6 +106,7 @@ var reduced_motion := false
 var elapsed := 0.0
 var presentation_revision := 0
 var cinematic := false
+var slice_models := false
 var camera_home: Transform3D
 var shake_trauma := 0.0
 var dolly := 0.0
@@ -773,7 +775,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			hero = StarreaderModel.starreader()
 			hero_height = 2.50
 		_:
-			hero = Models.bellkeeper()
+			hero = SliceModels.bellkeeper() if slice_models else Models.bellkeeper()
 	hero.set_meta("combat_name", Characters.profile(character).name)
 	_setup_actor(hero, Vector3(-2.62, 0.018, 0.28), 0.72, hero_height)
 	crucible_light = null
@@ -843,7 +845,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
-		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
+		var unit: Node3D = (SliceModels.carillon() if slice_models else Models.carillon()) if is_carillon else CampaignModels.model(name)
 		if is_engine:
 			unit = EndgameModel.still_engine()
 		elif is_sluiceheart:

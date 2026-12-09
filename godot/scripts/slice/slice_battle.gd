@@ -6,6 +6,7 @@ signal command_presented(command: Dictionary)
 signal fight_over(result: String)
 
 const Stage = preload("res://scripts/combat_stage.gd")
+const SliceModels = preload("res://scripts/slice/slice_models.gd")
 const SliceCard = preload("res://scripts/slice/slice_card.gd")
 const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
@@ -113,6 +114,7 @@ func start_fight(new_seed: int) -> void:
 		"seed": seed_value, "encounter": ENCOUNTER, "character": Characters.BELLKEEPER,
 		"deck": DECK.duplicate(), "relics": RELICS.duplicate(), "potions": POTIONS.duplicate()
 	})
+	stage.slice_models = SliceModels.available()
 	stage.set_encounter(combat.encounter, combat.enemies, true, Characters.BELLKEEPER)
 	stage.use_cinematic_frame()
 	view = rules.view(combat)

@@ -1,0 +1,100 @@
+extends RefCounted
+## Loads the vertical slice's Blender-built characters and gives them the
+## slice character shader. The glTF files come from art/blender/characters.py.
+
+const CharacterShader = preload("res://shaders/slice_character.gdshader")
+const MODEL_DIRECTORY := "res://assets/slice/models/"
+
+# Shader settings by Blender material name.
+const LOOKS := {
+	"Teal": {"grime": 0.45, "rim": 0.3},
+	"Cloak": {"grime": 0.5, "rim": 0.35},
+	"Cloth": {"grime": 0.4},
+	"Leather": {"grime": 0.55},
+	"DarkLeather": {"grime": 0.5},
+	"Brass": {"grime": 0.35, "rim": 0.45},
+	"Copper": {"grime": 0.4, "patina": 0.45, "patina_height": 1.2},
+	"Steel": {"grime": 0.4},
+	"Bronze": {"grime": 0.45, "patina": 0.6, "patina_height": 1.45},
+	"Patina": {"grime": 0.5},
+	"Stone": {"grime": 0.7, "scale": 2.4},
+	"DarkStone": {"grime": 0.65, "scale": 2.4},
+	"Iron": {"grime": 0.5, "patina": 0.35, "patina_height": 1.0},
+	"Kelp": {"grime": 0.3},
+	"Barnacle": {"grime": 0.5}
+}
+
+static var _grime: NoiseTexture2D
+
+static func bellkeeper() -> Node3D:
+	return _load("bellkeeper.glb", "Bellkeeper")
+
+static func carillon() -> Node3D:
+	return _load("carillon.glb", "DrownedCarillon")
+
+static func available() -> bool:
+	return ResourceLoader.exists(MODEL_DIRECTORY + "bellkeeper.glb") and ResourceLoader.exists(MODEL_DIRECTORY + "carillon.glb")
+
+static func _load(file: String, rig_name: String) -> Node3D:
+	var scene: Node = (load(MODEL_DIRECTORY + file) as PackedScene).instantiate()
+	var body: Node3D = scene.find_child("Body", true, false)
+	var root := Node3D.new()
+	root.name = rig_name
+	body.get_parent().remove_child(body)
+	root.add_child(body)
+	scene.free()
+	_restyle(body)
+	return root
+
+static func _noise() -> NoiseTexture2D:
+	if _grime == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.012
+		noise.fractal_octaves = 5
+		_grime = NoiseTexture2D.new()
+		_grime.width = 512
+		_grime.height = 512
+		_grime.seamless = true
+		_grime.noise = noise
+		_grime.generate_mipmaps = true
+	return _grime
+
+static func _restyle(node: Node) -> void:
+	if node is MeshInstance3D:
+		var instance := node as MeshInstance3D
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for surface in range(instance.mesh.get_surface_count()):
+			var source := instance.mesh.surface_get_material(surface) as BaseMaterial3D
+			if source == null:
+				continue
+			instance.set_surface_override_material(surface, _material_for(source))
+	for child in node.get_children():
+		_restyle(child)
+
+static var _cache := {}
+
+static func _material_for(source: BaseMaterial3D) -> ShaderMaterial:
+	var key := source.resource_name
+	if _cache.has(key):
+		return _cache[key]
+	var look: Dictionary = LOOKS.get(key, {})
+	var material := ShaderMaterial.new()
+	material.shader = CharacterShader
+	material.set_shader_parameter("albedo", source.albedo_color)
+	material.set_shader_parameter("roughness", source.roughness)
+	material.set_shader_parameter("metallic", source.metallic)
+	if source.emission_enabled:
+		material.set_shader_parameter("emission_color", source.emission)
+		material.set_shader_parameter("emission_energy", 2.6)
+		material.set_shader_parameter("grime_strength", 0.0)
+		material.set_shader_parameter("rim_strength", 0.0)
+	else:
+		material.set_shader_parameter("grime_strength", look.get("grime", 0.4))
+		material.set_shader_parameter("rim_strength", look.get("rim", 0.25))
+	material.set_shader_parameter("grime", _noise())
+	material.set_shader_parameter("grime_scale", look.get("scale", 1.6))
+	material.set_shader_parameter("patina_strength", look.get("patina", 0.0))
+	material.set_shader_parameter("patina_height", look.get("patina_height", 1.6))
+	_cache[key] = material
+	return material
