@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Mimic Pool
+
+- Campaign version 51 adds the Mimic Pool to one third of ordinary Tideworks rooms on displayed floors one and four. All 356 combat checks passed, including 7 Mimic checks: Weak when no card was played, an 8-damage strike after an Attack with exact replay, 8 Block after a Skill even when an Attack came first, Strength after a Power, the copied type resetting each turn, the attack oath and Vulnerable raising the copied attack, and validation of a malformed Mimic. The 106 default act checks passed, including a check that v51 changes only ordinary first- and fourth-floor Tideworks fights. 22 save checks and 880 slice checks passed, and the Carillon, Mothbinder, Starreader, Vesper Thieves and Brine Leeches showcases still win.
+- An independent read-only review found that inserting the Mimic's card-type tracking had moved the Mothbinder Follow and Starreader Omen relic triggers under the wrong condition, so the Spindle Charm and Follow guards stopped firing outside this fight. The nesting was restored, and two new checks confirm that a Follow triggers the Spindle Charm in an ordinary fight and that an Omen triggers the Dawn Compass in the Mimic Pool. The review found no double-counted attack bonus, no card play that skips the copy, no policy state leaking between candidate cards and no stage null references.
+- The first tuning (a 34-HP Mimic copying for 10 and a 26-HP Lurker) cost about 9 HP per fight against about 2 for the fights it replaces, and lowered first-act clears. Both enemies were lowered. Matched three-act runs for the final tuning used seeds 12000–12031 and holdout seeds 12100–12115 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Mimic Pool | Total turns | First-act clears, v50 → v51 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 75 | 206 → 181 | 260 → 258 | 123/128 → 126/128 |
+| Pilgrim | holdout | 39 | 78 → 104 | 132 → 158 | 62/64 → 61/64 |
+| Final measure | main | 79 | 311 → 285 | 290 → 285 | 71/128 → 73/128 |
+| Final measure | holdout | 41 | 91 → 130 | 143 → 158 | 31/64 → 32/64 |
+
+- No matched fight ended in defeat. Human balance remains open.
+- The seed 3 native showcase with the Pressure deck won on turn three with 59 HP. The recording at 1440×900 and 60 FPS shows both new rigs at the tidal pool, the Mimic's intent changing as cards are played and both defeats. [Full encounter recording](dist/Bellwrought-Mimic-Pool.mp4)
+- A genuine v51 route on seed 12001 entered the Mimic Pool and autosaved on turn two at 56 HP. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 50 restored to the original Corroded fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Vesper Thieves
 
 - Campaign version 50 adds Vesper Thieves to one third of ordinary Mute Belfry rooms on displayed floors one and three. All 347 combat checks passed, including 7 Pilfer checks: no Block to take at the start, taking Block before the Brute strikes with exact replay, taking only the Block there is, defeating the Pilferer to keep Block, a Pilferer that Poison kills first, Weak not reducing Pilfer, and the Pilferer's attack turn. The 105 default act checks passed, including a check that v50 changes only ordinary first- and third-floor Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Brine Leeches and Kiln Sappers showcases still win.

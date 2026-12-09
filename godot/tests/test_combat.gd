@@ -3,6 +3,7 @@ extends SceneTree
 const Rules = preload("res://scripts/combat_rules.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 
 var checks := 0
 var failures := 0
@@ -932,6 +933,50 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_mimic_pool(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, "closeShutters", "closeShutters", "crownTheClapper", "markTheSeam"], Campaign.MIMIC_POOL)
+	var end := {"type": "end"}
+	var idle: Dictionary = rules.start(options)
+	_check("the Brine Mimic opens copying nothing, so it threatens Weak",
+		rules.view(idle).enemies[0].intent == {"kind": "weak", "amount": 1, "mimic": "", "mimic_attack": 8,
+			"mimic_block": 8, "mimic_strength": 1, "mimic_weak": 1}
+		and rules.dispatch(idle, end).ok and idle.player.status.weak > 0 and idle.player.hp == 64
+		and rules.replay(options, idle.commands) == idle)
+	var struck: Dictionary = rules.start(options)
+	_check("an Attack played last makes the Mimic strike for 8",
+		_play(rules, struck, "bellHammer") and rules.view(struck).enemies[0].intent.kind == "attack"
+		and rules.view(struck).enemies[0].intent.amount == 8 and rules.dispatch(struck, end).ok
+		and struck.player.hp == 64 - 8)
+	var guarded: Dictionary = rules.start(options)
+	_check("a Skill played last makes the Mimic gain 8 Block, even after an Attack",
+		_play(rules, guarded, "bellHammer") and _play(rules, guarded, "closeShutters")
+		and rules.view(guarded).enemies[0].intent.kind == "block" and rules.dispatch(guarded, end).ok
+		and guarded.enemies[0].block == 8 and guarded.player.hp == 64)
+	var empowered: Dictionary = rules.start(options)
+	_check("a Power played last gives the Mimic 1 Strength",
+		_play(rules, empowered, "crownTheClapper") and rules.view(empowered).enemies[0].intent.kind == "strength"
+		and rules.dispatch(empowered, end).ok and empowered.enemies[0].status.strength == 1)
+	var reset: Dictionary = rules.start(options)
+	_check("the copied type resets each turn and the Mimic's next move is plain Block",
+		_play(rules, reset, "bellHammer") and rules.dispatch(reset, end).ok
+		and rules.view(reset).enemies[0].intent == {"kind": "block", "amount": 5})
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	honed.player.status.vulnerable = 2
+	_check("the attack oath and Vulnerable raise the copied attack and its forecast",
+		rules.view(honed).enemies[0].intent.mimic_attack == 13 and _play(rules, honed, "bellHammer")
+		and rules.view(honed).enemies[0].intent.amount == 13)
+	var moth: Dictionary = rules.start(_options(["mothGuard", "mothStitch", "mothGuard", "mothStitch", "mothGuard"]).merged(
+		{"character": Characters.MOTHBINDER, "relics": ["spindleCharm"]}))
+	_check("a successful Follow still triggers the Spindle Charm outside the Mimic Pool",
+		_play(rules, moth, "mothGuard") and _play(rules, moth, "mothStitch") and moth.energy == 2)
+	var omen: Dictionary = rules.start(_options(["starRise", "starRise", "starRise", "starRise", "starRise"], Campaign.MIMIC_POOL).merged(
+		{"character": Characters.STARREADER, "relics": ["dawnCompass"]}))
+	_check("setting an Omen in the Mimic Pool still triggers the Dawn Compass",
+		_play(rules, omen, "starRise") and omen.energy == 3 and omen.mimicType == "attack")
+	var invalid := Rules.new({}, {"broken": [{"name": "Blank", "hp": 12, "moves": [{"kind": "mimic", "amount": 0, "attack": 4}]}]})
+	_check("a Mimic missing a shape fails validation", "Mimic" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -957,6 +1002,7 @@ func _initialize() -> void:
 	_verify_brine_leeches(rules)
 	_verify_kiln_sappers(rules)
 	_verify_vesper_thieves(rules)
+	_verify_mimic_pool(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

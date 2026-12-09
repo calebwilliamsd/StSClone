@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -204,6 +204,7 @@ func _build_interface() -> void:
 			Campaign.BRINE_LEECHES: encounter_name = Campaign.BRINE_LEECHES_NAME
 			Campaign.KILN_SAPPERS: encounter_name = Campaign.KILN_SAPPERS_NAME
 			Campaign.VESPER_THIEVES: encounter_name = Campaign.VESPER_THIEVES_NAME
+			Campaign.MIMIC_POOL: encounter_name = Campaign.MIMIC_POOL_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -522,6 +523,8 @@ func _render() -> void:
 	stage.set_verdict(enemies[0])
 	if enemies[0].has("gate_seals"):
 		stage.set_lockwarden_seals(enemies[0].gate_seals)
+	if combat.encounter == Campaign.MIMIC_POOL:
+		stage.set_mimic(enemies[0].intent)
 	if combat.encounter == Campaign.VESPER_THIEVES:
 		stage.set_pilfer(enemies[0].intent)
 	if combat.encounter == Campaign.KILN_SAPPERS:
@@ -881,6 +884,12 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 	if intent == null:
 		return "Defeated"
+	if intent.has("mimic"):
+		var now: String = {"attack": "%d damage" % intent.amount, "block": "gain %d Block" % intent.amount,
+			"strength": "gain %d Strength" % intent.amount, "weak": "apply %d Weak" % intent.amount}[intent.kind]
+		var copied: String = "your last %s" % str(intent.mimic).capitalize() if intent.mimic != "" else "nothing yet"
+		return "Mimic  ·  Copying %s: %s. It copies the last card you play this turn: Attack %d damage, Skill %d Block, Power %d Strength, none %d Weak." % [
+			copied, now, intent.mimic_attack, intent.mimic_block, intent.mimic_strength, intent.mimic_weak]
 	if actor_name == Campaign.LOCKWARDEN_NAME:
 		if intent.kind == "block":
 			return "Close the Gate  ·  Gain %d Block." % intent.amount

@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Mimic Pool
+
+Starting in version 51, one third of ordinary Tideworks fight rooms on displayed floors one and four roll the Mimic Pool. The 24-HP Brine Mimic cycles Mimic, 5 Block, Mimic and a 5-damage attack. The 16-HP Kelp Lurker cycles 1 Weak, a 5-damage attack and two 3-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+A Mimic turn copies the type of the last card the player played that turn. After an Attack it strikes for 8, after a Skill it gains 8 Block, after a Power it gains 1 Strength, and if no card was played it applies 1 Weak. The copied type resets at the start of each player turn. The intent updates as cards are played and lists all four outcomes. The attack oath and Vulnerable apply to the copied attack as to any attack.
+
 ## Vesper Thieves
 
 Starting in version 50, one third of ordinary Mute Belfry fight rooms on displayed floors one and three roll Vesper Thieves. The 24-HP Candle Pilferer acts before the 34-HP Clapper Brute. The Pilferer cycles Pilfer 7, a 5-damage attack, Pilfer 7 and 1 Weak. The Brute cycles an 8-damage attack, 7 Block and two 5-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,8 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "mimic" and not ["attack", "block", "strength", "weak"].all(func(key): return _natural(move.get(key)) and move[key] > 0):
+					return "Mimic requires positive attack, block, strength and weak values: " + str(id)
 				if move.kind == "fuse" and (move.amount == 0 or not _natural(move.get("blast")) or move.blast == 0):
 					return "Fuse requires positive turns and blast damage: " + str(id)
 				if move.kind == "requiem" and (move.amount == 0 or not _natural(move.get("silence"))
@@ -445,6 +447,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	state["player"]["block"] = 0
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
+	if state.has("mimicType"):
+		state.mimicType = ""
 	if state.has("turnAttacks"):
 		state.turnAttacks = 0
 	if state.has("verdictEvidence"):
@@ -963,6 +967,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_exhaust_strength(state)
 		"powers":
 			_trigger_relics(state, "first_played_power")
+	if state.has("mimicType"):
+		state.mimicType = card.type
 	if state.has("lastCardType"):
 		state["lastCardType"] = card.type
 		if _play_emitted_event(state, first_effect, "follow"):
@@ -1005,6 +1011,17 @@ func _play_removed_last_enemy_block(state: Dictionary, first_effect: int) -> boo
 
 func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
+	if move.kind == "mimic":
+		# Mimic becomes an ordinary move shaped by the last card type played this turn.
+		var copied: String = state.get("mimicType", "")
+		var shaped := {"kind": "weak", "amount": move.weak, "mimic": copied}
+		if copied == "attack":
+			shaped = {"kind": "attack", "amount": move.attack + state.enemyAttackBonus, "mimic": copied}
+		elif copied == "skill":
+			shaped = {"kind": "block", "amount": move.block, "mimic": copied}
+		elif copied == "power":
+			shaped = {"kind": "strength", "amount": move.strength, "mimic": copied}
+		return shaped
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
 	if move.kind == "echo":
@@ -1234,6 +1251,8 @@ func start(options: Dictionary) -> Dictionary:
 			state.turnAttacks = 0
 		if enemy.moves.any(func(move): return move.kind == "requiem"):
 			actor["requiem_mark"] = actor.hp
+		if enemy.moves.any(func(move): return move.kind == "mimic"):
+			state["mimicType"] = ""
 		if enemy.moves.any(func(move): return move.kind == "echo"):
 			state.echoHits = []
 			state.echoPhase = false
@@ -1422,7 +1441,13 @@ func view(state: Dictionary) -> Dictionary:
 				intent["source_name"] = state.enemies[move.source].name
 				intent["fallback"] = _attack_value(fights[state.encounter][index].moves[enemy.move].amount
 					+ state.enemyAttackBonus, enemy, player_at_enemy_phase)
-			elif move.kind == "pilfer":
+			if move.has("mimic"):
+				var pattern: Dictionary = fights[state.encounter][index].moves[enemy.move]
+				intent["mimic_attack"] = _attack_value(pattern.attack + state.enemyAttackBonus, enemy, player_at_enemy_phase)
+				intent["mimic_block"] = pattern.block
+				intent["mimic_strength"] = pattern.strength
+				intent["mimic_weak"] = pattern.weak
+			if move.kind == "pilfer":
 				var standing: int = enemy.hp - enemy.status.poison - enemy.status.scorch
 				intent["taken"] = mini(int(move.amount), int(player_at_enemy_phase.block)) if standing > 0 else 0
 			elif move.kind == "fuse":

@@ -508,6 +508,17 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if lit != null and lit.kind == "fuse" and visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
 			# Defusing early is worth more as the blast gets closer.
 			score += float(lit.blast) / float(lit.amount) * 0.7
+	for index in range(enemies.size()):
+		var copying: Variant = enemies[index].intent
+		if copying == null or not copying.has("mimic") or enemies[index].hp <= 0:
+			continue
+		# Playing this card sets what the Mimic copies; only an Attack makes it strike.
+		if card.type == "attack":
+			copying.kind = "attack"
+			copying.amount = copying.mimic_attack
+		else:
+			copying.kind = "block"
+			copying.amount = 0
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2

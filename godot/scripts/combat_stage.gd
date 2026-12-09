@@ -22,6 +22,7 @@ const HushAbbessModel = preload("res://scripts/hush_abbess_model.gd")
 const BrineLeechesModels = preload("res://scripts/brine_leeches_models.gd")
 const KilnSappersModels = preload("res://scripts/kiln_sappers_models.gd")
 const VesperThievesModels = preload("res://scripts/vesper_thieves_models.gd")
+const MimicPoolModels = preload("res://scripts/mimic_pool_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -51,6 +52,7 @@ const LEECH_LIGHT := Color("#ff7f6e")
 const FUSE_LIGHT := Color("#ffb45c")
 const PILFER_LIGHT := Color("#8ec5ff")
 const PILFER_LEAD := 0.45
+const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
@@ -125,6 +127,11 @@ var pilferer: Node3D
 var pilfer_hoard: Node3D
 var pilfer_light: OmniLight3D
 var pilfer_ready := false
+var brine_mimic: Node3D
+var mimic_mirror: MeshInstance3D
+var mimic_light: OmniLight3D
+var mimic_glow: StandardMaterial3D
+var mimic_copy := ""
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -370,6 +377,8 @@ func _show_region(encounter: String) -> void:
 		_show_sapper_trench()
 	elif encounter == Campaign.VESPER_THIEVES:
 		_show_vesper_nave()
+	elif encounter == Campaign.MIMIC_POOL:
+		_show_mimic_pool()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -542,6 +551,30 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_mimic_pool() -> void:
+	fill_light.light_color = Color("#79aab4")
+	rim_light.light_color = Color("#d4f2f4")
+	vault_environment.fog_light_color = Color("#20363c")
+	var stone := _stone("#4b5a5c", 0.30)
+	var brine := _material(Color("#2a6b72"), 0.15, 0.6)
+	var glass := _material(Color("#a9d6dc"), 0.5, 0.4)
+	var kelp := _material(Color("#3b6b44"), 0.0)
+	# A tidal pool ringed with stones, with mirror-bright shards set into its rim.
+	_column(region_details, 2.6, 2.6, 0.06, Vector3(0.3, 0.03, -4.8), brine, 32)
+	for rock in range(14):
+		var angle := float(rock) * TAU / 14.0
+		var at := Vector3(0.3 + cos(angle) * 2.7, 0.0, -4.8 + sin(angle) * 1.2)
+		_box(region_details, Vector3(0.5, 0.26 + (rock % 3) * 0.1, 0.4), at + Vector3(0, 0.14, 0), stone,
+			Vector3(0, angle, 0.1 * ((rock % 3) - 1)))
+		if rock % 3 == 0:
+			_box(region_details, Vector3(0.05, 0.4, 0.22), at + Vector3(0, 0.46, 0), glass, Vector3(0, angle, 0.2))
+	for strand in range(6):
+		var x := -2.2 + strand * 0.9
+		_box(region_details, Vector3(0.05, 1.1 + (strand % 2) * 0.4, 0.05), Vector3(x, 0.6, -6.0), kelp,
+			Vector3(0, 0, 0.1 * ((strand % 3) - 1)))
+	var glow := _lamp(Vector3(0.3, 0.6, -4.8), Color("#6fd8d0"), 1.6, 4.0)
+	glow.reparent(region_details)
 
 func _show_vesper_nave() -> void:
 	fill_light.light_color = Color("#8f9ac8")
@@ -1011,6 +1044,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	pilfer_hoard = null
 	pilfer_light = null
 	pilfer_ready = false
+	brine_mimic = null
+	mimic_mirror = null
+	mimic_light = null
+	mimic_glow = null
+	mimic_copy = ""
 	bomb_light = null
 	fuse_turns = 0
 	slagwright = null
@@ -1056,6 +1094,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_bomb := encounter == Campaign.KILN_SAPPERS and index == 1
 		var is_pilferer := encounter == Campaign.VESPER_THIEVES and index == 0
 		var is_brute := encounter == Campaign.VESPER_THIEVES and index == 1
+		var is_mimic := encounter == Campaign.MIMIC_POOL and index == 0
+		var is_lurker := encounter == Campaign.MIMIC_POOL and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
@@ -1089,6 +1129,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_mimic:
+			unit = MimicPoolModels.mimic()
+			brine_mimic = unit
+		elif is_lurker:
+			unit = MimicPoolModels.lurker()
 		elif is_pilferer:
 			unit = VesperThievesModels.pilferer()
 			pilferer = unit
@@ -1151,6 +1196,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_mimic:
+			x = 1.70
+			depth = 0.10
+			height = 2.05
+		elif is_lurker:
+			x = 3.45
+			depth = -0.46
+			height = 2.55
 		elif is_pilferer:
 			x = 1.60
 			depth = 0.10
@@ -1192,6 +1245,24 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			depth = -0.08
 			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_mimic:
+			var mirror := unit.find_child("Mirror", true, false) as Node3D
+			mimic_glow = _material(MIMIC_COLORS[""], 0.0, 1.4)
+			var disc := CylinderMesh.new()
+			disc.top_radius = 0.19
+			disc.bottom_radius = 0.19
+			disc.height = 0.02
+			disc.radial_segments = 20
+			mimic_mirror = MeshInstance3D.new()
+			mimic_mirror.mesh = disc
+			mimic_mirror.material_override = mimic_glow
+			mirror.add_child(mimic_mirror)
+			mimic_light = OmniLight3D.new()
+			mimic_light.light_color = MIMIC_COLORS[""]
+			mimic_light.light_energy = 0.8
+			mimic_light.omni_range = 2.2
+			mimic_light.position = Vector3(0, 0.3, 0)
+			mirror.add_child(mimic_light)
 		if is_pilferer:
 			pilfer_hoard = unit.find_child("Hoard", true, false) as Node3D
 			pilfer_light = OmniLight3D.new()
@@ -1383,6 +1454,10 @@ func _show_mantle(layers: int) -> void:
 		mantle_layers[index].scale = Vector3.ONE
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
+
+# What the Mimic is copying: "attack", "skill", "power" or "" (nothing yet).
+func set_mimic(intent: Variant) -> void:
+	mimic_copy = str(intent.mimic) if intent != null and intent.has("mimic") else ""
 
 # Whether the Pilferer is about to take Block; its sack glows while it would.
 func set_pilfer(intent: Variant) -> void:
@@ -3341,6 +3416,15 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(mimic_mirror):
+		var living: bool = not home[brine_mimic].defeated
+		var tint: Color = MIMIC_COLORS.get(mimic_copy, MIMIC_COLORS[""])
+		var blend := 1.0 if reduced_motion else minf(1.0, delta * 5.0)
+		mimic_glow.albedo_color = mimic_glow.albedo_color.lerp(tint, blend)
+		mimic_glow.emission = mimic_glow.emission.lerp(tint, blend)
+		mimic_light.light_color = mimic_light.light_color.lerp(tint, blend)
+		mimic_light.light_energy = (1.0 + (0.3 * sin(elapsed * 3.0) if not reduced_motion else 0.0)) if living else 0.0
+		mimic_glow.emission_energy_multiplier = 1.4 if living else 0.0
 	if is_instance_valid(pilfer_hoard):
 		var active: bool = not home[pilferer].defeated
 		var target_energy := (1.5 if pilfer_ready else 0.25) if active else 0.0
