@@ -740,6 +740,49 @@ func _verify_knell_echoes(rules: RefCounted) -> void:
 		"moves": [{"kind": "echo", "amount": 4, "source": 0}]}]})
 	_check("an Echo without an earlier enemy fails validation", "Echo" in invalid.validation_error)
 
+func _verify_hush_abbess(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, hammer, "closeShutters", "markTheSeam"], Campaign.HUSH_ABBESS)
+	var end := {"type": "end"}
+	var abbess: Dictionary = rules.start(options)
+	_check("the Hush Abbess opens with a 16-damage Requiem silenced by 12 damage",
+		abbess.enemies[0].hp == 88 and rules.view(abbess).enemies[0].intent
+			== {"kind": "requiem", "amount": 16, "silence": 12, "lost": 0, "silenced": false})
+	_check("an unanswered Requiem strikes and replays exactly",
+		rules.dispatch(abbess, end).ok and abbess.player.hp == 48
+		and abbess.events.any(func(event): return event.kind == "requiem_strike")
+		and rules.replay(options, abbess.commands) == abbess)
+	var quiet: Dictionary = rules.start(options)
+	_check("12 damage in one turn silences Requiem and the forecast tracks progress",
+		_play(rules, quiet, "bellHammer") and rules.view(quiet).enemies[0].intent.lost == 10
+		and not rules.view(quiet).enemies[0].intent.silenced and _play(rules, quiet, "bellHammer")
+		and rules.view(quiet).enemies[0].intent.silenced and rules.dispatch(quiet, end).ok
+		and quiet.player.hp == 64 and quiet.events.any(func(event): return event.kind == "requiem_silenced"))
+	var guarded: Dictionary = rules.start(options)
+	guarded.enemies[0].block = 15
+	_check("damage absorbed by the Abbess's Block does not count toward silence",
+		_play(rules, guarded, "bellHammer") and _play(rules, guarded, "bellHammer")
+		and rules.view(guarded).enemies[0].intent.lost == 5 and not rules.view(guarded).enemies[0].intent.silenced
+		and _play(rules, guarded, "bellHammer") and rules.view(guarded).enemies[0].intent.silenced)
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1, "potions": ["hushExtract"]}))
+	_check("the attack oath and Weak modify Requiem damage",
+		rules.view(honed).enemies[0].intent.amount == 17
+		and rules.dispatch(honed, {"type": "potion", "slot": 0, "target": 0}).ok
+		and rules.view(honed).enemies[0].intent.amount == 12 and rules.dispatch(honed, end).ok and honed.player.hp == 52)
+	var later: Dictionary = rules.start(options)
+	_check("the count resets each turn and the second Requiem needs 15",
+		_play(rules, later, "bellHammer") and rules.dispatch(later, end).ok and rules.dispatch(later, end).ok
+		and rules.dispatch(later, end).ok and later.enemies[0].hp < 88
+		and rules.view(later).enemies[0].intent.kind == "requiem" and rules.view(later).enemies[0].intent.lost == 0
+		and rules.view(later).enemies[0].intent.silence == 15 and rules.view(later).enemies[0].intent.amount == 20)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 20
+	_check("Poison ticking in the enemy phase does not silence Requiem",
+		rules.dispatch(poisoned, end).ok and poisoned.enemies[0].hp == 68 and poisoned.player.hp == 48)
+	var invalid := Rules.new({}, {"broken": [{"name": "Loud abbess", "hp": 12,
+		"moves": [{"kind": "requiem", "amount": 4, "silence": 0}]}]})
+	_check("Requiem without a silence threshold fails validation", "Requiem" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -761,6 +804,7 @@ func _initialize() -> void:
 	_verify_casting_crew(rules)
 	_verify_slagwright(rules)
 	_verify_knell_echoes(rules)
+	_verify_hush_abbess(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — The Hush Abbess
+
+- Campaign version 47 adds the Hush Abbess to half of Mute Belfry elite rooms. All 322 combat checks passed, including 8 Requiem checks: the opening forecast, an unanswered Requiem with exact replay, silencing with 12 damage and the live progress count, Block-absorbed damage not counting, the attack oath and Weak, the per-turn reset and the 15-damage second threshold, enemy-phase Poison not counting, and validation. The 106 act run checks with comparison flags passed.
+- An independent read-only review found no defect. It traced the forecast against resolution under Strength, Weak, Vulnerable, the attack oath, her Block, healing and mid-turn potion or relic damage, confirmed the silence mark is set at combat start and reset every player turn, that pre-v47 runs and other encounters never gain the key, and that the policy reads only visible intents.
+- The first tuning (80 HP, 7×2) was easier than the original elite, so she was raised to 88 HP and 8×2. Matched three-act runs used seeds 11200–11231 and holdout seeds 11300–11315 across all four characters, preferring elite rooms in the Mute Belfry, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Mean HP lost, original → Abbess | Mean turns | Requiems silenced | Three-act clears, v46 → v47 |
+|---|---|---:|---:|---:|---:|---:|
+| Pilgrim | main | 84 | 7.13 → 5.25 | 4.74 → 5.15 | 80 | 110/128 → 112/128 |
+| Pilgrim | holdout | 28 | 7.18 → 6.82 | 4.93 → 5.46 | 28 | 50/64 → 50/64 |
+| Final measure | main | 23 | 10.30 → 11.09 | 5.83 → 6.00 | 10 | 20/128 → 20/128 |
+| Final measure | holdout | 6 | 11.33 → 13.50 | 6.17 → 6.33 | 2 | 6/64 → 6/64 |
+
+- Defeats in matched elites were equal (2 → 2 main Final measure, 1 → 2 holdout Pilgrim). Elite rewards matched in every shared win. The Abbess is a little easier than the original elite at the lowest oath and a little harder at the highest; human balance remains open.
+- The seed 3 native showcase won on turn five with 37 HP: one Requiem silenced, one struck. The 15.8-second recording at 1440×900 and 60 FPS shows the new rig, the muffled chapel, the halo and both Requiem outcomes. [Full encounter recording](dist/Bellwrought-Hush-Abbess.mp4)
+- A genuine v47 route on seed 11201 entered the Abbess and autosaved on turn two at 53 HP. The exported game pack restored that save exactly, resolved two Requiems to victory on turn five and granted the reward. The same decisions saved as version 46 restored to the original elite. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 8, 2026 — Knell Echoes
 
 - Campaign version 46 adds Knell Echoes to one third of ordinary Mute Belfry rooms on displayed floors two and four. All 314 combat checks passed, including 10 Echo checks: the copied forecast, a two-hit toll copied once, the Strength fallback turn, defeating the Toller, Weak on the Shade, the attack oath, Toller Strength, a Poison death before acting, a lethal toll and validation. The 102 act run checks and 22 save checks passed. The Slagwright, Casting Crew and Carillon showcases still win.

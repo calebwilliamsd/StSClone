@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.KNELL_ECHOES_VERSION
+const VERSION := Campaign.HUSH_ABBESS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -147,6 +147,8 @@ func _encounter(room: Dictionary) -> String:
 				return Campaign.LOCKWARDEN
 			if state.act == 1 and state.version >= Campaign.SLAGWRIGHT_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
 				return Campaign.SLAGWRIGHT
+			if state.act == 2 and state.version >= Campaign.HUSH_ABBESS_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
+				return Campaign.HUSH_ABBESS
 			return region.elite
 	var late: bool = room.floor >= 5
 	var roll := _room_roll(room, ENCOUNTER_SALT)

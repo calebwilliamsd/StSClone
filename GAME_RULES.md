@@ -70,6 +70,12 @@ Starting in version 45, half of Kilnward elite rooms roll the Slagwright in plac
 
 Pour Mantle grants 6 Block and sets the Mantle to 3. Each hit from a player attack that deals at least 1 damage before Block and leaves the Slagwright standing sheds one Mantle and gives the player 1 Scorch, including hits absorbed by Block. A lethal hit sheds nothing. Poison, Scorch and potion damage do not shed. Slag Cast deals 8 damage plus 4 for each remaining Mantle before modifiers, then spends the Mantle. The intent and the aiming forecast show the Mantle shed, the Scorch gained and the resulting Slag Cast.
 
+## The Hush Abbess
+
+Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in place of the original elite. She has 88 HP and cycles a 16-damage Requiem, two 8-damage hits, 12 Block, a 20-damage Requiem and 2 Strength. Both elites use the same seeded elite reward table. Earlier saves keep their elite.
+
+Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
+
 ## Knell Echoes
 
 Starting in version 46, one third of ordinary Mute Belfry fight rooms on displayed floors two and four roll Knell Echoes. The Rope Toller has 38 HP and cycles a 7-damage attack, 9 Block, a 5×2 attack and 2 Strength. The Echo Shade has 24 HP and cycles Echo, 1 Weak and Echo. The encounter shares the ordinary reward table and carries the same shuffle seed as the room it replaces.

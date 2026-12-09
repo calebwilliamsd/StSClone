@@ -312,6 +312,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						var deaths: Array = combat.events.filter(func(event):
 							return event.kind == "death" and combat.enemies.any(func(enemy): return enemy.name == event.actor))
 						fight_samples[room_id]["first_kill"] = deaths[0].actor if not deaths.is_empty() else ""
+					if options.encounter == Campaign.HUSH_ABBESS:
+						fight_samples[room_id]["requiem_silenced"] = combat.events.filter(func(event):
+							return event.kind == "requiem_silenced").size()
 				if run.state["phase"] == "reward":
 					if not potion_samples.is_empty():
 						var offered: Variant = run.state.offers.get("potion")
@@ -857,6 +860,10 @@ func _initialize() -> void:
 		_report_casting_crew(10600, 32)
 	if "--casting-crew-holdout" in OS.get_cmdline_user_args():
 		_report_casting_crew(10700, 16)
+	if "--hush-abbess-matrix" in OS.get_cmdline_user_args():
+		_report_hush_abbess(11200, 32)
+	if "--hush-abbess-holdout" in OS.get_cmdline_user_args():
+		_report_hush_abbess(11300, 16)
 	if "--knell-echoes-matrix" in OS.get_cmdline_user_args():
 		_report_knell_echoes(11000, 32)
 	if "--knell-echoes-holdout" in OS.get_cmdline_user_args():
@@ -1373,6 +1380,67 @@ func _report_kilnward_events(first_seed: int, count: int) -> void:
 				first_seed + count - 1, results[variant]])
 	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
 	print("Kilnward event visits: ", seen)
+
+func _report_hush_abbess(first_seed: int, count: int) -> void:
+	var latest := Campaign.HUSH_ABBESS_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"belfry_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0},
+			{"belfry_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{}, {}]
+		var silenced := 0
+		var pairs := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		var shared_rewards := 0
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "route_preference_act": 2,
+				"track_fights": true, "track_fight_act": 2}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].belfry_arrivals += int(played.boss_entries.size() >= 2)
+					acts[variant].clears += int(run.state.result == "victory")
+					if played.boss_entries.size() == 3:
+						acts[variant].boss_arrivals += 1
+						acts[variant].boss_hp += played.boss_entries[2]
+					outcomes.append(played)
+				# The first two acts are identical between versions.
+				matched_entry = matched_entry and outcomes[0].boss_entries.slice(0, 2) == outcomes[1].boss_entries.slice(0, 2)
+				for room in outcomes[1].fight_samples:
+					var abbess: Dictionary = outcomes[1].fight_samples[room]
+					if abbess.options.encounter != Campaign.HUSH_ABBESS:
+						continue
+					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
+					if original.is_empty() or original.options.encounter != "hollow_elite" \
+							or original.options.merged({"encounter": Campaign.HUSH_ABBESS}, true) != abbess.options:
+						matched_entry = false
+						break
+					pairs += 1
+					silenced += int(abbess.get("requiem_silenced", 0))
+					var matched := [original, abbess]
+					for variant in 2:
+						for key in ["turns", "hp_lost", "potions_used", "defeat"]:
+							elite[variant][key] = elite[variant].get(key, 0) + int(matched[variant][key])
+					if not original.defeat and not abbess.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and original.reward == abbess.reward
+					# A substitution changes the entry conditions of any later fight.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Hush Abbess comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Hush Abbess comparison matches earlier acts, first substitutions and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Hush Abbess %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "abbess": elite[1],
+				"silenced": silenced, "shared_rewards": shared_rewards})])
 
 func _report_knell_echoes(first_seed: int, count: int) -> void:
 	var latest := Campaign.KNELL_ECHOES_VERSION

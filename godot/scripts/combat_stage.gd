@@ -18,6 +18,7 @@ const TideglassPatrolModels = preload("res://scripts/tideglass_patrol_models.gd"
 const LockwardenModel = preload("res://scripts/lockwarden_model.gd")
 const CastingCrewModels = preload("res://scripts/casting_crew_models.gd")
 const KnellEchoesModels = preload("res://scripts/knell_echoes_models.gd")
+const HushAbbessModel = preload("res://scripts/hush_abbess_model.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -42,6 +43,7 @@ const SEAL_LIGHT := Color("#92dce1")
 const RIVET_LIGHT := Color("#ff9857")
 const DRAFT_LIGHT := Color("#b6f0d6")
 const ECHO_LIGHT := Color("#c9b4ff")
+const REQUIEM_LIGHT := Color("#f3dfae")
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
@@ -98,6 +100,10 @@ var echo_shade: Node3D
 var echo_resonator: Node3D
 var echo_light: OmniLight3D
 var echo_copying := false
+var hush_abbess: Node3D
+var abbess_halo: Node3D
+var abbess_light: OmniLight3D
+var requiem_progress := -1.0
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -335,6 +341,8 @@ func _show_region(encounter: String) -> void:
 		_show_casting_beds()
 	elif encounter == Campaign.KNELL_ECHOES:
 		_show_rope_loft()
+	elif encounter == Campaign.HUSH_ABBESS:
+		_show_muffled_chapel()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -507,6 +515,33 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_muffled_chapel() -> void:
+	fill_light.light_color = Color("#b9a98c")
+	rim_light.light_color = Color("#e9dcc0")
+	vault_environment.fog_light_color = Color("#3b3540")
+	var slate := _stone("#4a4652", 0.34)
+	var linen := _material(Color("#cfc6b4"), 0.0)
+	var bronze := _material(Color("#a5845c"), 0.55)
+	var wax := _material(Color("#efe4c6"), 0.0, 0.25)
+	var flame := _material(REQUIEM_LIGHT, 0.0, 2.4)
+	# A choir screen of slate with bells hung behind it, each bound in linen.
+	_box(region_details, Vector3(6.2, 1.1, 0.34), Vector3(0.4, 0.55, -5.4), slate)
+	for index in range(5):
+		var at := Vector3(-1.9 + index * 1.15, 2.6 + (index % 2) * 0.35, -5.7)
+		_column(region_details, 0.02, 0.02, 1.2, at + Vector3(0, 0.95, 0), bronze, 6)
+		_column(region_details, 0.36, 0.18, 0.62, at, bronze, 14)
+		_column(region_details, 0.38, 0.30, 0.34, at + Vector3(0, -0.06, 0), linen, 14)
+	# Banks of votive candles on either side of the floor.
+	for side in [-1, 1]:
+		var base := Vector3(side * 3.3 + 0.4, 0.0, -3.4)
+		_box(region_details, Vector3(1.2, 0.36, 0.6), base + Vector3(0, 0.18, 0), slate)
+		for candle in range(5):
+			var at := base + Vector3(-0.45 + candle * 0.22, 0.48 + (candle % 2) * 0.08, 0.0)
+			_column(region_details, 0.045, 0.045, 0.22 + (candle % 2) * 0.16, at, wax, 8)
+			_box(region_details, Vector3(0.03, 0.07, 0.03), at + Vector3(0, 0.16 + (candle % 2) * 0.08, 0), flame)
+		var glow := _lamp(base + Vector3(0, 1.0, 0.3), REQUIEM_LIGHT, 1.8, 3.6)
+		glow.reparent(region_details)
 
 func _show_rope_loft() -> void:
 	fill_light.light_color = Color("#9a8fd0")
@@ -859,6 +894,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	echo_resonator = null
 	echo_light = null
 	echo_copying = false
+	hush_abbess = null
+	abbess_halo = null
+	abbess_light = null
+	requiem_progress = -1.0
 	slagwright = null
 	mantle_layers.clear()
 	slag_mantle = 0
@@ -895,6 +934,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_skimmer := encounter == Campaign.CASTING_CREW and index == 1
 		var is_toller := encounter == Campaign.KNELL_ECHOES and index == 0
 		var is_shade := encounter == Campaign.KNELL_ECHOES and index == 1
+		var is_abbess := encounter == Campaign.HUSH_ABBESS
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
@@ -928,6 +968,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_abbess:
+			unit = HushAbbessModel.abbess()
+			hush_abbess = unit
 		elif is_toller:
 			unit = KnellEchoesModels.toller()
 			echo_toller = unit
@@ -972,6 +1015,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_abbess:
+			x = 2.42
+			depth = -0.10
+			height = 3.12
 		elif is_toller:
 			x = 1.55
 			depth = 0.10
@@ -985,6 +1032,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			depth = -0.08
 			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_abbess:
+			abbess_halo = unit.find_child("Halo", true, false) as Node3D
+			abbess_light = OmniLight3D.new()
+			abbess_light.light_color = REQUIEM_LIGHT
+			abbess_light.light_energy = 0.0
+			abbess_light.omni_range = 2.8
+			abbess_halo.add_child(abbess_light)
 		if is_shade:
 			echo_resonator = unit.get_node("Body/Resonator")
 			echo_light = OmniLight3D.new()
@@ -1146,6 +1200,13 @@ func _show_mantle(layers: int) -> void:
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
 
+# Progress toward silencing a pending Requiem, from 0 to 1; -1 when none is pending.
+func set_requiem(intent: Variant) -> void:
+	if intent == null or intent.kind != "requiem":
+		requiem_progress = -1.0
+	else:
+		requiem_progress = 1.0 if intent.silenced else float(intent.lost) / float(intent.silence)
+
 func set_echo(intent: Variant) -> void:
 	echo_copying = intent != null and intent.kind == "echo" and intent.echoing
 
@@ -1219,6 +1280,8 @@ func set_reduced_motion(enabled: bool) -> void:
 		patrol_lamp_light.light_energy = 0.0 if home[patrol_lantern].defeated else 1.56
 	if not mantle_layers.is_empty():
 		_show_mantle(slag_mantle)
+	if is_instance_valid(abbess_halo):
+		abbess_halo.rotation.y = 0.0
 	if is_instance_valid(echo_resonator):
 		echo_light.light_energy = 0.0 if home[echo_shade].defeated else (1.3 if echo_copying else 0.4)
 	if is_instance_valid(draft_rotor):
@@ -1395,6 +1458,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var gatefall := {}
 	var hot_rivet := {}
 	var echo := {}
+	var requiem := {}
 	var draft := {}
 	var slag_cast := {}
 	var mantle_pour := {}
@@ -1437,6 +1501,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				if not slag_cast.is_empty() and event.target == -1 and source == slagwright:
 					packets[-1]["slag_cast"] = slag_cast.mantle
 					slag_cast = {}
+				if not requiem.is_empty() and event.target == -1 and event.get("source", "") == requiem.actor:
+					packets[-1]["requiem"] = true
+					requiem = {}
 				if not echo.is_empty() and event.target == -1 and event.get("source", "") == echo.actor:
 					packets[-1]["echo"] = echo.echoing
 					echo = {}
@@ -1492,6 +1559,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				hot_rivet = event
 			"echo_strike":
 				echo = event
+			"requiem_strike":
+				requiem = event
+			"requiem_silenced":
+				_schedule_visual(packets.size() * HIT_SPACING, revision, _show_requiem_silenced.bind(event.actor))
 			"slag_cast_strike":
 				slag_cast = event
 				cast_spent = int(event.mantle)
@@ -1712,6 +1783,8 @@ func _begin_strike(packet: Dictionary) -> void:
 		_show_hot_rivet(packet.source, packet.target)
 	elif packet.has("echo"):
 		_show_echo(packet.source, packet.target, packet.echo)
+	elif packet.has("requiem"):
+		_show_requiem(packet.source, packet.target)
 	elif packet.has("aftertone"):
 		_show_aftertone(packet.source, packet.target, packet.aftertone)
 	elif packet.has("sounding"):
@@ -2644,6 +2717,50 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
 
+func _show_requiem(source: Node3D, target: Node3D) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var mouth := source.get_node("Body/RightArm/BellMouth") as Marker3D
+	var from := mouth.global_position
+	var to := target.position + Vector3(0.12, 1.15, 0.24)
+	var axis := (to - from).normalized()
+	var gold := _material(REQUIEM_LIGHT, 0.0, 2.2)
+	var tween := effect.create_tween().set_parallel()
+	# Three heavy peals roll out of the bound bell toward the target.
+	for index in range(3):
+		var ring := _ring(effect, 0.30, 0.035, from, gold)
+		ring.quaternion = Quaternion(Vector3.UP, axis)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var delay := index * 0.05
+		tween.tween_property(ring, "position", to, IMPACT_TIME - delay).set_delay(delay)
+		tween.tween_property(ring, "scale", Vector3.ONE * (2.0 + index * 0.6), IMPACT_TIME - delay).set_delay(delay)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.12).set_delay(IMPACT_TIME + 0.02)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = from
+	impact_light.light_color = REQUIEM_LIGHT
+	impact_light.light_energy = 3.2
+	if not reduced_motion:
+		shake(0.35)
+
+func _show_requiem_silenced(actor_name: String) -> void:
+	var abbess := _actor_named(actor_name)
+	if abbess == null or home[abbess].dead:
+		return
+	_play_pose(abbess, "hit")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var mouth := abbess.get_node("Body/RightArm/BellMouth") as Marker3D
+	var linen := _material(Color("#e8dfcc"), 0.0, 0.6)
+	var tween := effect.create_tween().set_parallel()
+	# Linen bands tighten around the bell: the Requiem is choked off.
+	for index in range(3):
+		var band := _ring(effect, 0.70 - index * 0.08, 0.025, mouth.global_position + Vector3.UP * (0.1 + index * 0.12), linen)
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(band, "scale", Vector3.ONE * 0.45, 0.32).set_delay(index * 0.06)
+		tween.tween_property(band, "scale", Vector3.ZERO, 0.16).set_delay(0.5 + index * 0.06)
+	_float_caption(effect, tween, "Silenced", REQUIEM_LIGHT, mouth.global_position + Vector3.UP * 1.7)
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_echo(source: Node3D, target: Node3D, copied: bool) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -2923,6 +3040,15 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(abbess_halo):
+		var active: bool = not home[hush_abbess].defeated
+		var ringing := requiem_progress >= 0.0 and requiem_progress < 1.0
+		if active and not reduced_motion:
+			abbess_halo.rotate_y(delta * (1.6 * (1.0 - requiem_progress) + 0.3 if ringing else 0.25))
+		var energy := 0.0
+		if active and ringing:
+			energy = 2.2 * (1.0 - requiem_progress) + 0.3
+		abbess_light.light_energy = energy if reduced_motion else move_toward(abbess_light.light_energy, energy, delta * 3.0)
 	if is_instance_valid(echo_resonator):
 		var active: bool = not home[echo_shade].defeated
 		if active and not reduced_motion:

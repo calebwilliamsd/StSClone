@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,9 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "requiem" and (move.amount == 0 or not _natural(move.get("silence"))
+						or move.silence == 0 or move.has("hits")):
+					return "Requiem requires positive damage and a silence threshold on one hit: " + str(id)
 				if move.kind == "echo" and (move.amount == 0 or not _natural(move.get("source"))
 						or move.source >= enemy_index or move.has("hits")):
 					return "Echo requires an earlier enemy to copy and a positive fallback on one hit: " + str(id)
@@ -452,6 +455,9 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
 	state["drainedEnergy"] = 0
+	for enemy in state.enemies:
+		if enemy.has("requiem_mark"):
+			enemy.requiem_mark = enemy.hp
 	_apply_opening_powers(state, retained_count)
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
@@ -725,6 +731,12 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "slag_cast_strike", {"actor": enemy.name, "mantle": move.mantle})
 			_strike(state, enemy, [-1], move.amount)
 			enemy.mantle = 0
+		"requiem":
+			if move.silenced:
+				_log(state, "requiem_silenced", {"actor": enemy.name, "lost": move.lost, "silence": move.silence})
+			else:
+				_log(state, "requiem_strike", {"actor": enemy.name, "lost": move.lost, "silence": move.silence})
+				_strike(state, enemy, [-1], move.amount)
 		"echo":
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
@@ -969,6 +981,14 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 		return {"kind": "recover", "amount": 0}
 	if move.kind == "echo":
 		return _echo_move(state, move)
+	if move.kind == "requiem":
+		# HP lost since the player's turn began; Block-absorbed damage does not count.
+		var enemy: Dictionary = state.enemies[index]
+		var requiem := move.duplicate()
+		requiem["amount"] = move.amount + state.enemyAttackBonus
+		requiem["lost"] = maxi(0, int(enemy.requiem_mark) - int(enemy.hp))
+		requiem["silenced"] = requiem.lost >= move.silence
+		return requiem
 	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "slag_cast"] \
 			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
@@ -1184,6 +1204,8 @@ func start(options: Dictionary) -> Dictionary:
 			_gain_block(state, actor, opening_block)
 		if enemy.moves.any(func(move): return move.kind == "backpressure"):
 			state.turnAttacks = 0
+		if enemy.moves.any(func(move): return move.kind == "requiem"):
+			actor["requiem_mark"] = actor.hp
 		if enemy.moves.any(func(move): return move.kind == "echo"):
 			state.echoHits = []
 			state.echoPhase = false

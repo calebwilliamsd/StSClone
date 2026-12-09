@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -188,7 +188,8 @@ static func _recoil(enemies: Array, current_block: int) -> int:
 	return total
 
 static func _direct_attack(intent: Dictionary) -> bool:
-	return (intent.kind in DIRECT_ATTACKS and (intent.kind != "gatefall" or intent.gate_hp > 0)) \
+	return (intent.kind in DIRECT_ATTACKS and (intent.kind != "gatefall" or intent.gate_hp > 0)
+			and (intent.kind != "requiem" or not intent.silenced)) \
 		or (intent.kind == "verdict" and not intent.answered)
 
 static func _undertow_at_block(intent: Dictionary, block: int) -> int:
@@ -461,6 +462,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			if enemy.status.weak > 0 and original.status.weak == 0:
 				revised = floori(revised * 0.75)
 			enemy.intent.amount = revised
+		elif enemy.intent.kind == "requiem" and not enemy.intent.silenced \
+				and original.hp - enemy.hp + int(original.intent.lost) >= int(original.intent.silence):
+			enemy.intent.silenced = true
+		elif enemy.intent.kind == "requiem" and not enemy.intent.silenced and original.hp > enemy.hp:
+			# Partial progress keeps later cards this turn able to silence it.
+			score += float(original.hp - enemy.hp) / float(original.intent.silence) * float(enemy.intent.amount) * 0.45
 		elif enemy.intent.kind == "gatefall":
 			enemy.intent.gate_hp = maxi(0, enemy.hp - enemy.status.poison - enemy.status.get("scorch", 0))
 			var revised := _gatefall_at_health(original.intent, enemy.intent.gate_hp)

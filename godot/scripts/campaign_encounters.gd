@@ -9,6 +9,10 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.HUSH_ABBESS: [_enemy(Campaign.HUSH_ABBESS_NAME, 88, [
+			{"kind": "requiem", "amount": 16, "silence": 12}, _move("attack", 8, 2), _move("block", 12),
+			{"kind": "requiem", "amount": 20, "silence": 15}, _move("strength", 2)
+		])],
 		Campaign.KNELL_ECHOES: [
 			_enemy(Campaign.ROPE_TOLLER_NAME, 38, [
 				_move("attack", 7), _move("block", 9), _move("attack", 5, 2), _move("strength", 2)
