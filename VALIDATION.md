@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Silent Verger
+
+- Campaign version 62 adds the Silent Verger to one quarter of Mute Belfry elite rooms, the twelfth of 15 elite encounters. All 424 combat checks passed, including 6 Censer checks: the panel value, a Skill giving 3 Block, a second Skill stacking 3 more, an Attack giving none, a fallen Verger gaining none, and validation of a zero Censer. The 117 default act checks passed, including a check that v62 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Silent Verger, Tower Clock and Reflux Smelter showcases still win.
+- An independent read-only review confirmed that every Skill reaches the one play path, including upgraded and free cards and replays, that Status and Curse cards never swing the Censer, that Censer Block expires before the Verger acts, that a Skill ending the fight logs no Censer, and that relic Block-break checks run before the Censer adds Block. It found no defects; a misplaced comment was moved back above the clock function.
+- Matched two-act runs used seeds 14200–14231 and holdout seeds 14300–14315 across all four characters, compared against the original Mute Belfry elite, the Hush Abbess or the Tower Clock in the same room with identical decks, HP and shuffle seeds. The first tuning (74 HP) cost about 2 HP less per Pilgrim fight; the final tuning has 78 HP.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Verger | Total turns | Three-act clears, v61 → v62 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 31 | 239 → 187 | 144 → 146 | 112/128 → 112/128 |
+| Pilgrim | holdout | 29 | 190 → 194 | 121 → 123 | 57/64 → 57/64 |
+| Final measure | main | 7 | 92 → 92 | 35 → 41 | 20/128 → 19/128 |
+| Final measure | holdout | 6 | 43 → 33 | 31 → 34 | 7/64 → 7/64 |
+
+- Two holdout Pilgrim fights against the Verger were lost, against none against the originals; act clears were unchanged. Final measure samples are small because few runs reach the third act. Human balance remains open.
+- The seed 16 native showcase with the Iron Ward deck won on turn five with 63 HP after five Censers. The recording at 1440×900 and 60 FPS shows the new rig in the shrouded chapel, the smoke rings rising with each Skill and the defeat. [Full encounter recording](dist/Bellwrought-Silent-Verger.mp4)
+- A genuine v62 route on seed 14209 entered the Silent Verger and autosaved on turn two at 58 HP. The exported game pack restored that save exactly, won after ten Censers and granted the reward. The same decisions saved as version 61 restored to the original Tower Clock fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Reflux Smelter
 
 - Campaign version 61 adds the Reflux Smelter to one quarter of Kilnward elite rooms, the eleventh of 15 elite encounters. All 418 combat checks passed, including 6 Reflux checks: the panel value, 3 Vulnerable returning 2, 1 Poison returning 1, Strength not being returned, a Vulnerable card returning Vulnerable in play, and validation of a zero Reflux. The 116 default act checks passed, including a check that v61 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Reflux Smelter, Barnacle Hulk and Bellows Twins showcases still win.

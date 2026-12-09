@@ -33,6 +33,7 @@ const BellowsTwinsModels = preload("res://scripts/bellows_twins_models.gd")
 const TowerClockModels = preload("res://scripts/tower_clock_models.gd")
 const BarnacleHulkModels = preload("res://scripts/barnacle_hulk_models.gd")
 const RefluxSmelterModels = preload("res://scripts/reflux_smelter_models.gd")
+const SilentVergerModels = preload("res://scripts/silent_verger_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -71,6 +72,7 @@ const STOKE_LIGHT := Color("#ffa04a")
 const MIDNIGHT_LIGHT := Color("#ffe6a0")
 const ACCRETE_LIGHT := Color("#e8e2d0")
 const REFLUX_LIGHT := Color("#cfe6ee")
+const CENSER_SMOKE := Color("#b9b4ac")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -423,6 +425,8 @@ func _show_region(encounter: String) -> void:
 		_show_breaker_yard()
 	elif encounter == Campaign.REFLUX_SMELTER:
 		_show_glass_works()
+	elif encounter == Campaign.SILENT_VERGER:
+		_show_quiet_chapel()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -595,6 +599,24 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_quiet_chapel() -> void:
+	fill_light.light_color = Color("#8f8aa0")
+	rim_light.light_color = Color("#e6dcc8")
+	vault_environment.fog_light_color = Color("#24222a")
+	var stone := _stone("#4a4850", 0.30)
+	var wood := _material(Color("#3a2a20"), 0.0, 0.0)
+	var wax := _material(Color("#efe4cc"), 0.0, 0.3)
+	# A side chapel: a screen of dark pews, a row of unlit votive candles and
+	# a bell hung shrouded in cloth so it cannot ring.
+	_box(region_details, Vector3(6.0, 2.8, 0.5), Vector3(0.3, 1.4, -6.0), stone)
+	for pew in range(3):
+		_box(region_details, Vector3(2.2, 0.5, 0.18), Vector3(-1.6 + pew * 1.9, 0.25, -5.0), wood)
+	for candle in range(9):
+		_box(region_details, Vector3(0.06, 0.18 + (candle % 3) * 0.06, 0.06), Vector3(-1.2 + candle * 0.3, 0.98, -5.6), wax)
+	_box(region_details, Vector3(4.0, 0.08, 0.3), Vector3(0.0, 0.86, -5.6), wood)
+	var shroud := _material(Color("#6a6460"), 0.0, 0.0)
+	_box(region_details, Vector3(0.9, 1.0, 0.9), Vector3(2.4, 2.4, -5.4), shroud)
 
 func _show_glass_works() -> void:
 	fill_light.light_color = Color("#b88a66")
@@ -1342,6 +1364,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_clock := encounter == Campaign.TOWER_CLOCK
 		var is_hulk := encounter == Campaign.BARNACLE_HULK
 		var is_smelter := encounter == Campaign.REFLUX_SMELTER
+		var is_verger := encounter == Campaign.SILENT_VERGER
 		var is_captain := encounter == Campaign.WRECK_CREW and index == 2
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
@@ -1382,6 +1405,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = DirgeMournersModels.mourner(index)
+		elif is_verger:
+			unit = SilentVergerModels.verger()
 		elif is_smelter:
 			unit = RefluxSmelterModels.smelter()
 		elif is_hulk:
@@ -1478,6 +1503,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_verger:
+			x = 2.42
+			depth = -0.10
+			height = 2.40
 		elif is_smelter:
 			x = 2.42
 			depth = -0.10
@@ -2184,6 +2213,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"censer":
+				var swinging := _actor_named(event.actor)
+				if swinging != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_censer.bind(swinging, int(event.amount)))
 			"reflux":
 				var mirror := _actor_named(event.actor)
 				if mirror != null:
@@ -3409,6 +3442,24 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_censer(verger: Node3D, amount: int) -> void:
+	if not is_instance_valid(verger) or home[verger].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var smoke := _material(CENSER_SMOKE, 0.0, 0.6)
+	var tween := effect.create_tween().set_parallel()
+	# Smoke rings rise from the censer and settle around the Verger as a ward.
+	var from := verger.position + Vector3(-0.3, 0.6, 0.4)
+	for index in range(4):
+		var ring := _ring(effect, 0.12, 0.03, from, smoke)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(ring, "position", verger.position + Vector3(0, 0.6 + index * 0.4, 0), 0.5).set_delay(index * 0.08)
+		tween.tween_property(ring, "scale", Vector3.ONE * 4.0, 0.5).set_delay(index * 0.08)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.15).set_delay(0.55 + index * 0.08)
+	_float_caption(effect, tween, "+%d Block" % amount, CENSER_SMOKE, verger.position + Vector3(0, 2.6, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_reflux(smelter: Node3D, key: String, amount: int) -> void:
 	if not is_instance_valid(smelter) or home[smelter].dead or not is_instance_valid(hero):

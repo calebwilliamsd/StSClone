@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("censer") and (not _natural(enemy.censer) or enemy.censer == 0):
+				return "A censer requires positive Block: " + str(id)
 			if enemy.has("reflux") and (not _natural(enemy.reflux) or enemy.reflux == 0):
 				return "Reflux requires a positive value: " + str(id)
 			if enemy.has("accrete") and (not _natural(enemy.accrete) or enemy.accrete == 0
@@ -1082,6 +1084,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	_settle(state)
 	if state.result == null:
 		_advance_clocks(state)
+	if state.result == null and card.type == "skill":
+		_swing_censers(state)
 	if state.has("cardsPlayedThisTurn"):
 		state.cardsPlayedThisTurn += 1
 		if state.result == null and state.cardsPlayedThisTurn == 4:
@@ -1090,6 +1094,15 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			for enemy in state.enemies:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
+
+# Each Skill the player plays makes every living censer gain its Block.
+func _swing_censers(state: Dictionary) -> void:
+	for index in range(state.enemies.size()):
+		var verger: Dictionary = state.enemies[index]
+		if verger.hp <= 0 or not verger.has("censer"):
+			continue
+		_log(state, "censer", {"actor": verger.name, "target": index, "amount": verger.censer})
+		_gain_block(state, verger, int(verger.censer))
 
 # Each card played advances every living clock by one hour. At its limit it strikes
 # Midnight at once, through the player's Block, and starts over.
@@ -1377,6 +1390,8 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("censer"):
+			actor["censer"] = enemy.censer
 		if enemy.has("reflux"):
 			actor["reflux"] = enemy.reflux
 		if enemy.has("accrete"):
@@ -1662,6 +1677,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("censer"):
+			shown["censer"] = enemy.censer
 		if enemy.has("reflux"):
 			shown["reflux"] = enemy.reflux
 		if enemy.has("accrete"):

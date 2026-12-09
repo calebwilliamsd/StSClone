@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Reflux-Smelter-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Reflux-Smelter-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Silent-Verger-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Silent-Verger-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -111,6 +111,8 @@ Choose **Tower Clock**, **Iron Ward** and seed 12 in the 3D combat demo. Every c
 Choose **Barnacle Hulk**, **Iron Ward** and seed 13 in the 3D combat demo. Every hit of yours under 5 damage leaves the Hulk 2 more Block, so favour heavy blows. The fight is recorded in `dist/Bellwrought-Barnacle-Hulk.mp4`. New campaigns can meet the Hulk as a Tideworks elite.
 
 Choose **Reflux Smelter**, **Iron Ward** and seed 14 in the 3D combat demo. Every Weak, Vulnerable, Poison or Scorch you put on the Smelter comes partly back to you, so weigh each debuff. The fight is recorded in `dist/Bellwrought-Reflux-Smelter.mp4`. New campaigns can meet the Smelter as a Kilnward elite.
+
+Choose **Silent Verger**, **Iron Ward** and seed 16 in the 3D combat demo. Every Skill you play gives the Verger 3 Block, so lean on Attacks. The fight is recorded in `dist/Bellwrought-Silent-Verger.mp4`. New campaigns can meet the Verger as a Mute Belfry elite.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 
@@ -228,8 +230,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Reflux-Smelter-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Reflux-Smelter-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Silent-Verger-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Silent-Verger-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

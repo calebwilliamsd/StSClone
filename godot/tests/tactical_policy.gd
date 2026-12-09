@@ -520,6 +520,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# A Skill makes every living Censer gain Block.
+	if card.type == "skill":
+		for index in range(enemies.size()):
+			if visible.enemies[index].has("censer") and enemies[index].hp > 0:
+				score -= float(visible.enemies[index].censer) * 0.5
 	# A debuff landing on a Refluxing Smelter comes partly back to the player.
 	for index in range(enemies.size()):
 		var smelter: Dictionary = visible.enemies[index]

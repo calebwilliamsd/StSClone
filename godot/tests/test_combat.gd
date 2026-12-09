@@ -933,6 +933,26 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_silent_verger(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.SILENT_VERGER)
+	var open: Dictionary = rules.start(options)
+	_check("the Silent Verger shows Censer 3", rules.view(open).enemies[0].censer == 3)
+	var skill: Dictionary = rules.start(options)
+	_check("a Skill gives the Verger 3 Block",
+		_play(rules, skill, "closeShutters", 0) and skill.enemies[0].block == 3
+		and skill.events.any(func(event): return event.kind == "censer" and event.amount == 3))
+	_check("a second Skill gives 3 more", _play(rules, skill, "closeShutters", 0) and skill.enemies[0].block == 6)
+	var attack: Dictionary = rules.start(options)
+	_check("an Attack gives the Verger no Block",
+		_play(rules, attack, "copperSplinter", 0) and attack.enemies[0].block == 0
+		and not attack.events.any(func(event): return event.kind == "censer"))
+	var fallen: Dictionary = rules.start(options)
+	fallen.enemies[0].hp = 0
+	rules._swing_censers(fallen)
+	_check("a fallen Verger gains no Block", fallen.enemies[0].block == 0)
+	var invalid := Rules.new({}, {"broken": [{"name": "Glass", "hp": 12, "censer": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a zero censer fails validation", "censer" in invalid.validation_error)
+
 func _verify_reflux_smelter(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.REFLUX_SMELTER)
 	var open: Dictionary = rules.start(options)
@@ -1299,6 +1319,7 @@ func _initialize() -> void:
 	_verify_tower_clock(rules)
 	_verify_barnacle_hulk(rules)
 	_verify_reflux_smelter(rules)
+	_verify_silent_verger(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)
