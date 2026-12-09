@@ -556,6 +556,72 @@ func _verify_lockwarden(rules: RefCounted) -> void:
 		"moves": [{"kind": "gatefall", "amount": 8, "per_seal": 6}]}]})
 	_check("Gatefall rejects reversed seal thresholds", "Gatefall" in invalid.validation_error)
 
+func _verify_casting_crew(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options(["closeShutters", "closeShutters", hammer, hammer, "markTheSeam"], Campaign.CASTING_CREW)
+	var end := {"type": "end"}
+	var charged: Dictionary = rules.start(options)
+	var opening: Array = rules.view(charged).enemies
+	_check("the Casting Crew telegraphs Hot Rivet and a supporting 4-point attack",
+		opening[0].hp == 36 and opening[0].intent == {"kind": "hot_rivet", "amount": 8, "cap": 3, "scorch": 3}
+		and opening[1].hp == 27 and opening[1].intent.amount == 4)
+	_check("an unguarded Rivet applies three Scorch, ticks once and feeds both Draft guards",
+		rules.dispatch(charged, end).ok and charged.player.hp == 49 and charged.player.status.scorch == 2
+		and rules.view(charged).enemies[1].intent == {"kind": "draft_guard", "amount": 6, "cap": 2,
+			"spent": 2, "recipients": [Campaign.SLAG_DRIVER_NAME, Campaign.DRAFT_SKIMMER_NAME]})
+	var next: int = charged.events.size()
+	var ready := charged.duplicate(true)
+	_check("Draw Draft spends Scorch before the next tick and guards the crew after both regular moves",
+		rules.dispatch(charged, end).ok and charged.player.hp == 43 and charged.player.status.scorch == 0
+		and charged.enemies[0].block == 6 and charged.enemies[1].block == 6
+		and charged.events[next + 1].kind == "draft_guard" and charged.events[next + 2].kind == "block"
+		and rules.replay(options, charged.commands) == charged)
+	var partial: Dictionary = rules.start(options)
+	_check("partial Block applies Scorch only for uncovered HP and leaves one unit for Draft",
+		_play(rules, partial, "closeShutters") and rules.view(partial).enemies[0].intent.scorch == 2
+		and rules.dispatch(partial, end).ok and partial.player.hp == 56 and partial.player.status.scorch == 1
+		and rules.view(partial).enemies[1].intent.amount == 3 and rules.dispatch(partial, end).ok
+		and partial.enemies.all(func(enemy): return enemy.block == 3) and partial.player.status.scorch == 0)
+	var guarded: Dictionary = rules.start(options)
+	_check("fully blocking Rivet denies Scorch and leaves both Draft wards empty",
+		_play(rules, guarded, "closeShutters") and _play(rules, guarded, "closeShutters")
+		and rules.view(guarded).enemies[0].intent.scorch == 0 and rules.dispatch(guarded, end).ok
+		and guarded.player.hp == 64 and rules.view(guarded).enemies[1].intent.amount == 0
+		and rules.dispatch(guarded, end).ok and guarded.enemies.all(func(enemy): return enemy.block == 0))
+	var relentless: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1, "potions": ["hushExtract"]}))
+	_check("the attack oath and Weak modify damage before checking for Scorch through Block",
+		rules.view(relentless).enemies[0].intent.amount == 9
+		and rules.dispatch(relentless, {"type": "potion", "slot": 0, "target": 0}).ok
+		and rules.view(relentless).enemies[0].intent.amount == 6 and _play(rules, relentless, "closeShutters")
+		and rules.view(relentless).enemies[0].intent.scorch == 0 and rules.dispatch(relentless, end).ok
+		and relentless.player.hp == 59 and relentless.player.status.scorch == 0)
+	var no_skimmer: Dictionary = rules.start(options)
+	_check("defeating the Skimmer prevents the guard without removing the Driver's Scorch",
+		_play(rules, no_skimmer, "markTheSeam", 1) and _play(rules, no_skimmer, "bellHammer", 1)
+		and _play(rules, no_skimmer, "bellHammer", 1) and no_skimmer.enemies[1].hp == 0
+		and rules.dispatch(no_skimmer, end).ok and rules.dispatch(no_skimmer, end).ok
+		and no_skimmer.player.status.scorch == 1 and no_skimmer.enemies[0].block == 0
+		and not no_skimmer.events.any(func(event): return event.kind == "draft_guard"))
+	var dying_driver := ready.duplicate(true)
+	dying_driver.enemies[0].hp = 2
+	dying_driver.enemies[0].status.poison = 2
+	_check("a Driver set to fall from Poison drops out of the forecast and gets no Block",
+		rules.view(dying_driver).enemies[1].intent.recipients == [Campaign.DRAFT_SKIMMER_NAME]
+		and rules.dispatch(dying_driver, end).ok and dying_driver.enemies[0].hp == 0 and dying_driver.enemies[0].block == 0
+		and dying_driver.enemies[1].block == 6)
+	var capped := ready.duplicate(true)
+	capped.player.status.scorch = 4
+	_check("Draw Draft spends at most two Scorch and leaves the rest to tick",
+		rules.view(capped).enemies[1].intent.spent == 2 and rules.dispatch(capped, end).ok
+		and capped.player.hp == 41 and capped.player.status.scorch == 1)
+	var lethal: Dictionary = rules.start(options.merged({"hp": 7}, true))
+	_check("a lethal Rivet ends the fight before a burn or supporting attack",
+		rules.dispatch(lethal, end).ok and lethal.result == "defeat" and lethal.player.status.scorch == 0
+		and lethal.events.filter(func(event): return event.kind == "damage").size() == 1)
+	var invalid := Rules.new({}, {"broken": [{"name": "Invalid draft", "hp": 12,
+		"moves": [{"kind": "draft_guard", "amount": 3, "cap": 0}]}]})
+	_check("zero-cap Draft Guard definitions fail validation", "draft_guard" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -574,6 +640,7 @@ func _initialize() -> void:
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)
+	_verify_casting_crew(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

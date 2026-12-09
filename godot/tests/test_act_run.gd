@@ -212,6 +212,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
 	var preference_act: int = config.get("route_preference_act", -1)
+	var sampled_act: int = config.get("track_fight_act", -1)
 	var combat_count := 0
 	var combat_turns := 0
 	var boss_entry_hp := -1
@@ -300,11 +301,17 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if not run.finish_combat(combat)["ok"]:
 					all_actions_ok = false
 					break
-				if config.get("track_fights", false) and run.state.roomKind in ["fight", "elite"]:
+				if config.get("track_fights", false) and run.state.roomKind in ["fight", "elite"] \
+						and (sampled_act < 0 or run.state.act == sampled_act):
 					fight_samples[room_id] = {"options": options, "kind": run.state.roomKind,
 						"turns": combat.turn, "hp_lost": options.hp - combat.player.hp,
 						"defeat": combat.result == "defeat", "reward": run.state.offers.duplicate(true),
+						"enemies_killed": combat.enemies.filter(func(enemy): return enemy.hp <= 0).size(),
 						"potions_used": combat.events.filter(func(event): return event.kind == "potion").size()}
+					if options.encounter == Campaign.CASTING_CREW:
+						var deaths: Array = combat.events.filter(func(event):
+							return event.kind == "death" and combat.enemies.any(func(enemy): return enemy.name == event.actor))
+						fight_samples[room_id]["first_kill"] = deaths[0].actor if not deaths.is_empty() else ""
 				if run.state["phase"] == "reward":
 					if not potion_samples.is_empty():
 						var offered: Variant = run.state.offers.get("potion")
@@ -846,6 +853,10 @@ func _initialize() -> void:
 		_report_kilnward_events(10400, 32)
 	if "--kilnward-events-holdout" in OS.get_cmdline_user_args():
 		_report_kilnward_events(10500, 16)
+	if "--casting-crew-matrix" in OS.get_cmdline_user_args():
+		_report_casting_crew(10600, 32)
+	if "--casting-crew-holdout" in OS.get_cmdline_user_args():
+		_report_casting_crew(10700, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1354,6 +1365,67 @@ func _report_kilnward_events(first_seed: int, count: int) -> void:
 				first_seed + count - 1, results[variant]])
 	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
 	print("Kilnward event visits: ", seen)
+
+func _report_casting_crew(first_seed: int, count: int) -> void:
+	var latest := Campaign.CASTING_CREW_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"kilnward_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0},
+			{"kilnward_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var fights := {}
+		var first_kills := {}
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		var shared_rewards := 0
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "track_fights": true, "track_fight_act": 1, "track_kilnward_entry": true}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 2, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].kilnward_arrivals += int(not played.kilnward_entry.is_empty())
+					acts[variant].clears += int(run.state.result == "victory")
+					if played.boss_entries.size() == 2:
+						acts[variant].boss_arrivals += 1
+						acts[variant].boss_hp += played.boss_entries[1]
+					outcomes.append(played)
+				matched_entry = matched_entry and outcomes[0].kilnward_entry == outcomes[1].kilnward_entry
+				for room in outcomes[1].fight_samples:
+					var crew: Dictionary = outcomes[1].fight_samples[room]
+					if crew.options.encounter != Campaign.CASTING_CREW:
+						continue
+					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
+					if original.is_empty() or original.options.encounter not in ["kiln_sentries", "kiln_choir"] \
+							or original.options.merged({"encounter": Campaign.CASTING_CREW}, true) != crew.options:
+						matched_entry = false
+						break
+					var id: String = original.options.encounter
+					if not fights.has(id):
+						fights[id] = {"pairs": 0, "original": {}, "crew": {}}
+					var result: Dictionary = fights[id]
+					result.pairs += 1
+					for key in ["turns", "hp_lost", "enemies_killed", "potions_used", "defeat"]:
+						result.original[key] = result.original.get(key, 0) + int(original[key])
+						result.crew[key] = result.crew.get(key, 0) + int(crew[key])
+					if not crew.first_kill.is_empty():
+						first_kills[crew.first_kill] = first_kills.get(crew.first_kill, 0) + 1
+					if not original.defeat and not crew.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and original.reward == crew.reward
+					# A substitution changes the entry conditions of any later fight.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Casting Crew comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Casting Crew comparison matches Kilnward entry, first substitutions and reward offers" % oath,
+			matched_entry and matched_rewards and fights.size() == 2 and shared_rewards > 0)
+		print("Casting Crew %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills, "shared_rewards": shared_rewards})])
 
 func _report_lockwarden(first_seed: int, count: int) -> void:
 	var versions := [Campaign.LOCKWARDEN_VERSION - 1, Campaign.LOCKWARDEN_VERSION]

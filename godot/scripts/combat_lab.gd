@@ -26,11 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
-	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME, Campaign.LOCKWARDEN_NAME]
+	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -196,6 +197,7 @@ func _build_interface() -> void:
 			Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
 			Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
 			Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
+			Campaign.CASTING_CREW: encounter_name = Campaign.CASTING_CREW_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -514,6 +516,8 @@ func _render() -> void:
 	stage.set_verdict(enemies[0])
 	if enemies[0].has("gate_seals"):
 		stage.set_lockwarden_seals(enemies[0].gate_seals)
+	if combat.encounter == Campaign.CASTING_CREW:
+		stage.set_casting_draft(enemies[1].intent)
 	var selected_instance: Dictionary = {}
 	var selected_potion: Dictionary = {}
 	if selected_uid >= 0:
@@ -614,6 +618,9 @@ func _render() -> void:
 			lines.append("%s shattered" % ("Both gate seals" if event.seals.size() == 2 else "%d HP gate seal" % event.seals[0]))
 		elif event.kind == "gatefall_strike":
 			lines.append("Gatefall  ·  %d live seals" % event.seals)
+		elif event.kind == "draft_guard":
+			lines.append("Draw Draft  ·  Spent %d Scorch for %d Block each" % [event.spent, event.amount]
+				if event.spent > 0 else "Draw Draft  ·  No Scorch to draw")
 		elif event.kind == "final_measure":
 			lines.append("Final Measure  ·  +%d Block to living enemies" % event.amount)
 		elif event.kind == "heal":
@@ -854,6 +861,14 @@ func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 		"undertow":
 			return "Undertow  ·  %d damage\n%d without Block  ·  +%d base from Block (max %d)" % [
 				intent.amount, intent.base_damage, intent.bonus, intent.limit]
+		"hot_rivet":
+			return "Hot Rivet  ·  %d damage. Scorch equals HP lost (max %d).\n%d Scorch at current Block." % [
+				intent.amount, intent.cap, intent.scorch]
+		"draft_guard":
+			if intent.spent == 0:
+				return "Draw Draft  ·  No Scorch to draw."
+			var receiver := "each" if intent.recipients.size() > 1 else "itself"
+			return "Draw Draft  ·  Spend %d of your Scorch.\nGive %d Block to %s." % [intent.spent, intent.amount, receiver]
 		"gatefall":
 			if intent.gate_hp == 0:
 				return "Gatefall  ·  Damage over time defeats the Lockwarden before it strikes."

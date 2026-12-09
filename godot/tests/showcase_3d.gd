@@ -46,6 +46,7 @@ var guild_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
+var casting_crew := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -88,6 +89,7 @@ func _initialize() -> void:
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
+	casting_crew = "--casting-crew" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -175,6 +177,9 @@ func _play_showcase() -> void:
 		options["potions"] = ["sparkVial"]
 	if lockwarden:
 		options = {"seed": 3, "encounter": Campaign.LOCKWARDEN, "regionName": "The Tideworks",
+			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if casting_crew:
+		options = {"seed": 3, "encounter": Campaign.CASTING_CREW, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
 	if underworks:
 		options["encounter"] = Campaign.TRIAL_ENCOUNTER
@@ -389,6 +394,11 @@ func _play_showcase() -> void:
 	elif lockwarden:
 		if not await _play_lockwarden_showcase():
 			push_error("Lockwarden showcase missed targeting, both seals, an unsealed strike, or victory.")
+			quit(1)
+			return
+	elif casting_crew:
+		if not await _play_casting_crew_showcase():
+			push_error("Casting Crew showcase missed targeting, the Scorch trade, the crew's guard, or victory.")
 			quit(1)
 			return
 	elif ringfall:
@@ -1750,6 +1760,49 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_casting_crew_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["SlagDriver", "DraftSkimmer"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("3 Scorch at current Block") \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	var hand: Array = screen.rules.view(screen.combat).hand
+	var hammer: Dictionary = hand.filter(func(card): return card.name == "Bell Hammer")[0]
+	screen._on_card_pressed(hammer.uid)
+	if not screen.stage.target_marks.all(func(mark): return mark.visible):
+		return false
+	await _beat(0.5)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	screen._input(escape)
+	if screen.stage.target_marks.any(func(mark): return mark.visible) or not screen.combat.commands.is_empty():
+		return false
+	if not await _play_named("Close Shutters") or not screen.enemy_row.get_child(0).accessibility_name.contains("2 Scorch"):
+		return false
+	await _beat(0.66)
+	screen.end_button.pressed.emit()
+	await _beat(1.22)
+	if screen.combat.player.hp != 56 or screen.combat.player.status.scorch != 1 \
+			or not screen.enemy_row.get_child(1).accessibility_name.contains("Give 3 Block to each"):
+		return false
+	if not await _play_named("Hanging Weight") or screen.combat.enemies[0].hp != 21:
+		return false
+	await _beat(0.65)
+	screen.end_button.pressed.emit()
+	await _beat(1.22)
+	if screen.combat.player.status.scorch != 0 or not screen.combat.enemies.all(func(enemy): return enemy.block == 3) \
+			or not screen.combat.events.any(func(event): return event.kind == "draft_guard" and event.spent == 1):
+		return false
+	screen.end_button.pressed.emit()
+	await _beat(1.05)
+	if screen.combat.enemies[0].block != 7 or not screen.combat.events.any(func(event):
+			return event.kind == "block" and event.actor == Campaign.SLAG_DRIVER_NAME and event.amount == 7):
+		return false
+	if not await _play_tactical_showcase(["hot_rivet_strike", "draft_guard", "death"]) or screen.combat.result != "victory":
+		return false
+	print("Casting Crew: 6 Block cut Hot Rivet to 2 Scorch. The next Draft spent the remaining Scorch to give both enemies 3 Block.")
+	return true
 
 func _play_lockwarden_showcase() -> bool:
 	if screen.stage.opponents[0].name != "Lockwarden" or screen.stage.lockwarden_crystals.size() != 2 \

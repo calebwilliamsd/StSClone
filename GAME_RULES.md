@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## Casting Crew
+
+Starting in version 44, one third of ordinary Kilnward fight rooms on displayed floors four and six roll the Casting Crew. The Slag Driver has 36 HP and the Draft Skimmer has 27. The crew shares the ordinary reward table and carries the same shuffle seed as the room it replaces.
+
+Hot Rivet hits for 8 or 10 before modifiers. It adds one Scorch per HP lost to the hit, up to 3. The intent shows the Scorch that would get through the player's current Block. At the start of the player's turn, Scorch deals its current amount in damage and falls by one. On its Draw Draft turn the Skimmer spends up to 2 remaining Scorch from the player, giving 3 Block per stack to each surviving crew member. If you fully block Hot Rivet and carry no other Scorch, Draw Draft yields zero. Defeating the Skimmer prevents the conversion.
+
 ## Kilnward events
 
 Version 43 rotates Kilnward event rooms among the original Ash Collector and three new events. The room seed determines the event and each disclosed offer. The choices below open only in Kilnward on a version 43 run.

@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -176,7 +176,8 @@ func validate_content() -> String:
 				if typeof(move) != TYPE_DICTIONARY \
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
-							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall"].has(move.get("kind")) \
+							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
+							"hot_rivet", "draft_guard"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -205,6 +206,9 @@ func validate_content() -> String:
 				if move.kind == "gatefall" and (not enemy.has("gate_seals") or move.amount == 0
 						or not _natural(move.get("per_seal")) or move.per_seal == 0 or move.has("hits")):
 					return "Gatefall requires seals and a positive bonus on one hit: " + str(id)
+				if move.kind in ["hot_rivet", "draft_guard"] and (move.amount == 0 or not _natural(move.get("cap"))
+						or move.cap == 0 or move.has("hits")):
+					return "%s requires a positive amount and Scorch cap: %s" % [move.kind, id]
 				if move.kind == "spill" and (move.amount == 0 or not definitions.has(move.get("card"))
 						or definitions[move.card].type != "status" or not definitions[move.card].get("combat_only", false)):
 					return "Spill requires a positive number of combat-only status cards: " + str(id)
@@ -694,6 +698,22 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			elif move.kind == "gatefall":
 				_log(state, "gatefall_strike", {"actor": enemy.name, "seals": move.sealed_thresholds.size()})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
+		"hot_rivet":
+			var hp_before: int = state.player.hp
+			_log(state, "hot_rivet_strike", {"actor": enemy.name, "cap": move.cap})
+			_strike(state, enemy, [-1], move.amount)
+			var scorch := mini(move.cap, hp_before - state.player.hp)
+			if scorch > 0:
+				_give_status(state, state.player, "scorch", scorch)
+		"draft_guard":
+			var spent := mini(move.cap, state.player.status.scorch)
+			var block: int = spent * move.amount
+			var allies := _draft_recipients(state.enemies, index) if block > 0 else []
+			state.player.status.scorch -= spent
+			_log(state, "draft_guard", {"actor": enemy.name, "spent": spent, "amount": block,
+				"recipients": allies.map(func(ally): return ally.name)})
+			for ally in allies:
+				_gain_block(state, ally, block)
 		"return_stroke":
 			if state.player.block >= move.threshold:
 				_log(state, "recoil", {"actor": enemy.name, "target": index, "amount": mini(enemy.hp, move.recoil)})
@@ -741,6 +761,15 @@ func _ward_recipient(enemies: Array, caster: int, preview := false) -> int:
 		if ally.hp > incoming:
 			return index
 	return caster
+
+func _draft_recipients(enemies: Array, caster: int, preview := false) -> Array:
+	var recipients := []
+	for index in enemies.size():
+		var ally: Dictionary = enemies[index]
+		var upcoming: int = ally.status.poison + ally.status.scorch if preview and index <= caster else 0
+		if ally.hp > upcoming:
+			recipients.append(ally)
+	return recipients
 
 func _siphon_amount(state: Dictionary, move: Dictionary) -> int:
 	var amount := mini(MAX_SIPHON, move.amount)
@@ -1266,6 +1295,14 @@ func view(state: Dictionary) -> Dictionary:
 				var base: int = move.amount - move.sealed_thresholds.size() * move.per_seal
 				intent["damage_by_seals"] = [0, 1, 2].map(
 					func(count): return _attack_value(base + count * move.per_seal, enemy, player_at_enemy_phase))
+			elif move.kind == "hot_rivet":
+				var hp_loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))
+				intent["scorch"] = mini(move.cap, hp_loss) if hp_loss < player_at_enemy_phase.hp else 0
+			elif move.kind == "draft_guard":
+				var allies := _draft_recipients(state.enemies, index, true)
+				intent["spent"] = mini(move.cap, state.player.status.scorch) if enemy in allies else 0
+				intent["amount"] = intent.spent * move.amount
+				intent["recipients"] = allies.map(func(ally): return ally.name)
 			elif move.kind == "spill":
 				intent["card_name"] = definitions[move.card].name
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):

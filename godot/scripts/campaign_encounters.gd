@@ -5,6 +5,16 @@ const Campaign = preload("res://scripts/campaign.gd")
 # Original encounters for the regional rotations and the Underworks.
 static func encounters() -> Dictionary:
 	return {
+		Campaign.CASTING_CREW: [
+			_enemy(Campaign.SLAG_DRIVER_NAME, 36, [
+				{"kind": "hot_rivet", "amount": 8, "cap": 3}, _move("attack", 6),
+				_move("block", 7), {"kind": "hot_rivet", "amount": 10, "cap": 3}
+			]),
+			_enemy(Campaign.DRAFT_SKIMMER_NAME, 27, [
+				_move("attack", 4), {"kind": "draft_guard", "amount": 3, "cap": 2},
+				_move("sear", 2), _move("attack", 6)
+			])
+		],
 		Campaign.LOCKWARDEN: [{"name": Campaign.LOCKWARDEN_NAME, "hp": 66, "gate_seals": Campaign.LOCKWARDEN_SEALS, "moves": [
 			{"kind": "gatefall", "amount": 8, "per_seal": 6}, _move("block", 10), _move("attack", 6, 2)
 		]}],

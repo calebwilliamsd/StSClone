@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — Casting Crew
+
+- Campaign version 44 adds the Casting Crew to ordinary Kilnward rooms on displayed floors four and six. All 291 combat checks, 102 act run checks, 22 save checks, 18 Kilnward event checks and the act screen suite passed on the final code. Earlier in the same change, the class, neutral, oath and 10,000-seed map suites also passed.
+- An independent read-only review found no concrete defect. It confirmed that the Hot Rivet and Draw Draft forecasts match resolution under Strength, Weak, Vulnerable, Block and lethal hits. It also confirmed that runs before version 44 never roll the crew, that the policy reads only visible intents, and that the 3D presentation does not touch rules or RNG. Two low-severity notes remain: Draw Draft would give useless Block to an ally placed after the Skimmer in a future encounter, and the policy's Scorch estimate skips the lethal-hit check.
+- The matched two-act runs used seeds 10600–10631 and 10700–10715 across all four characters. In matched fights with identical decks, HP and shuffle seeds, the crew replaced Kiln Choir or the Kiln Sentries. No matched fight ended in defeat in either version. These figures come from the matrix logged earlier in this change. The rules code did not change afterward.
+
+| Oath | Matched fights | Mean turns, original → crew | Mean net HP lost, original → crew | Kilnward clears, v43 → v44 |
+|---|---:|---:|---:|---:|
+| Pilgrim | 52 | 3.58 → 3.50 | 3.69 → 4.06 | 181/184 → 180/184 |
+| Final measure | 25 | 3.88 → 3.68 | 5.68 → 7.16 | 58/108 → 57/108 |
+
+- Boss arrivals were identical between versions. The Slag Driver was usually killed first (60 of 64 first kills in the main and holdout samples combined). Human balance and reference pacing remain open.
+- The seed 3 native showcase won on turn six with 40 HP. Close Shutters cut Hot Rivet's Scorch forecast from 3 to 2, and the next Draw Draft spent the remaining Scorch for 3 Block on each enemy. The 14.53-second recording at 1440×900 and 60 FPS shows both rigs, the shared ward and both defeats. The two floating "+3 Block" labels overlap slightly over the Skimmer. [Full encounter recording](dist/Bellwrought-Casting-Crew.mp4)
+- The engine ran the exported Windows game pack (`--main-pack`) against the real save path, after backing up and then restoring the existing save. An archived v43 ordinary Kilnward fight restored exactly and kept its original encounter. Seed 85 entered the crew from a genuine route and autosaved with 2 Scorch. The resumed fight forecast and resolved a 2-Scorch, 6-Block draft, reached its exact victory and granted the expected reward. Launching the executable directly with `--headless --script` hung and was stopped. The ZIP contains the executable and both Godot notices.
+
 ## December 8, 2026 — Kilnward events
 
 - All 18 Kilnward event checks passed. They cover exact card and potion slots, disabled and invalid payments, capped recovery, copying an existing upgrade and the finished impression's combat effects. The native event screens and pickers fit at 900×700. The act screen, combat, save, oath, class, neutral and 10,000-seed map suites passed, along with all 39 prior combat showcases.

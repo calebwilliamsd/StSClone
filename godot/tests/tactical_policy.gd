@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -483,6 +483,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	score += maxi(0, initial_incoming - after_incoming) * 1.2
 	score += maxi(0, after_recoil - initial_recoil) * 0.8
 	score += mini(block_gain, maxi(0, after_incoming - int(player.block))) * 1.25
+	for index in range(enemies.size()):
+		var prior: Variant = visible.enemies[index].intent
+		if prior == null or prior.kind != "hot_rivet":
+			continue
+		var attacker: Dictionary = enemies[index]
+		var scorch := mini(prior.cap, maxi(0, int(attacker.intent.amount) - int(player.block) - block_gain)) \
+			if attacker.hp > 0 and attacker.intent != null else 0
+		score += maxi(0, prior.scorch - scorch) * 1.2
 	if raises_pressure:
 		var prior_gap := maxi(0, initial_incoming - int(player.block))
 		var resulting_gap := maxi(0, after_incoming - int(player.block) - block_gain)

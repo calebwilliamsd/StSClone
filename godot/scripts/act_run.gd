@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.KILNWARD_EVENTS_VERSION
+const VERSION := Campaign.CASTING_CREW_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -37,6 +37,7 @@ const EVENT_RELIC_SALT := 0xad31ba91
 const EVENT_POTION_SALT := 0x7432b105
 const EVENT_CARD_SALT := 0x1d27fc49
 const ELITE_SALT := 0x219e74b5
+const CASTING_CREW_SALT := 0x58be17a3
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -149,6 +150,9 @@ func _encounter(room: Dictionary) -> String:
 	if state.version >= Campaign.TIDEGLASS_PATROL_VERSION and state.act == 0 and room.kind == "fight" \
 			and room.floor in [3, 5] and (roll >> 12) % 4 == 0:
 		return Campaign.TIDEGLASS_PATROL
+	if state.version >= Campaign.CASTING_CREW_VERSION and state.act == 1 and room.kind == "fight" \
+			and room.floor in [3, 5] and _room_roll(room, CASTING_CREW_SALT) % 3 == 0:
+		return Campaign.CASTING_CREW
 	if state.version >= BELFRY_DUET_VERSION and state.act == 2 and late and roll % 3 == 0:
 		return Campaign.DUET_ENCOUNTER
 	var choices: Array = region.late if late else region.opening

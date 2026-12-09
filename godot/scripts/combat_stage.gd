@@ -15,6 +15,7 @@ const DrossSaintModel = preload("res://scripts/dross_saint_model.gd")
 const LastWitnessModel = preload("res://scripts/last_witness_model.gd")
 const TideglassPatrolModels = preload("res://scripts/tideglass_patrol_models.gd")
 const LockwardenModel = preload("res://scripts/lockwarden_model.gd")
+const CastingCrewModels = preload("res://scripts/casting_crew_models.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -35,6 +36,8 @@ const TIDEGLASS_LIGHT := Color("#82d4e4")
 const FEN_LANTERN_LIGHT := Color("#f3ba70")
 const GATEFALL_LIGHT := Color("#efb467")
 const SEAL_LIGHT := Color("#92dce1")
+const RIVET_LIGHT := Color("#ff9857")
+const DRAFT_LIGHT := Color("#b6f0d6")
 const POTION_TINTS := {
 	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
@@ -78,6 +81,12 @@ var lockwarden_crystals: Array[Node3D] = []
 var lockwarden_seals: Array = []
 var lockwarden_seals_ready := false
 var lockwarden_light: OmniLight3D
+var casting_driver: Node3D
+var casting_skimmer: Node3D
+var draft_rotor: Node3D
+var draft_intake: Marker3D
+var draft_light: OmniLight3D
+var draft_spent := 0
 var verdict_pans: Array[Node3D] = []
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
@@ -300,6 +309,8 @@ func _show_region(encounter: String) -> void:
 		_show_patrol_shoal()
 	elif encounter == Campaign.LOCKWARDEN:
 		_show_lock_gate()
+	elif encounter == Campaign.CASTING_CREW:
+		_show_casting_beds()
 	elif encounter == Campaign.MOURNING_HARP:
 		_show_mourning_chantry()
 	elif encounter == Campaign.LAST_WITNESS:
@@ -470,6 +481,47 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_casting_beds() -> void:
+	fill_light.light_color = Color("#df947d")
+	rim_light.light_color = Color("#abdbc2")
+	vault_environment.fog_light_color = Color("#453343")
+	var firebrick := _stone("#4c3c45", 0.46)
+	var iron := _material(Color("#47404d"), 0.45)
+	var bronze := _material(Color("#8b725d"), 0.37)
+	var seam := _material(Color("#e97441"), 0.12, 0.78)
+	var clay := _stone("#758080", 0.31)
+	var cool_glaze := _material(Color("#7cb1ab"), 0.25, 0.18)
+	# Casting beds sit behind the fighters with the open grates recessed into stone.
+	for row in range(2):
+		var z := -3.25 - row * 2.05
+		_box(region_details, Vector3(2.36, 0.38, 1.18), Vector3(-3.31, 0.15, z), firebrick)
+		_box(region_details, Vector3(2.07, 0.062, 0.91), Vector3(-3.31, 0.37, z), iron)
+		for slot in range(5):
+			var x := -4.07 + slot * 0.38
+			_box(region_details, Vector3(0.24, 0.021, 0.71), Vector3(x, 0.411, z), seam)
+			_box(region_details, Vector3(0.27, 0.055, 0.094), Vector3(x, 0.415, z + 0.19), bronze)
+			_box(region_details, Vector3(0.27, 0.055, 0.094), Vector3(x, 0.415, z - 0.20), bronze)
+		var heat := _lamp(Vector3(-3.09, 0.82, z), Color("#ff855a"), 3.2, 3.7)
+		heat.reparent(region_details)
+	# Cooling vessels and a high brass vent fill a second plane on the opposite side.
+	_box(region_details, Vector3(1.45, 0.31, 3.14), Vector3(4.10, 0.115, -4.56), firebrick)
+	for vessel in range(3):
+		var p := Vector3(4.08, 0.58, -3.38 - vessel * 1.04)
+		_column(region_details, 0.31, 0.38, 0.63, p, clay, 9)
+		_ring(region_details, 0.36, 0.047, p + Vector3.UP * 0.29, bronze)
+		_ring(region_details, 0.33, 0.023, p - Vector3.UP * 0.11, cool_glaze)
+		_column(region_details, 0.28, 0.30, 0.035, p + Vector3.UP * 0.32, cool_glaze)
+	_column(region_details, 0.31, 0.30, 3.25, Vector3(4.19, 1.69, -6.63), iron, 8)
+	for height in [0.55, 1.40, 2.20, 3.25]:
+		_ring(region_details, 0.31, 0.070, Vector3(4.19, height, -6.63), bronze)
+	var vent := _lamp(Vector3(3.70, 1.56, -5.35), Color("#75bdc5"), 2.45, 4.8)
+	vent.reparent(region_details)
+	_box(region_details, Vector3(5.43, 0.11, 0.50), Vector3(0.28, 0.058, -5.17), iron)
+	_box(region_details, Vector3(5.36, 0.026, 0.072), Vector3(0.28, 0.125, -5.36), bronze)
+	for link in range(13):
+		_box(region_details, Vector3(0.06, 0.023, 0.47),
+			Vector3(-2.25 + link * 0.42, 0.127, -5.17), bronze, Vector3(0, 0.16, 0))
 
 func _show_mourning_chantry() -> void:
 	fill_light.light_color = Color("#8f93db")
@@ -702,6 +754,12 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	lockwarden_seals = []
 	lockwarden_seals_ready = false
 	lockwarden_light = null
+	casting_driver = null
+	casting_skimmer = null
+	draft_rotor = null
+	draft_intake = null
+	draft_light = null
+	draft_spent = 0
 	verdict_pans.clear()
 	if glasswright:
 		crucible_light = OmniLight3D.new()
@@ -729,6 +787,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_crawler := encounter == Campaign.TIDEGLASS_PATROL and index == 0
 		var is_lantern := encounter == Campaign.TIDEGLASS_PATROL and index == 1
 		var is_lockwarden := encounter == Campaign.LOCKWARDEN
+		var is_driver := encounter == Campaign.CASTING_CREW and index == 0
+		var is_skimmer := encounter == Campaign.CASTING_CREW and index == 1
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
@@ -755,6 +815,12 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_lockwarden:
 			unit = LockwardenModel.lockwarden()
 			lockwarden = unit
+		elif is_driver:
+			unit = CastingCrewModels.driver()
+			casting_driver = unit
+		elif is_skimmer:
+			unit = CastingCrewModels.skimmer()
+			casting_skimmer = unit
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -782,7 +848,23 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 2.37
 			depth = -0.10
 			height = 2.98
+		elif is_driver:
+			x = 1.49
+			depth = 0.12
+			height = 2.19
+		elif is_skimmer:
+			x = 3.60
+			depth = -0.48
+			height = 2.72
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_skimmer:
+			draft_rotor = unit.get_node("Body/DraftCage/Rotor")
+			draft_intake = unit.get_node("Body/DraftCage/Intake")
+			draft_light = OmniLight3D.new()
+			draft_light.light_color = DRAFT_LIGHT
+			draft_light.light_energy = 0.25
+			draft_light.omni_range = 2.5
+			draft_intake.add_child(draft_light)
 		if is_lockwarden:
 			var sockets := unit.get_node("Body/GateSeals")
 			for socket in sockets.get_children():
@@ -901,6 +983,9 @@ func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
 		target_marks[index].visible = active and not home[opponents[index]].defeated
 
+func set_casting_draft(intent: Variant) -> void:
+	draft_spent = int(intent.spent) if intent != null and intent.kind == "draft_guard" else 0
+
 func _set_glaze(layers: int) -> void:
 	if not is_instance_valid(glaze_tiles):
 		return
@@ -966,6 +1051,9 @@ func set_reduced_motion(enabled: bool) -> void:
 	if is_instance_valid(patrol_lamp_core):
 		patrol_lamp_core.rotation.y = 0.0
 		patrol_lamp_light.light_energy = 0.0 if home[patrol_lantern].defeated else 1.56
+	if is_instance_valid(draft_rotor):
+		draft_rotor.rotation.z = 0.0
+		draft_light.light_energy = 0.0 if home[casting_skimmer].defeated else 0.25 + 0.57 * draft_spent
 
 func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -> void:
 	actor.position = point
@@ -1017,6 +1105,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var sounding := {}
 	var undertow := {}
 	var gatefall := {}
+	var hot_rivet := {}
+	var draft := {}
 	var broken_seals := []
 	var verdict_strike := ""
 	var verdict_guards: Array[Dictionary] = []
@@ -1051,6 +1141,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				if not gatefall.is_empty() and event.target == -1 and source == lockwarden:
 					packets[-1]["gatefall"] = gatefall.seals
 					gatefall = {}
+				if not hot_rivet.is_empty() and event.target == -1 and event.get("source", "") == hot_rivet.actor:
+					packets[-1]["hot_rivet"] = true
+					hot_rivet = {}
 				if aftertone >= 0:
 					packets[-1]["aftertone"] = aftertone
 					aftertone = -1
@@ -1075,7 +1168,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				var actor := _actor_named(event.actor)
 				if actor == hero and turn_started:
 					dawn_ward_at = packets.size()
-				elif actor != null and not wards.has(actor):
+				elif actor != null and not wards.has(actor) and event.actor not in draft.get("recipients", []):
 					wards.append(actor)
 			"ward_link":
 				var caster := _actor_named(event.actor)
@@ -1096,6 +1189,15 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				undertow = event
 			"gatefall_strike":
 				gatefall = event
+			"hot_rivet_strike":
+				hot_rivet = event
+			"draft_guard":
+				if event.spent > 0:
+					draft = event.merged({"after_hits": packets.size()})
+			"status":
+				if event.key == "scorch" and not packets.is_empty() and packets[-1].target == hero \
+						and packets[-1].has("hot_rivet") and event.actor == hero.get_meta("combat_name"):
+					packets[-1]["rivet_scorch"] = event.amount
 			"gate_seal_break":
 				if not packets.is_empty() and packets[-1].target == lockwarden:
 					packets[-1]["broken_seals"] = event.seals
@@ -1186,6 +1288,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	for link in ward_links:
 		_schedule_visual(link.after_hits * HIT_SPACING, revision,
 			_show_ward_link.bind(link.caster, link.recipient, link.amount, revision))
+	if not draft.is_empty():
+		_schedule_visual(draft.after_hits * HIT_SPACING, revision, _show_draft_guard.bind(draft, revision))
 	if omen_set:
 		_show_omen(false)
 	for packet_index in omen_releases:
@@ -1272,9 +1376,13 @@ func _schedule_visual(delay: float, revision: int, callback: Callable) -> void:
 func _begin_strike(packet: Dictionary) -> void:
 	var heavy: bool = packet.damage + packet.absorbed >= 12 or home[packet.source].height > 3.0
 	var action := "gatefall" if packet.has("gatefall") else ("heavy_attack" if heavy else "attack")
+	if packet.has("hot_rivet"):
+		action = "rivet_strike"
 	_play_pose(packet.source, action)
 	if packet.has("gatefall"):
 		_show_gatefall(packet.source, packet.target, packet.gatefall)
+	elif packet.has("hot_rivet"):
+		_show_hot_rivet(packet.source, packet.target)
 	elif packet.has("aftertone"):
 		_show_aftertone(packet.source, packet.target, packet.aftertone)
 	elif packet.has("sounding"):
@@ -1322,6 +1430,8 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var crawler: bool = actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME
 	var lantern := actor == patrol_lantern
 	var warden := actor == lockwarden
+	var driver := actor == casting_driver
+	var skimmer := actor == casting_skimmer
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -1386,6 +1496,16 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose = rest.right + Vector3(-0.97, 0.42, -0.38)
 				left_pose = rest.left + Vector3(-0.34, -0.12, 0.17)
 				position_delta = Vector3(-0.73, -0.048, 0.03)
+			elif driver:
+				body_pose += Vector3(0.22, -0.27, 0.05)
+				right_pose = rest.right + Vector3(-1.14, 0.16, -0.52)
+				left_pose = rest.left + Vector3(0.17, 0.07, 0.36)
+				position_delta = Vector3(-0.75, -0.045, 0.01)
+			elif skimmer:
+				body_pose += Vector3(0.28, -0.20, 0.18)
+				right_pose = rest.right + Vector3(-1.24, 0.21, -0.52)
+				left_pose = rest.left + Vector3(-0.63, 0.09, 0.28)
+				position_delta = Vector3(-0.43, 0.25, 0.04)
 		"gatefall":
 			body_pose += Vector3(0.34, -0.33, 0.26)
 			left_pose += Vector3(-0.53, -0.14, 0.12)
@@ -1393,6 +1513,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x -= 0.25
 			position_delta = Vector3(-1.12, -0.14, 0.15)
 			duration = 0.43
+		"rivet_strike":
+			body_pose += Vector3(0.34, -0.25, 0.29)
+			right_pose += Vector3(-1.34, 0.28, -0.73)
+			left_pose += Vector3(-0.19, -0.16, 0.20)
+			head_pose.x -= 0.15
+			position_delta = Vector3(-0.77, -0.10, 0.08)
+			duration = 0.42
 		"defend":
 			left_pose.x -= 1.04
 			left_pose.z -= toward * 0.09
@@ -1436,6 +1563,16 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose = rest.left + Vector3(-0.94, -0.18, 0.51)
 				head_pose.x += 0.27
 				position_delta.y = -0.17
+			elif driver:
+				body_pose += Vector3(0.13, 0.26, -0.04)
+				left_pose = rest.left + Vector3(-1.16, -0.27, -0.24)
+				right_pose = rest.right + Vector3(-0.36, 0.44, -0.37)
+				position_delta.y = -0.15
+			elif skimmer:
+				body_pose.x -= 0.32
+				left_pose = rest.left + Vector3(-0.91, -0.12, -0.42)
+				right_pose = rest.right + Vector3(-0.91, 0.12, 0.42)
+				position_delta.y = 0.07
 			if not reduced_motion:
 				_ward(actor)
 		"hit":
@@ -1456,6 +1593,16 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.z -= 0.34
 				left_pose.y -= 0.25
 				position_delta.y = -0.09
+			elif driver:
+				body_pose.x -= 0.25
+				left_pose.x += 0.32
+				right_pose.z += 0.38
+				position_delta.y = -0.12
+			elif skimmer:
+				body_pose += Vector3(-0.24, 0.28, -0.16)
+				left_pose.z -= 0.33
+				right_pose.y += 0.33
+				position_delta.y = -0.18
 		"siphon":
 			body_pose.y += toward * 0.26
 			body_pose.z = toward * -0.13
@@ -1477,6 +1624,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose = rest.left + Vector3(-1.01, -0.23, -0.35)
 				right_pose = rest.right + Vector3(-1.01, 0.23, 0.35)
 				position_delta.y = 0.22
+		"draft_cast":
+			body_pose += Vector3(-0.27, 0.28, -0.10)
+			left_pose += Vector3(-0.82, -0.30, -0.48)
+			right_pose += Vector3(-1.04, 0.36, 0.42)
+			head_pose.x += 0.23
+			position_delta = Vector3(-0.13, 0.21, 0.04)
+			duration = 0.61
 		"spill":
 			body_pose.x += 0.19
 			body_pose.z -= 0.26
@@ -1511,6 +1665,17 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose += Vector3(-0.45, 0.15, 0.65)
 				position_delta = Vector3(0.55, 0.11, -0.15)
 				duration = 0.73
+			elif driver:
+				body_pose = rest.body_rotation + Vector3(-0.48, 0.11, -1.34)
+				left_pose = rest.left + Vector3(0.41, -0.28, -0.33)
+				right_pose = rest.right + Vector3(0.44, 0.09, 0.52)
+				position_delta = Vector3(0.28, 0.46, -0.18)
+			elif skimmer:
+				body_pose = rest.body_rotation + Vector3(-0.18, 0.47, -1.47)
+				left_pose = rest.left + Vector3(0.21, 0.23, -0.33)
+				right_pose = rest.right + Vector3(-0.22, -0.13, 0.44)
+				position_delta = Vector3(0.32, 0.42, -0.25)
+				duration = 0.72
 	if reduced_motion:
 		if action == "death":
 			actor.position = rest.position + position_delta
@@ -1523,7 +1688,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var tween := create_tween()
 	actor_motion[actor] = tween
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if action == "gatefall":
+	if action in ["gatefall", "rivet_strike"]:
 		tween.tween_property(right, "rotation", rest.right + Vector3(0.59, 0.11, 0.27), 0.065)
 		tween.parallel().tween_property(torso, "rotation", rest.body_rotation + Vector3(-0.17, 0.15, -0.10), 0.065)
 	elif action in ["attack", "heavy_attack"]:
@@ -1737,6 +1902,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		color = ATTACK_EVIDENCE_LIGHT
 	if result.has("gatefall") and result.damage > 0:
 		color = GATEFALL_LIGHT
+	if result.has("rivet_scorch"):
+		color = RIVET_LIGHT
 	var glazed: bool = result.get("glazed", 0) > 0
 	if glazed:
 		color = GLAZE_LIGHT
@@ -1760,6 +1927,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		caption = "−1 GLAZE" if result.damage == 0 else "%d HP  ·  −1 GLAZE" % result.damage
 	if result.get("poison", false):
 		caption += " POISON"
+	if result.has("rivet_scorch"):
+		caption = "%d HP  ·  +%d SCORCH" % [result.damage, result.rivet_scorch]
 	if result.get("stripped", false):
 		caption = "−%d BLOCK" % result.absorbed
 	if result.broken:
@@ -2024,6 +2193,98 @@ func _shatter_gate_seals(thresholds: Array) -> void:
 	tween.tween_property(glass, "emission_energy_multiplier", 0.06, 0.21).set_delay(0.19)
 	tween.chain().tween_callback(effect.queue_free)
 
+func _show_hot_rivet(source: Node3D, target: Node3D) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var face := source.get_node("Body/RightArm/RivetFace") as Marker3D
+	var from := face.global_position
+	var to := target.position + Vector3(0.16, 1.15, 0.26)
+	var axis := (to - from).normalized()
+	var gold := _material(Color("#ffdc91"), 0.08, 1.72)
+	var copper := _material(RIVET_LIGHT, 0.10, 1.18)
+	var pin := _column(effect, 0.090, 0.045, 0.38, from, gold, 6)
+	pin.quaternion = Quaternion(Vector3.UP, axis)
+	pin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var trail := _ring(effect, 0.29, 0.031, from, copper, 0.0)
+	trail.quaternion = Quaternion(Vector3.UP, axis)
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tween := effect.create_tween().set_parallel()
+	tween.tween_property(pin, "position", to, IMPACT_TIME - 0.05).set_delay(0.05)
+	tween.tween_property(trail, "position", to, IMPACT_TIME - 0.02).set_delay(0.02)
+	tween.tween_property(trail, "scale", Vector3.ONE * 1.7, 0.20)
+	tween.tween_property(pin, "scale", Vector3.ZERO, 0.07).set_delay(IMPACT_TIME)
+	tween.tween_property(trail, "scale", Vector3.ZERO, 0.12).set_delay(IMPACT_TIME)
+	for index in range(4):
+		var fragment := _box(effect, Vector3(0.14, 0.06, 0.07), from, copper,
+			Vector3(0.0, 0.0, index * 0.51))
+		fragment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var offset := Vector3(0.06, index * 0.12 - 0.30, index * 0.06)
+		tween.tween_property(fragment, "position", to + offset, 0.18).set_delay(0.015 * index)
+		tween.tween_property(fragment, "scale", Vector3.ZERO, 0.10).set_delay(0.16)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = from
+	impact_light.light_color = RIVET_LIGHT
+	impact_light.light_energy = 2.8
+
+func _show_draft_guard(draft: Dictionary, revision: int) -> void:
+	var caster := _actor_named(draft.actor)
+	if caster == null or home[caster].dead:
+		return
+	_play_pose(caster, "draft_cast")
+	var intake := draft_intake.global_position
+	var origin := hero.position + Vector3.UP * 1.2 + Vector3.BACK * 0.36
+	var air := _material(DRAFT_LIGHT, 0.03, 1.35)
+	var coal := _material(RIVET_LIGHT, 0.00, 1.7)
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var tween := effect.create_tween().set_parallel()
+	var turn := Quaternion(Vector3.UP, (intake - origin).normalized())
+	for index in range(3):
+		var rim := _ring(effect, 0.29 + index * 0.08, 0.024, origin, air)
+		rim.quaternion = turn
+		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(rim, "position", intake, 0.27).set_delay(index * 0.038)
+		tween.tween_property(rim, "scale", Vector3.ONE * 0.05, 0.29).set_delay(index * 0.038)
+	for index in range(int(draft.spent)):
+		var mote := _box(effect, Vector3.ONE * 0.13, origin, coal, Vector3(0.24, 0.10, PI * 0.25))
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_method(func(progress: float):
+			mote.position = origin.lerp(intake, progress)
+			mote.position.y += sin(progress * PI) * (0.54 - index * 0.36),
+			0.0, 1.0, 0.28).set_delay(index * 0.07)
+		tween.tween_property(mote, "scale", Vector3.ZERO, 0.11).set_delay(0.27 + index * 0.07)
+	_float_caption(effect, tween, "−%d SCORCH" % draft.spent, RIVET_LIGHT, origin + Vector3.UP * 0.60)
+	_schedule_visual(0.32, revision, _release_casting_draft.bind(draft, revision))
+	tween.chain().tween_callback(effect.queue_free)
+
+func _release_casting_draft(draft: Dictionary, revision: int) -> void:
+	var origin := draft_intake.global_position
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var material := _material(DRAFT_LIGHT, 0.05, 1.48)
+	var tween := effect.create_tween().set_parallel()
+	var halo := _ring(effect, 0.34, 0.033, origin, material, PI * 0.5)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tween.tween_property(halo, "scale", Vector3.ONE * 1.55, 0.22)
+	for name in draft.recipients:
+		var ally := _actor_named(name)
+		if ally == null or home[ally].dead:
+			continue
+		var finish := ally.position + Vector3(0.0, 1.37, 0.56)
+		for shard in range(3):
+			var vent := _box(effect, Vector3(0.094, 0.24, 0.062), origin, material,
+				Vector3(0.17, 0.0, float(shard - 1) * 0.66))
+			vent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tween.tween_method(func(progress: float):
+				vent.position = origin.lerp(finish, progress)
+				vent.position.y += sin(progress * PI) * (0.24 + shard * 0.09),
+				0.0, 1.0, 0.20)
+			tween.tween_property(vent, "scale", Vector3.ZERO, 0.09).set_delay(0.20)
+		_schedule_visual(0.22, revision, _ward_link_arrival.bind(ally, draft.amount, DRAFT_LIGHT))
+	tween.tween_property(material, "emission_energy_multiplier", 0.05, 0.16).set_delay(0.11)
+	tween.chain().tween_callback(effect.queue_free)
+	draft_light.light_energy = 2.65
+
 func _show_undertow(source: Node3D, target: Node3D, strike: Dictionary) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -2138,7 +2399,7 @@ func _process(delta: float) -> void:
 			continue
 		var torso := actor.get_node("Body") as Node3D
 		var sway := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x)
-		var drift := sway * (0.11 if actor == patrol_lantern else 0.026)
+		var drift := sway * (0.11 if actor in [patrol_lantern, casting_skimmer] else 0.026)
 		torso.position = baseline.body + Vector3.UP * drift
 		if actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME:
 			var left := torso.get_node("LeftArm") as Node3D
@@ -2148,6 +2409,9 @@ func _process(delta: float) -> void:
 		elif actor == lockwarden:
 			var ram := torso.get_node("RightArm") as Node3D
 			ram.rotation = baseline.right + Vector3(sway * 0.022, 0.0, sway * 0.034)
+		elif actor == casting_driver:
+			var hammer := torso.get_node("RightArm") as Node3D
+			hammer.rotation = baseline.right + Vector3(sway * 0.048, 0.0, sway * 0.025)
 		var head := torso.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)
@@ -2170,6 +2434,12 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(draft_rotor):
+		var active: bool = not home[casting_skimmer].defeated
+		if active and not reduced_motion:
+			draft_rotor.rotate_z(delta * (0.75 + 0.78 * draft_spent))
+		var energy := 0.25 + 0.57 * draft_spent if active else 0.0
+		draft_light.light_energy = energy if reduced_motion else move_toward(draft_light.light_energy, energy, delta * 4.2)
 	if is_instance_valid(sounding_link) and sounding_link.visible:
 		var from: Vector3 = opponents[1].position + Vector3(0, 1.13, 0.56)
 		var to: Vector3 = opponents[0].position + Vector3(0, 1.55, 0.57)
