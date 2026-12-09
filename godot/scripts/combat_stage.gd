@@ -20,6 +20,7 @@ const CastingCrewModels = preload("res://scripts/casting_crew_models.gd")
 const KnellEchoesModels = preload("res://scripts/knell_echoes_models.gd")
 const HushAbbessModel = preload("res://scripts/hush_abbess_model.gd")
 const BrineLeechesModels = preload("res://scripts/brine_leeches_models.gd")
+const KilnSappersModels = preload("res://scripts/kiln_sappers_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -46,6 +47,7 @@ const DRAFT_LIGHT := Color("#b6f0d6")
 const ECHO_LIGHT := Color("#c9b4ff")
 const REQUIEM_LIGHT := Color("#f3dfae")
 const LEECH_LIGHT := Color("#ff7f6e")
+const FUSE_LIGHT := Color("#ffb45c")
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
@@ -110,6 +112,12 @@ var brine_leech: Node3D
 var leech_neck: Node3D
 var leech_light: OmniLight3D
 var leech_feeding := false
+var slag_bomb: Node3D
+var bomb_core: Node3D
+var bomb_spark: Node3D
+var bomb_light: OmniLight3D
+var fuse_turns := 0
+var bomb_spark_rest := 0.0
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -351,6 +359,8 @@ func _show_region(encounter: String) -> void:
 		_show_muffled_chapel()
 	elif encounter == Campaign.BRINE_LEECHES:
 		_show_salvage_pool()
+	elif encounter == Campaign.KILN_SAPPERS:
+		_show_sapper_trench()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -523,6 +533,30 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_sapper_trench() -> void:
+	fill_light.light_color = Color("#c08a62")
+	rim_light.light_color = Color("#ffd2a0")
+	vault_environment.fog_light_color = Color("#3c2a22")
+	var brick := _stone("#5a3f33", 0.30)
+	var timber := _material(Color("#4a362a"), 0.05)
+	var iron := _material(Color("#4c4846"), 0.6)
+	var ember := _material(FUSE_LIGHT, 0.0, 1.6)
+	# A breached kiln wall shored with timbers, with powder kegs and a fuse spool.
+	_box(region_details, Vector3(6.0, 2.4, 0.4), Vector3(0.3, 1.2, -5.8), brick)
+	_box(region_details, Vector3(1.4, 1.1, 0.42), Vector3(-0.4, 1.3, -5.6), ember)
+	for prop in range(4):
+		var x := -2.2 + prop * 1.4
+		_box(region_details, Vector3(0.18, 2.6, 0.18), Vector3(x, 1.3, -5.3), timber, Vector3(0, 0, 0.08 * (prop - 1.5)))
+	_box(region_details, Vector3(6.2, 0.20, 0.22), Vector3(0.3, 2.55, -5.3), timber)
+	for keg in range(3):
+		var at := Vector3(-2.8 + keg * 0.55, 0.0, -4.2 + (keg % 2) * 0.3)
+		_column(region_details, 0.22, 0.20, 0.5, at + Vector3(0, 0.25, 0), timber, 12)
+		_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.12, 0), iron)
+		_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.38, 0), iron)
+	_column(region_details, 0.30, 0.30, 0.20, Vector3(3.2, 0.3, -4.0), timber, 14)
+	var glow := _lamp(Vector3(-0.4, 1.4, -5.2), FUSE_LIGHT, 1.8, 4.0)
+	glow.reparent(region_details)
 
 func _show_salvage_pool() -> void:
 	fill_light.light_color = Color("#7fb2a6")
@@ -936,6 +970,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	leech_neck = null
 	leech_light = null
 	leech_feeding = false
+	slag_bomb = null
+	bomb_core = null
+	bomb_spark = null
+	bomb_light = null
+	fuse_turns = 0
 	slagwright = null
 	mantle_layers.clear()
 	slag_mantle = 0
@@ -975,6 +1014,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_abbess := encounter == Campaign.HUSH_ABBESS
 		var is_leech := encounter == Campaign.BRINE_LEECHES and index == 0
 		var is_drudge := encounter == Campaign.BRINE_LEECHES and index == 1
+		var is_sapper := encounter == Campaign.KILN_SAPPERS and index == 0
+		var is_bomb := encounter == Campaign.KILN_SAPPERS and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
@@ -1008,6 +1049,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_sapper:
+			unit = KilnSappersModels.sapper()
+		elif is_bomb:
+			unit = KilnSappersModels.bomb()
+			slag_bomb = unit
 		elif is_leech:
 			unit = BrineLeechesModels.leech()
 			brine_leech = unit
@@ -1060,6 +1106,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_sapper:
+			x = 1.55
+			depth = 0.10
+			height = 2.10
+		elif is_bomb:
+			x = 3.45
+			depth = -0.46
+			height = 1.70
 		elif is_leech:
 			x = 1.75
 			depth = 0.10
@@ -1085,6 +1139,15 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			depth = -0.08
 			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_bomb:
+			bomb_core = unit.find_child("Core", true, false) as Node3D
+			bomb_spark = unit.find_child("Spark", true, false) as Node3D
+			bomb_spark_rest = bomb_spark.position.y
+			bomb_light = OmniLight3D.new()
+			bomb_light.light_color = FUSE_LIGHT
+			bomb_light.light_energy = 0.6
+			bomb_light.omni_range = 2.4
+			bomb_spark.add_child(bomb_light)
 		if is_leech:
 			leech_neck = unit.find_child("Neck", true, false) as Node3D
 			leech_light = OmniLight3D.new()
@@ -1261,6 +1324,15 @@ func _show_mantle(layers: int) -> void:
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
 
+# Turns left on the Slag Bomb's fuse; 0 when it is about to detonate or gone.
+func set_fuse(intent: Variant) -> void:
+	if intent == null:
+		fuse_turns = -1
+	elif intent.kind == "fuse":
+		fuse_turns = int(intent.amount)
+	else:
+		fuse_turns = 0
+
 # Whether the Leech's pending bite would heal it; its gills glow while it would feed.
 func set_leech(intent: Variant) -> void:
 	leech_feeding = intent != null and intent.kind == "leech" and int(intent.heal) > 0
@@ -1349,6 +1421,8 @@ func set_reduced_motion(enabled: bool) -> void:
 		abbess_halo.rotation.y = 0.0
 	if is_instance_valid(leech_neck):
 		leech_neck.rotation = Vector3.ZERO
+	if is_instance_valid(bomb_spark):
+		bomb_spark.position.y = bomb_spark_rest
 	if is_instance_valid(echo_resonator):
 		echo_light.light_energy = 0.0 if home[echo_shade].defeated else (1.3 if echo_copying else 0.4)
 	if is_instance_valid(draft_rotor):
@@ -1535,6 +1609,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var verdict_strike := ""
 	var verdict_guards: Array[Dictionary] = []
 	var spills: Array[Dictionary] = []
+	var self_deaths: Array[Dictionary] = []
 	var refire := {}
 	resolved_glaze = previous_glaze
 	var packets: Array[Dictionary] = []
@@ -1628,6 +1703,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"detonate":
+				var blast := _actor_named(event.actor)
+				if blast != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_detonation.bind(blast))
 			"leech_heal":
 				_schedule_visual(packets.size() * HIT_SPACING, revision, _show_leech_heal.bind(event.actor, event.amount))
 			"requiem_silenced":
@@ -1690,8 +1769,11 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				var actor := _actor_named(event.actor)
 				if actor != null:
 					home[actor].defeated = true
-					if not packets.is_empty():
+					if not packets.is_empty() and packets[-1].target == actor:
 						packets[-1].death = true
+					else:
+						# A self-destruction, such as a detonation, is not a hit on the actor.
+						self_deaths.append({"actor": actor, "after_hits": packets.size()})
 	var thrown: bool = potion.has("target") or potion.get("id") == "cinderSalts"
 	if command.type == "potion" and not thrown and restored_hp == 0 and not wards.has(hero):
 		wards.append(hero)
@@ -1707,6 +1789,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 		for packet in packets:
 			if packet.death:
 				_play_pose(packet.target, "death")
+		for fallen in self_deaths:
+			_play_pose(fallen.actor, "death")
 		return
 	_set_glaze(previous_glaze)
 	# Restore the visible state at the start of this command, including any
@@ -1744,6 +1828,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 		var caster := _actor_named(refire.actor)
 		if caster != null:
 			_schedule_visual(refire.after_hits * HIT_SPACING, revision, _show_refire.bind(caster, refire.layers))
+	for fallen in self_deaths:
+		# Land the fall just after the hit that the blast delivered.
+		_schedule_visual(fallen.after_hits * HIT_SPACING + IMPACT_TIME, revision, _play_pose.bind(fallen.actor, "death"))
 	for spill in spills:
 		_schedule_visual(spill.after_hits * HIT_SPACING, revision, _show_spill.bind(spill.caster, spill.amount))
 	for verdict in verdict_guards:
@@ -2786,6 +2873,30 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
 
+func _show_detonation(bomb: Node3D) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var center := bomb.position + Vector3(0, 0.8, 0)
+	var fire := _material(FUSE_LIGHT, 0.0, 3.0)
+	var smoke := _material(Color("#4a4038"), 0.0)
+	var tween := effect.create_tween().set_parallel()
+	# A fireball swells from the bomb and a shock ring rolls out across the floor.
+	for index in range(3):
+		var ring := _ring(effect, 0.40, 0.08, center, fire if index < 2 else smoke)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.rotation.x = PI * 0.5 * index
+		tween.tween_property(ring, "scale", Vector3.ONE * (2.4 + index * 0.6), 0.42).set_delay(index * 0.05)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.20).set_delay(0.50 + index * 0.05)
+	var shock := _ring(effect, 0.5, 0.05, bomb.position + Vector3.UP * 0.05, fire)
+	tween.tween_property(shock, "scale", Vector3.ONE * 4.5, 0.55)
+	tween.tween_property(shock, "scale", Vector3.ZERO, 0.15).set_delay(0.55)
+	_float_caption(effect, tween, "BOOM", FUSE_LIGHT, center + Vector3.UP * 1.1)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = center
+	impact_light.light_color = FUSE_LIGHT
+	impact_light.light_energy = 6.0
+	shake(0.7)
+
 func _show_leech_heal(actor_name: String, amount: int) -> void:
 	var leech := _actor_named(actor_name)
 	if leech == null or home[leech].dead:
@@ -3132,6 +3243,15 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(bomb_core):
+		var armed: bool = not home[slag_bomb].defeated and fuse_turns >= 0
+		# The core pulses faster and brighter as the fuse burns down.
+		var urgency := 0.0 if not armed else (1.0 - float(fuse_turns) / 3.0)
+		var pulse := 1.0 if reduced_motion else 0.6 + 0.4 * sin(elapsed * (3.0 + urgency * 9.0))
+		var energy := (0.6 + urgency * 2.6) * pulse if armed else 0.0
+		bomb_light.light_energy = energy
+		if armed and not reduced_motion:
+			bomb_spark.position.y = bomb_spark_rest + 0.02 * sin(elapsed * 17.0)
 	if is_instance_valid(leech_neck):
 		var alive: bool = not home[brine_leech].defeated
 		if alive and not reduced_motion:

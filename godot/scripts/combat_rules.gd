@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,8 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "fuse" and (move.amount == 0 or not _natural(move.get("blast")) or move.blast == 0):
+					return "Fuse requires positive turns and blast damage: " + str(id)
 				if move.kind == "requiem" and (move.amount == 0 or not _natural(move.get("silence"))
 						or move.silence == 0 or move.has("hits")):
 					return "Requiem requires positive damage and a silence threshold on one hit: " + str(id)
@@ -741,6 +743,16 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"fuse":
+			_log(state, "fuse", {"actor": enemy.name, "turns": move.amount})
+		"detonate":
+			_log(state, "detonate", {"actor": enemy.name})
+			_strike(state, enemy, [-1], move.amount)
+			# The blast destroys the bomb whether or not the player survives.
+			if enemy.hp > 0:
+				enemy.block = 0
+				enemy.hp = 0
+				_log(state, "death", {"actor": enemy.name})
 		"leech":
 			var player_before: int = state.player.hp
 			var room: int = enemy.maxHp - enemy.hp
@@ -1403,6 +1415,9 @@ func view(state: Dictionary) -> Dictionary:
 				intent["source_name"] = state.enemies[move.source].name
 				intent["fallback"] = _attack_value(fights[state.encounter][index].moves[enemy.move].amount
 					+ state.enemyAttackBonus, enemy, player_at_enemy_phase)
+			elif move.kind == "fuse":
+				# The blast as it stands now; Weak and Vulnerable are judged when it lands.
+				intent["blast"] = move.blast + state.enemyAttackBonus + int(enemy.status.strength)
 			elif move.kind == "leech":
 				# Heals by the HP the strike would take through the player's Block.
 				var loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))

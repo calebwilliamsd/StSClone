@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Brine-Leeches-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Brine-Leeches-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Kiln-Sappers-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Kiln-Sappers-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -85,6 +85,8 @@ Choose **Knell Echoes**, **Guard Break** and seed 3 in the 3D combat demo. The E
 Choose **The Hush Abbess**, **Guard Break** and seed 3 in the 3D combat demo. Her Requiem shows how much damage you have dealt toward silencing it this turn; reach 12 and it does nothing. The fight is recorded in `dist/Bellwrought-Hush-Abbess.mp4`. New campaigns can meet her in a Mute Belfry elite room.
 
 Choose **Brine Leeches**, **Guard Break** and seed 3 in the 3D combat demo. The Leech's intent shows how much it will heal from damage that gets through your Block. The fight is recorded in `dist/Bellwrought-Brine-Leeches.mp4`. New campaigns can meet the Leeches on the second and third floors of the Tideworks.
+
+Choose **Kiln Sappers**, **Bulwark** and seed 3 in the 3D combat demo. The Slag Bomb's fuse counts down from 2 and then explodes for 14, destroying itself; defeat it first or raise Block for the blast. The fight is recorded in `dist/Bellwrought-Kiln-Sappers.mp4`. New campaigns can meet the Sappers on the second and third floors of Kilnward.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 
@@ -202,8 +204,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Brine-Leeches-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Brine-Leeches-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Kiln-Sappers-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Kiln-Sappers-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

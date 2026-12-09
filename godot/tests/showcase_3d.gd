@@ -50,6 +50,7 @@ var casting_crew := false
 var knell_echoes := false
 var hush_abbess := false
 var brine_leeches := false
+var kiln_sappers := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -97,6 +98,7 @@ func _initialize() -> void:
 	knell_echoes = "--knell-echoes" in OS.get_cmdline_user_args()
 	hush_abbess = "--hush-abbess" in OS.get_cmdline_user_args()
 	brine_leeches = "--brine-leeches" in OS.get_cmdline_user_args()
+	kiln_sappers = "--kiln-sappers" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -189,6 +191,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if kiln_sappers:
+		options = {"seed": 3, "encounter": Campaign.KILN_SAPPERS, "regionName": "Kilnward",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if brine_leeches:
 		options = {"seed": 3, "encounter": Campaign.BRINE_LEECHES, "regionName": "The Tideworks",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
@@ -419,6 +424,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif kiln_sappers:
+		if not await _play_kiln_sappers_showcase():
+			push_error("Kiln Sappers showcase missed the fuse forecast or victory.")
 			quit(1)
 			return
 	elif brine_leeches:
@@ -1843,6 +1853,18 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_kiln_sappers_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["KilnSapper", "SlagBomb"] \
+			or not screen.enemy_row.get_child(1).accessibility_name.contains("Explodes in 2 turns for 14 damage"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var blasts: Array = screen.combat.events.filter(func(event): return event.kind == "detonate")
+	print("Kiln Sappers: %d detonations. Victory on turn %d with %d HP." % [
+		blasts.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_brine_leeches_showcase() -> bool:

@@ -82,6 +82,12 @@ Starting in version 46, one third of ordinary Mute Belfry fight rooms on display
 
 Echo strikes once. If the Toller attacked earlier in the same enemy phase, Echo copies one hit of that attack: its base damage, including the attack oath, plus the Toller's Strength, whether or not the hit got through Block. The Shade's own Strength and Weak and the player's Vulnerable then apply. If the Toller was defeated earlier, falls to Poison or Scorch before acting, or is not attacking, Echo strikes for 4 plus the attack oath. The forecast uses the Toller's visible intent and current Strength.
 
+## Kiln Sappers
+
+Starting in version 49, one third of ordinary Kilnward fight rooms on displayed floors two and three roll Kiln Sappers. The 34-HP Kiln Sapper acts before the 22-HP Slag Bomb. The Sapper cycles an 8-damage attack, 6 Block and two 4-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+The Slag Bomb's fuse shows 2, then 1, then it detonates for 14 damage and destroys itself. Its fuse turns do nothing else. The detonation is an attack, so Weak, Vulnerable, Strength and the attack oath apply, and Block absorbs it. The fuse intent shows the blast before Weak and Vulnerable, which are judged when it lands. Defeating the bomb earlier prevents the blast. A detonation that leaves no enemies standing ends the fight in victory; a lethal one is a defeat.
+
 ## Casting Crew
 
 Starting in version 44, one third of ordinary Kilnward fight rooms on displayed floors four and six roll the Casting Crew. The Slag Driver has 36 HP and the Draft Skimmer has 27. The crew shares the ordinary reward table and carries the same shuffle seed as the room it replaces.

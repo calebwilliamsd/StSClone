@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -498,6 +498,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					return CombatRules.VERDICT_EVIDENCE.get(next.type, 0) == missing \
 						and next.cost <= visible.energy - card.cost and not next.get("unplayable", false)):
 				score += 1.8
+	for index in range(enemies.size()):
+		var lit: Variant = visible.enemies[index].intent
+		if lit != null and lit.kind == "fuse" and visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
+			# Defusing early is worth more as the blast gets closer.
+			score += float(lit.blast) / float(lit.amount) * 0.7
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2

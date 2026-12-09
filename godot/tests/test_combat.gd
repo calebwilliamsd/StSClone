@@ -834,6 +834,58 @@ func _verify_brine_leeches(rules: RefCounted) -> void:
 		rules.view(lethal).enemies[0].intent.heal == 0 and rules.dispatch(lethal, end).ok
 		and lethal.result == "defeat" and not lethal.events.any(func(event): return event.kind == "leech_heal"))
 
+func _verify_kiln_sappers(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, hammer, "closeShutters", "markTheSeam"], Campaign.KILN_SAPPERS)
+	var end := {"type": "end"}
+	var lit: Dictionary = rules.start(options)
+	_check("the Slag Bomb opens with a two-turn fuse and a 14-damage blast",
+		rules.view(lit).enemies[1].intent == {"kind": "fuse", "amount": 2, "blast": 14}
+		and rules.view(lit).enemies[0].intent.kind == "attack")
+	var ignored: Dictionary = rules.start(options)
+	for _turn in range(2):
+		rules.dispatch(ignored, end)
+	_check("the fuse counts down and the third turn forecasts the detonation",
+		rules.view(ignored).enemies[1].intent == {"kind": "detonate", "amount": 14}
+		and ignored.events.filter(func(event): return event.kind == "fuse").size() == 2)
+	var hp_before: int = ignored.player.hp
+	_check("the detonation deals its damage, destroys the bomb and replays exactly",
+		rules.dispatch(ignored, end).ok and ignored.enemies[1].hp == 0
+		and hp_before - ignored.player.hp == 14 + 8 and ignored.result == null
+		and ignored.events.any(func(event): return event.kind == "death" and event.actor == Campaign.SLAG_BOMB_NAME)
+		and rules.replay(options, ignored.commands) == ignored)
+	var shielded: Dictionary = rules.start(options)
+	for _turn in range(2):
+		rules.dispatch(shielded, end)
+	shielded.player.block = 30
+	shielded.player.status.vulnerable = 0
+	var blocked_before: int = shielded.player.hp
+	_check("Block absorbs the blast",
+		rules.dispatch(shielded, end).ok and shielded.player.hp == blocked_before and shielded.enemies[1].hp == 0)
+	var defused: Dictionary = rules.start(options)
+	defused.enemies[1].hp = 10
+	_check("killing the bomb before it detonates prevents the blast",
+		_play(rules, defused, "bellHammer", 1) and defused.enemies[1].hp == 0
+		and rules.view(defused).enemies[1].intent == null)
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	honed.enemies[1].status.strength = 2
+	_check("the attack oath and the bomb's Strength raise the forecast blast",
+		rules.view(honed).enemies[1].intent.blast == 17)
+	var last: Dictionary = rules.start(options)
+	last.enemies[0].hp = 0
+	for _turn in range(2):
+		rules.dispatch(last, end)
+	_check("a detonation that destroys the last enemy ends the fight in victory",
+		rules.dispatch(last, end).ok and last.result == "victory" and last.player.hp > 0)
+	var lethal: Dictionary = rules.start(options.merged({"hp": 14}, true))
+	lethal.enemies[0].hp = 0
+	for _turn in range(2):
+		rules.dispatch(lethal, end)
+	_check("a lethal blast is a defeat",
+		lethal.player.hp == 14 and rules.dispatch(lethal, end).ok and lethal.result == "defeat")
+	var invalid := Rules.new({}, {"broken": [{"name": "Dud", "hp": 12, "moves": [{"kind": "fuse", "amount": 2}]}]})
+	_check("a fuse without blast damage fails validation", "Fuse" in invalid.validation_error)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -857,6 +909,7 @@ func _initialize() -> void:
 	_verify_knell_echoes(rules)
 	_verify_hush_abbess(rules)
 	_verify_brine_leeches(rules)
+	_verify_kiln_sappers(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

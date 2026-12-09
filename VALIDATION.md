@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Kiln Sappers
+
+- Campaign version 49 adds Kiln Sappers to one third of ordinary Kilnward rooms on displayed floors two and three. All 340 combat checks passed, including 9 fuse checks: the opening forecast, the countdown, a detonation that destroys the bomb with exact replay, Block absorbing the blast, defusing by defeating the bomb, the attack oath and Strength in the forecast, a detonation that ends the fight in victory, a lethal blast and validation. The 104 default act checks passed, including a check that v49 changes only ordinary second- and third-floor Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Knell Echoes, Brine Leeches, Hush Abbess and Kiln Sappers showcases still win.
+- The stage previously attached any death to the preceding hit, so a self-destructing bomb would have played the death pose on the Bellkeeper. Deaths are now attached only to a hit on the dying actor; others play as their own fall. An independent read-only review traced every source of death events and found no other encounter affected. It found no rules defect. Its notes on the fuse light position and the countdown wording ("next turn" for the last tick) were fixed.
+- The first tuning (32 and 22 HP, a three-turn fuse and an 18-damage blast) was far easier than the fights it replaces; a stronger second tuning was much harder. Matched two-act runs for the final tuning used seeds 11600–11631 and holdout seeds 11700–11715 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Mean HP lost, original → Sappers | Mean turns | Detonations | Two-act clears, v48 → v49 |
+|---|---|---:|---:|---:|---:|---:|
+| Pilgrim | main | 42 | 4.62 → 3.88 | 3.95 → 3.29 | 16 | 115/128 → 116/128 |
+| Pilgrim | holdout | 10 | 4.10 → 5.00 | 4.30 → 3.60 | 5 | 59/64 → 59/64 |
+| Final measure | main | 16 | 5.81 → 6.56 | 4.31 → 3.44 | 11 | 30/128 → 30/128 |
+| Final measure | holdout | 7 | 3.86 → 4.43 | 4.29 → 3.29 | 6 | 19/64 → 19/64 |
+
+- No matched fight ended in defeat. Human balance remains open.
+- The seed 3 native showcase with the Bulwark deck won on turn three with 60 HP. The Sapper fell first, then the bomb detonated into the Bellkeeper's Block and toppled. The 10-second recording at 1440×900 and 60 FPS shows both new rigs, the pulsing fuse, the blast and the bomb's fall. [Full encounter recording](dist/Bellwrought-Kiln-Sappers.mp4)
+- A genuine v49 route on seed 11601 entered Kiln Sappers and autosaved on turn two at 46 HP. The exported game pack restored that save exactly, won on turn four and granted the reward. The same decisions saved as version 48 restored to the original Kiln Sentries fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Brine Leeches
 
 - Campaign version 48 adds Brine Leeches to one third of ordinary Tideworks rooms on displayed floors two and three. All 331 combat checks passed, including 9 Leech checks: no heal at full HP, an unblocked heal with exact replay, full and partial Block, the maximum-HP cap, Poison before the strike, the attack oath with Vulnerable, a Leech that Poison kills first and a lethal bite. The 103 default act checks passed, including a new check that v48 changes only ordinary second- and third-floor Tideworks fights. The Patrol allocation check now compares the version that introduced the Patrol. 22 save checks and 880 slice checks passed.
