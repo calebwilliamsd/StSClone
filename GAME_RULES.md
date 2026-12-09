@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Vesper Thieves
+
+Starting in version 50, one third of ordinary Mute Belfry fight rooms on displayed floors one and three roll Vesper Thieves. The 24-HP Candle Pilferer acts before the 34-HP Clapper Brute. The Pilferer cycles Pilfer 7, a 5-damage attack, Pilfer 7 and 1 Weak. The Brute cycles an 8-damage attack, 7 Block and two 5-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+Pilfer takes up to 7 of the player's Block during the enemy turn, before the Brute strikes, and adds it to the Pilferer's own Block, which lasts through the player's next turn. It is not an attack, so Weak and the attack oath do not change it. The intent shows the Block it would take from the player's current Block. A Pilferer that Poison or Scorch will kill before it acts takes nothing.
+
 ## Knell Echoes
 
 Starting in version 46, one third of ordinary Mute Belfry fight rooms on displayed floors two and four roll Knell Echoes. The Rope Toller has 38 HP and cycles a 7-damage attack, 9 Block, a 5×2 attack and 2 Strength. The Echo Shade has 24 HP and cycles Echo, 1 Weak and Echo. The encounter shares the ordinary reward table and carries the same shuffle seed as the room it replaces.

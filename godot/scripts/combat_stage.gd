@@ -21,6 +21,7 @@ const KnellEchoesModels = preload("res://scripts/knell_echoes_models.gd")
 const HushAbbessModel = preload("res://scripts/hush_abbess_model.gd")
 const BrineLeechesModels = preload("res://scripts/brine_leeches_models.gd")
 const KilnSappersModels = preload("res://scripts/kiln_sappers_models.gd")
+const VesperThievesModels = preload("res://scripts/vesper_thieves_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -48,6 +49,8 @@ const ECHO_LIGHT := Color("#c9b4ff")
 const REQUIEM_LIGHT := Color("#f3dfae")
 const LEECH_LIGHT := Color("#ff7f6e")
 const FUSE_LIGHT := Color("#ffb45c")
+const PILFER_LIGHT := Color("#8ec5ff")
+const PILFER_LEAD := 0.45
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
@@ -118,6 +121,10 @@ var bomb_spark: Node3D
 var bomb_light: OmniLight3D
 var fuse_turns := 0
 var bomb_spark_rest := 0.0
+var pilferer: Node3D
+var pilfer_hoard: Node3D
+var pilfer_light: OmniLight3D
+var pilfer_ready := false
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -361,6 +368,8 @@ func _show_region(encounter: String) -> void:
 		_show_salvage_pool()
 	elif encounter == Campaign.KILN_SAPPERS:
 		_show_sapper_trench()
+	elif encounter == Campaign.VESPER_THIEVES:
+		_show_vesper_nave()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -533,6 +542,31 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_vesper_nave() -> void:
+	fill_light.light_color = Color("#8f9ac8")
+	rim_light.light_color = Color("#cfd9ff")
+	vault_environment.fog_light_color = Color("#2c3048")
+	var wood := _material(Color("#3e3029"), 0.05)
+	var wax := _material(Color("#ded5bd"), 0.0, 0.2)
+	var iron := _material(Color("#4a4b52"), 0.6)
+	var ember := _material(Color("#ffc27a"), 0.0, 2.0)
+	# A dim vesper nave: two rows of pews, a stand of snuffed candles and one still lit.
+	for row in range(3):
+		for side in [-1, 1]:
+			var at := Vector3(side * 2.2 + 0.3, 0.0, -3.6 - row * 0.8)
+			_box(region_details, Vector3(1.6, 0.42, 0.34), at + Vector3(0, 0.21, 0), wood)
+			_box(region_details, Vector3(1.6, 0.56, 0.06), at + Vector3(0, 0.70, -0.16), wood)
+	var stand := Vector3(0.3, 0.0, -5.6)
+	_column(region_details, 0.05, 0.05, 1.4, stand + Vector3(0, 0.7, 0), iron, 8)
+	_box(region_details, Vector3(1.6, 0.05, 0.30), stand + Vector3(0, 1.4, 0), iron)
+	for candle in range(7):
+		var at := stand + Vector3(-0.7 + candle * 0.23, 1.52 + (candle % 3) * 0.05, 0)
+		_column(region_details, 0.035, 0.035, 0.20 + (candle % 3) * 0.10, at, wax, 8)
+		if candle == 3:
+			_box(region_details, Vector3(0.03, 0.07, 0.03), at + Vector3(0, 0.18 + 0.05, 0), ember)
+	var glow := _lamp(stand + Vector3(0, 1.9, 0.4), Color("#ffc27a"), 1.4, 3.4)
+	glow.reparent(region_details)
 
 func _show_sapper_trench() -> void:
 	fill_light.light_color = Color("#c08a62")
@@ -973,6 +1007,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	slag_bomb = null
 	bomb_core = null
 	bomb_spark = null
+	pilferer = null
+	pilfer_hoard = null
+	pilfer_light = null
+	pilfer_ready = false
 	bomb_light = null
 	fuse_turns = 0
 	slagwright = null
@@ -1016,6 +1054,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_drudge := encounter == Campaign.BRINE_LEECHES and index == 1
 		var is_sapper := encounter == Campaign.KILN_SAPPERS and index == 0
 		var is_bomb := encounter == Campaign.KILN_SAPPERS and index == 1
+		var is_pilferer := encounter == Campaign.VESPER_THIEVES and index == 0
+		var is_brute := encounter == Campaign.VESPER_THIEVES and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
@@ -1049,6 +1089,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_pilferer:
+			unit = VesperThievesModels.pilferer()
+			pilferer = unit
+		elif is_brute:
+			unit = VesperThievesModels.brute()
 		elif is_sapper:
 			unit = KilnSappersModels.sapper()
 		elif is_bomb:
@@ -1106,6 +1151,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_pilferer:
+			x = 1.60
+			depth = 0.10
+			height = 2.50
+		elif is_brute:
+			x = 3.50
+			depth = -0.46
+			height = 2.60
 		elif is_sapper:
 			x = 1.55
 			depth = 0.10
@@ -1139,6 +1192,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			depth = -0.08
 			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_pilferer:
+			pilfer_hoard = unit.find_child("Hoard", true, false) as Node3D
+			pilfer_light = OmniLight3D.new()
+			pilfer_light.light_color = PILFER_LIGHT
+			pilfer_light.light_energy = 0.0
+			pilfer_light.omni_range = 2.0
+			pilfer_hoard.add_child(pilfer_light)
 		if is_bomb:
 			bomb_core = unit.find_child("Core", true, false) as Node3D
 			bomb_spark = unit.find_child("Spark", true, false) as Node3D
@@ -1324,6 +1384,10 @@ func _show_mantle(layers: int) -> void:
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
 
+# Whether the Pilferer is about to take Block; its sack glows while it would.
+func set_pilfer(intent: Variant) -> void:
+	pilfer_ready = intent != null and intent.kind == "pilfer" and int(intent.taken) > 0
+
 # Turns left on the Slag Bomb's fuse; 0 when it is about to detonate or gone.
 func set_fuse(intent: Variant) -> void:
 	if intent == null:
@@ -1423,6 +1487,8 @@ func set_reduced_motion(enabled: bool) -> void:
 		leech_neck.rotation = Vector3.ZERO
 	if is_instance_valid(bomb_spark):
 		bomb_spark.position.y = bomb_spark_rest
+	if is_instance_valid(pilfer_hoard):
+		pilfer_hoard.rotation = Vector3.ZERO
 	if is_instance_valid(echo_resonator):
 		echo_light.light_energy = 0.0 if home[echo_shade].defeated else (1.3 if echo_copying else 0.4)
 	if is_instance_valid(draft_rotor):
@@ -1610,6 +1676,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var verdict_guards: Array[Dictionary] = []
 	var spills: Array[Dictionary] = []
 	var self_deaths: Array[Dictionary] = []
+	var pilfer_at := -1
+	var pilfer_thief: Node3D = null
 	var refire := {}
 	resolved_glaze = previous_glaze
 	var packets: Array[Dictionary] = []
@@ -1676,7 +1744,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				var actor := _actor_named(event.actor)
 				if actor == hero and turn_started:
 					dawn_ward_at = packets.size()
-				elif actor != null and not wards.has(actor) and event.actor not in draft.get("recipients", []):
+				elif actor != null and actor != pilfer_thief and not wards.has(actor) and event.actor not in draft.get("recipients", []):
 					wards.append(actor)
 			"ward_link":
 				var caster := _actor_named(event.actor)
@@ -1703,6 +1771,13 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"pilfer":
+				var thief := _actor_named(event.actor)
+				if thief != null and event.amount > 0:
+					# The steal plays as its own beat; later hits wait for it to land.
+					pilfer_at = packets.size()
+					pilfer_thief = thief
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_pilfer.bind(thief, event.amount))
 			"detonate":
 				var blast := _actor_named(event.actor)
 				if blast != null:
@@ -1852,7 +1927,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 			_show_siphon(caster, siphon.amount)
 	for index in range(packets.size()):
 		var packet: Dictionary = packets[index]
-		var offset := index * HIT_SPACING
+		var offset := index * HIT_SPACING + (PILFER_LEAD if pilfer_at >= 0 and index >= pilfer_at else 0.0)
 		if packet.recoil:
 			_schedule_visual(offset, revision, _swing.bind(hero, packet.target))
 		elif not thrown and packet.source != null and packet.source != packet.target:
@@ -2873,6 +2948,29 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
 
+func _show_pilfer(thief: Node3D, amount: int) -> void:
+	if home[thief].dead:
+		return
+	_play_pose(thief, "attack")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var grab := thief.find_child("Grab", true, false) as Marker3D
+	var from := hero.position + Vector3(0.10, 1.0, 0.30)
+	var to := grab.global_position
+	var blue := _material(PILFER_LIGHT, 0.08, 1.6)
+	var tween := effect.create_tween().set_parallel()
+	# Shards of the Bellkeeper's ward are hooked away into the thief's sack.
+	for index in range(5):
+		var shard := _ring(effect, 0.09, 0.025, from + Vector3(0.0, index * 0.06, 0.0), blue)
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var delay := index * 0.05
+		var arc := from.lerp(to, 0.5) + Vector3.UP * 0.6
+		tween.tween_property(shard, "position", arc, 0.18).set_delay(delay)
+		tween.tween_property(shard, "position", to, 0.18).set_delay(delay + 0.18)
+		tween.tween_property(shard, "scale", Vector3.ZERO, 0.08).set_delay(delay + 0.36)
+	_float_caption(effect, tween, "-%d Block" % amount, PILFER_LIGHT, from + Vector3.UP * 0.8)
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_detonation(bomb: Node3D) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -3243,6 +3341,12 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(pilfer_hoard):
+		var active: bool = not home[pilferer].defeated
+		var target_energy := (1.5 if pilfer_ready else 0.25) if active else 0.0
+		pilfer_light.light_energy = target_energy if reduced_motion else move_toward(pilfer_light.light_energy, target_energy, delta * 3.0)
+		if active and not reduced_motion:
+			pilfer_hoard.rotation.z = sin(elapsed * 2.6) * 0.12
 	if is_instance_valid(bomb_core):
 		var armed: bool = not home[slag_bomb].defeated and fuse_turns >= 0
 		# The core pulses faster and brighter as the fuse burns down.

@@ -51,6 +51,7 @@ var knell_echoes := false
 var hush_abbess := false
 var brine_leeches := false
 var kiln_sappers := false
+var vesper_thieves := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -99,6 +100,7 @@ func _initialize() -> void:
 	hush_abbess = "--hush-abbess" in OS.get_cmdline_user_args()
 	brine_leeches = "--brine-leeches" in OS.get_cmdline_user_args()
 	kiln_sappers = "--kiln-sappers" in OS.get_cmdline_user_args()
+	vesper_thieves = "--vesper-thieves" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -191,6 +193,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if vesper_thieves:
+		options = {"seed": 4, "encounter": Campaign.VESPER_THIEVES, "regionName": "Mute Belfry",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if kiln_sappers:
 		options = {"seed": 3, "encounter": Campaign.KILN_SAPPERS, "regionName": "Kilnward",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -424,6 +429,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif vesper_thieves:
+		if not await _play_vesper_thieves_showcase():
+			push_error("Vesper Thieves showcase missed the Pilfer forecast or victory.")
 			quit(1)
 			return
 	elif kiln_sappers:
@@ -1853,6 +1863,18 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_vesper_thieves_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["CandlePilferer", "ClapperBrute"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("Takes up to 7 of your Block"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var taken: Array = screen.combat.events.filter(func(event): return event.kind == "pilfer" and event.amount > 0)
+	print("Vesper Thieves: %d Pilfers took Block. Victory on turn %d with %d HP." % [
+		taken.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_kiln_sappers_showcase() -> bool:

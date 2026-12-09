@@ -308,10 +308,13 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						"defeat": combat.result == "defeat", "reward": run.state.offers.duplicate(true),
 						"enemies_killed": combat.enemies.filter(func(enemy): return enemy.hp <= 0).size(),
 						"potions_used": combat.events.filter(func(event): return event.kind == "potion").size()}
-					if options.encounter in [Campaign.CASTING_CREW, Campaign.KNELL_ECHOES, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS]:
+					if options.encounter in [Campaign.CASTING_CREW, Campaign.KNELL_ECHOES, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES]:
 						var deaths: Array = combat.events.filter(func(event):
 							return event.kind == "death" and combat.enemies.any(func(enemy): return enemy.name == event.actor))
 						fight_samples[room_id]["first_kill"] = deaths[0].actor if not deaths.is_empty() else ""
+					if options.encounter == Campaign.VESPER_THIEVES:
+						fight_samples[room_id]["pilfered"] = combat.events.filter(func(event):
+							return event.kind == "pilfer").reduce(func(total, event): return total + int(event.amount), 0)
 					if options.encounter == Campaign.KILN_SAPPERS:
 						fight_samples[room_id]["detonations"] = combat.events.filter(func(event):
 							return event.kind == "detonate").size()
@@ -866,6 +869,10 @@ func _initialize() -> void:
 		_report_casting_crew(10600, 32)
 	if "--casting-crew-holdout" in OS.get_cmdline_user_args():
 		_report_casting_crew(10700, 16)
+	if "--vesper-thieves-matrix" in OS.get_cmdline_user_args():
+		_report_vesper_thieves(11800, 32)
+	if "--vesper-thieves-holdout" in OS.get_cmdline_user_args():
+		_report_vesper_thieves(11900, 16)
 	if "--kiln-sappers-matrix" in OS.get_cmdline_user_args():
 		_report_kiln_sappers(11600, 32)
 	if "--kiln-sappers-holdout" in OS.get_cmdline_user_args():
@@ -1579,6 +1586,69 @@ func _report_kiln_sappers(first_seed: int, count: int) -> void:
 			matched_entry and matched_rewards and fights.size() == 2 and shared_rewards > 0)
 		print("Kiln Sappers %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
 			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills, "detonations": detonations, "shared_rewards": shared_rewards})])
+
+func _report_vesper_thieves(first_seed: int, count: int) -> void:
+	var latest := Campaign.VESPER_THIEVES_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"belfry_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0},
+			{"belfry_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var fights := {}
+		var first_kills := {}
+		var stolen := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		var shared_rewards := 0
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "track_fights": true, "track_fight_act": 2}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].belfry_arrivals += int(played.boss_entries.size() >= 2)
+					acts[variant].clears += int(run.state.result == "victory")
+					if played.boss_entries.size() == 3:
+						acts[variant].boss_arrivals += 1
+						acts[variant].boss_hp += played.boss_entries[2]
+					outcomes.append(played)
+				# The first two acts are identical between versions.
+				matched_entry = matched_entry and outcomes[0].boss_entries.slice(0, 2) == outcomes[1].boss_entries.slice(0, 2)
+				for room in outcomes[1].fight_samples:
+					var thieves: Dictionary = outcomes[1].fight_samples[room]
+					if thieves.options.encounter != Campaign.VESPER_THIEVES:
+						continue
+					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
+					if original.is_empty() or original.options.encounter not in ["hollow_watch", "hollow_procession"] 							or original.options.merged({"encounter": Campaign.VESPER_THIEVES}, true) != thieves.options:
+						matched_entry = false
+						break
+					var id: String = original.options.encounter
+					if not fights.has(id):
+						fights[id] = {"pairs": 0, "original": {}, "thieves": {}}
+					var result: Dictionary = fights[id]
+					result.pairs += 1
+					for key in ["turns", "hp_lost", "enemies_killed", "potions_used", "defeat"]:
+						result.original[key] = result.original.get(key, 0) + int(original[key])
+						result.thieves[key] = result.thieves.get(key, 0) + int(thieves[key])
+					stolen += int(thieves.get("pilfered", 0))
+					if not thieves.first_kill.is_empty():
+						first_kills[thieves.first_kill] = first_kills.get(thieves.first_kill, 0) + 1
+					if not original.defeat and not thieves.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and original.reward == thieves.reward
+					# A substitution changes the entry conditions of any later fight.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Vesper Thieves comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Vesper Thieves comparison matches earlier acts, first substitutions and reward offers" % oath,
+			matched_entry and matched_rewards and not fights.is_empty() and shared_rewards > 0)
+		print("Vesper Thieves %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills, "pilfered": stolen, "shared_rewards": shared_rewards})])
 
 func _report_knell_echoes(first_seed: int, count: int) -> void:
 	var latest := Campaign.KNELL_ECHOES_VERSION
@@ -2422,6 +2492,22 @@ func _verify_tideglass_rotation() -> void:
 					sappers_found += 1
 	_check("Kiln Sappers replace only ordinary second- and third-floor Kilnward fights from v49",
 		sappers_stable and sappers_found > 0)
+	var thieves_found := 0
+	var thieves_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.KILN_SAPPERS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Campaign.VESPER_THIEVES_VERSION)
+		thieves_stable = thieves_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				if slot.kind in ["fight", "elite", "boss"] and after._encounter(slot) != before._encounter(slot):
+					thieves_stable = thieves_stable and act == 2 and slot.kind == "fight" and slot.floor in [0, 2] \
+						and after._encounter(slot) == Campaign.VESPER_THIEVES
+					thieves_found += 1
+	_check("Vesper Thieves replace only ordinary first- and third-floor Mute Belfry fights from v50",
+		thieves_stable and thieves_found > 0)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

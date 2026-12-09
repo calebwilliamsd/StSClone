@@ -886,6 +886,52 @@ func _verify_kiln_sappers(rules: RefCounted) -> void:
 	var invalid := Rules.new({}, {"broken": [{"name": "Dud", "hp": 12, "moves": [{"kind": "fuse", "amount": 2}]}]})
 	_check("a fuse without blast damage fails validation", "Fuse" in invalid.validation_error)
 
+func _verify_vesper_thieves(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, "closeShutters", "closeShutters", "markTheSeam"], Campaign.VESPER_THIEVES)
+	var end := {"type": "end"}
+	var open: Dictionary = rules.start(options)
+	_check("the Candle Pilferer opens by forecasting no Block to take",
+		rules.view(open).enemies[0].intent == {"kind": "pilfer", "amount": 7, "taken": 0}
+		and rules.view(open).enemies[1].intent.amount == 8)
+	var guarded: Dictionary = rules.start(options)
+	_check("Pilfer takes the player's Block before the Brute strikes and replays exactly",
+		_play(rules, guarded, "closeShutters") and _play(rules, guarded, "closeShutters")
+		and rules.view(guarded).enemies[0].intent.taken == 7 and rules.dispatch(guarded, end).ok
+		and guarded.player.hp == 64 - 3 and guarded.enemies[0].block == 7
+		and guarded.events.any(func(event): return event.kind == "pilfer" and event.amount == 7)
+		and rules.replay(options, guarded.commands) == guarded)
+	var thin: Dictionary = rules.start(options)
+	thin.player.block = 5
+	_check("Pilfer takes only the Block there is",
+		rules.view(thin).enemies[0].intent.taken == 5 and rules.dispatch(thin, end).ok
+		and thin.enemies[0].block == 5 and thin.player.hp == 56)
+	var gone: Dictionary = rules.start(options)
+	gone.player.block = 12
+	gone.enemies[0].hp = 10
+	_check("defeating the Pilferer keeps your Block for the Brute",
+		_play(rules, gone, "bellHammer") and gone.enemies[0].hp == 0 and rules.dispatch(gone, end).ok
+		and gone.player.hp == 64 and gone.player.block == 0)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.player.block = 12
+	poisoned.enemies[0].hp = 3
+	poisoned.enemies[0].status.poison = 3
+	_check("a Pilferer that Poison kills first forecasts and takes nothing",
+		rules.view(poisoned).enemies[0].intent.taken == 0 and rules.dispatch(poisoned, end).ok
+		and poisoned.player.hp == 64)
+	var weak: Dictionary = rules.start(options)
+	weak.player.block = 12
+	weak.enemies[0].status.weak = 2
+	_check("Weak does not reduce Pilfer",
+		rules.view(weak).enemies[0].intent.taken == 7 and rules.dispatch(weak, end).ok and weak.player.hp == 61)
+	var later: Dictionary = rules.start(options)
+	rules.dispatch(later, end)
+	var hp_before: int = later.player.hp
+	later.player.block = 4
+	_check("the Pilferer's own attack turn leaves Block alone",
+		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
+		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -910,6 +956,7 @@ func _initialize() -> void:
 	_verify_hush_abbess(rules)
 	_verify_brine_leeches(rules)
 	_verify_kiln_sappers(rules)
+	_verify_vesper_thieves(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

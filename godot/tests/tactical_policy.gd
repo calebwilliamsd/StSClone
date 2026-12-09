@@ -169,6 +169,11 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 			var amount := int(enemy.intent.amount)
 			total += amount
 			remaining_block = maxi(0, remaining_block - amount)
+		elif enemy.intent.kind == "pilfer":
+			# Stolen Block no longer stops later attacks, so count it as incoming.
+			var stolen := mini(int(enemy.intent.amount), remaining_block)
+			total += stolen
+			remaining_block -= stolen
 	return total
 
 static func _recoil(enemies: Array, current_block: int) -> int:

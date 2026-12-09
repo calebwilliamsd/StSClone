@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Vesper Thieves
+
+- Campaign version 50 adds Vesper Thieves to one third of ordinary Mute Belfry rooms on displayed floors one and three. All 347 combat checks passed, including 7 Pilfer checks: no Block to take at the start, taking Block before the Brute strikes with exact replay, taking only the Block there is, defeating the Pilferer to keep Block, a Pilferer that Poison kills first, Weak not reducing Pilfer, and the Pilferer's attack turn. The 105 default act checks passed, including a check that v50 changes only ordinary first- and third-floor Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Brine Leeches and Kiln Sappers showcases still win.
+- An independent read-only review found no rules, routing or policy defect. It confirmed that nothing changes the player's Block between ending the turn and the steal, that the stolen Block lasts through the player's next turn, and that the policy's incoming-damage change applies only to Pilfer. It noted that the steal was hidden by a guard pose and overlapped the Brute's hit. The steal now plays as its own beat and later hits wait for it.
+- The first tuning (a 26-HP Pilferer taking 8 and a 40-HP Brute hitting for 11) cost about three times the HP of the fights it replaces, so both were lowered. Matched three-act runs for the final tuning used seeds 11800–11831 and holdout seeds 11900–11915 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Mean HP lost, original → Thieves | Mean turns | Block taken | Three-act clears, v49 → v50 |
+|---|---|---:|---:|---:|---:|---:|
+| Pilgrim | main | 45 | 2.09 → 2.76 | 4.13 → 3.78 | 246 | 111/128 → 109/128 |
+| Pilgrim | holdout | 22 | 2.18 → 4.95 | 5.05 → 4.05 | 133 | 54/64 → 54/64 |
+| Final measure | main | 11 | 3.82 → 4.82 | 4.36 → 4.18 | 70 | 17/128 → 17/128 |
+| Final measure | holdout | 7 | 2.43 → 4.43 | 4.71 → 4.00 | 56 | 10/64 → 10/64 |
+
+- No matched fight ended in defeat. The Pilferer was killed first in 38 of 45 main-sample Pilgrim fights. Human balance remains open.
+- The seed 4 native showcase with the Iron Ward deck won on turn five with 64 HP after one Pilfer took Block. The 16.5-second recording at 1440×900 and 60 FPS shows both new rigs in the vesper nave, the stolen Block and both defeats. [Full encounter recording](dist/Bellwrought-Vesper-Thieves.mp4)
+- A genuine v50 route on seed 11802 entered Vesper Thieves and autosaved on turn two at 64 HP. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 49 restored to the original Hollow Watch fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Kiln Sappers
 
 - Campaign version 49 adds Kiln Sappers to one third of ordinary Kilnward rooms on displayed floors two and three. All 340 combat checks passed, including 9 fuse checks: the opening forecast, the countdown, a detonation that destroys the bomb with exact replay, Block absorbing the blast, defusing by defeating the bomb, the attack oath and Strength in the forecast, a detonation that ends the fight in victory, a lethal blast and validation. The 104 default act checks passed, including a check that v49 changes only ordinary second- and third-floor Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Knell Echoes, Brine Leeches, Hush Abbess and Kiln Sappers showcases still win.

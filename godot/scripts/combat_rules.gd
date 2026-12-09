@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -743,6 +743,13 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"pilfer":
+			# Takes the player's Block before later enemies strike and keeps it as its own.
+			var taken := mini(int(move.amount), int(state.player.block))
+			state.player.block -= taken
+			_log(state, "pilfer", {"actor": enemy.name, "amount": taken})
+			if taken > 0:
+				_gain_block(state, enemy, taken)
 		"fuse":
 			_log(state, "fuse", {"actor": enemy.name, "turns": move.amount})
 		"detonate":
@@ -1415,6 +1422,9 @@ func view(state: Dictionary) -> Dictionary:
 				intent["source_name"] = state.enemies[move.source].name
 				intent["fallback"] = _attack_value(fights[state.encounter][index].moves[enemy.move].amount
 					+ state.enemyAttackBonus, enemy, player_at_enemy_phase)
+			elif move.kind == "pilfer":
+				var standing: int = enemy.hp - enemy.status.poison - enemy.status.scorch
+				intent["taken"] = mini(int(move.amount), int(player_at_enemy_phase.block)) if standing > 0 else 0
 			elif move.kind == "fuse":
 				# The blast as it stands now; Weak and Vulnerable are judged when it lands.
 				intent["blast"] = move.blast + state.enemyAttackBonus + int(enemy.status.strength)
