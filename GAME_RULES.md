@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Slagwright
+
+Starting in version 45, half of Kilnward elite rooms roll the Slagwright in place of the Crucible Deacon. It has 72 HP and cycles Pour Mantle, two 7-damage hits and Slag Cast. Both elites use the same seeded elite reward table. Earlier saves keep their elite.
+
+Pour Mantle grants 6 Block and sets the Mantle to 3. Each hit from a player attack that deals at least 1 damage before Block and leaves the Slagwright standing sheds one Mantle and gives the player 1 Scorch, including hits absorbed by Block. A lethal hit sheds nothing. Poison, Scorch and potion damage do not shed. Slag Cast deals 8 damage plus 4 for each remaining Mantle before modifiers, then spends the Mantle. The intent and the aiming forecast show the Mantle shed, the Scorch gained and the resulting Slag Cast.
+
 ## Casting Crew
 
 Starting in version 44, one third of ordinary Kilnward fight rooms on displayed floors four and six roll the Casting Crew. The Slag Driver has 36 HP and the Draft Skimmer has 27. The crew shares the ordinary reward table and carries the same shuffle seed as the room it replaces.

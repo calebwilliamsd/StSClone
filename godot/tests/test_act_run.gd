@@ -125,7 +125,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 			if enemy["hp"] <= 0:
 				continue
 			targets.append({"index": index, "hp": enemy["hp"]})
-			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack", "undertow", "gatefall"]:
+			if enemy["intent"] != null and enemy["intent"]["kind"] in ["attack", "charged_attack", "undertow", "gatefall", "slag_cast"]:
 				incoming += enemy["intent"]["amount"] * enemy["intent"].get("hits", 1)
 		targets.sort_custom(func(a, b): return a["hp"] < b["hp"])
 		var target: int = targets[0]["index"]
@@ -857,6 +857,10 @@ func _initialize() -> void:
 		_report_casting_crew(10600, 32)
 	if "--casting-crew-holdout" in OS.get_cmdline_user_args():
 		_report_casting_crew(10700, 16)
+	if "--slagwright-matrix" in OS.get_cmdline_user_args():
+		_report_slagwright(10800, 32)
+	if "--slagwright-holdout" in OS.get_cmdline_user_args():
+		_report_slagwright(10900, 16)
 	if "--belfry-duet" in OS.get_cmdline_user_args():
 		_report_belfry_duet(1000)
 		_report_belfry_duet(1200)
@@ -1365,6 +1369,61 @@ func _report_kilnward_events(first_seed: int, count: int) -> void:
 				first_seed + count - 1, results[variant]])
 	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
 	print("Kilnward event visits: ", seen)
+
+func _report_slagwright(first_seed: int, count: int) -> void:
+	var latest := Campaign.SLAGWRIGHT_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"kilnward_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0},
+			{"kilnward_arrivals": 0, "clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{}, {}]
+		var pairs := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		var shared_rewards := 0
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "route_preference_act": 1,
+				"track_fights": true, "track_fight_act": 1, "track_kilnward_entry": true}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 2, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok 						and restored.run.state == run.state and restored.run.journal == run.journal 						and run.state.result in ["victory", "defeat"]
+					acts[variant].kilnward_arrivals += int(not played.kilnward_entry.is_empty())
+					acts[variant].clears += int(run.state.result == "victory")
+					if played.boss_entries.size() == 2:
+						acts[variant].boss_arrivals += 1
+						acts[variant].boss_hp += played.boss_entries[1]
+					outcomes.append(played)
+				matched_entry = matched_entry and outcomes[0].kilnward_entry == outcomes[1].kilnward_entry
+				for room in outcomes[1].fight_samples:
+					var wright: Dictionary = outcomes[1].fight_samples[room]
+					if wright.options.encounter != Campaign.SLAGWRIGHT:
+						continue
+					var deacon: Dictionary = outcomes[0].fight_samples.get(room, {})
+					if deacon.is_empty() or deacon.options.encounter != "kiln_elite" 							or deacon.options.merged({"encounter": Campaign.SLAGWRIGHT}, true) != wright.options:
+						matched_entry = false
+						break
+					pairs += 1
+					var matched := [deacon, wright]
+					for variant in 2:
+						for key in ["turns", "hp_lost", "potions_used", "defeat"]:
+							elite[variant][key] = elite[variant].get(key, 0) + int(matched[variant][key])
+					if not deacon.defeat and not wright.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and deacon.reward == wright.reward
+					# A substitution changes the entry conditions of any later fight.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Slagwright comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Slagwright comparison matches Kilnward entry, first substitutions and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Slagwright %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "pairs": pairs, "deacon": elite[0], "slagwright": elite[1],
+				"shared_rewards": shared_rewards})])
 
 func _report_casting_crew(first_seed: int, count: int) -> void:
 	var latest := Campaign.CASTING_CREW_VERSION

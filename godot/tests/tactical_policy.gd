@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -229,6 +229,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var compass := _relic_ready(visible, "dawnCompass")
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
+	var scorch_taken: int = player.status.get("scorch", 0)
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
 		var effect: Dictionary = step.effect
@@ -329,6 +330,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						enemy.block -= absorbed
 						enemy.hp -= dealt
 						score += dealt + absorbed * 0.12
+						if damage > 0 and enemy.hp > 0 and enemy.get("mantle", 0) > 0:
+							# Each new Scorch stack ticks once for every stack beneath it.
+							enemy.mantle -= 1
+							scorch_taken += 1
+							score -= scorch_taken * 1.1
 						if enemy.hp == 0:
 							score += 5.0
 						elif had_guard and enemy.block == 0:
@@ -456,6 +462,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		elif enemy.intent.kind == "gatefall":
 			enemy.intent.gate_hp = maxi(0, enemy.hp - enemy.status.poison - enemy.status.get("scorch", 0))
 			var revised := _gatefall_at_health(original.intent, enemy.intent.gate_hp)
+			if enemy.status.weak > 0 and original.status.weak == 0:
+				revised = floori(revised * 0.75)
+			enemy.intent.amount = revised
+		elif enemy.intent.kind == "slag_cast" and enemy.mantle != original.mantle:
+			var revised: int = original.intent.damage_by_mantle[enemy.mantle]
 			if enemy.status.weak > 0 and original.status.weak == 0:
 				revised = floori(revised * 0.75)
 			enemy.intent.amount = revised

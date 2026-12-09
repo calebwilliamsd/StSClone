@@ -16,6 +16,7 @@ const LastWitnessModel = preload("res://scripts/last_witness_model.gd")
 const TideglassPatrolModels = preload("res://scripts/tideglass_patrol_models.gd")
 const LockwardenModel = preload("res://scripts/lockwarden_model.gd")
 const CastingCrewModels = preload("res://scripts/casting_crew_models.gd")
+const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
 const EMBER := Color("#ffaf47")
@@ -38,6 +39,8 @@ const GATEFALL_LIGHT := Color("#efb467")
 const SEAL_LIGHT := Color("#92dce1")
 const RIVET_LIGHT := Color("#ff9857")
 const DRAFT_LIGHT := Color("#b6f0d6")
+const MANTLE_LIGHT := Color("#ff8a3c")
+const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
 	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
@@ -87,6 +90,11 @@ var draft_rotor: Node3D
 var draft_intake: Marker3D
 var draft_light: OmniLight3D
 var draft_spent := 0
+var slagwright: Node3D
+var mantle_layers: Array[Node3D] = []
+var slag_mantle := 0
+var slag_mantle_ready := false
+var mantle_light: OmniLight3D
 var verdict_pans: Array[Node3D] = []
 var opponents: Array[Node3D] = []
 var actor_motion: Dictionary = {}
@@ -311,6 +319,8 @@ func _show_region(encounter: String) -> void:
 		_show_lock_gate()
 	elif encounter == Campaign.CASTING_CREW:
 		_show_casting_beds()
+	elif encounter == Campaign.SLAGWRIGHT:
+		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
 		_show_mourning_chantry()
 	elif encounter == Campaign.LAST_WITNESS:
@@ -522,6 +532,38 @@ func _show_casting_beds() -> void:
 	for link in range(13):
 		_box(region_details, Vector3(0.06, 0.023, 0.47),
 			Vector3(-2.25 + link * 0.42, 0.127, -5.17), bronze, Vector3(0, 0.16, 0))
+
+func _show_slag_foundry() -> void:
+	fill_light.light_color = Color("#e48a5c")
+	rim_light.light_color = Color("#ffcf8f")
+	vault_environment.fog_light_color = Color("#3f2a2c")
+	var firebrick := _stone("#53403f", 0.43)
+	var iron := _material(Color("#3c3540"), 0.46)
+	var copper := _material(Color("#a2694a"), 0.40)
+	var slag := _material(Color("#ff7a37"), 0.12, 1.05)
+	var crust := _stone("#5f5552", 0.58)
+	# A sunken pouring channel crosses behind the fighters and feeds two molds.
+	_box(region_details, Vector3(6.2, 0.16, 0.74), Vector3(0.1, 0.06, -4.55), firebrick)
+	_box(region_details, Vector3(5.9, 0.03, 0.38), Vector3(0.1, 0.15, -4.55), slag)
+	for crust_index in range(9):
+		var x := -2.6 + crust_index * 0.67
+		_box(region_details, Vector3(0.36, 0.05, 0.30), Vector3(x, 0.17, -4.55 + (crust_index % 2) * 0.08),
+			crust, Vector3(0, crust_index * 0.41, 0))
+	for side in [-1, 1]:
+		var mold := Vector3(side * 3.55, 0.0, -3.3)
+		_box(region_details, Vector3(1.24, 0.46, 1.24), mold + Vector3.UP * 0.23, firebrick)
+		_box(region_details, Vector3(0.86, 0.035, 0.86), mold + Vector3.UP * 0.47, slag)
+		_ring(region_details, 0.55, 0.05, mold + Vector3.UP * 0.49, copper)
+		var glow := _lamp(mold + Vector3.UP * 0.95, Color("#ff7b42"), 2.7, 3.6)
+		glow.reparent(region_details)
+		# A suspended crucible on chains above each mold.
+		var hang := Vector3(side * 3.2, 3.05, -5.9)
+		_column(region_details, 0.42, 0.30, 0.56, hang, iron, 9)
+		_ring(region_details, 0.44, 0.045, hang + Vector3.UP * 0.28, copper)
+		for chain in [-1, 1]:
+			_box(region_details, Vector3(0.03, 1.8, 0.03), hang + Vector3(chain * 0.32, 1.15, 0), copper)
+	var spill := _lamp(Vector3(0.0, 0.55, -4.45), Color("#ff8f4a"), 2.2, 5.2)
+	spill.reparent(region_details)
 
 func _show_mourning_chantry() -> void:
 	fill_light.light_color = Color("#8f93db")
@@ -760,6 +802,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	draft_intake = null
 	draft_light = null
 	draft_spent = 0
+	slagwright = null
+	mantle_layers.clear()
+	slag_mantle = 0
+	slag_mantle_ready = false
+	mantle_light = null
 	verdict_pans.clear()
 	if glasswright:
 		crucible_light = OmniLight3D.new()
@@ -789,6 +836,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_lockwarden := encounter == Campaign.LOCKWARDEN
 		var is_driver := encounter == Campaign.CASTING_CREW and index == 0
 		var is_skimmer := encounter == Campaign.CASTING_CREW and index == 1
+		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = Models.carillon() if is_carillon else CampaignModels.model(name)
@@ -821,6 +869,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_slagwright:
+			unit = SlagwrightModel.slagwright()
+			slagwright = unit
 		elif unit == null:
 			unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
@@ -856,6 +907,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_slagwright:
+			x = 2.42
+			depth = -0.08
+			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
 		if is_skimmer:
 			draft_rotor = unit.get_node("Body/DraftCage/Rotor")
@@ -865,6 +920,17 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			draft_light.light_energy = 0.25
 			draft_light.omni_range = 2.5
 			draft_intake.add_child(draft_light)
+		if is_slagwright:
+			var mantle := unit.get_node("Body/Mantle")
+			for layer in mantle.get_children():
+				mantle_layers.append(layer as Node3D)
+				(layer as Node3D).hide()
+			mantle_light = OmniLight3D.new()
+			mantle_light.light_color = MANTLE_LIGHT
+			mantle_light.light_energy = 0.0
+			mantle_light.omni_range = 2.6
+			mantle_light.position = Vector3(0, 1.62, 0.78)
+			mantle.add_child(mantle_light)
 		if is_lockwarden:
 			var sockets := unit.get_node("Body/GateSeals")
 			for socket in sockets.get_children():
@@ -926,7 +992,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 				pan.hide()
 				verdict_pans.append(pan)
 		opponents.append(unit)
-		var mark := _ring(world, 0.95 if is_boss or is_lockwarden else (0.69 if is_crawler else 0.58), 0.032,
+		var mark := _ring(world, 0.95 if is_boss or is_lockwarden or is_slagwright else (0.69 if is_crawler else 0.58), 0.032,
 			unit.position + Vector3.UP * 0.045, _material(Color("#ffe8ab"), 0.0, 1.1))
 		mark.hide()
 		target_marks.append(mark)
@@ -982,6 +1048,23 @@ func _update_seal_light() -> void:
 func set_targeting(active: bool) -> void:
 	for index in range(target_marks.size()):
 		target_marks[index].visible = active and not home[opponents[index]].defeated
+
+func set_slag_mantle(layers: int) -> void:
+	if mantle_layers.is_empty():
+		return
+	slag_mantle = layers
+	# Like the gate seals, per-hit changes are scheduled by present(). Show the
+	# resolved state directly on initialization and with reduced motion.
+	if not slag_mantle_ready or reduced_motion:
+		slag_mantle_ready = true
+		_show_mantle(layers)
+
+func _show_mantle(layers: int) -> void:
+	for index in range(mantle_layers.size()):
+		mantle_layers[index].visible = index < layers
+		mantle_layers[index].scale = Vector3.ONE
+	if is_instance_valid(mantle_light):
+		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
 
 func set_casting_draft(intent: Variant) -> void:
 	draft_spent = int(intent.spent) if intent != null and intent.kind == "draft_guard" else 0
@@ -1051,6 +1134,8 @@ func set_reduced_motion(enabled: bool) -> void:
 	if is_instance_valid(patrol_lamp_core):
 		patrol_lamp_core.rotation.y = 0.0
 		patrol_lamp_light.light_energy = 0.0 if home[patrol_lantern].defeated else 1.56
+	if not mantle_layers.is_empty():
+		_show_mantle(slag_mantle)
 	if is_instance_valid(draft_rotor):
 		draft_rotor.rotation.z = 0.0
 		draft_light.light_energy = 0.0 if home[casting_skimmer].defeated else 0.25 + 0.57 * draft_spent
@@ -1107,6 +1192,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	var gatefall := {}
 	var hot_rivet := {}
 	var draft := {}
+	var slag_cast := {}
+	var mantle_pour := {}
+	var mantle_sheds := 0
+	var cast_spent := -1
 	var broken_seals := []
 	var verdict_strike := ""
 	var verdict_guards: Array[Dictionary] = []
@@ -1141,6 +1230,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				if not gatefall.is_empty() and event.target == -1 and source == lockwarden:
 					packets[-1]["gatefall"] = gatefall.seals
 					gatefall = {}
+				if not slag_cast.is_empty() and event.target == -1 and source == slagwright:
+					packets[-1]["slag_cast"] = slag_cast.mantle
+					slag_cast = {}
 				if not hot_rivet.is_empty() and event.target == -1 and event.get("source", "") == hot_rivet.actor:
 					packets[-1]["hot_rivet"] = true
 					hot_rivet = {}
@@ -1191,6 +1283,15 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				gatefall = event
 			"hot_rivet_strike":
 				hot_rivet = event
+			"slag_cast_strike":
+				slag_cast = event
+				cast_spent = int(event.mantle)
+			"pour_mantle":
+				mantle_pour = event.merged({"after_hits": packets.size()})
+			"mantle_shed":
+				if not packets.is_empty() and packets[-1].target == slagwright:
+					packets[-1]["mantle_shed"] = event.remaining
+					mantle_sheds += 1
 			"draft_guard":
 				if event.spent > 0:
 					draft = event.merged({"after_hits": packets.size()})
@@ -1252,6 +1353,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	if reduced_motion:
 		_set_glaze(resolved_glaze)
 		_show_intact_seals(lockwarden_seals)
+		if not mantle_layers.is_empty():
+			_show_mantle(slag_mantle)
 		for packet in packets:
 			if packet.death:
 				_play_pose(packet.target, "death")
@@ -1260,6 +1363,17 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	# Restore the visible state at the start of this command, including any
 	# seals its later hit packets remove. Fast input can cancel older packets.
 	_show_intact_seals(lockwarden_seals + broken_seals)
+	if not mantle_layers.is_empty():
+		# Pour always follows a Cast, which leaves no Mantle; Slag Cast reports
+		# the layers it spends; player hits shed layers from the resolved count.
+		var start_layers := slag_mantle + mantle_sheds
+		if not mantle_pour.is_empty():
+			start_layers = 0
+		elif cast_spent >= 0:
+			start_layers = cast_spent
+		_show_mantle(start_layers)
+		if not mantle_pour.is_empty():
+			_schedule_visual(mantle_pour.after_hits * HIT_SPACING, revision, _pour_mantle.bind(mantle_pour.mantle))
 	if not potion.is_empty():
 		_present_potion(potion, packets, thrown, revision)
 	if restored_hp > 0:
@@ -1378,8 +1492,12 @@ func _begin_strike(packet: Dictionary) -> void:
 	var action := "gatefall" if packet.has("gatefall") else ("heavy_attack" if heavy else "attack")
 	if packet.has("hot_rivet"):
 		action = "rivet_strike"
+	if packet.has("slag_cast"):
+		action = "slag_cast"
 	_play_pose(packet.source, action)
-	if packet.has("gatefall"):
+	if packet.has("slag_cast"):
+		_show_slag_cast(packet.source, packet.target, packet.slag_cast)
+	elif packet.has("gatefall"):
 		_show_gatefall(packet.source, packet.target, packet.gatefall)
 	elif packet.has("hot_rivet"):
 		_show_hot_rivet(packet.source, packet.target)
@@ -1402,6 +1520,8 @@ func _finish_strike(packet: Dictionary) -> void:
 	_impact(packet.target, packet)
 	if packet.has("broken_seals"):
 		_shatter_gate_seals(packet.broken_seals)
+	if packet.has("mantle_shed"):
+		_shed_mantle_layer(packet.mantle_shed)
 
 func _actor_named(actor_name: String) -> Node3D:
 	if actor_name == hero.get_meta("combat_name", ""):
@@ -1432,6 +1552,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var warden := actor == lockwarden
 	var driver := actor == casting_driver
 	var skimmer := actor == casting_skimmer
+	var wright := actor == slagwright
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -1496,6 +1617,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose = rest.right + Vector3(-0.97, 0.42, -0.38)
 				left_pose = rest.left + Vector3(-0.34, -0.12, 0.17)
 				position_delta = Vector3(-0.73, -0.048, 0.03)
+			elif wright:
+				body_pose += Vector3(0.20, -0.24, 0.10)
+				right_pose = rest.right + Vector3(-0.88, 0.30, -0.44)
+				left_pose = rest.left + Vector3(-0.70, -0.14, 0.32)
+				position_delta = Vector3(-0.68, -0.05, 0.04)
 			elif driver:
 				body_pose += Vector3(0.22, -0.27, 0.05)
 				right_pose = rest.right + Vector3(-1.14, 0.16, -0.52)
@@ -1513,6 +1639,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			head_pose.x -= 0.25
 			position_delta = Vector3(-1.12, -0.14, 0.15)
 			duration = 0.43
+		"slag_cast":
+			body_pose += Vector3(0.38, -0.30, 0.22)
+			right_pose += Vector3(-1.22, 0.36, -0.62)
+			left_pose += Vector3(-0.42, -0.18, 0.26)
+			head_pose.x -= 0.20
+			position_delta = Vector3(-0.92, -0.12, 0.12)
+			duration = 0.46
 		"rivet_strike":
 			body_pose += Vector3(0.34, -0.25, 0.29)
 			right_pose += Vector3(-1.34, 0.28, -0.73)
@@ -1563,6 +1696,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				left_pose = rest.left + Vector3(-0.94, -0.18, 0.51)
 				head_pose.x += 0.27
 				position_delta.y = -0.17
+			elif wright:
+				body_pose += Vector3(-0.18, 0.22, 0.0)
+				left_pose = rest.left + Vector3(-0.98, -0.22, -0.30)
+				right_pose = rest.right + Vector3(-0.30, 0.36, -0.20)
+				head_pose.x += 0.20
+				position_delta.y = -0.14
 			elif driver:
 				body_pose += Vector3(0.13, 0.26, -0.04)
 				left_pose = rest.left + Vector3(-1.16, -0.27, -0.24)
@@ -1593,6 +1732,11 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.z -= 0.34
 				left_pose.y -= 0.25
 				position_delta.y = -0.09
+			elif wright:
+				body_pose += Vector3(-0.22, 0.20, -0.10)
+				right_pose.z += 0.30
+				left_pose.z -= 0.24
+				position_delta.y = -0.10
 			elif driver:
 				body_pose.x -= 0.25
 				left_pose.x += 0.32
@@ -1665,6 +1809,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose += Vector3(-0.45, 0.15, 0.65)
 				position_delta = Vector3(0.55, 0.11, -0.15)
 				duration = 0.73
+			elif wright:
+				body_pose = rest.body_rotation + Vector3(-0.40, 0.25, -1.36)
+				left_pose = rest.left + Vector3(0.36, -0.20, -0.45)
+				right_pose = rest.right + Vector3(0.30, 0.12, 0.60)
+				position_delta = Vector3(0.42, 0.14, -0.16)
+				duration = 0.74
 			elif driver:
 				body_pose = rest.body_rotation + Vector3(-0.48, 0.11, -1.34)
 				left_pose = rest.left + Vector3(0.41, -0.28, -0.33)
@@ -1688,7 +1838,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var tween := create_tween()
 	actor_motion[actor] = tween
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if action in ["gatefall", "rivet_strike"]:
+	if action in ["gatefall", "rivet_strike", "slag_cast"]:
 		tween.tween_property(right, "rotation", rest.right + Vector3(0.59, 0.11, 0.27), 0.065)
 		tween.parallel().tween_property(torso, "rotation", rest.body_rotation + Vector3(-0.17, 0.15, -0.10), 0.065)
 	elif action in ["attack", "heavy_attack"]:
@@ -1904,6 +2054,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		color = GATEFALL_LIGHT
 	if result.has("rivet_scorch"):
 		color = RIVET_LIGHT
+	if result.has("slag_cast") and result.damage > 0:
+		color = SLAG_CAST_LIGHT
 	var glazed: bool = result.get("glazed", 0) > 0
 	if glazed:
 		color = GLAZE_LIGHT
@@ -2193,6 +2345,94 @@ func _shatter_gate_seals(thresholds: Array) -> void:
 	tween.tween_property(glass, "emission_energy_multiplier", 0.06, 0.21).set_delay(0.19)
 	tween.chain().tween_callback(effect.queue_free)
 
+func _pour_mantle(layers: int) -> void:
+	if not is_instance_valid(slagwright) or home[slagwright].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var hot := _material(MANTLE_LIGHT, 0.12, 1.6)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for index in range(mini(layers, mantle_layers.size())):
+		var layer := mantle_layers[index]
+		layer.show()
+		layer.scale = Vector3(1.0, 0.05, 1.0)
+		tween.tween_property(layer, "scale", Vector3.ONE, 0.24).set_delay(0.09 * index)
+		var halo := _ring(effect, 0.70, 0.03, layer.global_position, hot)
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(halo, "scale", Vector3.ONE * 1.35, 0.30).set_delay(0.09 * index)
+		tween.tween_property(halo, "scale", Vector3.ZERO, 0.12).set_delay(0.30 + 0.09 * index)
+	_float_caption(effect, tween, "MANTLE ×%d" % layers, MANTLE_LIGHT,
+		slagwright.position + Vector3(0, 2.75, 0.3))
+	tween.chain().tween_callback(effect.queue_free)
+	if is_instance_valid(mantle_light):
+		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
+
+func _shed_mantle_layer(remaining: int) -> void:
+	if remaining < 0 or remaining >= mantle_layers.size():
+		return
+	var layer := mantle_layers[remaining]
+	var origin := layer.global_position + Vector3(0, 0, 0.42)
+	layer.hide()
+	if is_instance_valid(mantle_light):
+		mantle_light.light_energy = 0.95 * remaining
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var crust := _material(Color("#8a7b72"), 0.7)
+	var hot := _material(MANTLE_LIGHT, 0.1, 1.7)
+	var tween := effect.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for index in range(6):
+		var angle := index * TAU / 6.0 + remaining * 0.4
+		var shard := _box(effect, Vector3(0.16, 0.11, 0.05), origin, crust if index % 2 else hot,
+			Vector3(0.3, angle, angle))
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fall := Vector3(cos(angle) * 0.55, -0.45 + sin(angle) * 0.25, 0.25)
+		tween.tween_property(shard, "position", origin + fall, 0.38)
+		tween.tween_property(shard, "scale", Vector3.ZERO, 0.16).set_delay(0.24)
+	# A spark arcs back to the Bellkeeper, matching the Scorch the rules apply.
+	var spark := _box(effect, Vector3.ONE * 0.12, origin, hot, Vector3(0.4, 0.4, 0.4))
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var finish := hero.position + Vector3(0.1, 1.25, 0.3)
+	tween.tween_method(func(progress: float):
+		spark.position = origin.lerp(finish, progress)
+		spark.position.y += sin(progress * PI) * 0.6,
+		0.0, 1.0, 0.30)
+	tween.tween_property(spark, "scale", Vector3.ZERO, 0.08).set_delay(0.30)
+	_float_caption(effect, tween, "+1 SCORCH", MANTLE_LIGHT, finish + Vector3.UP * 0.55)
+	tween.chain().tween_callback(effect.queue_free)
+
+func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var mouth := source.get_node("Body/RightArm/LadleMouth") as Marker3D
+	var from := mouth.global_position
+	var to := target.position + Vector3(0.12, 1.05, 0.28)
+	var hot := _material(SLAG_CAST_LIGHT, 0.08, 1.8)
+	var tween := effect.create_tween().set_parallel()
+	var globs := 3 + layers * 2
+	for index in range(globs):
+		var size := 0.10 + 0.03 * layers
+		var glob := _box(effect, Vector3.ONE * size, from, hot, Vector3(index * 0.5, index * 0.3, 0))
+		glob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lift := 0.55 + 0.05 * index
+		tween.tween_method(func(progress: float):
+			glob.position = from.lerp(to, progress)
+			glob.position.y += sin(progress * PI) * lift,
+			0.0, 1.0, IMPACT_TIME - 0.03).set_delay(index * 0.018)
+		tween.tween_property(glob, "scale", Vector3.ZERO, 0.10).set_delay(IMPACT_TIME + index * 0.018)
+	# The Mantle the Cast consumed drains from the body as the ladle swings.
+	for index in range(mantle_layers.size()):
+		if mantle_layers[index].visible:
+			tween.tween_property(mantle_layers[index], "scale", Vector3(1.0, 0.05, 1.0), 0.18)
+			tween.tween_callback(mantle_layers[index].hide).set_delay(0.18)
+	if is_instance_valid(mantle_light):
+		tween.tween_property(mantle_light, "light_energy", 0.0, 0.18)
+	var label := "SLAG CAST" if layers == 0 else "SLAG CAST  ·  %d MANTLE" % layers
+	_float_caption(effect, tween, label, SLAG_CAST_LIGHT, from + Vector3.UP * 0.7)
+	tween.chain().tween_callback(effect.queue_free)
+	impact_light.position = from
+	impact_light.light_color = SLAG_CAST_LIGHT
+	impact_light.light_energy = 2.2 + 0.5 * layers
+
 func _show_hot_rivet(source: Node3D, target: Node3D) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -2409,6 +2649,9 @@ func _process(delta: float) -> void:
 		elif actor == lockwarden:
 			var ram := torso.get_node("RightArm") as Node3D
 			ram.rotation = baseline.right + Vector3(sway * 0.022, 0.0, sway * 0.034)
+		elif actor == slagwright:
+			var ladle := torso.get_node("RightArm") as Node3D
+			ladle.rotation = baseline.right + Vector3(sway * 0.03, 0.0, sway * 0.02)
 		elif actor == casting_driver:
 			var hammer := torso.get_node("RightArm") as Node3D
 			hammer.rotation = baseline.right + Vector3(sway * 0.048, 0.0, sway * 0.025)

@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -198,6 +198,7 @@ func _build_interface() -> void:
 			Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
 			Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
 			Campaign.CASTING_CREW: encounter_name = Campaign.CASTING_CREW_NAME
+			Campaign.SLAGWRIGHT: encounter_name = Campaign.SLAGWRIGHT_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -518,6 +519,8 @@ func _render() -> void:
 		stage.set_lockwarden_seals(enemies[0].gate_seals)
 	if combat.encounter == Campaign.CASTING_CREW:
 		stage.set_casting_draft(enemies[1].intent)
+	if enemies[0].has("mantle"):
+		stage.set_slag_mantle(enemies[0].mantle)
 	var selected_instance: Dictionary = {}
 	var selected_potion: Dictionary = {}
 	if selected_uid >= 0:
@@ -535,6 +538,7 @@ func _render() -> void:
 		var predicted_block := 0
 		var predicted_glaze := 0
 		var strips_block := false
+		var predicted_shed := 0
 		if (not selected_instance.is_empty() or not selected_potion.is_empty()) and enemy.hp > 0:
 			var forecast: Array = rules.preview(combat, selected_instance, index) \
 				if selected_potion.is_empty() else rules.preview_potion(combat, selected_potion_slot, index)
@@ -544,12 +548,13 @@ func _render() -> void:
 					predicted_block += int(hit["absorbed"])
 					predicted_glaze += int(hit.get("glazed", 0))
 					strips_block = strips_block or hit.kind == "strip_block"
+					predicted_shed += int(hit.get("kind", "") == "mantle_shed")
 		if not selected_potion.is_empty() and enemy.hp > 0:
 			intent_text += "\n" + _potion_target_hint(selected_potion, enemy, predicted_block)
 			if predicted_damage > 0 or predicted_glaze > 0:
 				intent_text += "  ·  %d HP%s" % [predicted_damage,
 					" / %d Glaze" % predicted_glaze if predicted_glaze > 0 else ""]
-		elif predicted_damage > 0 or predicted_block > 0 or predicted_glaze > 0:
+		elif predicted_damage > 0 or predicted_block > 0 or predicted_glaze > 0 or predicted_shed > 0:
 			intent_text += "\nRemove %d Block" % predicted_block if strips_block and predicted_damage == 0 \
 				else "\nYour hit  ·  %d HP  /  %d Block" % [predicted_damage, predicted_block]
 			if enemy.intent.kind == "charged_attack" and predicted_block == enemy.block and predicted_damage < enemy.hp:
@@ -565,6 +570,10 @@ func _render() -> void:
 			var remaining_seals: int = enemy.intent.sealed_thresholds.filter(func(seal): return remaining_hp > seal).size()
 			if remaining_hp > 0 and remaining_seals < enemy.intent.sealed_thresholds.size():
 				intent_text += "  ·  Gatefall → %d" % enemy.intent.damage_by_seals[remaining_seals]
+		if predicted_shed > 0:
+			intent_text += "  ·  Sheds %d Mantle, +%d Scorch to you" % [predicted_shed, predicted_shed]
+			if enemy.intent.kind == "slag_cast" and predicted_damage < enemy.hp:
+				intent_text += "  ·  Slag Cast → %d" % enemy.intent.damage_by_mantle[enemy.mantle - predicted_shed]
 		var enemy_button := _intent_panel(enemy, intent_text)
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
@@ -618,6 +627,12 @@ func _render() -> void:
 			lines.append("%s shattered" % ("Both gate seals" if event.seals.size() == 2 else "%d HP gate seal" % event.seals[0]))
 		elif event.kind == "gatefall_strike":
 			lines.append("Gatefall  ·  %d live seals" % event.seals)
+		elif event.kind == "mantle_shed":
+			lines.append("Mantle shed  ·  +1 Scorch to you  ·  %d left" % event.remaining)
+		elif event.kind == "pour_mantle":
+			lines.append("Pour Mantle  ·  %d layers" % event.mantle)
+		elif event.kind == "slag_cast_strike":
+			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
 		elif event.kind == "draft_guard":
 			lines.append("Draw Draft  ·  Spent %d Scorch for %d Block each" % [event.spent, event.amount]
 				if event.spent > 0 else "Draw Draft  ·  No Scorch to draw")
@@ -732,6 +747,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(stack)
 	var heading_text := "%s   ·   %d/%d HP   ·   %d Block" % [enemy.name, enemy.hp, enemy.maxHp, enemy.block]
+	if enemy.get("mantle", 0) > 0:
+		heading_text += "   ·   %d Mantle" % enemy.mantle
+		panel.tooltip_text = "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left."
+		panel.accessibility_name += " " + panel.tooltip_text
 	if enemy.get("glaze", {}).get("layers", 0) > 0:
 		heading_text += "   ·   %d Glaze" % enemy.glaze.layers
 		panel.tooltip_text = "Each direct hit uses one Glaze layer, which absorbs up to %d damage. Poison bypasses it." % enemy.glaze.absorb
@@ -861,6 +880,13 @@ func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 		"undertow":
 			return "Undertow  ·  %d damage\n%d without Block  ·  +%d base from Block (max %d)" % [
 				intent.amount, intent.base_damage, intent.bonus, intent.limit]
+		"pour_mantle":
+			return "Pour Mantle  ·  Gain %d Block and %d Mantle.\nEach hit you land sheds 1 and burns you for 1 Scorch." % [intent.amount, intent.mantle]
+		"slag_cast":
+			if intent.mantle == 0:
+				return "Slag Cast  ·  %d damage. No Mantle remains." % intent.amount
+			return "Slag Cast  ·  %d damage. Each shed Mantle removes %d.\n%d with no Mantle." % [
+				intent.amount, intent.amount - intent.damage_by_mantle[intent.mantle - 1], intent.damage_by_mantle[0]]
 		"hot_rivet":
 			return "Hot Rivet  ·  %d damage. Scorch equals HP lost (max %d).\n%d Scorch at current Block." % [
 				intent.amount, intent.cap, intent.scorch]

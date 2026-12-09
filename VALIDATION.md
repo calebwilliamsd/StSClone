@@ -1,5 +1,20 @@
 # Validation
 
+## December 8, 2026 — The Slagwright
+
+- Campaign version 45 adds the Slagwright to half of Kilnward elite rooms in place of the Crucible Deacon. All 304 combat checks passed, including 13 Mantle checks: shedding into Block, lethal hits, hits reduced to 0 damage, four hits against three layers, Poison, the attack oath, the aiming forecast and exact replay. The 110 act run checks, 22 save checks, 18 Kilnward event checks, 161 oath checks and the act screen suite also passed. The Lockwarden, Casting Crew and Carillon showcases still win.
+- The matched two-act runs used seeds 10800–10831 and 10900–10915 across all four characters, with the route policy favoring Kilnward elites. Each pair entered the first substituted elite with an identical deck, HP, relics, potions and shuffle seed. Every run replayed and restored its terminal state exactly, and every pair that survived both fights received identical elite rewards.
+
+| Oath | Matched elites | Mean turns, Deacon → Slagwright | Mean net HP lost, Deacon → Slagwright | Defeats | Two-act clears, v44 → v45 |
+|---|---:|---:|---:|---:|---:|
+| Pilgrim | 113 | 4.47 → 4.92 | 8.84 → 8.06 | 0 → 0 | 180/185 → 180/185 |
+| Final measure | 61 | 5.48 → 5.92 | 13.66 → 12.44 | 6 → 7 | 44/103 → 50/103 |
+
+- The first tuning used a 6×2 double hit. It cost only 7.24 and 10.56 net HP on the two oaths, so the double hit became 7×2. The tuned elite lasts longer and costs slightly less HP than the Deacon, with similar defeats. The policy's Scorch penalty is a heuristic, so human players may shed the Mantle more or less often. Human difficulty and reference pacing remain open.
+- Independent review found that a hit reduced to 0 damage still shed Mantle without any visible hit, and that the aiming forecast showed a Slag Cast value for lethal cards. Both were fixed. A final rerun of both samples on the fixed rules produced identical results. The review also noted that the Slag Cast aiming forecast, like Gatefall, does not include Weak applied by the previewed card itself.
+- The seed 3 native showcase won on turn five with 42 HP. Aiming Hanging Weight forecast one shed layer and 1 Scorch. Two hits left one layer and cut Slag Cast from 20 to 12. The 15.95-second recording at 1440×900 and 60 FPS shows the Mantle rings growing on Pour, each shed layer throwing a spark at the Bellkeeper, the ladle cast and the fall. [Full encounter recording](dist/Bellwrought-Slagwright.mp4)
+- The engine ran the exported game pack (`--main-pack`) against the real save path. The existing save was backed up first and restored afterward. A genuine v45 run on seed 10800 entered the Slagwright, autosaved after the first shed with 2 Mantle and 1 Scorch, and reopened with two visible Mantle rings. It then reached the exact victory and elite reward. The archived v43 Kilnward fight and the v44 Casting Crew route, Draft and reward saves also continued exactly in the new build. The ZIP contains the executable and both Godot notices.
+
 ## December 8, 2026 — Casting Crew
 
 - Campaign version 44 adds the Casting Crew to ordinary Kilnward rooms on displayed floors four and six. All 291 combat checks, 102 act run checks, 22 save checks, 18 Kilnward event checks and the act screen suite passed on the final code. Earlier in the same change, the class, neutral, oath and 10,000-seed map suites also passed.

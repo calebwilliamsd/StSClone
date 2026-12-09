@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -206,6 +206,12 @@ func validate_content() -> String:
 				if move.kind == "gatefall" and (not enemy.has("gate_seals") or move.amount == 0
 						or not _natural(move.get("per_seal")) or move.per_seal == 0 or move.has("hits")):
 					return "Gatefall requires seals and a positive bonus on one hit: " + str(id)
+				if move.kind == "pour_mantle" and (not _natural(move.get("mantle")) or move.mantle == 0 or move.has("hits")):
+					return "Pour Mantle requires a positive Mantle: " + str(id)
+				if move.kind == "slag_cast" and (move.amount == 0 or not _natural(move.get("per_mantle"))
+						or move.per_mantle == 0 or move.has("hits")
+						or not moves.any(func(other): return typeof(other) == TYPE_DICTIONARY and other.get("kind") == "pour_mantle")):
+					return "Slag Cast requires Pour Mantle and a positive bonus on one hit: " + str(id)
 				if move.kind in ["hot_rivet", "draft_guard"] and (move.amount == 0 or not _natural(move.get("cap"))
 						or move.cap == 0 or move.has("hits")):
 					return "%s requires a positive amount and Scorch cap: %s" % [move.kind, id]
@@ -356,7 +362,17 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 		for index in target_indices:
 			var target: Dictionary = state["player"] if index == -1 else state["enemies"][index]
 			if target["hp"] > 0:
-				_hit_with_block(state, target, _attack_value(amount, source, target), index, source["name"])
+				var dealt := _attack_value(amount, source, target)
+				_hit_with_block(state, target, dealt, index, source["name"])
+				if dealt > 0 and index >= 0 and is_same(source, state.player) and target.hp > 0 and target.get("mantle", 0) > 0:
+					_shed_mantle(state, target, index)
+
+# Each damaging player attack hit that leaves a Mantled enemy standing strips one
+# layer and burns the attacker with 1 Scorch. Lethal hits shed nothing.
+func _shed_mantle(state: Dictionary, enemy: Dictionary, index: int) -> void:
+	enemy.mantle -= 1
+	_log(state, "mantle_shed", {"actor": enemy.name, "target": index, "remaining": enemy.mantle})
+	_give_status(state, state.player, "scorch", 1)
 
 func _hit_with_block(state: Dictionary, target: Dictionary, damage: int, index: int, source: String) -> void:
 	var had_guard: bool = index >= 0 and target.block > 0 and _enemy_move(state, index).kind == "charged_attack"
@@ -698,6 +714,14 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			elif move.kind == "gatefall":
 				_log(state, "gatefall_strike", {"actor": enemy.name, "seals": move.sealed_thresholds.size()})
 			_strike(state, enemy, [-1], move["amount"], move.get("hits", 1))
+		"pour_mantle":
+			enemy.mantle = move.mantle
+			_log(state, "pour_mantle", {"actor": enemy.name, "mantle": move.mantle})
+			_gain_block(state, enemy, move.amount)
+		"slag_cast":
+			_log(state, "slag_cast_strike", {"actor": enemy.name, "mantle": move.mantle})
+			_strike(state, enemy, [-1], move.amount)
+			enemy.mantle = 0
 		"hot_rivet":
 			var hp_before: int = state.player.hp
 			_log(state, "hot_rivet_strike", {"actor": enemy.name, "cap": move.cap})
@@ -936,7 +960,7 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
-	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall"] \
+	if move.kind in ["backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "slag_cast"] \
 			or (state.enemyAttackBonus > 0 and move.kind in ATTACK_MOVES):
 		var adjusted := move.duplicate()
 		adjusted["amount"] += state["enemyAttackBonus"]
@@ -960,6 +984,9 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 			adjusted.gate_hp = maxi(0, enemy.hp - enemy.status.poison - enemy.status.scorch)
 			adjusted.sealed_thresholds = enemy.gate_seals.filter(func(seal): return adjusted.gate_hp > seal)
 			adjusted.amount += adjusted.sealed_thresholds.size() * move.per_seal
+		elif move.kind == "slag_cast":
+			adjusted.mantle = state.enemies[index].mantle
+			adjusted.amount += adjusted.mantle * move.per_mantle
 		elif move.kind == "verdict":
 			adjusted.evidence = state.verdictEvidence
 			adjusted.answered = state.verdictEvidence == FULL_VERDICT_EVIDENCE
@@ -1115,6 +1142,8 @@ func start(options: Dictionary) -> Dictionary:
 		var actor := _actor(enemy["name"], enemy["hp"])
 		if enemy.has("gate_seals"):
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
+		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
+			actor["mantle"] = 0
 		state["enemies"].append(actor)
 		if opening_block > 0:
 			_gain_block(state, actor, opening_block)
@@ -1226,6 +1255,8 @@ func _preview_hits(state: Dictionary, command: Dictionary) -> Array:
 			hits.append(event)
 		elif event.kind == "strip_block":
 			hits.append({"kind": "strip_block", "target": event.target, "amount": 0, "absorbed": event.amount})
+		elif event.kind == "mantle_shed":
+			hits.append({"kind": "mantle_shed", "target": event.target, "amount": 0, "absorbed": 0})
 	return hits
 
 func view(state: Dictionary) -> Dictionary:
@@ -1295,6 +1326,10 @@ func view(state: Dictionary) -> Dictionary:
 				var base: int = move.amount - move.sealed_thresholds.size() * move.per_seal
 				intent["damage_by_seals"] = [0, 1, 2].map(
 					func(count): return _attack_value(base + count * move.per_seal, enemy, player_at_enemy_phase))
+			elif move.kind == "slag_cast":
+				var base: int = move.amount - move.mantle * move.per_mantle
+				intent["damage_by_mantle"] = range(move.mantle + 1).map(
+					func(layers): return _attack_value(base + layers * move.per_mantle, enemy, player_at_enemy_phase))
 			elif move.kind == "hot_rivet":
 				var hp_loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))
 				intent["scorch"] = mini(move.cap, hp_loss) if hp_loss < player_at_enemy_phase.hp else 0
@@ -1318,6 +1353,8 @@ func view(state: Dictionary) -> Dictionary:
 		}
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
+		if enemy.has("mantle"):
+			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):
 			shown["gate_seals"] = enemy.gate_seals.filter(func(seal): return enemy.hp > seal)
 		enemies.append(shown)

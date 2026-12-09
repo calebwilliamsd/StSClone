@@ -556,6 +556,71 @@ func _verify_lockwarden(rules: RefCounted) -> void:
 		"moves": [{"kind": "gatefall", "amount": 8, "per_seal": 6}]}]})
 	_check("Gatefall rejects reversed seal thresholds", "Gatefall" in invalid.validation_error)
 
+func _verify_slagwright(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, "tollTwice", "closeShutters", "copperSplinter", "markTheSeam"], Campaign.SLAGWRIGHT)
+	var end := {"type": "end"}
+	var shed: Dictionary = rules.start(options)
+	var opening: Dictionary = rules.view(shed).enemies[0]
+	_check("the Slagwright opens bare and telegraphs a three-layer Mantle with 6 Block",
+		opening.hp == 72 and opening.mantle == 0
+		and opening.intent == {"kind": "pour_mantle", "amount": 6, "mantle": 3})
+	_check("Pour Mantle raises three layers and 6 Block, then the double hit follows",
+		rules.dispatch(shed, end).ok and shed.player.hp == 64 and shed.enemies[0].mantle == 3
+		and shed.enemies[0].block == 6 and rules.view(shed).enemies[0].intent == {"kind": "attack", "amount": 7, "hits": 2})
+	var hits: Array = rules.preview(shed, shed.piles.hand.filter(func(card): return card.card == "tollTwice")[0], 0)
+	_check("aiming Toll Twice forecasts two shed layers",
+		hits.filter(func(hit): return hit.get("kind", "") == "mantle_shed").size() == 2)
+	_check("each surviving hit sheds one layer and burns the player for 1 Scorch, even into Block",
+		_play(rules, shed, "tollTwice") and shed.enemies[0].hp == 70 and shed.enemies[0].block == 0
+		and shed.enemies[0].mantle == 1 and shed.player.status.scorch == 2
+		and shed.events.filter(func(event): return event.kind == "mantle_shed").size() == 2
+		and _play(rules, shed, "bellHammer") and shed.enemies[0].hp == 60 and shed.enemies[0].mantle == 0
+		and shed.player.status.scorch == 3 and rules.view(shed).enemies[0].mantle == 0)
+	_check("the bare Slagwright's Slag Cast falls to its 8-point base after Scorch ticks",
+		rules.dispatch(shed, end).ok and shed.player.hp == 47 and shed.player.status.scorch == 2
+		and rules.view(shed).enemies[0].intent.amount == 8 and rules.view(shed).enemies[0].intent.damage_by_mantle == [8]
+		and rules.replay(options, shed.commands) == shed)
+	var kept: Dictionary = rules.start(options)
+	_check("an intact Mantle adds 4 per layer to Slag Cast",
+		rules.dispatch(kept, end).ok and _play(rules, kept, "closeShutters") and rules.dispatch(kept, end).ok
+		and kept.player.hp == 56 and rules.view(kept).enemies[0].intent.amount == 20
+		and rules.view(kept).enemies[0].intent.damage_by_mantle == [8, 12, 16, 20])
+	_check("one splinter cuts the Cast to 16, the Cast spends the Mantle, and Scorch ticks next turn",
+		_play(rules, kept, "copperSplinter") and kept.player.status.scorch == 1
+		and rules.view(kept).enemies[0].intent.amount == 16 and rules.dispatch(kept, end).ok
+		and kept.player.hp == 39 and kept.enemies[0].mantle == 0
+		and kept.events.any(func(event): return event.kind == "slag_cast_strike" and event.mantle == 2)
+		and rules.view(kept).enemies[0].intent.kind == "pour_mantle" and rules.replay(options, kept.commands) == kept)
+	var marked: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	_check("the attack oath adds once to every Slag Cast forecast",
+		rules.dispatch(marked, end).ok and rules.dispatch(marked, end).ok
+		and rules.view(marked).enemies[0].intent.amount == 21
+		and rules.view(marked).enemies[0].intent.damage_by_mantle == [9, 13, 17, 21])
+	var lethal: Dictionary = rules.start(options)
+	lethal.enemies[0].mantle = 3
+	lethal.enemies[0].hp = 5
+	_check("a lethal hit sheds nothing and leaves the player unburned",
+		_play(rules, lethal, "bellHammer") and lethal.result == "victory" and lethal.player.status.scorch == 0
+		and not lethal.events.any(func(event): return event.kind == "mantle_shed"))
+	var clapper: Dictionary = rules.start(_options(["forkedClapper", "closeShutters"], Campaign.SLAGWRIGHT))
+	clapper.enemies[0].mantle = 3
+	_check("four hits shed only the three available layers",
+		_play(rules, clapper, "forkedClapper") and clapper.enemies[0].hp == 60 and clapper.enemies[0].mantle == 0
+		and clapper.player.status.scorch == 3)
+	var feeble: Dictionary = rules.start(_options(["tollTwice", "closeShutters"], Campaign.SLAGWRIGHT))
+	feeble.enemies[0].mantle = 3
+	feeble.player.status.strength = -4
+	_check("a hit reduced to 0 damage sheds nothing",
+		_play(rules, feeble, "tollTwice") and feeble.enemies[0].mantle == 3 and feeble.player.status.scorch == 0)
+	var dot: Dictionary = rules.start(_options(["bitterOil", "closeShutters"], Campaign.SLAGWRIGHT))
+	_check("Poison and Pour do not shed the Mantle",
+		_play(rules, dot, "bitterOil") and rules.dispatch(dot, end).ok and dot.enemies[0].hp == 69
+		and dot.enemies[0].mantle == 3 and dot.player.status.scorch == 0)
+	var invalid := Rules.new({}, {"broken": [{"name": "Bad cast", "hp": 40,
+		"moves": [{"kind": "slag_cast", "amount": 8, "per_mantle": 4}]}]})
+	_check("Slag Cast requires a Pour Mantle move", "Slag Cast" in invalid.validation_error)
+
 func _verify_casting_crew(rules: RefCounted) -> void:
 	var hammer := {"card": "bellHammer", "upgraded": true}
 	var options := _options(["closeShutters", "closeShutters", hammer, hammer, "markTheSeam"], Campaign.CASTING_CREW)
@@ -641,6 +706,7 @@ func _initialize() -> void:
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)
 	_verify_casting_crew(rules)
+	_verify_slagwright(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

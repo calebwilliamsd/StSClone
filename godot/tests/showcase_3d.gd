@@ -47,6 +47,7 @@ var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
 var casting_crew := false
+var slagwright := false
 var duet := false
 var sluiceheart := false
 var matron := false
@@ -90,6 +91,7 @@ func _initialize() -> void:
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
 	casting_crew = "--casting-crew" in OS.get_cmdline_user_args()
+	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
 	matron = "--matron" in OS.get_cmdline_user_args()
@@ -177,6 +179,9 @@ func _play_showcase() -> void:
 		options["potions"] = ["sparkVial"]
 	if lockwarden:
 		options = {"seed": 3, "encounter": Campaign.LOCKWARDEN, "regionName": "The Tideworks",
+			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if slagwright:
+		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
 	if casting_crew:
 		options = {"seed": 3, "encounter": Campaign.CASTING_CREW, "regionName": "Kilnward",
@@ -394,6 +399,11 @@ func _play_showcase() -> void:
 	elif lockwarden:
 		if not await _play_lockwarden_showcase():
 			push_error("Lockwarden showcase missed targeting, both seals, an unsealed strike, or victory.")
+			quit(1)
+			return
+	elif slagwright:
+		if not await _play_slagwright_showcase():
+			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
 			quit(1)
 			return
 	elif casting_crew:
@@ -1760,6 +1770,50 @@ func _play_meridian_showcase() -> bool:
 		return false
 	await _beat(0.75)
 	return await _play_tactical_showcase(["siphon", "omen_resolve"])
+
+func _play_slagwright_showcase() -> bool:
+	var panel := func(): return screen.enemy_row.get_child(0).accessibility_name
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["Slagwright"] 			or not panel.call().contains("Gain 6 Block and 3 Mantle") 			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+		return false
+	var hammer: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Bell Hammer")[0]
+	screen._on_card_pressed(hammer.uid)
+	if not screen.stage.target_marks.all(func(mark): return mark.visible):
+		return false
+	await _beat(0.5)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	screen._input(escape)
+	if screen.stage.target_marks.any(func(mark): return mark.visible) or not screen.combat.commands.is_empty():
+		return false
+	# Before the first Pour, attacks cost nothing extra.
+	if not await _play_named("Bell Hammer") or screen.combat.player.status.scorch != 0 			or not await _play_named("Close Shutters"):
+		return false
+	await _beat(0.6)
+	screen.end_button.pressed.emit()
+	await _beat(1.35)
+	if screen.combat.enemies[0].mantle != 3 or screen.combat.enemies[0].block != 6 			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 3:
+		return false
+	var weight: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Hanging Weight")[0]
+	screen._on_card_pressed(weight.uid)
+	await _beat(0.45)
+	if not panel.call().contains("Sheds 1 Mantle, +1 Scorch to you"):
+		return false
+	screen._on_enemy_pressed(0)
+	await _beat(0.75)
+	if screen.combat.enemies[0].mantle != 2 or screen.combat.player.status.scorch != 1 			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 2:
+		return false
+	if not await _play_named("Ratchet Step") or screen.combat.enemies[0].mantle != 1 or screen.combat.player.status.scorch != 2:
+		return false
+	await _beat(0.7)
+	screen.end_button.pressed.emit()
+	await _beat(1.3)
+	if not panel.call().contains("Slag Cast  ·  12 damage"):
+		return false
+	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
+		return false
+	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
 
 func _play_casting_crew_showcase() -> bool:
 	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["SlagDriver", "DraftSkimmer"] \
