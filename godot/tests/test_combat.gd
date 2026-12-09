@@ -933,6 +933,42 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_barnacle_hulk(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.BARNACLE_HULK)
+	var open: Dictionary = rules.start(options)
+	_check("the Barnacle Hulk shows Accrete 2 under 5 damage",
+		rules.view(open).enemies[0].accrete == 2 and rules.view(open).enemies[0].accrete_under == 5)
+	var weak: Dictionary = rules.start(options)
+	weak.player.status.weak = 2
+	var light := _attack_card_damage(rules, weak)
+	_check("a hit under 5 damage leaves it 2 Block after landing",
+		light < 5 and _play(rules, weak, "copperSplinter", 0) and weak.enemies[0].hp == 72 - light and weak.enemies[0].block == 2
+		and weak.events.any(func(event): return event.kind == "accrete"))
+	var heavy: Dictionary = rules.start(options)
+	heavy.player.status.strength = 4
+	_check("a hit of 5 or more leaves no Block",
+		_play(rules, heavy, "copperSplinter", 0) and heavy.enemies[0].block == 0
+		and not heavy.events.any(func(event): return event.kind == "accrete"))
+	var lethal: Dictionary = rules.start(options)
+	lethal.enemies[0].hp = 1
+	lethal.player.status.weak = 2
+	_check("a killing hit under the threshold leaves no Block",
+		_play(rules, lethal, "copperSplinter", 0) and lethal.result == "victory"
+		and not lethal.events.any(func(event): return event.kind == "accrete"))
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 3
+	_check("Poison ticks do not accrete",
+		rules.dispatch(poisoned, {"type": "end"}).ok and not poisoned.events.any(func(event): return event.kind == "accrete"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Crust", "hp": 12, "accrete": 2, "accrete_under": 1, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("an Accrete threshold below 2 fails validation", "Accrete" in invalid.validation_error)
+
+func _attack_card_damage(rules: RefCounted, state: Dictionary) -> int:
+	var probe: Dictionary = state.duplicate(true)
+	var before: int = probe.enemies[0].hp
+	probe.enemies[0].erase("accrete")
+	_play(rules, probe, "copperSplinter", 0)
+	return before - probe.enemies[0].hp
+
 func _verify_tower_clock(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.TOWER_CLOCK)
 	var open: Dictionary = rules.start(options)
@@ -1242,6 +1278,7 @@ func _initialize() -> void:
 	_verify_wreck_crew(rules)
 	_verify_bellows_twins(rules)
 	_verify_tower_clock(rules)
+	_verify_barnacle_hulk(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

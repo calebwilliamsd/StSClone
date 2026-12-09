@@ -165,6 +165,9 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("accrete") and (not _natural(enemy.accrete) or enemy.accrete == 0
+					or not _natural(enemy.get("accrete_under")) or enemy.accrete_under < 2):
+				return "Accrete requires positive Block and a threshold of at least 2: " + str(id)
 			if enemy.has("clock") and (not _natural(enemy.clock) or enemy.clock == 0
 					or not _natural(enemy.get("midnight")) or enemy.midnight == 0):
 				return "A clock requires a positive hour limit and Midnight damage: " + str(id)
@@ -351,6 +354,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if target_index >= 0 and defender.has("stoke") and source == state.player.name:
 		# Any damage from the player during their turn, even into Block, keeps a Bellows from stoking.
 		defender.struck = true
+	var accreting: bool = target_index >= 0 and not bypass_block and defender.has("accrete") \
+		and source == state.player.name and amount < int(defender.accrete_under)
 	var shelled := 0
 	if not bypass_block and defender.has("shell") and amount > defender.shell:
 		# A Shell caps each direct hit; Poison and Scorch bypass it.
@@ -378,6 +383,10 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		var broken: Array = defender.gate_seals.filter(func(seal): return defender.hp <= seal and hp_before > seal)
 		if not broken.is_empty():
 			_log(state, "gate_seal_break", {"actor": defender.name, "target": target_index, "seals": broken})
+	if accreting and defender.hp > 0:
+		# A weak hit leaves more barnacles behind: the Hulk gains Block after it lands.
+		_log(state, "accrete", {"actor": defender.name, "target": target_index, "amount": defender.accrete})
+		_gain_block(state, defender, int(defender.accrete))
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 		if target_index >= 0:
@@ -1359,6 +1368,9 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("accrete"):
+			actor["accrete"] = enemy.accrete
+			actor["accrete_under"] = enemy.accrete_under
 		if enemy.has("clock"):
 			actor["clock"] = enemy.clock
 			actor["midnight"] = enemy.midnight
@@ -1639,6 +1651,9 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("accrete"):
+			shown["accrete"] = enemy.accrete
+			shown["accrete_under"] = enemy.accrete_under
 		if enemy.has("clock"):
 			shown["clock"] = enemy.clock
 			shown["hour"] = enemy.hour

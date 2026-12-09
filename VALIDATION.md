@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Barnacle Hulk
+
+- Campaign version 60 adds the Barnacle Hulk to one quarter of Tideworks elite rooms, the tenth of 15 elite encounters. All 412 combat checks passed, including 6 Accrete checks: the panel values, a hit under 5 damage leaving 2 Block after it lands, a hit of 5 or more leaving none, a killing light hit leaving none, Poison not accreting, and validation of a threshold below 2. The 115 default act checks passed, including a check that v60 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Barnacle Hulk, Tower Clock and Wreck Crew showcases still win.
+- An independent read-only review confirmed that every player hit reaches the threshold after Strength, Weak and Vulnerable, that Poison, Scorch and recoil cannot accrete, that the Wreck Crew and Lockwarden comparisons keep their pinned versions, and that no unrelated code moved. It found that the test policy judged a multi-hit card by its total damage, so a 4×2 attack escaped the penalty that each hit earns. The policy now judges damage per hit; the comparison below was unchanged by that fix. The lab tooltip now says that a hit absorbed by Block still accretes. A light hit that breaks the Hulk's Block and accretes it back does not count as a Block break.
+- The first tuning (64 HP) cost about half the HP of the elites it replaces, and the second (78 HP, 14-damage attack) cost 2 to 7 HP more per fight with five lost fights. Matched first-act runs for the final 72-HP tuning used seeds 13800–13847 and holdout seeds 13900–13923 across all four characters, compared against the Sexton of Glass, Lockwarden or Wreck Crew in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Hulk | Total turns | Act clears, v59 → v60 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 60 | 592 → 464 | 344 → 383 | 181/192 → 182/192 |
+| Pilgrim | holdout | 28 | 181 → 212 | 155 → 175 | 94/96 → 94/96 |
+| Final measure | main | 60 | 1055 → 822 | 403 → 443 | 90/192 → 100/192 |
+| Final measure | holdout | 28 | 384 → 363 | 196 → 206 | 55/96 → 57/96 |
+
+- Three matched Final measure fights against the Hulk were lost, against two against the originals. The Hulk is about 2 to 4 HP easier per fight on the main sample and even on the holdout, and takes a little longer; human balance remains open.
+- The seed 13 native showcase with the Iron Ward deck won on turn five with 60 HP after four Accretes. The recording at 1440×900 and 60 FPS shows the new rig in the ship-breaking yard, the shell flecks setting over its plate and the defeat. [Full encounter recording](dist/Bellwrought-Barnacle-Hulk.mp4)
+- A genuine v60 route on seed 13804 entered the Barnacle Hulk and autosaved on turn two at 58 HP. The exported game pack restored that save exactly, won after 16 Accretes and granted the reward. The same decisions saved as version 59 restored to the original Wreck Crew fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Tower Clock
 
 - Campaign version 59 adds the Tower Clock to one third of Mute Belfry elite rooms, the ninth of 15 elite encounters and the third elite in every region. All 406 combat checks passed, including 6 clock checks: the Clock opening at hour 0 of 12 with 14 Midnight damage shown, each card advancing the hour, the twelfth card striking Midnight at once through the card's own Block and resetting the hour, Midnight using the Clock's Strength in both forecast and damage, a lethal Midnight ending the fight in defeat, and validation of a clock without Midnight damage. The 114 default act checks passed, including a check that v59 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Tower Clock, Bellows Twins and Wreck Crew showcases still win.

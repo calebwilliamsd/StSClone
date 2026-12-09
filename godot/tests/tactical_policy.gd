@@ -520,6 +520,17 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# A weak hit on an Accreting Hulk leaves it more Block; judge by what this card took off it.
+	for index in range(enemies.size()):
+		var hulk: Dictionary = visible.enemies[index]
+		if hulk.has("accrete") and hulk.hp > 0 and enemies[index].hp > 0:
+			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
+			var hits: int = 1
+			for effect in card.effects:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy"]:
+					hits = maxi(hits, int(effect.get("hits", 1)))
+			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
+				score -= float(hulk.accrete) * 0.6 * hits
 	# Midnight comes on the twelfth card whatever is played, so it cannot be avoided by
 	# ending the turn; at the last hour, Block that lands before the strike is worth more.
 	for index in range(enemies.size()):

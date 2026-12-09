@@ -160,6 +160,12 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## The Barnacle Hulk
+
+Starting in version 60, one quarter of Tideworks elite rooms roll the Barnacle Hulk, checked before the Wreck Crew, Sexton of Glass and Lockwarden rolls. The Hulk has 72 HP and cycles a 12-damage attack, 11 Block, three 4-damage hits and 2 Strength.
+
+The Hulk has Accrete 2 under 5. Each damaging hit of yours whose damage, after Strength, Weak and Vulnerable, is under 5 leaves it 2 Block after the hit lands, if it survives. The threshold is judged before its Block absorbs anything. Poison and Scorch do not accrete. Where the Shellback rewards many small hits, the Hulk rewards few heavy ones. The panel shows the Accrete value and threshold. The encounter uses the same seeded elite reward table.
+
 ## The Wreck Crew
 
 Starting in version 57, one third of Tideworks elite rooms roll the Wreck Crew, checked before the Sexton of Glass and Lockwarden split. The Drowned Deckhand and Drowned Bosun have 12 HP each and the Wreck Captain has 46. The Deckhand cycles a 5-damage attack, two 2-damage hits and 4 Block; the Bosun cycles 1 Weak, a 5-damage attack and 4 Block. The Captain cycles a 9-damage attack, two 4-damage hits and Muster.
