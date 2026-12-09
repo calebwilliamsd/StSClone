@@ -520,6 +520,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# A debuff landing on a Refluxing Smelter comes partly back to the player.
+	for index in range(enemies.size()):
+		var smelter: Dictionary = visible.enemies[index]
+		if smelter.has("reflux") and smelter.hp > 0:
+			for key in ["weak", "vulnerable", "poison", "scorch"]:
+				var added: int = int(enemies[index].status[key]) - int(smelter.status[key])
+				if added > 0:
+					score -= float(mini(int(smelter.reflux), added)) * {"weak": 1.6, "vulnerable": 2.2, "poison": 1.2, "scorch": 1.2}[key]
 	# A weak hit on an Accreting Hulk leaves it more Block; judge by what this card took off it.
 	for index in range(enemies.size()):
 		var hulk: Dictionary = visible.enemies[index]

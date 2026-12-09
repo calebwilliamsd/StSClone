@@ -933,6 +933,25 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_reflux_smelter(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.REFLUX_SMELTER)
+	var open: Dictionary = rules.start(options)
+	_check("the Reflux Smelter shows Reflux 2", rules.view(open).enemies[0].reflux == 2)
+	var rules_state: Dictionary = rules.start(options)
+	rules._give_status(rules_state, rules_state.enemies[0], "vulnerable", 3)
+	_check("a debuff of 3 on the Smelter returns 2 of the same to the player",
+		rules_state.enemies[0].status.vulnerable == 3 and rules_state.player.status.vulnerable == 2
+		and rules_state.events.any(func(event): return event.kind == "reflux" and event.amount == 2))
+	rules._give_status(rules_state, rules_state.enemies[0], "poison", 1)
+	_check("a debuff of 1 returns only 1", rules_state.player.status.poison == 1)
+	rules._give_status(rules_state, rules_state.enemies[0], "strength", 2)
+	_check("buffs are not returned", rules_state.player.status.strength == 0)
+	var mark: Dictionary = rules.start(options)
+	_check("a card that applies Vulnerable to the Smelter returns it",
+		_play(rules, mark, "markTheSeam", 0) and mark.enemies[0].status.vulnerable > 0 and mark.player.status.vulnerable > 0)
+	var invalid := Rules.new({}, {"broken": [{"name": "Glass", "hp": 12, "reflux": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a Reflux of zero fails validation", "Reflux" in invalid.validation_error)
+
 func _verify_barnacle_hulk(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.BARNACLE_HULK)
 	var open: Dictionary = rules.start(options)
@@ -1279,6 +1298,7 @@ func _initialize() -> void:
 	_verify_bellows_twins(rules)
 	_verify_tower_clock(rules)
 	_verify_barnacle_hulk(rules)
+	_verify_reflux_smelter(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

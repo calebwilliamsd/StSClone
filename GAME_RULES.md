@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Reflux Smelter
+
+Starting in version 61, one quarter of Kilnward elite rooms roll the Reflux Smelter, checked before the Bellows Twins and Slagwright rolls. The Smelter has 76 HP and cycles a 13-damage attack, 12 Block, two 6-damage hits and 2 Strength.
+
+The Smelter has Reflux 2. Whenever it gains Weak, Vulnerable, Poison or Scorch from any source, you gain the same status, up to 2 of it, at once. Buffs such as Strength are not returned. The panel shows the Reflux value. The encounter uses the same seeded elite reward table.
+
 ## The Bellows Twins
 
 Starting in version 58, one third of Kilnward elite rooms roll the Bellows Twins, checked before the Slagwright split. The Ember Bellows and Ash Bellows have 38 HP each. The Ember Bellows cycles an 8-damage attack, 7 Block and two 4-damage hits; the Ash Bellows runs the same moves in a staggered order.

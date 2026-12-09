@@ -9,6 +9,9 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.REFLUX_SMELTER: [_enemy(Campaign.REFLUX_SMELTER_NAME, 76, [
+			_move("attack", 13), _move("block", 12), _move("attack", 6, 2), _move("strength", 2)
+		]).merged({"reflux": 2})],
 		Campaign.BARNACLE_HULK: [_enemy(Campaign.BARNACLE_HULK_NAME, 72, [
 			_move("attack", 12), _move("block", 11), _move("attack", 4, 3), _move("strength", 2)
 		]).merged({"accrete": 2, "accrete_under": 5})],

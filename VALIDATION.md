@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Reflux Smelter
+
+- Campaign version 61 adds the Reflux Smelter to one quarter of Kilnward elite rooms, the eleventh of 15 elite encounters. All 418 combat checks passed, including 6 Reflux checks: the panel value, 3 Vulnerable returning 2, 1 Poison returning 1, Strength not being returned, a Vulnerable card returning Vulnerable in play, and validation of a zero Reflux. The 116 default act checks passed, including a check that v61 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Reflux Smelter, Barnacle Hulk and Bellows Twins showcases still win.
+- An independent read-only review traced every way a debuff reaches an enemy (card statuses, area statuses, Poison copying, potions and omens) and found that all of them pass through the one status function that returns it, that status ticks never trigger it, that it cannot recurse or fire after the player falls, and that reflected Poison or Scorch cannot kill the player mid-turn. It found no defects in the rules, stage or routing. It noted that the test policy does not yet penalise debuff potions or omens against the Smelter, which affects only the balance samples. A returned Weak weakens the rest of the same turn, and a returned 1 Vulnerable expires before the Smelter acts.
+- The first tuning (70 HP, 11-damage attack) cost 2 to 5 HP less per fight than the elites it replaces. Matched two-act runs for the final 76-HP tuning used seeds 14000–14031 and holdout seeds 14100–14115 across all four characters, compared against the original Kilnward elite, the Slagwright or the Bellows Twins in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Smelter | Total turns | Two-act clears, v60 → v61 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 31 | 264 → 246 | 146 → 157 | 121/128 → 121/128 |
+| Pilgrim | holdout | 20 | 206 → 146 | 102 → 110 | 61/64 → 61/64 |
+| Final measure | main | 20 | 205 → 157 | 107 → 125 | 36/128 → 37/128 |
+| Final measure | holdout | 14 | 175 → 184 | 88 → 100 | 20/64 → 18/64 |
+
+- Three matched Final measure fights were lost on each side. The Smelter is slightly easier on average and takes longer; human balance remains open.
+- The seed 14 native showcase with the Iron Ward deck won on turn six with 43 HP after three Refluxes. The recording at 1440×900 and 60 FPS shows the new rig in the glassworks, each returned debuff flying back to the Bellkeeper and the defeat. [Full encounter recording](dist/Bellwrought-Reflux-Smelter.mp4)
+- A genuine v61 route on seed 14003 entered the Reflux Smelter and autosaved on turn two at 42 HP. The exported game pack restored that save exactly, won after one Reflux and granted the reward. The same decisions saved as version 60 restored to the original Bellows Twins fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Barnacle Hulk
 
 - Campaign version 60 adds the Barnacle Hulk to one quarter of Tideworks elite rooms, the tenth of 15 elite encounters. All 412 combat checks passed, including 6 Accrete checks: the panel values, a hit under 5 damage leaving 2 Block after it lands, a hit of 5 or more leaving none, a killing light hit leaving none, Poison not accreting, and validation of a threshold below 2. The 115 default act checks passed, including a check that v60 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Barnacle Hulk, Tower Clock and Wreck Crew showcases still win.

@@ -861,6 +861,10 @@ func _initialize() -> void:
 		_report_tower_clock(13600, 32)
 	if "--tower-clock-holdout" in OS.get_cmdline_user_args():
 		_report_tower_clock(13700, 16)
+	if "--reflux-smelter-matrix" in OS.get_cmdline_user_args():
+		_report_reflux_smelter(14000, 32)
+	if "--reflux-smelter-holdout" in OS.get_cmdline_user_args():
+		_report_reflux_smelter(14100, 16)
 	if "--bellows-twins-matrix" in OS.get_cmdline_user_args():
 		_report_bellows_twins(13400, 32)
 	if "--bellows-twins-holdout" in OS.get_cmdline_user_args():
@@ -2290,6 +2294,65 @@ func _report_tower_clock(first_seed: int, count: int) -> void:
 		print("Tower Clock %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
 			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "clock": elite[1], "shared_rewards": shared_rewards})])
 
+func _report_reflux_smelter(first_seed: int, count: int) -> void:
+	var versions := [Campaign.REFLUX_SMELTER_VERSION - 1, Campaign.REFLUX_SMELTER_VERSION]
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"clears": 0, "boss_arrivals": 0, "boss_hp": 0}, {"clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0},
+			{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0}]
+		var pairs := 0
+		var shared_rewards := 0
+		var reward_gold := 0
+		var reward_relics := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "route_preference_act": 1, "track_fights": true, "track_fight_act": 1}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in range(versions.size()):
+					var played := _run_visible_act(seed, [], false, false, 2, difficulty, false, versions[variant], config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].clears += int(run.state.result == "victory")
+					acts[variant].boss_arrivals += int(played.boss_entry_hp >= 0)
+					acts[variant].boss_hp += maxi(0, played.boss_entry_hp)
+					outcomes.append(played.fight_samples)
+				for room in outcomes[1]:
+					var warden: Dictionary = outcomes[1][room]
+					if warden.options.encounter != Campaign.REFLUX_SMELTER:
+						continue
+					var sexton: Dictionary = outcomes[0].get(room, {})
+					if sexton.is_empty() or not sexton.options.encounter in ["kiln_elite", Campaign.SLAGWRIGHT, Campaign.BELLOWS_TWINS] \
+							or sexton.options.merged({"encounter": Campaign.REFLUX_SMELTER}, true) != warden.options:
+						matched_entry = false
+						break
+					pairs += 1
+					var matched := [sexton, warden]
+					for variant in range(matched.size()):
+						var sample: Dictionary = matched[variant]
+						for key in ["turns", "hp_lost", "potions_used"]:
+							elite[variant][key] += sample[key]
+						elite[variant].defeats += int(sample.defeat)
+					if not sexton.defeat and not warden.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and sexton.reward == warden.reward
+						reward_gold += warden.reward.gold_gained
+						reward_relics += int(warden.reward.relic_gained != null)
+					# Later fights may start with different HP or inventory after this encounter.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Reflux Smelter comparison replays and restores every run" % oath, exact)
+		_check("%s Reflux Smelter compares the first substitution with identical entry state and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Reflux Smelter %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "smelter": elite[1], "shared_rewards": shared_rewards})])
+
 func _report_bellows_twins(first_seed: int, count: int) -> void:
 	var versions := [Campaign.BELLOWS_TWINS_VERSION - 1, Campaign.BELLOWS_TWINS_VERSION]
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
@@ -3298,6 +3361,20 @@ func _verify_tideglass_rotation() -> void:
 					hulks_stable = hulks_stable and act == 0 and slot.kind == "elite" and after._encounter(slot) == Campaign.BARNACLE_HULK
 					hulks_found += 1
 	_check("the Barnacle Hulk replaces only Tideworks elites from v60", hulks_stable and hulks_found > 0)
+	var smelters_found := 0
+	var smelters_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.BARNACLE_HULK_VERSION)
+		var after := Run.new(seed, [], 3, 0, Campaign.REFLUX_SMELTER_VERSION)
+		smelters_stable = smelters_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				if slot.kind in ["fight", "elite", "boss"] and after._encounter(slot) != before._encounter(slot):
+					smelters_stable = smelters_stable and act == 1 and slot.kind == "elite" and after._encounter(slot) == Campaign.REFLUX_SMELTER
+					smelters_found += 1
+	_check("the Reflux Smelter replaces only Kilnward elites from v61", smelters_stable and smelters_found > 0)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

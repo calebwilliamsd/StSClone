@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("reflux") and (not _natural(enemy.reflux) or enemy.reflux == 0):
+				return "Reflux requires a positive value: " + str(id)
 			if enemy.has("accrete") and (not _natural(enemy.accrete) or enemy.accrete == 0
 					or not _natural(enemy.get("accrete_under")) or enemy.accrete_under < 2):
 				return "Accrete requires positive Block and a threshold of at least 2: " + str(id)
@@ -456,11 +458,18 @@ func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
 	target["block"] += amount
 	_log(state, "block", {"actor": target["name"], "amount": amount})
 
+const REFLUX_KEYS := ["weak", "vulnerable", "poison", "scorch"]
+
 func _give_status(state: Dictionary, target: Dictionary, key: String, amount: int) -> void:
 	if target["hp"] == 0:
 		return
 	target["status"][key] += amount
 	_log(state, "status", {"actor": target["name"], "key": key, "amount": amount})
+	if target.has("reflux") and amount > 0 and key in REFLUX_KEYS and state.player.hp > 0:
+		# The Smelter throws part of each debuff straight back at the player.
+		var returned := mini(int(target.reflux), amount)
+		_log(state, "reflux", {"actor": target.name, "key": key, "amount": returned})
+		_give_status(state, state.player, key, returned)
 
 func _copy_poison(state: Dictionary, source_index: int, limit: int) -> void:
 	var source: Dictionary = state.enemies[source_index]
@@ -1368,6 +1377,8 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("reflux"):
+			actor["reflux"] = enemy.reflux
 		if enemy.has("accrete"):
 			actor["accrete"] = enemy.accrete
 			actor["accrete_under"] = enemy.accrete_under
@@ -1651,6 +1662,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("reflux"):
+			shown["reflux"] = enemy.reflux
 		if enemy.has("accrete"):
 			shown["accrete"] = enemy.accrete
 			shown["accrete_under"] = enemy.accrete_under
