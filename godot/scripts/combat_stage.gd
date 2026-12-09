@@ -104,6 +104,10 @@ var effects: Node3D
 var reduced_motion := false
 var elapsed := 0.0
 var presentation_revision := 0
+var cinematic := false
+var camera_home: Transform3D
+var shake_trauma := 0.0
+var dolly := 0.0
 
 func _ready() -> void:
 	stretch = true
@@ -1155,6 +1159,55 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 		"mantle": torso.get_node_or_null("Mantle"),
 		"astrolabe": torso.get_node_or_null("Astrolabe"),
 		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false}
+
+# The vertical slice frames the full window, shakes on heavy hits and opens
+# with a slow dolly toward the arena.
+func use_cinematic_frame() -> void:
+	cinematic = true
+	camera.position = Vector3(0.0, 2.75, 10.2)
+	camera.fov = 37.0
+	camera.look_at(Vector3(0.0, 1.32, -0.3))
+	camera_home = camera.transform
+	viewport.msaa_3d = Viewport.MSAA_4X
+	vault_environment.glow_enabled = true
+	vault_environment.glow_intensity = 0.55
+	vault_environment.glow_bloom = 0.08
+	vault_environment.glow_hdr_threshold = 0.9
+	vault_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	vault_environment.tonemap_exposure = 1.08
+
+func shake(amount: float) -> void:
+	if not reduced_motion:
+		shake_trauma = minf(1.0, shake_trauma + amount)
+
+func intro_dolly(duration: float) -> void:
+	if reduced_motion or not cinematic:
+		return
+	dolly = 1.0
+	create_tween().tween_property(self, "dolly", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func actor_anchor(index: int) -> Dictionary:
+	var actor: Node3D = hero if index < 0 else opponents[index]
+	if not is_instance_valid(actor):
+		return {}
+	var body := actor.get_node("Body") as Node3D
+	var lift := body.position.y - float(home[actor].body.y)
+	return {
+		"foot": camera.unproject_position(actor.position),
+		"head": camera.unproject_position(actor.position + Vector3.UP * (float(home[actor].height) + lift)),
+		"defeated": home[actor].defeated
+	}
+
+func _update_cinematic_camera(delta: float) -> void:
+	shake_trauma = move_toward(shake_trauma, 0.0, delta * 1.9)
+	var jolt := shake_trauma * shake_trauma
+	var wobble := Vector3(sin(elapsed * 61.0), sin(elapsed * 53.0 + 1.3), 0.0) * jolt * 0.16
+	var tilt := sin(elapsed * 47.0 + 0.7) * jolt * 0.012
+	var drift := Vector3(sin(elapsed * 0.31) * 0.06, sin(elapsed * 0.23) * 0.03, 0.0)
+	if reduced_motion:
+		drift = Vector3.ZERO
+	var transform := camera_home.translated_local(Vector3(0.0, dolly * 0.9, dolly * 4.2) + wobble + drift)
+	camera.transform = transform.rotated_local(Vector3.FORWARD, tilt)
 
 func pick_enemy(point: Vector2) -> int:
 	var nearest := -1
@@ -2621,6 +2674,8 @@ func _process(delta: float) -> void:
 		return
 	impact_light.light_energy = move_toward(impact_light.light_energy, 0.0, delta * 19.0)
 	elapsed += delta
+	if cinematic:
+		_update_cinematic_camera(delta)
 	for index in range(torch_lights.size()):
 		torch_lights[index].light_energy = 1.8 if reduced_motion else 1.8 + sin(elapsed * 8.0 + index) * 0.2
 	for index in range(flames.size()):
