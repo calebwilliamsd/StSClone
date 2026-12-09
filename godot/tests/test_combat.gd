@@ -933,6 +933,34 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_slag_hounds(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, "closeShutters", "closeShutters", "markTheSeam"], Campaign.SLAG_HOUNDS)
+	var end := {"type": "end"}
+	var full: Dictionary = rules.start(options)
+	var opening: Array = rules.view(full).enemies.map(func(enemy): return enemy.intent)
+	_check("each Hound bites for 4 plus 2 for each other living Hound",
+		opening[0] == {"kind": "pack", "amount": 8, "step": 2, "pack": 2, "lone_amount": 4}
+		and opening[1].kind == "block" and opening[2].amount == 8
+		and rules.dispatch(full, end).ok and full.player.hp == 64 - 16 and rules.replay(options, full.commands) == full)
+	var culled: Dictionary = rules.start(options)
+	culled.enemies[0].hp = 1
+	_check("killing a Hound shrinks the others' bites before they land",
+		_play(rules, culled, "bellHammer", 0) and culled.enemies[0].hp == 0
+		and rules.view(culled).enemies[2].intent.amount == 6 and rules.view(culled).enemies[2].intent.pack == 1
+		and rules.dispatch(culled, end).ok and culled.player.hp == 64 - 6)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 17
+	_check("a Hound that Poison kills first leaves the pack before later Hounds bite",
+		rules.view(poisoned).enemies[2].intent.amount == 6 and rules.dispatch(poisoned, end).ok
+		and poisoned.enemies[0].hp == 0 and poisoned.player.hp == 64 - 6)
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	honed.player.status.vulnerable = 2
+	_check("the attack oath and Vulnerable raise a pack bite and its forecast",
+		rules.view(honed).enemies[0].intent.amount == 13 and rules.dispatch(honed, end).ok and honed.player.hp == 64 - 26)
+	var invalid := Rules.new({}, {"broken": [{"name": "Stray", "hp": 12, "moves": [{"kind": "pack", "amount": 3}]}]})
+	_check("a Pack bite without a step fails validation", "Pack" in invalid.validation_error)
+
 func _verify_mimic_pool(rules: RefCounted) -> void:
 	var hammer := {"card": "bellHammer", "upgraded": true}
 	var options := _options([hammer, "closeShutters", "closeShutters", "crownTheClapper", "markTheSeam"], Campaign.MIMIC_POOL)
@@ -1003,6 +1031,7 @@ func _initialize() -> void:
 	_verify_kiln_sappers(rules)
 	_verify_vesper_thieves(rules)
 	_verify_mimic_pool(rules)
+	_verify_slag_hounds(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

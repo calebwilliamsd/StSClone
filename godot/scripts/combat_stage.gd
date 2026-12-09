@@ -23,6 +23,7 @@ const BrineLeechesModels = preload("res://scripts/brine_leeches_models.gd")
 const KilnSappersModels = preload("res://scripts/kiln_sappers_models.gd")
 const VesperThievesModels = preload("res://scripts/vesper_thieves_models.gd")
 const MimicPoolModels = preload("res://scripts/mimic_pool_models.gd")
+const SlagHoundsModels = preload("res://scripts/slag_hounds_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -52,6 +53,8 @@ const LEECH_LIGHT := Color("#ff7f6e")
 const FUSE_LIGHT := Color("#ffb45c")
 const PILFER_LIGHT := Color("#8ec5ff")
 const PILFER_LEAD := 0.45
+const PACK_LIGHT := Color("#ff7a2a")
+const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
@@ -379,6 +382,8 @@ func _show_region(encounter: String) -> void:
 		_show_vesper_nave()
 	elif encounter == Campaign.MIMIC_POOL:
 		_show_mimic_pool()
+	elif encounter == Campaign.SLAG_HOUNDS:
+		_show_slag_run()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -551,6 +556,26 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_slag_run() -> void:
+	fill_light.light_color = Color("#c27a52")
+	rim_light.light_color = Color("#ffc890")
+	vault_environment.fog_light_color = Color("#3a241a")
+	var brick := _stone("#4e3a32", 0.30)
+	var slag := _material(PACK_LIGHT, 0.0, 1.8)
+	var crust := _material(Color("#2c2320"), 0.1)
+	# A tapping floor: slag runs from a kiln mouth along stone channels past cooling heaps.
+	_box(region_details, Vector3(6.4, 2.2, 0.4), Vector3(0.3, 1.1, -5.9), brick)
+	_box(region_details, Vector3(1.2, 0.9, 0.42), Vector3(0.3, 0.6, -5.7), slag)
+	for run in range(2):
+		var x := -0.6 + run * 1.8
+		_box(region_details, Vector3(0.36, 0.08, 2.4), Vector3(x, 0.04, -4.4), brick)
+		_box(region_details, Vector3(0.20, 0.09, 2.3), Vector3(x, 0.05, -4.4), slag)
+	for heap in range(4):
+		var at := Vector3(-2.8 + heap * 1.9, 0.0, -4.6 + (heap % 2) * 0.5)
+		_column(region_details, 0.42, 0.10, 0.36, at + Vector3(0, 0.18, 0), crust, 9)
+	var glow := _lamp(Vector3(0.3, 0.9, -5.2), PACK_LIGHT, 1.8, 4.5)
+	glow.reparent(region_details)
 
 func _show_mimic_pool() -> void:
 	fill_light.light_color = Color("#79aab4")
@@ -1095,6 +1120,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_pilferer := encounter == Campaign.VESPER_THIEVES and index == 0
 		var is_brute := encounter == Campaign.VESPER_THIEVES and index == 1
 		var is_mimic := encounter == Campaign.MIMIC_POOL and index == 0
+		var is_hound := encounter == Campaign.SLAG_HOUNDS
 		var is_lurker := encounter == Campaign.MIMIC_POOL and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
@@ -1129,6 +1155,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_hound:
+			unit = SlagHoundsModels.hound(index)
 		elif is_mimic:
 			unit = MimicPoolModels.mimic()
 			brine_mimic = unit
@@ -1196,6 +1224,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_hound:
+			x = HOUND_SPOTS[index].x
+			depth = HOUND_SPOTS[index].z
+			height = 2.35
 		elif is_mimic:
 			x = 1.70
 			depth = 0.10
@@ -1846,6 +1878,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"pack_strike":
+				var leader := _actor_named(event.actor)
+				if leader != null and int(event.pack) > 0:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_pack_howl.bind(leader, int(event.pack)))
 			"pilfer":
 				var thief := _actor_named(event.actor)
 				if thief != null and event.amount > 0:
@@ -3022,6 +3058,26 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_pack_howl(leader: Node3D, pack: int) -> void:
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var molten := _material(PACK_LIGHT, 0.0, 2.0)
+	var tween := effect.create_tween().set_parallel()
+	# Each other living Hound flares, and the flare runs to the biting Hound.
+	for actor in opponents:
+		if actor == leader or not is_instance_valid(actor) or home[actor].dead or home[actor].defeated:
+			continue
+		var start := actor.position + Vector3(0, 0.25, 0)
+		var ring := _ring(effect, 0.34, 0.03, start, molten)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(ring, "scale", Vector3(1.6, 1.0, 1.6), 0.22)
+		var spark := _ring(effect, 0.08, 0.03, start + Vector3(0, 0.6, 0), molten)
+		tween.tween_property(spark, "position", leader.position + Vector3(0, 1.0, 0), 0.26).set_delay(0.06)
+		tween.tween_property(spark, "scale", Vector3.ZERO, 0.08).set_delay(0.32)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.12).set_delay(0.28)
+	_float_caption(effect, tween, "Pack +%d" % (pack * 2), PACK_LIGHT, leader.position + Vector3(0, 1.9, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_pilfer(thief: Node3D, amount: int) -> void:
 	if home[thief].dead:

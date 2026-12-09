@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Slag Hounds
+
+- Campaign version 52 adds Slag Hounds to one third of ordinary Kilnward rooms on displayed floors one and four. All 361 combat checks passed, including 5 Pack checks: an 8-damage bite with the full pack and exact replay, a kill shrinking the other bites before they land, a Hound killed by Poison leaving the pack before later Hounds bite, the attack oath and Vulnerable raising a bite and its forecast, and validation of a Pack bite without a step. The 107 default act checks passed, including a check that v52 changes only ordinary first- and fourth-floor Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Mimic Pool and Kiln Sappers showcases still win.
+- An independent read-only review found no rules or routing defect, and no unrelated code moved. It confirmed that Poison and Scorch ignore Block, that nothing else changes the pack during the enemy turn, and that the attack bonus is counted once. It found two inaccuracies in the test policy's estimate of how a kill shrinks later bites, and a flare drawn on a Hound that Poison had just killed. All three were fixed. Like Pilfer and Leech, the pack flare still plays with reduced motion.
+- The first tuning (13-HP Hounds biting for 3 plus 2) cost about a third of the HP of the fights it replaces. The second (19 HP, 4 plus 2) cost too much at the hardest oath. Matched three-act runs for the final tuning (17 HP) used seeds 12200–12231 and holdout seeds 12300–12315 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Hounds | Total turns | Second-act clears, v51 → v52 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 49 | 243 → 239 | 188 → 170 | 116/128 → 115/128 |
+| Pilgrim | holdout | 31 | 172 → 162 | 123 → 109 | 61/64 → 61/64 |
+| Final measure | main | 27 | 167 → 233 | 117 → 102 | 42/128 → 42/128 |
+| Final measure | holdout | 23 | 139 → 200 | 99 → 90 | 19/64 → 19/64 |
+
+- One matched fight in each Final measure sample ended in defeat in the Hounds run. The Ash Hound, which bites first, was killed first in most fights. Human balance remains open.
+- The seed 5 native showcase with the Iron Ward deck won on turn five with 62 HP after four Pack bites. The recording at 1440×900 and 60 FPS shows the three Hound rigs at the slag run, the pack flares and every defeat. [Full encounter recording](dist/Bellwrought-Slag-Hounds.mp4)
+- A genuine v52 route on seed 12201 entered Slag Hounds and autosaved on turn two at 58 HP with one Hound down, so both remaining bites showed 6. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 51 restored to the original Kiln Sentries fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Mimic Pool
 
 - Campaign version 51 adds the Mimic Pool to one third of ordinary Tideworks rooms on displayed floors one and four. All 356 combat checks passed, including 7 Mimic checks: Weak when no card was played, an 8-damage strike after an Attack with exact replay, 8 Block after a Skill even when an Attack came first, Strength after a Power, the copied type resetting each turn, the attack oath and Vulnerable raising the copied attack, and validation of a malformed Mimic. The 106 default act checks passed, including a check that v51 changes only ordinary first- and fourth-floor Tideworks fights. 22 save checks and 880 slice checks passed, and the Carillon, Mothbinder, Starreader, Vesper Thieves and Brine Leeches showcases still win.

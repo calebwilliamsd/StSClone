@@ -9,6 +9,10 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.SLAG_HOUNDS: [
+			_enemy(Campaign.ASH_HOUND_NAME, 17, [{"kind": "pack", "amount": 4, "step": 2}, _move("block", 5), {"kind": "pack", "amount": 4, "step": 2}]),
+			_enemy(Campaign.CINDER_HOUND_NAME, 17, [_move("block", 5), {"kind": "pack", "amount": 4, "step": 2}, {"kind": "pack", "amount": 4, "step": 2}]),
+			_enemy(Campaign.CLINKER_HOUND_NAME, 17, [{"kind": "pack", "amount": 4, "step": 2}, {"kind": "pack", "amount": 4, "step": 2}, _move("block", 5)])],
 		Campaign.MIMIC_POOL: [
 			_enemy(Campaign.BRINE_MIMIC_NAME, 24, [
 				{"kind": "mimic", "amount": 0, "attack": 8, "block": 8, "strength": 1, "weak": 1}, _move("block", 5),

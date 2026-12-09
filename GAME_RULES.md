@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Slag Hounds
+
+Starting in version 52, one third of ordinary Kilnward fight rooms on displayed floors one and four roll Slag Hounds. The Ash, Cinder and Clinker Hounds have 17 HP each and act in that order. Each cycles two Pack bites and 5 Block, staggered so that two Hounds bite on most turns. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+A Pack bite deals 4 damage plus 2 for each other Hound alive when it lands, so 8 with the full pack and 4 for the last Hound. The intent shows the current bite and what it would deal alone, and counts out an earlier Hound that Poison or Scorch will kill before this one acts. The attack oath, Strength, Weak and Vulnerable apply as for any attack.
+
 ## Mimic Pool
 
 Starting in version 51, one third of ordinary Tideworks fight rooms on displayed floors one and four roll the Mimic Pool. The 24-HP Brine Mimic cycles Mimic, 5 Block, Mimic and a 5-damage attack. The 16-HP Kelp Lurker cycles 1 Weak, a 5-damage attack and two 3-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic", "pack"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,8 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "pack" and (move.amount == 0 or not _natural(move.get("step")) or move.step == 0):
+					return "Pack requires positive damage and step values: " + str(id)
 				if move.kind == "mimic" and not ["attack", "block", "strength", "weak"].all(func(key): return _natural(move.get(key)) and move[key] > 0):
 					return "Mimic requires positive attack, block, strength and weak values: " + str(id)
 				if move.kind == "fuse" and (move.amount == 0 or not _natural(move.get("blast")) or move.blast == 0):
@@ -747,6 +749,9 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"pack":
+			_log(state, "pack_strike", {"actor": enemy.name, "pack": move.pack})
+			_strike(state, enemy, [-1], move.amount)
 		"pilfer":
 			# Takes the player's Block before later enemies strike and keeps it as its own.
 			var taken := mini(int(move.amount), int(state.player.block))
@@ -1009,6 +1014,14 @@ func _play_removed_last_enemy_block(state: Dictionary, first_effect: int) -> boo
 			return true
 	return false
 
+func _pack_size(state: Dictionary, index: int) -> int:
+	var pack := 0
+	for other in range(state.enemies.size()):
+		if other != index and state.enemies[other].hp > 0 and fights[state.encounter][other].moves.any(
+				func(move): return move.kind == "pack"):
+			pack += 1
+	return pack
+
 func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 	var move: Dictionary = fights[state["encounter"]][index]["moves"][state["enemies"][index]["move"]]
 	if move.kind == "mimic":
@@ -1022,6 +1035,13 @@ func _enemy_move(state: Dictionary, index: int, hand_size := -1) -> Dictionary:
 		elif copied == "power":
 			shaped = {"kind": "strength", "amount": move.strength, "mimic": copied}
 		return shaped
+	if move.kind == "pack":
+		# Bites harder for each other living Hound when this Hound acts.
+		var pack := _pack_size(state, index)
+		var bite := move.duplicate()
+		bite["pack"] = pack
+		bite["amount"] = move.amount + state.enemyAttackBonus + pack * move.step
+		return bite
 	if move["kind"] == "charged_attack" and state["enemies"][index]["block"] == 0:
 		return {"kind": "recover", "amount": 0}
 	if move.kind == "echo":
@@ -1447,6 +1467,17 @@ func view(state: Dictionary) -> Dictionary:
 				intent["mimic_block"] = pattern.block
 				intent["mimic_strength"] = pattern.strength
 				intent["mimic_weak"] = pattern.weak
+			if move.kind == "pack":
+				# Earlier Hounds that Poison or Scorch will kill before this one acts leave the pack.
+				var lost := 0
+				for other in range(index):
+					var ally: Dictionary = state.enemies[other]
+					if ally.hp > 0 and ally.hp - ally.status.poison - ally.status.scorch <= 0 \
+							and fights[state.encounter][other].moves.any(func(entry): return entry.kind == "pack"):
+						lost += 1
+				intent["pack"] = move.pack - lost
+				intent["amount"] = _attack_value(move.amount - lost * move.step, enemy, player_at_enemy_phase)
+				intent["lone_amount"] = _attack_value(move.amount - move.pack * move.step, enemy, player_at_enemy_phase)
 			if move.kind == "pilfer":
 				var standing: int = enemy.hp - enemy.status.poison - enemy.status.scorch
 				intent["taken"] = mini(int(move.amount), int(player_at_enemy_phase.block)) if standing > 0 else 0

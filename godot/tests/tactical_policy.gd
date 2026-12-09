@@ -2,7 +2,7 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
-const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate"]
+const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
 # CombatRules.preview requires the full state (including hidden draw order and
@@ -508,6 +508,20 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if lit != null and lit.kind == "fuse" and visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
 			# Defusing early is worth more as the blast gets closer.
 			score += float(lit.blast) / float(lit.amount) * 0.7
+	# A Hound killed by this card shrinks the rest of the pack's bites.
+	# Every enemy in a Pack fight is a Hound; one already doomed by Poison or Scorch is out of the forecast.
+	var fallen := 0
+	if visible.enemies.any(func(enemy): return enemy.intent != null and enemy.intent.kind == "pack"):
+		for index in range(enemies.size()):
+			var before: Dictionary = visible.enemies[index]
+			if before.hp > 0 and enemies[index].hp <= 0 and before.hp - before.status.poison - before.status.scorch > 0:
+				fallen += 1
+	if fallen > 0:
+		for index in range(enemies.size()):
+			var biting: Variant = enemies[index].intent
+			if biting != null and biting.kind == "pack" and enemies[index].hp > 0:
+				var pack_left := maxi(0, int(biting.pack) - fallen)
+				biting.amount = biting.lone_amount + roundi(float(biting.amount - biting.lone_amount) * pack_left / maxf(1.0, biting.pack))
 	for index in range(enemies.size()):
 		var copying: Variant = enemies[index].intent
 		if copying == null or not copying.has("mimic") or enemies[index].hp <= 0:
