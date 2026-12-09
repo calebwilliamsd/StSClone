@@ -19,6 +19,7 @@ const LockwardenModel = preload("res://scripts/lockwarden_model.gd")
 const CastingCrewModels = preload("res://scripts/casting_crew_models.gd")
 const KnellEchoesModels = preload("res://scripts/knell_echoes_models.gd")
 const HushAbbessModel = preload("res://scripts/hush_abbess_model.gd")
+const BrineLeechesModels = preload("res://scripts/brine_leeches_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -44,6 +45,7 @@ const RIVET_LIGHT := Color("#ff9857")
 const DRAFT_LIGHT := Color("#b6f0d6")
 const ECHO_LIGHT := Color("#c9b4ff")
 const REQUIEM_LIGHT := Color("#f3dfae")
+const LEECH_LIGHT := Color("#ff7f6e")
 const MANTLE_LIGHT := Color("#ff8a3c")
 const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
@@ -104,6 +106,10 @@ var hush_abbess: Node3D
 var abbess_halo: Node3D
 var abbess_light: OmniLight3D
 var requiem_progress := -1.0
+var brine_leech: Node3D
+var leech_neck: Node3D
+var leech_light: OmniLight3D
+var leech_feeding := false
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -343,6 +349,8 @@ func _show_region(encounter: String) -> void:
 		_show_rope_loft()
 	elif encounter == Campaign.HUSH_ABBESS:
 		_show_muffled_chapel()
+	elif encounter == Campaign.BRINE_LEECHES:
+		_show_salvage_pool()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -515,6 +523,32 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_salvage_pool() -> void:
+	fill_light.light_color = Color("#7fb2a6")
+	rim_light.light_color = Color("#c9efe2")
+	vault_environment.fog_light_color = Color("#22383a")
+	var iron := _material(Color("#4a5257"), 0.6)
+	var rust := _material(Color("#8a4f34"), 0.35)
+	var brine := _material(Color("#2f6f6a"), 0.1, 0.5)
+	var kelp := _material(Color("#3c6a3d"), 0.0)
+	# A flooded salvage pit: a brine channel, a sunken hull rib cage and hanging chains.
+	_box(region_details, Vector3(5.6, 0.06, 1.1), Vector3(0.3, 0.03, -4.6), brine)
+	for rib in range(5):
+		var at := Vector3(-2.0 + rib * 1.0, 0.0, -5.4)
+		_box(region_details, Vector3(0.16, 2.2 - abs(rib - 2) * 0.3, 0.18), at + Vector3(0, 1.1 - abs(rib - 2) * 0.15, 0), rust,
+			Vector3(0, 0, (rib - 2) * 0.12))
+	_box(region_details, Vector3(4.6, 0.18, 0.22), Vector3(0.0, 2.05, -5.4), rust)
+	for chain in range(4):
+		var x := -1.6 + chain * 1.1
+		for link in range(6):
+			_ring(region_details, 0.07, 0.02, Vector3(x, 3.6 - link * 0.16, -4.9), iron, PI * 0.5 * (link % 2))
+	for strand in range(7):
+		var x := -2.6 + strand * 0.85
+		_box(region_details, Vector3(0.05, 0.9 + (strand % 3) * 0.3, 0.05), Vector3(x, 0.5, -4.2 - (strand % 2) * 0.6), kelp,
+			Vector3(0, 0, 0.12 * ((strand % 3) - 1)))
+	var glow := _lamp(Vector3(0.3, 0.5, -4.4), Color("#5fd1bd"), 1.6, 4.2)
+	glow.reparent(region_details)
 
 func _show_muffled_chapel() -> void:
 	fill_light.light_color = Color("#b9a98c")
@@ -898,6 +932,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	abbess_halo = null
 	abbess_light = null
 	requiem_progress = -1.0
+	brine_leech = null
+	leech_neck = null
+	leech_light = null
+	leech_feeding = false
 	slagwright = null
 	mantle_layers.clear()
 	slag_mantle = 0
@@ -935,6 +973,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_toller := encounter == Campaign.KNELL_ECHOES and index == 0
 		var is_shade := encounter == Campaign.KNELL_ECHOES and index == 1
 		var is_abbess := encounter == Campaign.HUSH_ABBESS
+		var is_leech := encounter == Campaign.BRINE_LEECHES and index == 0
+		var is_drudge := encounter == Campaign.BRINE_LEECHES and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
@@ -968,6 +1008,11 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_leech:
+			unit = BrineLeechesModels.leech()
+			brine_leech = unit
+		elif is_drudge:
+			unit = BrineLeechesModels.drudge()
 		elif is_abbess:
 			unit = HushAbbessModel.abbess()
 			hush_abbess = unit
@@ -1015,6 +1060,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_leech:
+			x = 1.75
+			depth = 0.10
+			height = 2.05
+		elif is_drudge:
+			x = 3.50
+			depth = -0.46
+			height = 2.36
 		elif is_abbess:
 			x = 2.42
 			depth = -0.10
@@ -1032,6 +1085,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			depth = -0.08
 			height = 2.86
 		_setup_actor(unit, Vector3(x, 0.018, depth), -0.64, height)
+		if is_leech:
+			leech_neck = unit.find_child("Neck", true, false) as Node3D
+			leech_light = OmniLight3D.new()
+			leech_light.light_color = LEECH_LIGHT
+			leech_light.light_energy = 0.0
+			leech_light.omni_range = 2.2
+			leech_light.position = Vector3(0, 0.6, 0.2)
+			leech_neck.add_child(leech_light)
 		if is_abbess:
 			abbess_halo = unit.find_child("Halo", true, false) as Node3D
 			abbess_light = OmniLight3D.new()
@@ -1200,6 +1261,10 @@ func _show_mantle(layers: int) -> void:
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
 
+# Whether the Leech's pending bite would heal it; its gills glow while it would feed.
+func set_leech(intent: Variant) -> void:
+	leech_feeding = intent != null and intent.kind == "leech" and int(intent.heal) > 0
+
 # Progress toward silencing a pending Requiem, from 0 to 1; -1 when none is pending.
 func set_requiem(intent: Variant) -> void:
 	if intent == null or intent.kind != "requiem":
@@ -1282,6 +1347,8 @@ func set_reduced_motion(enabled: bool) -> void:
 		_show_mantle(slag_mantle)
 	if is_instance_valid(abbess_halo):
 		abbess_halo.rotation.y = 0.0
+	if is_instance_valid(leech_neck):
+		leech_neck.rotation = Vector3.ZERO
 	if is_instance_valid(echo_resonator):
 		echo_light.light_energy = 0.0 if home[echo_shade].defeated else (1.3 if echo_copying else 0.4)
 	if is_instance_valid(draft_rotor):
@@ -1561,6 +1628,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"leech_heal":
+				_schedule_visual(packets.size() * HIT_SPACING, revision, _show_leech_heal.bind(event.actor, event.amount))
 			"requiem_silenced":
 				_schedule_visual(packets.size() * HIT_SPACING, revision, _show_requiem_silenced.bind(event.actor))
 			"slag_cast_strike":
@@ -2717,6 +2786,29 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
 
+func _show_leech_heal(actor_name: String, amount: int) -> void:
+	var leech := _actor_named(actor_name)
+	if leech == null or home[leech].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var mouth := leech.find_child("Mouth", true, false) as Marker3D
+	var to := mouth.global_position
+	var from := hero.position + Vector3(0.12, 1.1, 0.24)
+	var red := _material(LEECH_LIGHT, 0.0, 1.8)
+	var tween := effect.create_tween().set_parallel()
+	# Drops of drawn blood stream from the Bellkeeper into the Leech's mouth.
+	for index in range(6):
+		var drop := _ring(effect, 0.06, 0.03, from, red)
+		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var delay := index * 0.05
+		var arc := from.lerp(to, 0.5) + Vector3.UP * 0.5
+		tween.tween_property(drop, "position", arc, 0.18).set_delay(delay)
+		tween.tween_property(drop, "position", to, 0.18).set_delay(delay + 0.18)
+		tween.tween_property(drop, "scale", Vector3.ZERO, 0.08).set_delay(delay + 0.36)
+	_float_caption(effect, tween, "+%d HP" % amount, LEECH_LIGHT, to + Vector3.UP * 0.6)
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_requiem(source: Node3D, target: Node3D) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -3040,6 +3132,13 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(leech_neck):
+		var alive: bool = not home[brine_leech].defeated
+		if alive and not reduced_motion:
+			leech_neck.rotation.x = sin(elapsed * 1.7) * 0.07
+			leech_neck.rotation.z = sin(elapsed * 1.1) * 0.05
+		var target_energy := 1.4 if alive and leech_feeding else 0.0
+		leech_light.light_energy = target_energy if reduced_motion else move_toward(leech_light.light_energy, target_energy, delta * 3.0)
 	if is_instance_valid(abbess_halo):
 		var active: bool = not home[hush_abbess].defeated
 		var ringing := requiem_progress >= 0.0 and requiem_progress < 1.0

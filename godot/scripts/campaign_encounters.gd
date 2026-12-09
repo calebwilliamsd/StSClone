@@ -9,6 +9,10 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.BRINE_LEECHES: [
+			_enemy(Campaign.BRINE_LEECH_NAME, 30, [{"kind": "leech", "amount": 6}, _move("block", 6),
+				{"kind": "leech", "amount": 6}, _move("weak", 1)]),
+			_enemy(Campaign.WRACK_DRUDGE_NAME, 30, [_move("vulnerable", 1), _move("attack", 9), _move("block", 8)])],
 		Campaign.HUSH_ABBESS: [_enemy(Campaign.HUSH_ABBESS_NAME, 88, [
 			{"kind": "requiem", "amount": 16, "silence": 12}, _move("attack", 8, 2), _move("block", 12),
 			{"kind": "requiem", "amount": 20, "silence": 15}, _move("strength", 2)

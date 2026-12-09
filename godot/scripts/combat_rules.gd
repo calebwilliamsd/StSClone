@@ -22,7 +22,7 @@ const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
-const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem"]
+const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
 const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -741,6 +741,15 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"leech":
+			var player_before: int = state.player.hp
+			var room: int = enemy.maxHp - enemy.hp
+			_log(state, "leech_strike", {"actor": enemy.name})
+			_strike(state, enemy, [-1], move.amount)
+			var drained := mini(room, player_before - state.player.hp)
+			if drained > 0 and enemy.hp > 0 and state.player.hp > 0:
+				enemy.hp += drained
+				_log(state, "leech_heal", {"actor": enemy.name, "amount": drained})
 		"hot_rivet":
 			var hp_before: int = state.player.hp
 			_log(state, "hot_rivet_strike", {"actor": enemy.name, "cap": move.cap})
@@ -1394,6 +1403,11 @@ func view(state: Dictionary) -> Dictionary:
 				intent["source_name"] = state.enemies[move.source].name
 				intent["fallback"] = _attack_value(fights[state.encounter][index].moves[enemy.move].amount
 					+ state.enemyAttackBonus, enemy, player_at_enemy_phase)
+			elif move.kind == "leech":
+				# Heals by the HP the strike would take through the player's Block.
+				var loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))
+				var after_ticks: int = enemy.hp - enemy.status.poison - enemy.status.scorch
+				intent["heal"] = mini(loss, enemy.maxHp - after_ticks) if loss < player_at_enemy_phase.hp and after_ticks > 0 else 0
 			elif move.kind == "hot_rivet":
 				var hp_loss := maxi(0, int(intent.amount) - int(player_at_enemy_phase.block))
 				intent["scorch"] = mini(move.cap, hp_loss) if hp_loss < player_at_enemy_phase.hp else 0

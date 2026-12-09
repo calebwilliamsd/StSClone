@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -201,6 +201,7 @@ func _build_interface() -> void:
 			Campaign.SLAGWRIGHT: encounter_name = Campaign.SLAGWRIGHT_NAME
 			Campaign.KNELL_ECHOES: encounter_name = Campaign.KNELL_ECHOES_NAME
 			Campaign.HUSH_ABBESS: encounter_name = Campaign.HUSH_ABBESS_NAME
+			Campaign.BRINE_LEECHES: encounter_name = Campaign.BRINE_LEECHES_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -519,6 +520,8 @@ func _render() -> void:
 	stage.set_verdict(enemies[0])
 	if enemies[0].has("gate_seals"):
 		stage.set_lockwarden_seals(enemies[0].gate_seals)
+	if combat.encounter == Campaign.BRINE_LEECHES:
+		stage.set_leech(enemies[0].intent)
 	if combat.encounter == Campaign.HUSH_ABBESS:
 		stage.set_requiem(enemies[0].intent)
 	if combat.encounter == Campaign.KNELL_ECHOES:
@@ -639,6 +642,8 @@ func _render() -> void:
 			lines.append("Pour Mantle  ·  %d layers" % event.mantle)
 		elif event.kind == "slag_cast_strike":
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
+		elif event.kind == "leech_heal":
+			lines.append("Leech  ·  The %s heals %d HP" % [event.actor, event.amount])
 		elif event.kind == "requiem_silenced":
 			lines.append("Requiem  ·  Silenced after %d damage" % event.lost)
 		elif event.kind == "echo_strike":
@@ -897,6 +902,10 @@ func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 				return "Slag Cast  ·  %d damage. No Mantle remains." % intent.amount
 			return "Slag Cast  ·  %d damage. Each shed Mantle removes %d.\n%d with no Mantle." % [
 				intent.amount, intent.amount - intent.damage_by_mantle[intent.mantle - 1], intent.damage_by_mantle[0]]
+		"leech":
+			if intent.heal > 0:
+				return "Leech  ·  %d damage. Heals %d HP from damage that gets through your Block." % [intent.amount, intent.heal]
+			return "Leech  ·  %d damage. Heals by damage that gets through your Block (none now)." % intent.amount
 		"requiem":
 			if intent.silenced:
 				return "Requiem  ·  Silenced. It will not strike this turn."

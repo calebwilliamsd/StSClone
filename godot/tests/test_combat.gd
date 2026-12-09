@@ -783,6 +783,57 @@ func _verify_hush_abbess(rules: RefCounted) -> void:
 		"moves": [{"kind": "requiem", "amount": 4, "silence": 0}]}]})
 	_check("Requiem without a silence threshold fails validation", "Requiem" in invalid.validation_error)
 
+func _verify_brine_leeches(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, hammer, hammer, "closeShutters", "markTheSeam"], Campaign.BRINE_LEECHES)
+	var end := {"type": "end"}
+	var full: Dictionary = rules.start(options)
+	_check("Brine Leeches open with a 6-damage Leech that cannot heal at full HP",
+		rules.view(full).enemies[0].intent == {"kind": "leech", "amount": 6, "heal": 0}
+		and rules.view(full).enemies[1].intent.kind == "vulnerable")
+	var hurt: Dictionary = rules.start(options)
+	_check("an unblocked Leech heals by the HP it takes and replays exactly",
+		_play(rules, hurt, "bellHammer") and hurt.enemies[0].hp == 20 and rules.view(hurt).enemies[0].intent.heal == 6
+		and rules.dispatch(hurt, end).ok and hurt.player.hp == 58 and hurt.enemies[0].hp == 26
+		and hurt.events.any(func(event): return event.kind == "leech_heal" and event.amount == 6)
+		and rules.replay(options, hurt.commands) == hurt)
+	var shut: Dictionary = rules.start(options)
+	_check("Block that stops the Leech also stops its healing",
+		_play(rules, shut, "bellHammer") and _play(rules, shut, "closeShutters")
+		and rules.view(shut).enemies[0].intent.heal == 0 and rules.dispatch(shut, end).ok
+		and shut.player.hp == 64 and shut.enemies[0].hp == 20)
+	var partial: Dictionary = rules.start(options)
+	partial.enemies[0].hp = 20
+	partial.player.block = 4
+	_check("partial Block lowers the forecast heal",
+		rules.view(partial).enemies[0].intent.heal == 2 and rules.dispatch(partial, end).ok and partial.enemies[0].hp == 22)
+	var capped: Dictionary = rules.start(options)
+	capped.enemies[0].hp = 28
+	_check("healing stops at maximum HP",
+		rules.view(capped).enemies[0].intent.heal == 2 and rules.dispatch(capped, end).ok and capped.enemies[0].hp == 30)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].hp = 20
+	poisoned.enemies[0].status.poison = 3
+	_check("the forecast heal accounts for Poison before the strike",
+		rules.view(poisoned).enemies[0].intent.heal == 6 and rules.dispatch(poisoned, end).ok and poisoned.enemies[0].hp == 23)
+	var honed: Dictionary = rules.start(options.merged({"enemyAttackBonus": 1}))
+	honed.enemies[0].hp = 10
+	honed.player.status.vulnerable = 2
+	_check("the attack oath and Vulnerable raise both damage and heal",
+		rules.view(honed).enemies[0].intent.amount == 10 and rules.view(honed).enemies[0].intent.heal == 10
+		and rules.dispatch(honed, end).ok and honed.enemies[0].hp == 20)
+	var dying: Dictionary = rules.start(options)
+	dying.enemies[0].hp = 4
+	dying.enemies[0].status.poison = 5
+	_check("a Leech that Poison will kill before it acts forecasts no heal",
+		rules.view(dying).enemies[0].intent.heal == 0 and rules.dispatch(dying, end).ok
+		and dying.enemies[0].hp == 0 and dying.player.hp == 64)
+	var lethal: Dictionary = rules.start(options.merged({"hp": 5}, true))
+	lethal.enemies[0].hp = 20
+	_check("a lethal Leech forecasts and grants no heal",
+		rules.view(lethal).enemies[0].intent.heal == 0 and rules.dispatch(lethal, end).ok
+		and lethal.result == "defeat" and not lethal.events.any(func(event): return event.kind == "leech_heal"))
+
 func _initialize() -> void:
 	var rules := Rules.new()
 	_check("content definitions valid", rules.validation_error.is_empty())
@@ -805,6 +856,7 @@ func _initialize() -> void:
 	_verify_slagwright(rules)
 	_verify_knell_echoes(rules)
 	_verify_hush_abbess(rules)
+	_verify_brine_leeches(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

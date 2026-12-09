@@ -118,6 +118,12 @@ Version 41 selects from the existing ferryman and three new events when a Tidewo
 
 Each event can be left without payment. Removing a card at the Sieve leaves merchant removal prices alone. Silt Knot stays in the campaign deck and clogs a hand when drawn. A normal discard at the end of a combat turn keeps it in circulation until a campaign choice removes it. Deck-index decisions name the exact slot in the save journal. A full belt can be freed while the Cache is open, preserving its stock and price. The Dwindling wages penalty applies to the original six-HP work bargain.
 
+## Brine Leeches
+
+Starting in version 48, one third of ordinary Tideworks fight rooms on displayed floors two and three roll Brine Leeches. The 30-HP Brine Leech acts before the 30-HP Wrack Drudge. The Leech cycles Leech for 6, 6 Block, Leech for 6 and 1 Weak. The Drudge cycles 1 Vulnerable, a 9-damage attack and 8 Block. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+Leech is an attack, so Strength, Weak, Vulnerable and the attack oath apply. After it strikes, the Leech regains HP equal to the HP the player lost to it, up to its maximum HP. Damage stopped by Block heals nothing. A Leech that kills the player, or is killed during its own strike, heals nothing. The intent shows the heal against the player's current Block, after the Leech's own Poison and Scorch.
+
 ## Tideglass Patrol
 
 Starting in version 40, ordinary Tideworks fights on displayed floors four and six can roll the Tideglass Patrol. Its seeded roll selects it in one quarter of eligible rooms. It shares the ordinary reward table. Earlier campaigns keep their encounter selections. Room paths, bosses, opening fights and later acts use their existing tables.

@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Brine Leeches
+
+- Campaign version 48 adds Brine Leeches to one third of ordinary Tideworks rooms on displayed floors two and three. All 331 combat checks passed, including 9 Leech checks: no heal at full HP, an unblocked heal with exact replay, full and partial Block, the maximum-HP cap, Poison before the strike, the attack oath with Vulnerable, a Leech that Poison kills first and a lethal bite. The 103 default act checks passed, including a new check that v48 changes only ordinary second- and third-floor Tideworks fights. The Patrol allocation check now compares the version that introduced the Patrol. 22 save checks and 880 slice checks passed.
+- An independent read-only review found one defect: a Leech about to die to Poison still forecast a heal. The forecast now shows no heal, and a test covers it. It confirmed forecast and resolution otherwise agree, that routing leaves earlier versions and other rooms unchanged, and that the policy reads only visible intents.
+- The first tuning gave the Drudge 34 HP; it was lowered to 30. Matched one-act runs used seeds 11400–11431 and holdout seeds 11500–11515 across all four characters, with identical decks, HP and shuffle seeds; no matched fight ended in defeat.
+
+| Oath | Sample | Matched fights | Mean HP lost, original → Leeches | Mean turns | HP healed by Leeches | Act clears, v47 → v48 |
+|---|---|---:|---:|---:|---:|---:|
+| Pilgrim | main | 58 | 2.10 → 2.67 | 3.29 → 4.48 | 58 | 123/128 → 125/128 |
+| Pilgrim | holdout | 36 | 2.39 → 3.03 | 3.33 → 4.39 | 45 | 60/64 → 60/64 |
+| Final measure | main | 59 | 3.41 → 3.44 | 3.54 → 4.83 | 92 | 74/128 → 70/128 |
+| Final measure | holdout | 33 | 2.91 → 4.21 | 3.33 → 4.70 | 62 | 31/64 → 31/64 |
+
+- The Leech was killed first in 87 of 93 main-sample fights. Human balance remains open.
+- The seed 3 native showcase won on turn three with 50 HP. The Leech healed 2 HP from one bite. The 11-second recording at 1440×900 and 60 FPS shows both new rigs in the salvage pit, the heal effect and both defeats. [Full encounter recording](dist/Bellwrought-Brine-Leeches.mp4)
+- A genuine v48 route on seed 11402 entered Brine Leeches and autosaved on turn two at 60 HP. The exported game pack restored that save exactly, won on turn six and granted the reward. The same decisions saved as version 47 restored to the original Corroded fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — The Hush Abbess
 
 - Campaign version 47 adds the Hush Abbess to half of Mute Belfry elite rooms. All 322 combat checks passed, including 8 Requiem checks: the opening forecast, an unanswered Requiem with exact replay, silencing with 12 damage and the live progress count, Block-absorbed damage not counting, the attack oath and Weak, the per-turn reset and the 15-damage second threshold, enemy-phase Poison not counting, and validation. The 106 act run checks with comparison flags passed.
