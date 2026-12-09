@@ -510,6 +510,18 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if lit != null and lit.kind == "fuse" and visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
 			# Defusing early is worth more as the blast gets closer.
 			score += float(lit.blast) / float(lit.amount) * 0.7
+	# A Husk killed by this card bursts against the player's Block.
+	var burst_guard := int(player.block) + block_gain
+	var burst_taken := 0
+	for index in range(enemies.size()):
+		var husk: Dictionary = visible.enemies[index]
+		if husk.has("burst") and husk.hp > 0 and enemies[index].hp <= 0:
+			var through := maxi(0, int(husk.burst) - burst_guard)
+			burst_guard = maxi(0, burst_guard - int(husk.burst))
+			burst_taken += through
+			score -= through * 1.3
+			if burst_taken >= player.hp:
+				score -= 1000.0
 	# A Hound killed by this card shrinks the rest of the pack's bites.
 	# Every enemy in a Pack fight is a Hound; one already doomed by Poison or Scorch is out of the forecast.
 	var fallen := 0

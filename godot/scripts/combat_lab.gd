@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -208,6 +208,7 @@ func _build_interface() -> void:
 			Campaign.SLAG_HOUNDS: encounter_name = Campaign.SLAG_HOUNDS_NAME
 			Campaign.LANTERN_WAKE: encounter_name = Campaign.LANTERN_WAKE_NAME
 			Campaign.REEF_SHELLBACKS: encounter_name = Campaign.REEF_SHELLBACKS_NAME
+			Campaign.EMBER_HUSKS: encounter_name = Campaign.EMBER_HUSKS_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -658,6 +659,8 @@ func _render() -> void:
 			lines.append("Pour Mantle  ·  %d layers" % event.mantle)
 		elif event.kind == "slag_cast_strike":
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
+		elif event.kind == "burst":
+			lines.append("Burst  ·  The %s bursts for %d" % [event.actor, event.amount])
 		elif event.kind == "lulled":
 			lines.append("Lulled  ·  You draw %d fewer this turn" % event.amount)
 		elif event.kind == "pilfer" and event.amount > 0:
@@ -787,6 +790,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	if enemy.get("mantle", 0) > 0:
 		heading_text += "   ·   %d Mantle" % enemy.mantle
 		panel.tooltip_text = "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left."
+		panel.accessibility_name += " " + panel.tooltip_text
+	if enemy.has("burst"):
+		heading_text += "   ·   Bursts %d" % enemy.burst
+		panel.tooltip_text = "When it dies it bursts for %d damage against you. Block absorbs the burst; Vulnerable does not increase it." % enemy.burst
 		panel.accessibility_name += " " + panel.tooltip_text
 	if enemy.has("shell"):
 		heading_text += "   ·   Shell %d" % enemy.shell

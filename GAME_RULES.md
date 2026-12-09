@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Ember Husks
+
+Starting in version 55, one third of ordinary late Kilnward fight rooms roll Ember Husks, checked before the Casting Crew. The Ember Husk and Cinder Husk have 14 HP each and the Kiln Tender has 22. The Husks alternate 5-damage attacks, two 3-damage hits and 4 Block, staggered against each other. The Tender cycles a 7-damage attack, 6 Block and two 4-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+Each Husk has Burst 4: when it dies, from any source, it bursts for 4 damage against the player. Block absorbs the burst, and Weak, Strength and Vulnerable do not change it. A burst that brings the player to 0 HP is a defeat even if it was the last enemy. Each Husk's panel shows its Burst.
+
 ## Reef Shellbacks
 
 Starting in version 54, one third of ordinary late Tideworks fight rooms roll Reef Shellbacks, checked before the Tideglass Patrol. The 30-HP Shellback acts before the 18-HP Reef Darter. The Shellback cycles an 8-damage attack, 6 Block and two 5-damage hits. The Darter cycles a 6-damage attack, 1 Weak and two 4-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

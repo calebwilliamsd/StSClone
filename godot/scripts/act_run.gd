@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.REEF_SHELLBACKS_VERSION
+const VERSION := Campaign.EMBER_HUSKS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -46,6 +46,7 @@ const MIMIC_POOL_SALT := 0x1ab37e95
 const SLAG_HOUNDS_SALT := 0x5c0e9a27
 const LANTERN_WAKE_SALT := 0x3e71d0b5
 const REEF_SHELLBACKS_SALT := 0x6d29f4a1
+const EMBER_HUSKS_SALT := 0x48b3c62f
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -159,6 +160,9 @@ func _encounter(room: Dictionary) -> String:
 			return region.elite
 	var late: bool = room.floor >= 5
 	var roll := _room_roll(room, ENCOUNTER_SALT)
+	if state.version >= Campaign.EMBER_HUSKS_VERSION and state.act == 1 and room.kind == "fight" and late \
+			and _room_roll(room, EMBER_HUSKS_SALT) % 3 == 0:
+		return Campaign.EMBER_HUSKS
 	if state.version >= Campaign.REEF_SHELLBACKS_VERSION and state.act == 0 and room.kind == "fight" and late \
 			and _room_roll(room, REEF_SHELLBACKS_SALT) % 3 == 0:
 		return Campaign.REEF_SHELLBACKS

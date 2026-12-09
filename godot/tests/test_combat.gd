@@ -933,6 +933,33 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_ember_husks(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.EMBER_HUSKS)
+	var open: Dictionary = rules.start(options)
+	open.enemies[0].hp = 1
+	_check("killing a Husk bursts for 4 against the player",
+		rules.view(open).enemies[0].burst == 4 and _play(rules, open, "copperSplinter", 0) and open.enemies[0].hp == 0
+		and open.player.hp == 60 and open.events.any(func(event): return event.kind == "burst" and event.amount == 4))
+	var guarded: Dictionary = rules.start(options)
+	guarded.enemies[0].hp = 1
+	_check("Block absorbs the burst",
+		_play(rules, guarded, "closeShutters") and _play(rules, guarded, "copperSplinter", 0)
+		and guarded.player.hp == 64 and guarded.player.block == 2)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 14
+	_check("a Husk that Poison kills still bursts",
+		rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 0 and poisoned.player.hp == 64 - 4 - 7)
+	var mutual: Dictionary = rules.start(options)
+	mutual.player.hp = 3
+	mutual.enemies[0].hp = 1
+	mutual.enemies[1].hp = 0
+	mutual.enemies[2].hp = 0
+	_check("a burst that kills the player is a defeat even when the last enemy falls",
+		_play(rules, mutual, "copperSplinter", 0) and mutual.result == "defeat")
+	_check("the Kiln Tender does not burst", not rules.view(rules.start(options)).enemies[2].has("burst"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Ash", "hp": 12, "burst": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a Burst of zero fails validation", "Burst" in invalid.validation_error)
+
 func _verify_reef_shellbacks(rules: RefCounted) -> void:
 	var hammer := {"card": "bellHammer", "upgraded": true}
 	var options := _options([hammer, "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.REEF_SHELLBACKS)
@@ -1081,6 +1108,7 @@ func _initialize() -> void:
 	_verify_slag_hounds(rules)
 	_verify_lantern_wake(rules)
 	_verify_reef_shellbacks(rules)
+	_verify_ember_husks(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

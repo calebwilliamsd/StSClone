@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("burst") and (not _natural(enemy.burst) or enemy.burst == 0):
+				return "Burst requires a positive damage value: " + str(id)
 			if enemy.has("shell") and (not _natural(enemy.shell) or enemy.shell == 0):
 				return "Shell requires a positive damage cap: " + str(id)
 			if enemy.has("gate_seals"):
@@ -368,6 +370,10 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 			_log(state, "gate_seal_break", {"actor": defender.name, "target": target_index, "seals": broken})
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
+		if target_index >= 0 and defender.has("burst"):
+			# A dying Husk bursts against the player; Block absorbs it.
+			_log(state, "burst", {"actor": defender.name, "target": target_index, "amount": defender.burst})
+			_damage(state, state.player, int(defender.burst), -1, false, "")
 
 func _settle(state: Dictionary) -> void:
 	if state["player"]["hp"] == 0:
@@ -383,6 +389,9 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 		if source["hp"] == 0:
 			break
 		for index in target_indices:
+			# A Husk's burst can kill the player partway through an area attack.
+			if source["hp"] == 0:
+				break
 			var target: Dictionary = state["player"] if index == -1 else state["enemies"][index]
 			if target["hp"] > 0:
 				var dealt := _attack_value(amount, source, target)
@@ -896,7 +905,7 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, t
 		"blast":
 			for index in range(state.enemies.size()):
 				var enemy: Dictionary = state.enemies[index]
-				if enemy.hp > 0:
+				if enemy.hp > 0 and state.player.hp > 0:
 					_hit_with_block(state, enemy, effect.amount, index, state.player.name)
 
 func _queue_item_effects(state: Dictionary, effects: Array, source: String, target := -1) -> void:
@@ -1283,6 +1292,8 @@ func start(options: Dictionary) -> Dictionary:
 		var actor := _actor(enemy["name"], enemy["hp"])
 		if enemy.has("shell"):
 			actor["shell"] = enemy.shell
+		if enemy.has("burst"):
+			actor["burst"] = enemy.burst
 		if enemy.has("gate_seals"):
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
@@ -1539,6 +1550,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["glaze"] = enemy.glaze.duplicate()
 		if enemy.has("shell"):
 			shown["shell"] = enemy.shell
+		if enemy.has("burst"):
+			shown["burst"] = enemy.burst
 		if enemy.has("mantle"):
 			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):

@@ -26,6 +26,7 @@ const MimicPoolModels = preload("res://scripts/mimic_pool_models.gd")
 const SlagHoundsModels = preload("res://scripts/slag_hounds_models.gd")
 const LanternWakeModels = preload("res://scripts/lantern_wake_models.gd")
 const ReefShellbacksModels = preload("res://scripts/reef_shellbacks_models.gd")
+const EmberHusksModels = preload("res://scripts/ember_husks_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -395,6 +396,8 @@ func _show_region(encounter: String) -> void:
 		_show_wake_crypt()
 	elif encounter == Campaign.REEF_SHELLBACKS:
 		_show_reef_shelf()
+	elif encounter == Campaign.EMBER_HUSKS:
+		_show_husk_yard()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -567,6 +570,24 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_husk_yard() -> void:
+	fill_light.light_color = Color("#c48058")
+	rim_light.light_color = Color("#ffd0a0")
+	vault_environment.fog_light_color = Color("#3a2418")
+	var brick := _stone("#55382c", 0.30)
+	var clay := _material(Color("#7a5a46"), 0.0)
+	var coal := _material(Color("#ff7a30"), 0.0, 1.6)
+	# A drying yard before a beehive kiln: rows of unfired clay husks and a coal bed.
+	_box(region_details, Vector3(6.4, 2.4, 0.4), Vector3(0.3, 1.2, -6.0), brick)
+	_box(region_details, Vector3(1.0, 1.2, 0.42), Vector3(0.3, 0.6, -5.8), coal)
+	for row in range(2):
+		for slot in range(5):
+			var at := Vector3(-2.4 + slot * 1.25 + row * 0.6, 0.0, -5.0 + row * 0.5)
+			_column(region_details, 0.16, 0.20, 0.7 - row * 0.15, at + Vector3(0, 0.35 - row * 0.07, 0), clay, 8)
+	_box(region_details, Vector3(2.0, 0.08, 0.8), Vector3(0.3, 0.05, -4.2), coal)
+	var glow := _lamp(Vector3(0.3, 0.8, -5.2), Color("#ff9a50"), 1.8, 4.5)
+	glow.reparent(region_details)
 
 func _show_reef_shelf() -> void:
 	fill_light.light_color = Color("#6fa6ae")
@@ -1179,6 +1200,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_hound := encounter == Campaign.SLAG_HOUNDS
 		var is_lull := encounter == Campaign.LANTERN_WAKE and index == 0
 		var is_shellback := encounter == Campaign.REEF_SHELLBACKS and index == 0
+		var is_husk := encounter == Campaign.EMBER_HUSKS and index < 2
+		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
 		var is_bearer := encounter == Campaign.LANTERN_WAKE and index == 1
 		var is_lurker := encounter == Campaign.MIMIC_POOL and index == 1
@@ -1215,6 +1238,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_husk:
+			unit = EmberHusksModels.husk(index)
+		elif is_tender:
+			unit = EmberHusksModels.tender()
 		elif is_shellback:
 			unit = ReefShellbacksModels.shellback()
 		elif is_darter:
@@ -1294,6 +1321,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_husk or is_tender:
+			x = HOUND_SPOTS[index].x
+			depth = HOUND_SPOTS[index].z
+			height = 2.75 if is_tender else 2.10
 		elif is_shellback:
 			x = 1.70
 			depth = 0.10
@@ -1969,6 +2000,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"burst":
+				var husk := _actor_named(event.actor)
+				if husk != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_detonation.bind(husk))
 			"lull":
 				var source := _actor_named(event.actor)
 				if source != null:
@@ -2153,6 +2188,8 @@ func _present_potion(potion: Dictionary, packets: Array[Dictionary], thrown: boo
 	else:
 		for index in range(packets.size()):
 			var target: Node3D = packets[index].target
+			if target == hero:
+				continue
 			var offset := index * HIT_SPACING
 			_schedule_visual(offset, revision, _throw_potion.bind(target, tint))
 			_schedule_visual(offset + IMPACT_TIME, revision, _show_potion_burst.bind(target, tint, true))

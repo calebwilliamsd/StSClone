@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Ember Husks
+
+- Campaign version 55 adds Ember Husks to one third of ordinary late Kilnward fight rooms. All 378 combat checks passed, including 6 Burst checks: a dying Husk bursting for 4, Block absorbing the burst, a Husk killed by Poison still bursting, a burst that kills the player counting as defeat even when the last enemy falls, the Kiln Tender having no Burst, and validation of a zero Burst. The 110 default act checks passed, including a check that v55 changes only ordinary late Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Ember Husks, Reef Shellbacks and Slag Hounds showcases still win.
+- An independent read-only review found that an area attack or Cinder Salts kept hitting enemies after a burst had killed the player, and that a thrown Cinder Salts could be drawn flying at the Bellkeeper when a burst followed it. Both were fixed: an attack stops once its source is dead, the Salts stop when the player is dead, and the stage skips the Bellkeeper when throwing. The policy now adds up bursts from several kills when judging whether they are lethal. The review confirmed that the burst cannot recurse, that every Husk death bursts, that relic triggers are guarded after a defeat, and that no unrelated code moved. Neither fix changes any earlier encounter, because only a burst can kill the player during their own attack.
+- The first tuning (20-HP Husks bursting for 6 and a 32-HP Tender) cost 8 to 11 HP more per fight with several defeats, and the second (14 HP, Burst 5, 26-HP Tender) still cost 3 to 5 more. Matched three-act runs for the final tuning used seeds 12800–12831 and holdout seeds 12900–12915 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Husks | Total turns | Second-act clears, v54 → v55 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 20 | 67 → 127 | 77 → 69 | 117/128 → 117/128 |
+| Pilgrim | holdout | 14 | 55 → 56 | 53 → 48 | 57/64 → 57/64 |
+| Final measure | main | 11 | 37 → 80 | 46 → 39 | 43/128 → 43/128 |
+| Final measure | holdout | 8 | 44 → 73 | 32 → 26 | 26/64 → 25/64 |
+
+- One matched Final measure fight ended in defeat. The final tuning costs about 3 to 4 HP more per fight than the fights it replaces, in line with other late fights; human balance remains open.
+- The seed 8 native showcase with the Iron Ward deck won on turn four with 60 HP after two bursts. The recording at 1440×900 and 60 FPS shows the three new rigs in the drying yard, both bursts and every defeat. [Full encounter recording](dist/Bellwrought-Ember-Husks.mp4)
+- A genuine v55 route on seed 12814 entered Ember Husks and autosaved on turn two at 48 HP with one Husk down. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 54 restored to the original Casting Crew fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Reef Shellbacks
 
 - Campaign version 54 adds Reef Shellbacks to one third of ordinary late Tideworks fight rooms. All 372 combat checks passed, including 6 Shell checks: a heavy hit capped at 5 with exact replay, a light hit dealing full damage, Block absorbing the capped hit, Poison bypassing the Shell, the Darter having no Shell, and validation of a zero Shell. The 109 default act checks passed, including a check that v54 changes only ordinary late Tideworks fights. 22 save checks and 880 slice checks passed, and the Carillon, Lantern Wake, Mimic Pool and Glasswright showcases still win.

@@ -56,6 +56,7 @@ var mimic_pool := false
 var slag_hounds := false
 var lantern_wake := false
 var reef_shellbacks := false
+var ember_husks := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -109,6 +110,7 @@ func _initialize() -> void:
 	slag_hounds = "--slag-hounds" in OS.get_cmdline_user_args()
 	lantern_wake = "--lantern-wake" in OS.get_cmdline_user_args()
 	reef_shellbacks = "--reef-shellbacks" in OS.get_cmdline_user_args()
+	ember_husks = "--ember-husks" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -201,6 +203,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if ember_husks:
+		options = {"seed": 8, "encounter": Campaign.EMBER_HUSKS, "regionName": "Kilnward",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if reef_shellbacks:
 		options = {"seed": 7, "encounter": Campaign.REEF_SHELLBACKS, "regionName": "The Tideworks",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -449,6 +454,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif ember_husks:
+		if not await _play_ember_husks_showcase():
+			push_error("Ember Husks showcase missed the Burst warning or victory.")
 			quit(1)
 			return
 	elif reef_shellbacks:
@@ -1903,6 +1913,17 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_ember_husks_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["EmberHusk", "CinderHusk", "KilnTender"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("bursts for 4 damage"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var bursts: Array = screen.combat.events.filter(func(event): return event.kind == "burst")
+	print("Ember Husks: %d bursts. Victory on turn %d with %d HP." % [bursts.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_reef_shellbacks_showcase() -> bool:
