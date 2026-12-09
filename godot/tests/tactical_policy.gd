@@ -520,6 +520,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy"])
+	for index in range(enemies.size() if damaging else 0):
+		var bellows: Dictionary = visible.enemies[index]
+		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \
+				and (enemies[index].hp < bellows.hp or enemies[index].block < bellows.block):
+			score += float(mini(int(bellows.stoke), int(bellows.maxHp - enemies[index].hp))) * 0.6
 	# A Captain about to Muster raises the first fallen crewman, so one fresh kill is undone.
 	if enemies.any(func(enemy): return enemy.hp > 0 and enemy.intent != null and enemy.intent.kind == "muster"):
 		for index in range(enemies.size()):

@@ -59,6 +59,7 @@ var reef_shellbacks := false
 var ember_husks := false
 var dirge_mourners := false
 var wreck_crew := false
+var bellows_twins := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -115,6 +116,7 @@ func _initialize() -> void:
 	ember_husks = "--ember-husks" in OS.get_cmdline_user_args()
 	dirge_mourners = "--dirge-mourners" in OS.get_cmdline_user_args()
 	wreck_crew = "--wreck-crew" in OS.get_cmdline_user_args()
+	bellows_twins = "--bellows-twins" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -207,6 +209,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if bellows_twins:
+		options = {"seed": 15, "encounter": Campaign.BELLOWS_TWINS, "regionName": "The Kilnward",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if wreck_crew:
 		options = {"seed": 10, "encounter": Campaign.WRECK_CREW, "regionName": "The Tideworks",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -464,6 +469,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif bellows_twins:
+		if not await _play_bellows_twins_showcase():
+			push_error("Bellows Twins showcase missed the Stoke warning or victory.")
 			quit(1)
 			return
 	elif wreck_crew:
@@ -1933,6 +1943,17 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_bellows_twins_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["EmberBellows", "AshBellows"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("it heals 6 at the start of its turn"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var stoked: Array = screen.combat.events.filter(func(event): return event.kind == "stoke")
+	print("Bellows Twins: %d Stokes. Victory on turn %d with %d HP." % [stoked.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_wreck_crew_showcase() -> bool:

@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Bellows Twins
+
+Starting in version 58, one third of Kilnward elite rooms roll the Bellows Twins, checked before the Slagwright split. The Ember Bellows and Ash Bellows have 38 HP each. The Ember Bellows cycles an 8-damage attack, 7 Block and two 4-damage hits; the Ash Bellows runs the same moves in a staggered order.
+
+Each Bellows has Stoke 6. Any damage you deal it during your turn, including damage that only removes Block, marks it struck. At the start of its own turn, after Poison and Scorch, a Bellows that was not struck heals up to 6 HP. Poison and Scorch ticking in the enemy phase do not count. The mark clears at the start of your next turn. Each panel shows the Stoke and whether it has been struck this turn. The encounter uses the same seeded elite reward table.
+
 ## The Slagwright
 
 Starting in version 45, half of Kilnward elite rooms roll the Slagwright in place of the Crucible Deacon. It has 72 HP and cycles Pour Mantle, two 7-damage hits and Slag Cast. Both elites use the same seeded elite reward table. Earlier saves keep their elite.

@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("stoke") and (not _natural(enemy.stoke) or enemy.stoke == 0):
+				return "Stoke requires a positive heal value: " + str(id)
 			if enemy.has("grief") and (not _natural(enemy.grief) or enemy.grief == 0):
 				return "Grief requires a positive Strength value: " + str(id)
 			if enemy.has("burst") and (not _natural(enemy.burst) or enemy.burst == 0):
@@ -343,6 +345,9 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		bypass_block := false, source := "") -> void:
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
+	if target_index >= 0 and defender.has("stoke") and source == state.player.name:
+		# Any damage from the player during their turn, even into Block, keeps a Bellows from stoking.
+		defender.struck = true
 	var shelled := 0
 	if not bypass_block and defender.has("shell") and amount > defender.shell:
 		# A Shell caps each direct hit; Poison and Scorch bypass it.
@@ -494,6 +499,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	for enemy in state.enemies:
 		if enemy.has("requiem_mark"):
 			enemy.requiem_mark = enemy.hp
+		if enemy.has("stoke"):
+			enemy.struck = false
 	_apply_opening_powers(state, retained_count)
 	if state.get("lull", 0) > 0:
 		var lulled := mini(int(state.lull), draw_count - 1)
@@ -1179,6 +1186,10 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 	if state["result"] != null or enemy["hp"] == 0:
 		return
+	if enemy.has("stoke") and not enemy.struck and enemy.hp < enemy.maxHp:
+		var healed := mini(int(enemy.stoke), int(enemy.maxHp - enemy.hp))
+		enemy.hp += healed
+		_log(state, "stoke", {"actor": enemy.name, "target": index, "amount": healed})
 	var moves: Array = fights[state["encounter"]][index]["moves"]
 	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
 	if state.has("echoHits") and move.kind in ATTACK_MOVES and move.kind != "echo":
@@ -1328,6 +1339,9 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("stoke"):
+			actor["stoke"] = enemy.stoke
+			actor["struck"] = false
 		if enemy.has("gate_seals"):
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
@@ -1601,6 +1615,9 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("stoke"):
+			shown["stoke"] = enemy.stoke
+			shown["struck"] = enemy.struck
 		if enemy.has("mantle"):
 			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):

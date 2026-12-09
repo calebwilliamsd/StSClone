@@ -933,6 +933,40 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_bellows_twins(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.BELLOWS_TWINS)
+	var open: Dictionary = rules.start(options)
+	_check("both Bellows show Stoke 6 and start unstruck",
+		rules.view(open).enemies.all(func(enemy): return enemy.stoke == 6 and not enemy.struck))
+	open.enemies[0].hp = 30
+	open.enemies[1].hp = 30
+	_check("striking one Bellows marks it struck",
+		_play(rules, open, "copperSplinter", 0) and rules.view(open).enemies[0].struck and not rules.view(open).enemies[1].struck)
+	var struck_hp: int = open.enemies[0].hp
+	_check("only the untouched Bellows stokes for 6 at the start of its turn",
+		rules.dispatch(open, {"type": "end"}).ok and open.enemies[0].hp == struck_hp and open.enemies[1].hp == 36
+		and open.events.filter(func(event): return event.kind == "stoke").size() == 1)
+	_check("the struck mark clears on the next player turn", not rules.view(open).enemies[0].struck)
+	var guarded: Dictionary = rules.start(options)
+	guarded.enemies[1].hp = 30
+	guarded.enemies[1].block = 20
+	_check("damage fully absorbed by Block still prevents the Stoke",
+		_play(rules, guarded, "copperSplinter", 1) and guarded.enemies[1].hp == 30
+		and rules.dispatch(guarded, {"type": "end"}).ok and guarded.enemies[1].hp == 30)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].hp = 30
+	poisoned.enemies[0].status.poison = 3
+	_check("Poison ticking in the enemy phase does not stop the Stoke and the heal is capped at max HP",
+		rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 30 - 3 + 6 and poisoned.enemies[1].hp == 38)
+	var doomed: Dictionary = rules.start(options)
+	doomed.enemies[0].hp = 3
+	doomed.enemies[0].status.poison = 3
+	_check("a Bellows killed by Poison does not Stoke back to life",
+		rules.dispatch(doomed, {"type": "end"}).ok and doomed.enemies[0].hp == 0
+		and not doomed.events.any(func(event): return event.kind == "stoke"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Puff", "hp": 12, "stoke": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a Stoke of zero fails validation", "Stoke" in invalid.validation_error)
+
 func _verify_wreck_crew(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.WRECK_CREW)
 	var open: Dictionary = rules.start(options)
@@ -1176,6 +1210,7 @@ func _initialize() -> void:
 	_verify_ember_husks(rules)
 	_verify_dirge_mourners(rules)
 	_verify_wreck_crew(rules)
+	_verify_bellows_twins(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

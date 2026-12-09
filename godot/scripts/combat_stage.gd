@@ -29,6 +29,7 @@ const ReefShellbacksModels = preload("res://scripts/reef_shellbacks_models.gd")
 const EmberHusksModels = preload("res://scripts/ember_husks_models.gd")
 const DirgeMournersModels = preload("res://scripts/dirge_mourners_models.gd")
 const WreckCrewModels = preload("res://scripts/wreck_crew_models.gd")
+const BellowsTwinsModels = preload("res://scripts/bellows_twins_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -63,6 +64,7 @@ const LULL_LIGHT := Color("#c9b7ff")
 const SHELL_LIGHT := Color("#e8cf96")
 const GRIEF_LIGHT := Color("#9fb8ff")
 const MUSTER_LIGHT := Color("#7fe0d0")
+const STOKE_LIGHT := Color("#ffa04a")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -406,6 +408,8 @@ func _show_region(encounter: String) -> void:
 		_show_dirge_aisle()
 	elif encounter == Campaign.WRECK_CREW:
 		_show_wreck_hold()
+	elif encounter == Campaign.BELLOWS_TWINS:
+		_show_bellows_forge()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -578,6 +582,24 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_bellows_forge() -> void:
+	fill_light.light_color = Color("#c08a5a")
+	rim_light.light_color = Color("#ffe2c0")
+	vault_environment.fog_light_color = Color("#34200f")
+	var stone := _stone("#5a4a40", 0.30)
+	var iron := _material(Color("#4a4540"), 0.4, 0.7)
+	var coal := _material(Color("#ff7a2a"), 0.0, 2.0)
+	# A great forge hearth with a cold chain hoist and an anvil between the twins' stalls.
+	_box(region_details, Vector3(6.4, 2.6, 0.5), Vector3(0.3, 1.3, -6.0), stone)
+	_box(region_details, Vector3(2.4, 1.0, 1.0), Vector3(0.3, 0.5, -5.2), stone)
+	_box(region_details, Vector3(2.0, 0.06, 0.7), Vector3(0.3, 1.03, -5.2), coal)
+	_box(region_details, Vector3(0.6, 0.35, 0.3), Vector3(-2.0, 0.42, -4.6), iron)
+	_box(region_details, Vector3(0.3, 0.3, 0.25), Vector3(-2.0, 0.12, -4.6), iron)
+	for link in range(8):
+		_box(region_details, Vector3(0.05, 0.14, 0.05), Vector3(2.3, 2.5 - link * 0.16, -5.0), iron)
+	var glow := _lamp(Vector3(0.3, 1.4, -5.0), STOKE_LIGHT, 1.6, 4.5)
+	glow.reparent(region_details)
 
 func _show_wreck_hold() -> void:
 	fill_light.light_color = Color("#5f9aa0")
@@ -1251,6 +1273,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_husk := encounter == Campaign.EMBER_HUSKS and index < 2
 		var is_mourner := encounter == Campaign.DIRGE_MOURNERS
 		var is_crewman := encounter == Campaign.WRECK_CREW and index < 2
+		var is_bellows := encounter == Campaign.BELLOWS_TWINS
 		var is_captain := encounter == Campaign.WRECK_CREW and index == 2
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
@@ -1291,6 +1314,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = DirgeMournersModels.mourner(index)
+		elif is_bellows:
+			unit = BellowsTwinsModels.bellows(index)
 		elif is_crewman:
 			unit = WreckCrewModels.crewman(index)
 		elif is_captain:
@@ -1378,6 +1403,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_bellows:
+			x = [1.75, 3.45][index]
+			depth = [0.10, -0.46][index]
+			height = 2.00
 		elif is_crewman or is_captain:
 			x = HOUND_SPOTS[index].x
 			depth = HOUND_SPOTS[index].z
@@ -2068,6 +2097,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"stoke":
+				var bellows := _actor_named(event.actor)
+				if bellows != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_stoke.bind(bellows, int(event.amount)))
 			"muster":
 				var crewman := _actor_named(event.raised)
 				var caller := _actor_named(event.actor)
@@ -3273,6 +3306,25 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_stoke(bellows: Node3D, amount: int) -> void:
+	if not is_instance_valid(bellows) or home[bellows].dead:
+		return
+	_play_pose(bellows, "defend")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var ember := _material(STOKE_LIGHT, 0.0, 2.0)
+	var tween := effect.create_tween().set_parallel()
+	# Sparks gust out of the coal box and settle back into the bag as it heals.
+	for index in range(8):
+		var angle := index * TAU / 8.0
+		var start := bellows.position + Vector3(0, 1.8, 0)
+		var spark := _ring(effect, 0.05, 0.02, start, ember)
+		spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(spark, "position", start + Vector3(cos(angle) * 0.6, 0.5, sin(angle) * 0.4), 0.35).set_delay(index * 0.03)
+		tween.tween_property(spark, "scale", Vector3.ZERO, 0.15).set_delay(0.35 + index * 0.03)
+	_float_caption(effect, tween, "+%d HP" % amount, STOKE_LIGHT, bellows.position + Vector3(0, 2.5, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _stand_up(crewman: Node3D) -> void:
 	if actor_motion.has(crewman) and actor_motion[crewman].is_valid():

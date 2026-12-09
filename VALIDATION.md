@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Bellows Twins
+
+- Campaign version 58 adds the Bellows Twins to one third of Kilnward elite rooms, the eighth of 15 elite encounters. All 400 combat checks passed, including 8 Stoke checks: both Bellows showing Stoke 6 unstruck, a strike marking only its target, only the untouched Bellows healing 6, the mark clearing on the next turn, damage absorbed entirely by Block still preventing the Stoke, enemy-phase Poison not preventing it, a Bellows killed by Poison not healing back, and validation of a zero Stoke. The 113 default act checks passed, including a check that v58 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Bellows Twins, Wreck Crew and Dirge Mourners showcases still win.
+- An independent read-only review traced every damage path: card attacks, area attacks, Blast potions and omen strikes all count as player damage, while Poison, Scorch, bursts and enemy recoil do not. It confirmed the reset order at the start of the player's turn, that a Bellows killed by Poison cannot heal, and the routing and comparison. It found that the test policy credited a Block-strip-only card with stopping the Stoke, which the rules do not; the policy now credits only damaging cards, and a Poison-kill check was added. Neither change affects gameplay.
+- The first tuning (40-HP Bellows) cost about 2 HP more per fight with four fewer Pilgrim holdout clears. Matched two-act runs for the final 38-HP tuning used seeds 13400–13431 and holdout seeds 13500–13515 across all four characters, compared against the original Kilnward elite or the Slagwright in the same room with identical decks, HP and shuffle seeds. They were measured before the policy fix.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Twins | Total turns | Two-act clears, v57 → v58 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 50 | 372 → 429 | 236 → 249 | 119/128 → 119/128 |
+| Pilgrim | holdout | 15 | 62 → 86 | 71 → 78 | 59/64 → 56/64 |
+| Final measure | main | 26 | 291 → 338 | 160 → 167 | 29/128 → 28/128 |
+| Final measure | holdout | 7 | 92 → 96 | 43 → 45 | 8/64 → 8/64 |
+
+- Two matched Final measure fights against the Twins were lost, against three against the originals. The Twins cost about 1 to 2 HP more per fight; human balance remains open.
+- The seed 15 native showcase with the Iron Ward deck won on turn six with 63 HP after one Stoke. The recording at 1440×900 and 60 FPS shows the two new rigs at the forge hearth, the Stoke sparks, the struck markers and both defeats. [Full encounter recording](dist/Bellwrought-Bellows-Twins.mp4)
+- A genuine v58 route on seed 13403 entered the Bellows Twins and autosaved on turn two at 42 HP. The exported game pack restored that save exactly, won after two Stokes and granted the reward. The same decisions saved as version 57 restored to the original Slagwright fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Wreck Crew
 
 - Campaign version 57 adds the Wreck Crew to one third of Tideworks elite rooms, the seventh of 15 elite encounters. All 392 combat checks passed, including 7 Muster checks: a Muster with nobody fallen naming no one, the intent naming the crewman it will raise, the raise restoring full HP with no statuses while the Captain gains Block, a raised crewman keeping its place in its pattern, only the first fallen crewman rising, the forecast naming a crewman that Poison will kill first, and the fight continuing after the Captain falls while crew stand. The 112 default act checks passed, including a check that v57 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Wreck Crew, Dirge Mourners and Ember Husks showcases still win.

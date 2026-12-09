@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS, Campaign.WRECK_CREW]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS, Campaign.WRECK_CREW, Campaign.BELLOWS_TWINS]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME, Campaign.WRECK_CREW_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME, Campaign.WRECK_CREW_NAME, Campaign.BELLOWS_TWINS_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -211,6 +211,7 @@ func _build_interface() -> void:
 			Campaign.EMBER_HUSKS: encounter_name = Campaign.EMBER_HUSKS_NAME
 			Campaign.DIRGE_MOURNERS: encounter_name = Campaign.DIRGE_MOURNERS_NAME
 			Campaign.WRECK_CREW: encounter_name = Campaign.WRECK_CREW_NAME
+			Campaign.BELLOWS_TWINS: encounter_name = Campaign.BELLOWS_TWINS_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -663,6 +664,8 @@ func _render() -> void:
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
 		elif event.kind == "muster" and event.raised != "":
 			lines.append("Muster  ·  The %s raises the %s" % [event.actor, event.raised])
+		elif event.kind == "stoke":
+			lines.append("Stoke  ·  The %s heals %d" % [event.actor, event.amount])
 		elif event.kind == "grief":
 			lines.append("Grief  ·  The %s gains %d Strength" % [event.actor, event.amount])
 		elif event.kind == "burst":
@@ -796,6 +799,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	if enemy.get("mantle", 0) > 0:
 		heading_text += "   ·   %d Mantle" % enemy.mantle
 		panel.tooltip_text = "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left."
+		panel.accessibility_name += " " + panel.tooltip_text
+	if enemy.has("stoke"):
+		heading_text += "   ·   Stoke %d%s" % [enemy.stoke, " (struck)" if enemy.struck else ""]
+		panel.tooltip_text = "If you deal it no damage this turn, it heals %d at the start of its turn. Damage into Block counts." % enemy.stoke
 		panel.accessibility_name += " " + panel.tooltip_text
 	if enemy.has("grief"):
 		heading_text += "   ·   Grief %d" % enemy.grief
