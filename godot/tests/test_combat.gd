@@ -933,6 +933,30 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_lantern_wake(rules: RefCounted) -> void:
+	var deck := ["markTheSeam", "markTheSeam", "markTheSeam", "markTheSeam", "markTheSeam",
+		"closeShutters", "closeShutters", "closeShutters", "closeShutters", "closeShutters"]
+	var options := _options(deck, Campaign.LANTERN_WAKE)
+	var end := {"type": "end"}
+	var lulled: Dictionary = rules.start(options)
+	_check("the Lull Lantern shows Lull 2 and the next hand has 3 cards",
+		rules.view(lulled).enemies[0].intent == {"kind": "lull", "amount": 2}
+		and rules.dispatch(lulled, end).ok and lulled.piles.hand.size() == 3 and lulled.player.hp == 64 - 11
+		and lulled.events.any(func(event): return event.kind == "lulled" and event.amount == 2)
+		and rules.replay(options, lulled.commands) == lulled)
+	_check("Lull lasts one turn",
+		rules.dispatch(lulled, end).ok and lulled.piles.hand.size() == 5)
+	var silenced: Dictionary = rules.start(options)
+	silenced.enemies[0].status.poison = 30
+	_check("a Lantern that Poison kills first does not Lull",
+		rules.dispatch(silenced, end).ok and silenced.enemies[0].hp == 0 and silenced.piles.hand.size() == 5)
+	var deep: Dictionary = rules.start(options)
+	deep.lull = 9
+	_check("Lull always leaves at least one card to draw",
+		rules.dispatch(deep, end).ok and deep.piles.hand.size() == 1)
+	var invalid := Rules.new({}, {"broken": [{"name": "Wick", "hp": 12, "moves": [{"kind": "lull", "amount": 0}]}]})
+	_check("a Lull of zero cards fails validation", "Lull" in invalid.validation_error)
+
 func _verify_slag_hounds(rules: RefCounted) -> void:
 	var hammer := {"card": "bellHammer", "upgraded": true}
 	var options := _options([hammer, hammer, "closeShutters", "closeShutters", "markTheSeam"], Campaign.SLAG_HOUNDS)
@@ -1032,6 +1056,7 @@ func _initialize() -> void:
 	_verify_vesper_thieves(rules)
 	_verify_mimic_pool(rules)
 	_verify_slag_hounds(rules)
+	_verify_lantern_wake(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

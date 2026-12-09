@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Lantern Wake
+
+Starting in version 53, one third of ordinary late Mute Belfry fight rooms roll Lantern Wake, checked before the Belfry Duet. The 30-HP Lull Lantern acts before the 42-HP Pall Bearer. The Lantern cycles Lull 2, an 8-damage attack and 8 Block. The Bearer cycles an 11-damage attack, 10 Block and two 6-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+Lull is not an attack. When it resolves, the player draws 2 fewer cards at the start of their next turn, after opening powers and before the draw, but always draws at least one card. Lull lasts only that turn. A Lantern that Poison or Scorch kills before it acts does not Lull.
+
 ## Slag Hounds
 
 Starting in version 52, one third of ordinary Kilnward fight rooms on displayed floors one and four roll Slag Hounds. The Ash, Cinder and Clinker Hounds have 17 HP each and act in that order. Each cycles two Pack bites and 5 Block, staggered so that two Hounds bite on most turns. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

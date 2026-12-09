@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Lantern Wake
+
+- Campaign version 53 adds Lantern Wake to one third of ordinary late Mute Belfry fight rooms. All 366 combat checks passed, including 5 Lull checks: a 3-card hand after Lull 2 with exact replay, Lull lasting one turn, a Lantern that Poison kills first not Lulling, Lull always leaving one card to draw, and validation of a zero Lull. The 108 default act checks passed, including a check that v53 changes only ordinary late Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Slag Hounds and Vesper Thieves showcases still win.
+- An independent read-only review found no defect. It confirmed that Lull reduces only the base turn draw, never goes negative, survives replay-based save and restore, and is never pending during a player turn, and that no unrelated code moved. At its suggestion the Lantern's flame now stays enlarged, without movement, when reduced motion is on and a Lull is coming.
+- Matched three-act runs used seeds 12400–12431 and holdout seeds 12500–12515 across all four characters, with identical decks, HP and shuffle seeds. Late Belfry fights are rare in these runs, so the samples are small.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Wake | Total turns | Three-act clears, v52 → v53 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 20 | 47 → 103 | 75 → 87 | 104/128 → 104/128 |
+| Pilgrim | holdout | 9 | 24 → 27 | 36 → 41 | 53/64 → 53/64 |
+| Final measure | main | 6 | 34 → 31 | 19 → 28 | 17/128 → 17/128 |
+| Final measure | holdout | 1 | −1 → −2 | 4 → 4 | 10/64 → 10/64 |
+
+- No matched fight ended in defeat, and the Lull Lantern was killed first in all but one fight. Human balance remains open.
+- The seed 6 native showcase with the Iron Ward deck won on turn five with 60 HP after one Lulled turn. The recording at 1440×900 and 60 FPS shows both new rigs at the wake, the haze reaching the Bellkeeper and both defeats. [Full encounter recording](dist/Bellwrought-Lantern-Wake.mp4)
+- A genuine v53 route on seed 12401 entered Lantern Wake and autosaved on turn two at 53 HP. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 52 restored to the original Hollow Procession fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Slag Hounds
 
 - Campaign version 52 adds Slag Hounds to one third of ordinary Kilnward rooms on displayed floors one and four. All 361 combat checks passed, including 5 Pack checks: an 8-damage bite with the full pack and exact replay, a kill shrinking the other bites before they land, a Hound killed by Poison leaving the pack before later Hounds bite, the attack oath and Vulnerable raising a bite and its forecast, and validation of a Pack bite without a step. The 107 default act checks passed, including a check that v52 changes only ordinary first- and fourth-floor Kilnward fights. 22 save checks and 880 slice checks passed, and the Carillon, Mimic Pool and Kiln Sappers showcases still win.

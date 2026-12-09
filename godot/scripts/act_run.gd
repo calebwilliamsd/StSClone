@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.SLAG_HOUNDS_VERSION
+const VERSION := Campaign.LANTERN_WAKE_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -44,6 +44,7 @@ const KILN_SAPPERS_SALT := 0x2f81c94d
 const VESPER_THIEVES_SALT := 0x74d2b0c3
 const MIMIC_POOL_SALT := 0x1ab37e95
 const SLAG_HOUNDS_SALT := 0x5c0e9a27
+const LANTERN_WAKE_SALT := 0x3e71d0b5
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -157,6 +158,9 @@ func _encounter(room: Dictionary) -> String:
 			return region.elite
 	var late: bool = room.floor >= 5
 	var roll := _room_roll(room, ENCOUNTER_SALT)
+	if state.version >= Campaign.LANTERN_WAKE_VERSION and state.act == 2 and room.kind == "fight" and late \
+			and _room_roll(room, LANTERN_WAKE_SALT) % 3 == 0:
+		return Campaign.LANTERN_WAKE
 	if state.version >= Campaign.MIMIC_POOL_VERSION and state.act == 0 and room.kind == "fight" \
 			and room.floor in [0, 3] and _room_roll(room, MIMIC_POOL_SALT) % 3 == 0:
 		return Campaign.MIMIC_POOL

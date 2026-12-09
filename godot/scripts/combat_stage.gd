@@ -24,6 +24,7 @@ const KilnSappersModels = preload("res://scripts/kiln_sappers_models.gd")
 const VesperThievesModels = preload("res://scripts/vesper_thieves_models.gd")
 const MimicPoolModels = preload("res://scripts/mimic_pool_models.gd")
 const SlagHoundsModels = preload("res://scripts/slag_hounds_models.gd")
+const LanternWakeModels = preload("res://scripts/lantern_wake_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -54,6 +55,7 @@ const FUSE_LIGHT := Color("#ffb45c")
 const PILFER_LIGHT := Color("#8ec5ff")
 const PILFER_LEAD := 0.45
 const PACK_LIGHT := Color("#ff7a2a")
+const LULL_LIGHT := Color("#c9b7ff")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -135,6 +137,9 @@ var mimic_mirror: MeshInstance3D
 var mimic_light: OmniLight3D
 var mimic_glow: StandardMaterial3D
 var mimic_copy := ""
+var lull_lantern: Node3D
+var lull_flame: Node3D
+var lull_ready := false
 var slagwright: Node3D
 var mantle_layers: Array[Node3D] = []
 var slag_mantle := 0
@@ -384,6 +389,8 @@ func _show_region(encounter: String) -> void:
 		_show_mimic_pool()
 	elif encounter == Campaign.SLAG_HOUNDS:
 		_show_slag_run()
+	elif encounter == Campaign.LANTERN_WAKE:
+		_show_wake_crypt()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -556,6 +563,28 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_wake_crypt() -> void:
+	fill_light.light_color = Color("#8a86b0")
+	rim_light.light_color = Color("#e0d8ff")
+	vault_environment.fog_light_color = Color("#262236")
+	var stone := _stone("#4c4a56", 0.30)
+	var wood := _material(Color("#40302a"), 0.05)
+	var cloth := _material(Color("#2a2730"), 0.0)
+	var wax := _material(Color("#e8dcc0"), 0.0, 0.3)
+	# A wake: a draped bier between two candle stands, with burial niches behind.
+	_box(region_details, Vector3(6.4, 2.6, 0.4), Vector3(0.3, 1.3, -6.0), stone)
+	for niche in range(5):
+		_box(region_details, Vector3(0.8, 0.42, 0.2), Vector3(-2.0 + niche * 1.1, 1.5 + (niche % 2) * 0.6, -5.78), cloth)
+	_box(region_details, Vector3(2.2, 0.5, 0.9), Vector3(0.3, 0.45, -4.6), wood)
+	_box(region_details, Vector3(2.4, 0.12, 1.1), Vector3(0.3, 0.74, -4.6), cloth)
+	for side in [-1, 1]:
+		var at := Vector3(0.3 + side * 1.7, 0.0, -4.6)
+		_box(region_details, Vector3(0.06, 1.2, 0.06), at + Vector3(0, 0.6, 0), wood)
+		for candle in range(3):
+			_box(region_details, Vector3(0.06, 0.2, 0.06), at + Vector3((candle - 1) * 0.12, 1.3, 0), wax)
+		var glow := _lamp(at + Vector3(0, 1.5, 0), LULL_LIGHT, 0.9, 3.0)
+		glow.reparent(region_details)
 
 func _show_slag_run() -> void:
 	fill_light.light_color = Color("#c27a52")
@@ -1074,6 +1103,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	mimic_light = null
 	mimic_glow = null
 	mimic_copy = ""
+	lull_lantern = null
+	lull_flame = null
+	lull_ready = false
 	bomb_light = null
 	fuse_turns = 0
 	slagwright = null
@@ -1121,6 +1153,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_brute := encounter == Campaign.VESPER_THIEVES and index == 1
 		var is_mimic := encounter == Campaign.MIMIC_POOL and index == 0
 		var is_hound := encounter == Campaign.SLAG_HOUNDS
+		var is_lull := encounter == Campaign.LANTERN_WAKE and index == 0
+		var is_bearer := encounter == Campaign.LANTERN_WAKE and index == 1
 		var is_lurker := encounter == Campaign.MIMIC_POOL and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
@@ -1155,6 +1189,12 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_lull:
+			unit = LanternWakeModels.lantern()
+			lull_lantern = unit
+			lull_flame = unit.find_child("Flame", true, false) as Node3D
+		elif is_bearer:
+			unit = LanternWakeModels.bearer()
 		elif is_hound:
 			unit = SlagHoundsModels.hound(index)
 		elif is_mimic:
@@ -1224,6 +1264,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_lull:
+			x = 1.60
+			depth = 0.10
+			height = 2.55
+		elif is_bearer:
+			x = 3.50
+			depth = -0.46
+			height = 2.90
 		elif is_hound:
 			x = HOUND_SPOTS[index].x
 			depth = HOUND_SPOTS[index].z
@@ -1486,6 +1534,10 @@ func _show_mantle(layers: int) -> void:
 		mantle_layers[index].scale = Vector3.ONE
 	if is_instance_valid(mantle_light):
 		mantle_light.light_energy = 0.95 * mini(layers, mantle_layers.size())
+
+# Whether the Lantern is about to Lull the player.
+func set_lull(intent: Variant) -> void:
+	lull_ready = intent != null and intent.kind == "lull"
 
 # What the Mimic is copying: "attack", "skill", "power" or "" (nothing yet).
 func set_mimic(intent: Variant) -> void:
@@ -1878,6 +1930,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"lull":
+				var source := _actor_named(event.actor)
+				if source != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_lull.bind(source, int(event.amount)))
 			"pack_strike":
 				var leader := _actor_named(event.actor)
 				if leader != null and int(event.pack) > 0:
@@ -3059,6 +3115,28 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
 
+func _show_lull(source: Node3D, amount: int) -> void:
+	if home[source].dead:
+		return
+	_play_pose(source, "attack")
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var haze := _material(LULL_LIGHT, 0.0, 1.2)
+	var from := source.position + Vector3(0, 2.0, 0)
+	var to := hero.position + Vector3(0, 1.6, 0)
+	var tween := effect.create_tween().set_parallel()
+	# Slow rings of lantern haze drift onto the Bellkeeper's head.
+	for index in range(4):
+		var ring := _ring(effect, 0.16 + index * 0.03, 0.02, from, haze)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var delay := index * 0.08
+		tween.tween_property(ring, "position", from.lerp(to, 0.5) + Vector3.UP * 0.4, 0.22).set_delay(delay)
+		tween.tween_property(ring, "position", to, 0.22).set_delay(delay + 0.22)
+		tween.tween_property(ring, "scale", Vector3(2.2, 1.0, 2.2), 0.22).set_delay(delay + 0.22)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.10).set_delay(delay + 0.44)
+	_float_caption(effect, tween, "-%d %s next turn" % [amount, "card" if amount == 1 else "cards"], LULL_LIGHT, to + Vector3.UP * 0.6)
+	tween.chain().tween_callback(effect.queue_free)
+
 func _show_pack_howl(leader: Node3D, pack: int) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
@@ -3472,6 +3550,12 @@ func _process(delta: float) -> void:
 		var light_energy := 0.0 if not active else (1.56 if reduced_motion else 1.56 + sin(elapsed * 7.3) * 0.18)
 		patrol_lamp_light.light_energy = move_toward(patrol_lamp_light.light_energy,
 			light_energy, delta * 4.0)
+	if is_instance_valid(lull_flame):
+		var lit: bool = not home[lull_lantern].defeated
+		var swell := 1.0
+		if lit and lull_ready:
+			swell = 1.35 if reduced_motion else 1.35 + 0.15 * sin(elapsed * 2.4)
+		lull_flame.scale = Vector3.ONE * swell if lit else Vector3.ZERO
 	if is_instance_valid(mimic_mirror):
 		var living: bool = not home[brine_mimic].defeated
 		var tint: Color = MIMIC_COLORS.get(mimic_copy, MIMIC_COLORS[""])

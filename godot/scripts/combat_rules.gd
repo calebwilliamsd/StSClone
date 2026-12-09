@@ -177,7 +177,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic", "pack"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic", "pack", "lull"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -200,6 +200,8 @@ func validate_content() -> String:
 						or not _natural(move.get("anchor")) or move.anchor >= enemies.size()
 						or move.anchor == enemy_index or move.has("hits")):
 					return "Sounding requires another enemy and a positive surge on one hit: " + str(id)
+				if move.kind == "lull" and move.amount == 0:
+					return "Lull requires a positive card count: " + str(id)
 				if move.kind == "pack" and (move.amount == 0 or not _natural(move.get("step")) or move.step == 0):
 					return "Pack requires positive damage and step values: " + str(id)
 				if move.kind == "mimic" and not ["attack", "block", "strength", "weak"].all(func(key): return _natural(move.get(key)) and move[key] > 0):
@@ -467,6 +469,12 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		if enemy.has("requiem_mark"):
 			enemy.requiem_mark = enemy.hp
 	_apply_opening_powers(state, retained_count)
+	if state.get("lull", 0) > 0:
+		var lulled := mini(int(state.lull), draw_count - 1)
+		state.lull = 0
+		if lulled > 0:
+			draw_count -= lulled
+			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state["turn"] == 3:
@@ -749,6 +757,10 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"lull":
+			# The player draws fewer cards at the start of their next turn.
+			state.lull += int(move.amount)
+			_log(state, "lull", {"actor": enemy.name, "amount": move.amount})
 		"pack":
 			_log(state, "pack_strike", {"actor": enemy.name, "pack": move.pack})
 			_strike(state, enemy, [-1], move.amount)
@@ -1271,6 +1283,8 @@ func start(options: Dictionary) -> Dictionary:
 			state.turnAttacks = 0
 		if enemy.moves.any(func(move): return move.kind == "requiem"):
 			actor["requiem_mark"] = actor.hp
+		if enemy.moves.any(func(move): return move.kind == "lull"):
+			state["lull"] = 0
 		if enemy.moves.any(func(move): return move.kind == "mimic"):
 			state["mimicType"] = ""
 		if enemy.moves.any(func(move): return move.kind == "echo"):
