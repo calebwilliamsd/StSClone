@@ -86,7 +86,7 @@ Choose **The Hush Abbess**, **Guard Break** and seed 3 in the 3D combat demo. He
 
 Choose **Brine Leeches**, **Guard Break** and seed 3 in the 3D combat demo. The Leech's intent shows how much it will heal from damage that gets through your Block. The fight is recorded in `dist/Bellwrought-Brine-Leeches.mp4`. New campaigns can meet the Leeches on the second and third floors of the Tideworks.
 
-Choose **Kiln Sappers**, **Bulwark** and seed 3 in the 3D combat demo. The Slag Bomb's fuse counts down from 2 and then explodes for 14, destroying itself; defeat it first or raise Block for the blast. The fight is recorded in `dist/Bellwrought-Kiln-Sappers.mp4`. New campaigns can meet the Sappers on the second and third floors of Kilnward.
+Choose **Kiln Sappers**, **Iron Ward** and seed 3 in the 3D combat demo. The Slag Bomb's fuse counts down from 2 and then explodes for 14, destroying itself; defeat it first or raise Block for the blast. The fight is recorded in `dist/Bellwrought-Kiln-Sappers.mp4`. New campaigns can meet the Sappers on the second and third floors of Kilnward.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 

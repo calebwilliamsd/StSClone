@@ -14,7 +14,7 @@
 | Final measure | holdout | 7 | 3.86 → 4.43 | 4.29 → 3.29 | 6 | 19/64 → 19/64 |
 
 - No matched fight ended in defeat. Human balance remains open.
-- The seed 3 native showcase with the Bulwark deck won on turn three with 60 HP. The Sapper fell first, then the bomb detonated into the Bellkeeper's Block and toppled. The 10-second recording at 1440×900 and 60 FPS shows both new rigs, the pulsing fuse, the blast and the bomb's fall. [Full encounter recording](dist/Bellwrought-Kiln-Sappers.mp4)
+- The seed 3 native showcase with the Iron Ward deck won on turn three with 60 HP. The Sapper fell first, then the bomb detonated into the Bellkeeper's Block and toppled. The 10-second recording at 1440×900 and 60 FPS shows both new rigs, the pulsing fuse, the blast and the bomb's fall. [Full encounter recording](dist/Bellwrought-Kiln-Sappers.mp4)
 - A genuine v49 route on seed 11601 entered Kiln Sappers and autosaved on turn two at 46 HP. The exported game pack restored that save exactly, won on turn four and granted the reward. The same decisions saved as version 48 restored to the original Kiln Sentries fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
 
 ## December 9, 2026 — Brine Leeches
