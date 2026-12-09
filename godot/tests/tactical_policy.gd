@@ -110,7 +110,7 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
 					var glaze: Dictionary = enemy.get("glaze", {})
-					var damage := maxi(0, 7 - (int(glaze.absorb) if glaze.get("layers", 0) > 0 else 0))
+					var damage := maxi(0, mini(7, int(enemy.get("shell", 7))) - (int(glaze.absorb) if glaze.get("layers", 0) > 0 else 0))
 					var dealt := maxi(0, damage - int(enemy.block))
 					score += mini(int(enemy.hp), dealt) * 0.63
 					if dealt >= enemy.hp:
@@ -328,6 +328,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						if effect.kind == "attack_own_block":
 							bonus = mini(effect.bonus, floori((player.block + block_gain) / 2.0))
 						var damage := _attack_damage(amount + bonus, player.status, enemy.status)
+						if enemy.has("shell"):
+							damage = mini(damage, int(enemy.shell))
 						if damage > 0 and enemy.get("glaze", {}).get("layers", 0) > 0:
 							damage -= mini(damage, enemy.glaze.absorb)
 							enemy.glaze.layers -= 1
@@ -578,7 +580,7 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 				guard += _linked_block(enemies, enemy.name)
 				var raw: int = amount + (effect.get("bonus", 0) if guard > 0 else 0)
 				var hits := int(effect.get("hits", 1))
-				var damage := _attack_damage(raw, player.status, enemy.status)
+				var damage := mini(_attack_damage(raw, player.status, enemy.status), int(enemy.get("shell", 9999)))
 				var impact := damage * hits - _scheduled_glaze(enemy, damage, hits)
 				if effect.kind == "strip_block":
 					impact = mini(guard, amount)
@@ -588,7 +590,7 @@ static func _omen_value(effects: Array, target: int, enemies: Array, player: Dic
 			"area":
 				for unit in enemies:
 					if unit.hp > 0:
-						var damage := _attack_damage(amount, player.status, unit.status)
+						var damage := mini(_attack_damage(amount, player.status, unit.status), int(unit.get("shell", 9999)))
 						damage -= _scheduled_glaze(unit, damage, 1)
 						var absorbed := mini(damage, _linked_block(enemies, unit.name))
 						score += mini(int(unit.hp), damage - absorbed) * 0.72 + absorbed * 0.48

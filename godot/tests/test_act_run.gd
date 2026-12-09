@@ -308,7 +308,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						"defeat": combat.result == "defeat", "reward": run.state.offers.duplicate(true),
 						"enemies_killed": combat.enemies.filter(func(enemy): return enemy.hp <= 0).size(),
 						"potions_used": combat.events.filter(func(event): return event.kind == "potion").size()}
-					if options.encounter in [Campaign.CASTING_CREW, Campaign.KNELL_ECHOES, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE]:
+					if options.encounter in [Campaign.CASTING_CREW, Campaign.KNELL_ECHOES, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS]:
 						var deaths: Array = combat.events.filter(func(event):
 							return event.kind == "death" and combat.enemies.any(func(enemy): return enemy.name == event.actor))
 						fight_samples[room_id]["first_kill"] = deaths[0].actor if not deaths.is_empty() else ""
@@ -869,6 +869,10 @@ func _initialize() -> void:
 		_report_casting_crew(10600, 32)
 	if "--casting-crew-holdout" in OS.get_cmdline_user_args():
 		_report_casting_crew(10700, 16)
+	if "--reef-shellbacks-matrix" in OS.get_cmdline_user_args():
+		_report_reef_shellbacks(12600, 32)
+	if "--reef-shellbacks-holdout" in OS.get_cmdline_user_args():
+		_report_reef_shellbacks(12700, 16)
 	if "--lantern-wake-matrix" in OS.get_cmdline_user_args():
 		_report_lantern_wake(12400, 32)
 	if "--lantern-wake-holdout" in OS.get_cmdline_user_args():
@@ -1414,6 +1418,65 @@ func _report_kilnward_events(first_seed: int, count: int) -> void:
 	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
 	print("Kilnward event visits: ", seen)
 
+func _report_reef_shellbacks(first_seed: int, count: int) -> void:
+	var latest := Campaign.REEF_SHELLBACKS_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"clears": 0, "boss_arrivals": 0, "boss_hp": 0}, {"clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var fights := {}
+		var first_kills := {}
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		var shared_rewards := 0
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "track_fights": true, "track_fight_act": 0}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 1, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].clears += int(run.state.result == "victory")
+					if played.boss_entries.size() == 1:
+						acts[variant].boss_arrivals += 1
+						acts[variant].boss_hp += played.boss_entries[0]
+					outcomes.append(played)
+				for room in outcomes[1].fight_samples:
+					var reef: Dictionary = outcomes[1].fight_samples[room]
+					if reef.options.encounter != Campaign.REEF_SHELLBACKS:
+						continue
+					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
+					if original.is_empty() or original.options.encounter == Campaign.REEF_SHELLBACKS \
+							or original.options.merged({"encounter": Campaign.REEF_SHELLBACKS}, true) != reef.options:
+						matched_entry = false
+						break
+					var id: String = original.options.encounter
+					if not fights.has(id):
+						fights[id] = {"pairs": 0, "original": {}, "reef": {}}
+					var result: Dictionary = fights[id]
+					result.pairs += 1
+					for key in ["turns", "hp_lost", "enemies_killed", "potions_used", "defeat"]:
+						result.original[key] = result.original.get(key, 0) + int(original[key])
+						result.reef[key] = result.reef.get(key, 0) + int(reef[key])
+					if not reef.first_kill.is_empty():
+						first_kills[reef.first_kill] = first_kills.get(reef.first_kill, 0) + 1
+					if not original.defeat and not reef.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and original.reward == reef.reward
+					# A substitution changes the entry conditions of any later fight.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Reef Shellbacks comparison replays and restores every terminal run" % oath, exact)
+		_check("%s Reef Shellbacks comparison matches first substitutions and reward offers" % oath,
+			matched_entry and matched_rewards and not fights.is_empty() and shared_rewards > 0)
+		print("Reef Shellbacks %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills,
+				"shared_rewards": shared_rewards})])
+
 func _report_mimic_pool(first_seed: int, count: int) -> void:
 	var latest := Campaign.MIMIC_POOL_VERSION
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
@@ -1470,7 +1533,7 @@ func _report_mimic_pool(first_seed: int, count: int) -> void:
 		_check("%s Mimic Pool comparison matches first substitutions and reward offers" % oath,
 			matched_entry and matched_rewards and not fights.is_empty() and shared_rewards > 0)
 		print("Mimic Pool %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
-			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills, 
+			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills,
 				"shared_rewards": shared_rewards})])
 
 func _report_brine_leeches(first_seed: int, count: int) -> void:
@@ -2749,6 +2812,22 @@ func _verify_tideglass_rotation() -> void:
 					wakes_found += 1
 	_check("Lantern Wake replaces only ordinary late Mute Belfry fights from v53",
 		wakes_stable and wakes_found > 0)
+	var reefs_found := 0
+	var reefs_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.LANTERN_WAKE_VERSION)
+		var after := Run.new(seed, [], 3, 0, Campaign.REEF_SHELLBACKS_VERSION)
+		reefs_stable = reefs_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				if slot.kind in ["fight", "elite", "boss"] and after._encounter(slot) != before._encounter(slot):
+					reefs_stable = reefs_stable and act == 0 and slot.kind == "fight" and slot.floor >= 5 \
+						and after._encounter(slot) == Campaign.REEF_SHELLBACKS
+					reefs_found += 1
+	_check("Reef Shellbacks replace only ordinary late Tideworks fights from v54",
+		reefs_stable and reefs_found > 0)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

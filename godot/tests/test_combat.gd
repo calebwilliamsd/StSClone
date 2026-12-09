@@ -933,6 +933,29 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_reef_shellbacks(rules: RefCounted) -> void:
+	var hammer := {"card": "bellHammer", "upgraded": true}
+	var options := _options([hammer, "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.REEF_SHELLBACKS)
+	var capped: Dictionary = rules.start(options)
+	_check("the Shellback shows Shell 5 and takes at most 5 from a heavy hit",
+		rules.view(capped).enemies[0].shell == 5 and _play(rules, capped, "bellHammer", 0) and capped.enemies[0].hp == 25
+		and capped.events.any(func(event): return event.kind == "damage" and event.get("shelled", 0) > 0)
+		and rules.replay(options, capped.commands) == capped)
+	var light: Dictionary = rules.start(options)
+	_check("a hit at or under the Shell deals full damage",
+		_play(rules, light, "copperSplinter", 0) and light.enemies[0].hp == 27)
+	var guarded: Dictionary = rules.start(options)
+	guarded.enemies[0].block = 4
+	_check("Block absorbs the capped hit, not the full hit",
+		_play(rules, guarded, "bellHammer", 0) and guarded.enemies[0].block == 0 and guarded.enemies[0].hp == 29)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[0].status.poison = 8
+	_check("Poison bypasses the Shell",
+		rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 22)
+	_check("the Reef Darter has no Shell", not rules.view(rules.start(options)).enemies[1].has("shell"))
+	var invalid := Rules.new({}, {"broken": [{"name": "Husk", "hp": 12, "shell": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a Shell of zero fails validation", "Shell" in invalid.validation_error)
+
 func _verify_lantern_wake(rules: RefCounted) -> void:
 	var deck := ["markTheSeam", "markTheSeam", "markTheSeam", "markTheSeam", "markTheSeam",
 		"closeShutters", "closeShutters", "closeShutters", "closeShutters", "closeShutters"]
@@ -1057,6 +1080,7 @@ func _initialize() -> void:
 	_verify_mimic_pool(rules)
 	_verify_slag_hounds(rules)
 	_verify_lantern_wake(rules)
+	_verify_reef_shellbacks(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

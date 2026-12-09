@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Lantern-Wake-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Lantern-Wake-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Reef-Shellbacks-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Reef-Shellbacks-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -95,6 +95,8 @@ Choose **Mimic Pool** and seed 3 in the 3D combat demo. The Brine Mimic's intent
 Choose **Slag Hounds**, **Iron Ward** and seed 5 in the 3D combat demo. Each Hound's bite grows with the number of other Hounds standing, so every kill softens the rest. The fight is recorded in `dist/Bellwrought-Slag-Hounds.mp4`. New campaigns can meet the Hounds on the first and fourth floors of Kilnward.
 
 Choose **Lantern Wake**, **Iron Ward** and seed 6 in the 3D combat demo. The Lull Lantern's intent warns when you will draw 2 fewer cards next turn. The fight is recorded in `dist/Bellwrought-Lantern-Wake.mp4`. New campaigns can meet the Wake in late Mute Belfry fights.
+
+Choose **Reef Shellbacks**, **Iron Ward** and seed 7 in the 3D combat demo. The Shellback's Shell caps every hit at 5 damage, so small hits and Poison work best on it. The fight is recorded in `dist/Bellwrought-Reef-Shellbacks.mp4`. New campaigns can meet the Shellbacks in late Tideworks fights.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 
@@ -212,8 +214,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Lantern-Wake-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Lantern-Wake-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Reef-Shellbacks-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Reef-Shellbacks-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

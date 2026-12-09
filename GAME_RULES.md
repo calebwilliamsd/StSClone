@@ -76,6 +76,12 @@ Starting in version 47, half of Mute Belfry elite rooms roll the Hush Abbess in 
 
 Requiem is silenced when the Abbess loses at least 12 HP (15 for the second Requiem) during the player's turn. Damage absorbed by her Block does not count, and Poison or Scorch that ticks in the enemy phase does not count. A silenced Requiem deals no damage. Otherwise it strikes as an attack, with Strength, Weak, Vulnerable and the attack oath applied. The intent shows the damage dealt so far against the threshold.
 
+## Reef Shellbacks
+
+Starting in version 54, one third of ordinary late Tideworks fight rooms roll Reef Shellbacks, checked before the Tideglass Patrol. The 30-HP Shellback acts before the 18-HP Reef Darter. The Shellback cycles an 8-damage attack, 6 Block and two 5-damage hits. The Darter cycles a 6-damage attack, 1 Weak and two 4-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.
+
+The Shellback has Shell 5: each direct hit deals at most 5 damage to it, after Strength, Weak and Vulnerable and before its Block. Poison and Scorch bypass the Shell. Its panel shows the Shell and the damage preview applies it, so several small hits or Poison beat one large hit.
+
 ## Lantern Wake
 
 Starting in version 53, one third of ordinary late Mute Belfry fight rooms roll Lantern Wake, checked before the Belfry Duet. The 30-HP Lull Lantern acts before the 42-HP Pall Bearer. The Lantern cycles Lull 2, an 8-damage attack and 8 Block. The Bearer cycles an 11-damage attack, 10 Block and two 6-damage hits. The encounter shares the ordinary reward table and the shuffle seed of the room it replaces.

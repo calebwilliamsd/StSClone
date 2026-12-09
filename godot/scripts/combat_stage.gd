@@ -25,6 +25,7 @@ const VesperThievesModels = preload("res://scripts/vesper_thieves_models.gd")
 const MimicPoolModels = preload("res://scripts/mimic_pool_models.gd")
 const SlagHoundsModels = preload("res://scripts/slag_hounds_models.gd")
 const LanternWakeModels = preload("res://scripts/lantern_wake_models.gd")
+const ReefShellbacksModels = preload("res://scripts/reef_shellbacks_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -56,6 +57,7 @@ const PILFER_LIGHT := Color("#8ec5ff")
 const PILFER_LEAD := 0.45
 const PACK_LIGHT := Color("#ff7a2a")
 const LULL_LIGHT := Color("#c9b7ff")
+const SHELL_LIGHT := Color("#e8cf96")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -391,6 +393,8 @@ func _show_region(encounter: String) -> void:
 		_show_slag_run()
 	elif encounter == Campaign.LANTERN_WAKE:
 		_show_wake_crypt()
+	elif encounter == Campaign.REEF_SHELLBACKS:
+		_show_reef_shelf()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -563,6 +567,26 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_reef_shelf() -> void:
+	fill_light.light_color = Color("#6fa6ae")
+	rim_light.light_color = Color("#d6f4f0")
+	vault_environment.fog_light_color = Color("#1e3438")
+	var stone := _stone("#4a5a58", 0.30)
+	var coral := _material(Color("#c8664f"), 0.0, 0.15)
+	var shell := _material(Color("#a28f6e"), 0.1)
+	var water := _material(Color("#2a6670"), 0.2, 0.4)
+	# A flooded reef shelf: a breached sea wall, coral growth and shed shells.
+	_box(region_details, Vector3(6.4, 2.2, 0.4), Vector3(0.3, 1.1, -6.0), stone)
+	_box(region_details, Vector3(6.6, 0.05, 2.2), Vector3(0.3, 0.03, -4.8), water)
+	for branch in range(9):
+		var x := -2.6 + branch * 0.65
+		_box(region_details, Vector3(0.07, 0.5 + (branch % 3) * 0.25, 0.07), Vector3(x, 0.35, -5.5), coral,
+			Vector3(0, 0, 0.15 * ((branch % 3) - 1)))
+	for piece in range(4):
+		_column(region_details, 0.34, 0.08, 0.20, Vector3(-2.4 + piece * 1.6, 0.10, -4.2 - (piece % 2) * 0.4), shell, 8)
+	var glow := _lamp(Vector3(0.3, 0.6, -5.0), Color("#7fd8d0"), 1.4, 4.0)
+	glow.reparent(region_details)
 
 func _show_wake_crypt() -> void:
 	fill_light.light_color = Color("#8a86b0")
@@ -1154,6 +1178,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_mimic := encounter == Campaign.MIMIC_POOL and index == 0
 		var is_hound := encounter == Campaign.SLAG_HOUNDS
 		var is_lull := encounter == Campaign.LANTERN_WAKE and index == 0
+		var is_shellback := encounter == Campaign.REEF_SHELLBACKS and index == 0
+		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
 		var is_bearer := encounter == Campaign.LANTERN_WAKE and index == 1
 		var is_lurker := encounter == Campaign.MIMIC_POOL and index == 1
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
@@ -1189,6 +1215,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_skimmer:
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
+		elif is_shellback:
+			unit = ReefShellbacksModels.shellback()
+		elif is_darter:
+			unit = ReefShellbacksModels.darter()
 		elif is_lull:
 			unit = LanternWakeModels.lantern()
 			lull_lantern = unit
@@ -1264,6 +1294,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_shellback:
+			x = 1.70
+			depth = 0.10
+			height = 2.45
+		elif is_darter:
+			x = 3.45
+			depth = -0.46
+			height = 2.30
 		elif is_lull:
 			x = 1.60
 			depth = 0.10
@@ -1860,7 +1898,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				var source := _actor_named(event.get("source", ""))
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
-					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0)})
+					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0),
+					"shelled": event.get("shelled", 0)})
 				if not undertow.is_empty() and event.target == -1 and event.get("source", "") == undertow.actor:
 					packets[-1]["undertow"] = undertow
 					undertow = {}
@@ -2741,6 +2780,9 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 	var glazed: bool = result.get("glazed", 0) > 0
 	if glazed:
 		color = GLAZE_LIGHT
+	var shelled: bool = result.get("shelled", 0) > 0
+	if shelled:
+		color = SHELL_LIGHT
 	if result.get("poison", false):
 		color = POISON_LIGHT
 	var material := _material(color, 0.0, 1.2)
@@ -2761,6 +2803,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		caption = "−1 GLAZE" if result.damage == 0 else "%d HP  ·  −1 GLAZE" % result.damage
 	if result.get("poison", false):
 		caption += " POISON"
+	if shelled:
+		caption += "  ·  SHELL −%d" % result.shelled
 	if result.has("rivet_scorch"):
 		caption = "%d HP  ·  +%d SCORCH" % [result.damage, result.rivet_scorch]
 	if result.get("stripped", false):

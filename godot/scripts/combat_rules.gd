@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("shell") and (not _natural(enemy.shell) or enemy.shell == 0):
+				return "Shell requires a positive damage cap: " + str(id)
 			if enemy.has("gate_seals"):
 				var seals: Variant = enemy.gate_seals
 				if not (seals is Array and seals.size() == 2 and seals.all(_natural)) \
@@ -337,6 +339,11 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		bypass_block := false, source := "") -> void:
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
+	var shelled := 0
+	if not bypass_block and defender.has("shell") and amount > defender.shell:
+		# A Shell caps each direct hit; Poison and Scorch bypass it.
+		shelled = amount - int(defender.shell)
+		amount = int(defender.shell)
 	var glazed := 0
 	if not bypass_block and defender.has("glaze") and defender.glaze.layers > 0:
 		glazed = mini(amount, defender.glaze.absorb)
@@ -351,6 +358,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		"absorbed": absorbed, "source": source}
 	if glazed > 0:
 		hit["glazed"] = glazed
+	if shelled > 0:
+		hit["shelled"] = shelled
 	_log(state, "damage", hit)
 	if loss > 0 and defender.has("gate_seals"):
 		var hp_before: int = defender.hp + loss
@@ -1272,6 +1281,8 @@ func start(options: Dictionary) -> Dictionary:
 	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
 		var actor := _actor(enemy["name"], enemy["hp"])
+		if enemy.has("shell"):
+			actor["shell"] = enemy.shell
 		if enemy.has("gate_seals"):
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
@@ -1526,6 +1537,8 @@ func view(state: Dictionary) -> Dictionary:
 		}
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
+		if enemy.has("shell"):
+			shown["shell"] = enemy.shell
 		if enemy.has("mantle"):
 			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):

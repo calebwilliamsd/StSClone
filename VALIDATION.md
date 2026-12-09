@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Reef Shellbacks
+
+- Campaign version 54 adds Reef Shellbacks to one third of ordinary late Tideworks fight rooms. All 372 combat checks passed, including 6 Shell checks: a heavy hit capped at 5 with exact replay, a light hit dealing full damage, Block absorbing the capped hit, Poison bypassing the Shell, the Darter having no Shell, and validation of a zero Shell. The 109 default act checks passed, including a check that v54 changes only ordinary late Tideworks fights. 22 save checks and 880 slice checks passed, and the Carillon, Lantern Wake, Mimic Pool and Glasswright showcases still win.
+- An independent read-only review found no defect. It confirmed that every player damage path, including the Cinder Salts potion, passes through the Shell; that only Poison and Scorch bypass it; that the cap applies after Strength, Weak and Vulnerable and before Glaze and Block; that the damage preview shows capped numbers; and that the policy's four damage estimates apply the cap at the same point. Two small robustness nits were fixed.
+- The first tuning (an 8-damage Shellback opener at 9 and a 22-HP Darter) cost 1 to 3 HP more per fight and lowered first-act clears slightly, so both were lowered. Matched three-act runs for the final tuning used seeds 12600–12631 and holdout seeds 12700–12715 across all four characters, with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched fights | Total HP lost, original → Reef | Total turns | First-act clears, v53 → v54 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 33 | 82 → 55 | 120 → 128 | 123/128 → 123/128 |
+| Pilgrim | holdout | 24 | 89 → 126 | 85 → 95 | 61/64 → 60/64 |
+| Final measure | main | 27 | 115 → 109 | 97 → 113 | 59/128 → 58/128 |
+| Final measure | holdout | 27 | 117 → 148 | 105 → 115 | 38/64 → 36/64 |
+
+- No matched fight ended in defeat. The Reef Darter was killed first in almost every fight. Human balance remains open.
+- The seed 7 native showcase with the Iron Ward deck won on turn four with 63 HP, with one hit capped by the Shell. The recording at 1440×900 and 60 FPS shows both new rigs on the reef shelf, the Shell impact and both defeats. [Full encounter recording](dist/Bellwrought-Reef-Shellbacks.mp4)
+- A genuine v54 route on seed 12602 entered Reef Shellbacks and autosaved on turn two at 56 HP. The exported game pack restored that save exactly, won and granted the reward. The same decisions saved as version 53 restored to the original Corroded fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Lantern Wake
 
 - Campaign version 53 adds Lantern Wake to one third of ordinary late Mute Belfry fight rooms. All 366 combat checks passed, including 5 Lull checks: a 3-card hand after Lull 2 with exact replay, Lull lasting one turn, a Lantern that Poison kills first not Lulling, Lull always leaving one card to draw, and validation of a zero Lull. The 108 default act checks passed, including a check that v53 changes only ordinary late Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Slag Hounds and Vesper Thieves showcases still win.
