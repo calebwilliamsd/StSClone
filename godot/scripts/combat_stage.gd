@@ -106,6 +106,7 @@ var reduced_motion := false
 var elapsed := 0.0
 var presentation_revision := 0
 var cinematic := false
+var atmosphere_added := false
 var slice_models := false
 var camera_home: Transform3D
 var shake_trauma := 0.0
@@ -1177,6 +1178,75 @@ func use_cinematic_frame() -> void:
 	vault_environment.glow_hdr_threshold = 0.9
 	vault_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	vault_environment.tonemap_exposure = 1.08
+	_add_atmosphere()
+
+func _add_atmosphere() -> void:
+	if atmosphere_added:
+		return
+	atmosphere_added = true
+	# Drifting embers and dust, and soft light shafts from the oculus.
+	for spec in [[Color(1.0, 0.62, 0.3), 70, 0.035], [Color(0.55, 0.85, 0.8), 50, 0.025]]:
+		var motes := CPUParticles3D.new()
+		motes.amount = spec[1]
+		motes.lifetime = 9.0
+		motes.preprocess = 9.0
+		motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		motes.emission_box_extents = Vector3(6.5, 2.2, 3.0)
+		motes.position = Vector3(0.0, 2.0, -0.5)
+		motes.direction = Vector3(0.2, 1.0, 0.0)
+		motes.spread = 40.0
+		motes.gravity = Vector3.ZERO
+		motes.initial_velocity_min = 0.05
+		motes.initial_velocity_max = 0.25
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE * spec[2] * 2.2
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glow.albedo_color = spec[0]
+		var dot := GradientTexture2D.new()
+		dot.fill = GradientTexture2D.FILL_RADIAL
+		dot.fill_from = Vector2(0.5, 0.5)
+		dot.fill_to = Vector2(1.0, 0.5)
+		var soft := Gradient.new()
+		soft.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		dot.gradient = soft
+		glow.albedo_texture = dot
+		glow.emission_enabled = true
+		glow.emission = spec[0]
+		glow.emission_energy_multiplier = 3.0
+		quad.material = glow
+		motes.mesh = quad
+		var fade := Gradient.new()
+		fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		fade.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		motes.color_ramp = fade
+		world.add_child(motes)
+	var shaft_shader := Shader.new()
+	shaft_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+uniform vec4 tint : source_color = vec4(1.0, 0.8, 0.55, 1.0);
+void fragment() {
+	float edge = smoothstep(0.0, 0.35, UV.x) * smoothstep(1.0, 0.65, UV.x);
+	float fall = smoothstep(1.0, 0.0, UV.y);
+	ALBEDO = tint.rgb;
+	ALPHA = edge * fall * 0.09 * (0.8 + 0.2 * sin(TIME * 0.6 + UV.x * 6.0));
+}
+"""
+	for index in range(3):
+		var shaft := MeshInstance3D.new()
+		var plane := QuadMesh.new()
+		plane.size = Vector2(1.3 + index * 0.4, 7.5)
+		shaft.mesh = plane
+		var material := ShaderMaterial.new()
+		material.shader = shaft_shader
+		shaft.material_override = material
+		shaft.position = Vector3(-0.9 + index * 0.9, 3.4, -2.4 + index * 0.3)
+		shaft.rotation = Vector3(0.0, 0.0, 0.32 - index * 0.06)
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(shaft)
 
 func shake(amount: float) -> void:
 	if not reduced_motion:

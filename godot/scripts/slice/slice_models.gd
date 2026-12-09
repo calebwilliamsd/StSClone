@@ -64,7 +64,7 @@ static func _restyle(node: Node) -> void:
 	if node is MeshInstance3D:
 		var instance := node as MeshInstance3D
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		for surface in range(instance.mesh.get_surface_count()):
+		for surface in range(instance.mesh.get_surface_count() if instance.mesh != null else 0):
 			var source := instance.mesh.surface_get_material(surface) as BaseMaterial3D
 			if source == null:
 				continue
@@ -75,10 +75,10 @@ static func _restyle(node: Node) -> void:
 static var _cache := {}
 
 static func _material_for(source: BaseMaterial3D) -> ShaderMaterial:
-	var key := source.resource_name
+	var key := "%s|%s|%s" % [source.resource_name, source.albedo_color.to_html(), source.emission_enabled]
 	if _cache.has(key):
 		return _cache[key]
-	var look: Dictionary = LOOKS.get(key, {})
+	var look: Dictionary = LOOKS.get(source.resource_name, {})
 	var material := ShaderMaterial.new()
 	material.shader = CharacterShader
 	material.set_shader_parameter("albedo", source.albedo_color)

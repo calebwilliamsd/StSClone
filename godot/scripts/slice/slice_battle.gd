@@ -16,7 +16,9 @@ const Characters = preload("res://scripts/characters.gd")
 const OrbShader = preload("res://shaders/slice_orb.gdshader")
 const MenuScene = "res://scenes/act_screen.tscn"
 
-const ENCOUNTER := "carillon"
+const ENCOUNTER := "carillon_trial"
+const START_HP := 52
+const MAX_HP := 64
 const DECK := [
 	"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters", "hookAndBrace",
 	"hushCloth", "markTheSeam", "tearTheClapper", "woundUp", "forkedClapper", "hangingWeight",
@@ -32,7 +34,7 @@ const HAND_RISE := 300.0
 var rules: CombatRules
 var combat: Dictionary = {}
 var definitions: Dictionary = {}
-var seed_value := 7
+var seed_value := 10
 var stage
 var audio
 var phase := "intro"
@@ -48,6 +50,8 @@ var press_point := Vector2.ZERO
 var mouse := Vector2.ZERO
 var targeting_index := -1
 var timeline_revision := 0
+var settled_at := 0.0
+var clock := 0.0
 
 var shown_actors := {}
 var view: Dictionary = {}
@@ -112,7 +116,8 @@ func start_fight(new_seed: int) -> void:
 	screen_overlay.hide()
 	combat = rules.start({
 		"seed": seed_value, "encounter": ENCOUNTER, "character": Characters.BELLKEEPER,
-		"deck": DECK.duplicate(), "relics": RELICS.duplicate(), "potions": POTIONS.duplicate()
+		"deck": DECK.duplicate(), "relics": RELICS.duplicate(), "potions": POTIONS.duplicate(),
+		"hp": START_HP, "maxHp": MAX_HP
 	})
 	stage.slice_models = SliceModels.available()
 	stage.set_encounter(combat.encounter, combat.enemies, true, Characters.BELLKEEPER)
@@ -739,6 +744,9 @@ func end_turn() -> void:
 	hovered_uid = -1
 	_hide_tooltip()
 	audio.play("button")
+	# Drop hit callbacks still pending from the last play; the enemy turn
+	# timeline restarts from the settled view.
+	timeline_revision += 1
 	var before := view.duplicate(true)
 	var start: int = combat.events.size()
 	var command := {"type": "end"}
@@ -810,6 +818,16 @@ func _run_command(command: Dictionary) -> void:
 	stage.present(command, events)
 	command_presented.emit(command)
 	_play_event_sounds(events)
+	if before.enemies[0].intent != null and before.enemies[0].intent.kind == "charged_attack" 			and view.enemies[0].intent != null and view.enemies[0].intent.kind == "recover":
+		var announce := func():
+			audio.play("turn_bell", 0.0)
+			_show_banner("Guard Broken", "The Double Toll is interrupted", 0.9, Style.GOLD)
+		if instant:
+			announce.call()
+		else:
+			get_tree().create_timer(0.45).timeout.connect(func():
+				if is_inside_tree():
+					announce.call())
 	_maybe_shuffle(before)
 	_sync_hand(false)
 	_refresh_hud()
@@ -934,6 +952,7 @@ func _schedule_timeline(events: Array) -> float:
 	_at(last + 0.3, revision, func():
 		_snap_actors(view)
 		_refresh_hud())
+	settled_at = clock + last + 0.35 if not instant else 0.0
 	return last + 0.3
 
 func _actor_index(actor_name: String) -> int:
@@ -972,12 +991,16 @@ func _land_hit(event: Dictionary) -> void:
 		_flash_damage(minf(1.0, float(event.amount) / 15.0))
 	_refresh_hud()
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
 func _hit_stop(seconds: float) -> void:
 	if reduced_motion or instant:
 		return
 	Engine.time_scale = 0.08
 	await get_tree().create_timer(seconds, true, false, true).timeout
-	Engine.time_scale = 1.0
+	if is_inside_tree():
+		Engine.time_scale = 1.0
 
 func _flash_damage(strength: float) -> void:
 	if reduced_motion:
@@ -1247,6 +1270,7 @@ func _bezier(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
 # Frame update -----------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	clock += delta
 	var width := size.x
 	var height := size.y
 	orb.position = Vector2(34, height - 290)

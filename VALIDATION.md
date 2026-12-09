@@ -1,5 +1,14 @@
 # Validation
 
+## December 8, 2026 — One-fight vertical slice
+
+- `res://scenes/vertical_slice.tscn` presents one complete fight against the Drowned Carillon (campaign values) through a new full-screen battle interface. The rules are unchanged: the screen calls `CombatRules.start/dispatch/view` and only reads the results. The fight opens at 52 of 64 HP with a fixed 14-card deck, Copper Latch and Spark Vial.
+- `tests/test_slice.gd` plays the fight through the screen's own `play_card`, `use_potion` and `end_turn` with the visible-state policy. After every command it checks the hand, both HP displays, Energy and the draw pile against the rules view. With `--instant`, seeds 7–12 ran 880 checks with no failures: five victories (15–41 HP left) and one defeat on seed 7. The timed windowed run on seed 10 passed 148 checks and won on turn 6 with 23 HP. Over 60 direct rules seeds at 52 HP, the policy won 58; the easier demonstration Carillon was not used because it lost 10 HP on average.
+- `tests/slice_showcase.gd` drives the screen with synthetic mouse hover, drag, aim and release. The 79-second recording at 1440×900 and 60 FPS shows the boss introduction, card draws, the targeting arrow, attack and Block plays, exhaust dissolves, the shuffle, the guard break, the enemy turns, victory and the rewards screen. [Full slice recording](dist/Bellwrought-Vertical-Slice.mp4)
+- Independent review found no rules or input-phase defect and confirmed the intent text against the rules. It found presentation issues, all fixed: ending the turn while a card's hits were still landing could double-count damage on the HP bars; leaving mid hit-stop could leave the game at 8% speed; restarts stacked atmosphere effects; the material cache keyed only on name; the Guard Broken banner could be skipped by fast input. A new timed check plays an attack and ends the turn on the next frame; it failed with the old code and passes now, and also confirms the time scale is restored on exit (153 timed checks pass).
+- The 304 combat checks passed, and both the Carillon and Slagwright 3D showcases still won, confirming the original stage models are unchanged outside the slice.
+- The exported Windows build launched with `-- --vertical-slice`, rendered the slice models, card art and hand, and logged no errors. The main menu also has a **Vertical slice** button. The ZIP contains the executable and both Godot notices.
+
 ## December 8, 2026 — The Slagwright
 
 - Campaign version 45 adds the Slagwright to half of Kilnward elite rooms in place of the Crucible Deacon. All 304 combat checks passed, including 13 Mantle checks: shedding into Block, lethal hits, hits reduced to 0 damage, four hits against three layers, Poison, the attack oath, the aiming forecast and exact replay. The 110 act run checks, 22 save checks, 18 Kilnward event checks, 161 oath checks and the act screen suite also passed. The Lockwarden, Casting Crew and Carillon showcases still win.

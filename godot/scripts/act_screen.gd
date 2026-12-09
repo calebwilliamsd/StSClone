@@ -61,6 +61,9 @@ var potions: Dictionary
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
+	if "--vertical-slice" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
+		return
 	cards = GameContent.cards()
 	relics = GameContent.relics()
 	potions = GameContent.potions()
@@ -118,6 +121,11 @@ func _build_screen() -> void:
 	new_run_button.custom_minimum_size.x = 96
 	new_run_button.pressed.connect(_new_run)
 	header.add_child(new_run_button)
+	var slice_button := _button("Vertical slice")
+	slice_button.custom_minimum_size.x = 140
+	slice_button.tooltip_text = "Play the polished one-fight vertical slice against the Drowned Carillon."
+	slice_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/vertical_slice.tscn"))
+	header.add_child(slice_button)
 	lab_button = _button("3D combat demo")
 	lab_button.custom_minimum_size.x = 154
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))

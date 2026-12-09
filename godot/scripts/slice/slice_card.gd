@@ -29,6 +29,8 @@ var free_on_arrival := false
 var playable := false
 var highlight := 0.0
 var dissolve := 0.0
+var trail: CPUParticles2D
+var trail_color := Color(1.0, 0.7, 0.35)
 
 static var _art_cache := {}
 
@@ -90,6 +92,24 @@ func _init() -> void:
 	description = Style.rich(16)
 	description.custom_minimum_size.x = 188
 	text_holder.add_child(description)
+	trail = CPUParticles2D.new()
+	trail.position = SIZE * 0.5
+	trail.amount = 40
+	trail.lifetime = 0.45
+	trail.local_coords = false
+	trail.emitting = false
+	trail.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	trail.emission_rect_extents = SIZE * 0.35
+	trail.gravity = Vector2(0, -60)
+	trail.initial_velocity_min = 10.0
+	trail.initial_velocity_max = 40.0
+	trail.scale_amount_min = 3.0
+	trail.scale_amount_max = 7.0
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1.0, 0.85, 0.5, 0.9), Color(1.0, 0.45, 0.15, 0.0)])
+	trail.color_ramp = fade
+	trail.show_behind_parent = true
+	add_child(trail)
 
 func setup(card_uid: int, definition: Dictionary, card_id: String) -> void:
 	uid = card_uid
@@ -146,5 +166,6 @@ func _process(delta: float) -> void:
 	face_material.set_shader_parameter("playable", 1.0 if playable and not leaving else 0.0)
 	face_material.set_shader_parameter("highlight", highlight)
 	face_material.set_shader_parameter("dissolve", dissolve)
+	trail.emitting = leaving and not arrived() and modulate.a > 0.2
 	if free_on_arrival and arrived():
 		queue_free()

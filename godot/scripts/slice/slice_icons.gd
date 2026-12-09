@@ -78,6 +78,8 @@ static func intent(canvas: CanvasItem, kind: String, center: Vector2, size: floa
 			defend(canvas, center, size)
 		"buff":
 			buff(canvas, center, size)
+		"stunned":
+			stunned(canvas, center, size)
 		_:
 			unknown(canvas, center, size)
 
@@ -163,3 +165,17 @@ static func deck(canvas: CanvasItem, center: Vector2, size: float, back_tint := 
 		var rect := Rect2(center + offset - Vector2(16, 22) * s, Vector2(32, 44) * s)
 		canvas.draw_rect(rect, back_tint.darkened(0.2 - i * 0.1))
 		canvas.draw_rect(rect, Color("#c79a52"), false, 2.0 * s)
+
+static func stunned(canvas: CanvasItem, center: Vector2, size: float) -> void:
+	var s := size / 64.0
+	canvas.draw_arc(center, 20.0 * s, 0.0, TAU, 40, Color(1.0, 0.85, 0.45, 0.6), 3.0 * s, true)
+	var time := Time.get_ticks_msec() * 0.002
+	for i in range(3):
+		var angle := time + i * TAU / 3.0
+		var point := center + Vector2(cos(angle) * 22.0, sin(angle) * 9.0) * s
+		var star := PackedVector2Array()
+		for k in range(10):
+			var radius := (9.0 if k % 2 == 0 else 4.0) * s
+			var a := k * PI / 5.0 - PI / 2.0
+			star.append(point + Vector2(cos(a), sin(a)) * radius)
+		_poly(canvas, star, Style.BUFF, true, 1.5)

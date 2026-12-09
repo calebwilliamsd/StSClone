@@ -102,15 +102,26 @@ static func intent_summary(intent: Variant) -> Dictionary:
 		return {}
 	match intent.kind:
 		"attack":
+			var count: int = intent.get("hits", 1)
+			if count > 1:
+				return {"icon": "attack", "value": "%dx%d" % [intent.amount, count],
+					"title": "Peal", "text": "Intends to attack for %d damage %d times." % [intent.amount, count]}
 			return {"icon": "attack", "value": str(intent.amount),
 				"title": "Aggressive", "text": "Intends to attack for %d damage." % intent.amount}
 		"charged_attack":
 			var hits: int = intent.get("hits", 1)
 			return {"icon": "heavy", "value": "%dx%d" % [intent.amount, hits] if hits > 1 else str(intent.amount),
-				"title": "Double Toll", "text": "Intends to attack for %d damage %d times." % [intent.amount, hits]}
+				"title": "Double Toll", "text": ("Intends to attack for %d damage %d times.
+" % [intent.amount, hits])
+					+ "[color=#f2c46b]Break all of its Block to interrupt it.[/color]"}
 		"brace", "block":
 			return {"icon": "defend", "value": "",
-				"title": "Bracing", "text": "Intends to gain %d Block." % intent.amount}
+				"title": "Bracing", "text": "Intends to gain %d Block, then wind up a Double Toll.
+" % intent.amount
+					+ "[color=#f2c46b]Breaking that Block interrupts the Toll.[/color]"}
+		"recover":
+			return {"icon": "stunned", "value": "",
+				"title": "Staggered", "text": "Its guard is broken. It reels and will not attack this turn."}
 		"strength":
 			return {"icon": "buff", "value": "",
 				"title": "Strengthening", "text": "Intends to gain %d Strength." % intent.amount}

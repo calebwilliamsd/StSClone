@@ -4,11 +4,15 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Slagwright-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Slagwright-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Vertical-Slice-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Vertical-Slice-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
+
+### Vertical slice
+
+Choose **Vertical slice** on the main menu, or start the executable with `-- --vertical-slice`, to play one finished-quality fight against the Drowned Carillon: Blender-built models, painted card art, a fanned and animated hand, drag-to-target, synthesized sound and an animated rewards screen. Drag a card onto the boss or press 1–9 to select, E or Space to end the turn, and Escape or right-click to cancel. Its guard (Block) interrupts the Double Toll when you break it. The full fight is recorded in `dist/Bellwrought-Vertical-Slice.mp4`.
 
 The game opens the route map or resumes your last autosave. The name at the top of the route identifies the act boss from the start. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select an encounter and deck, then choose **Restart fight**. Guard Break can remove the Carillon's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. Campaign victories unlock the next oath. Use **Run history** to browse completed runs. On Windows, run and history files are stored under `%APPDATA%\Godot\app_userdata\Bellwrought` with backup copies.
 
