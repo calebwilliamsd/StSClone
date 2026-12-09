@@ -28,6 +28,7 @@ const LanternWakeModels = preload("res://scripts/lantern_wake_models.gd")
 const ReefShellbacksModels = preload("res://scripts/reef_shellbacks_models.gd")
 const EmberHusksModels = preload("res://scripts/ember_husks_models.gd")
 const DirgeMournersModels = preload("res://scripts/dirge_mourners_models.gd")
+const WreckCrewModels = preload("res://scripts/wreck_crew_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -61,6 +62,7 @@ const PACK_LIGHT := Color("#ff7a2a")
 const LULL_LIGHT := Color("#c9b7ff")
 const SHELL_LIGHT := Color("#e8cf96")
 const GRIEF_LIGHT := Color("#9fb8ff")
+const MUSTER_LIGHT := Color("#7fe0d0")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -402,6 +404,8 @@ func _show_region(encounter: String) -> void:
 		_show_husk_yard()
 	elif encounter == Campaign.DIRGE_MOURNERS:
 		_show_dirge_aisle()
+	elif encounter == Campaign.WRECK_CREW:
+		_show_wreck_hold()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -574,6 +578,25 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_wreck_hold() -> void:
+	fill_light.light_color = Color("#5f9aa0")
+	rim_light.light_color = Color("#cfeee8")
+	vault_environment.fog_light_color = Color("#16282c")
+	var timber := _material(Color("#3b2e22"), 0.05)
+	var water := _material(Color("#1f4f58"), 0.2, 0.4)
+	var rope := _material(Color("#8a7650"), 0.0)
+	# A flooded ship's hold: curved ribs, a sunken deck and a hanging ship's bell.
+	_box(region_details, Vector3(6.6, 0.05, 2.4), Vector3(0.3, 0.03, -4.8), water)
+	for rib in range(7):
+		var x := -2.6 + rib * 0.95
+		_box(region_details, Vector3(0.16, 2.6, 0.16), Vector3(x, 1.2, -5.6), timber, Vector3(0, 0, 0.10 * (1 if x < 0.3 else -1)))
+	_box(region_details, Vector3(6.4, 0.16, 0.16), Vector3(0.3, 2.45, -5.6), timber)
+	_box(region_details, Vector3(2.2, 0.10, 0.9), Vector3(-1.6, 0.25, -4.4), timber, Vector3(0, 0.2, 0.12))
+	_box(region_details, Vector3(0.03, 0.6, 0.03), Vector3(1.6, 2.1, -5.2), rope)
+	_column(region_details, 0.26, 0.12, 0.34, Vector3(1.6, 1.65, -5.2), _material(Color("#9a7a3e"), 0.3, 0.7), 12)
+	var glow := _lamp(Vector3(0.3, 0.5, -4.8), MUSTER_LIGHT, 1.3, 4.0)
+	glow.reparent(region_details)
 
 func _show_dirge_aisle() -> void:
 	fill_light.light_color = Color("#8a90b8")
@@ -1227,6 +1250,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_shellback := encounter == Campaign.REEF_SHELLBACKS and index == 0
 		var is_husk := encounter == Campaign.EMBER_HUSKS and index < 2
 		var is_mourner := encounter == Campaign.DIRGE_MOURNERS
+		var is_crewman := encounter == Campaign.WRECK_CREW and index < 2
+		var is_captain := encounter == Campaign.WRECK_CREW and index == 2
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
 		var is_bearer := encounter == Campaign.LANTERN_WAKE and index == 1
@@ -1266,6 +1291,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = DirgeMournersModels.mourner(index)
+		elif is_crewman:
+			unit = WreckCrewModels.crewman(index)
+		elif is_captain:
+			unit = WreckCrewModels.captain()
 		elif is_husk:
 			unit = EmberHusksModels.husk(index)
 		elif is_tender:
@@ -1349,6 +1378,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_crewman or is_captain:
+			x = HOUND_SPOTS[index].x
+			depth = HOUND_SPOTS[index].z
+			height = 2.95 if is_captain else 2.05
 		elif is_mourner:
 			x = HOUND_SPOTS[index].x
 			depth = HOUND_SPOTS[index].z
@@ -1914,6 +1947,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 	for actor in home:
 		if home[actor].defeated and not home[actor].dead:
 			_play_pose(actor, "death")
+		elif not home[actor].defeated and home[actor].dead:
+			# A mustered crewman whose rise was skipped by new input stands at once.
+			_stand_up(actor)
 	var revision := presentation_revision
 	var wards: Array[Node3D] = []
 	var ward_links: Array[Dictionary] = []
@@ -2032,6 +2068,12 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"muster":
+				var crewman := _actor_named(event.raised)
+				var caller := _actor_named(event.actor)
+				if crewman != null and caller != null:
+					home[crewman].defeated = false
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_muster.bind(caller, crewman))
 			"grief":
 				var mourner := _actor_named(event.actor)
 				if mourner != null:
@@ -3231,6 +3273,58 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _stand_up(crewman: Node3D) -> void:
+	if actor_motion.has(crewman) and actor_motion[crewman].is_valid():
+		actor_motion[crewman].kill()
+	var baseline: Dictionary = home[crewman]
+	var body := crewman.get_node("Body") as Node3D
+	body.position = baseline.body
+	body.rotation = baseline.body_rotation
+	(body.get_node("LeftArm") as Node3D).rotation = baseline.left
+	(body.get_node("RightArm") as Node3D).rotation = baseline.right
+	var head := body.get_node_or_null("Head") as Node3D
+	if head != null:
+		head.rotation = baseline.head
+	crewman.position = baseline.position
+	baseline.dead = false
+
+func _show_muster(caller: Node3D, crewman: Node3D) -> void:
+	if not is_instance_valid(crewman) or home[caller].dead:
+		return
+	if actor_motion.has(crewman) and actor_motion[crewman].is_valid():
+		actor_motion[crewman].kill()
+	var baseline: Dictionary = home[crewman]
+	var body := crewman.get_node("Body") as Node3D
+	body.position = baseline.body
+	body.rotation = baseline.body_rotation
+	(body.get_node("LeftArm") as Node3D).rotation = baseline.left
+	(body.get_node("RightArm") as Node3D).rotation = baseline.right
+	var head := body.get_node_or_null("Head") as Node3D
+	if head != null:
+		head.rotation = baseline.head
+	baseline.dead = false
+	_play_pose(caller, "defend")
+	if reduced_motion:
+		crewman.position = baseline.position
+		return
+	# The crewman climbs back out of the floodwater in a column of sea light.
+	crewman.position = baseline.position - Vector3.UP * 1.3
+	var rise := create_tween()
+	actor_motion[crewman] = rise
+	rise.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	rise.tween_property(crewman, "position", baseline.position, 0.75)
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var sea := _material(MUSTER_LIGHT, 0.0, 1.5)
+	var tween := effect.create_tween().set_parallel()
+	for index in range(3):
+		var ring := _ring(effect, 0.55, 0.03, baseline.position + Vector3(0, 0.05, 0), sea)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tween.tween_property(ring, "position", baseline.position + Vector3(0, 1.8, 0), 0.7).set_delay(index * 0.12)
+		tween.tween_property(ring, "scale", Vector3(0.3, 0.3, 0.3), 0.7).set_delay(index * 0.12)
+	_float_caption(effect, tween, "Raised", MUSTER_LIGHT, baseline.position + Vector3(0, 2.5, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_grief(mourner: Node3D, amount: int) -> void:
 	if not is_instance_valid(mourner) or home[mourner].dead:

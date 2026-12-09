@@ -183,7 +183,7 @@ func validate_content() -> String:
 						or not ["attack", "block", "strength", "weak", "vulnerable",
 							"brace", "charged_attack", "sear", "siphon", "return_stroke", "ward_ally",
 							"backpressure", "refire", "aftertone", "sounding", "spill", "verdict", "undertow", "gatefall",
-							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic", "pack", "lull"].has(move.get("kind")) \
+							"hot_rivet", "draft_guard", "pour_mantle", "slag_cast", "echo", "requiem", "leech", "fuse", "detonate", "pilfer", "mimic", "pack", "lull", "muster"].has(move.get("kind")) \
 						or not _natural(move.get("amount")) \
 						or (move.has("hits") and (not _natural(move["hits"]) or move["hits"] == 0)):
 					return "Invalid enemy move: " + str(id)
@@ -783,6 +783,19 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "echo_strike", {"actor": enemy.name, "echoing": move.echoing,
 				"source": state.enemies[move.source].name})
 			_strike(state, enemy, [-1], move.amount)
+		"muster":
+			# Raises the first fallen crewman at full HP, then braces.
+			var raised := _muster_target(state, index)
+			if raised >= 0:
+				var crewman: Dictionary = state.enemies[raised]
+				crewman.hp = crewman.maxHp
+				crewman.block = 0
+				for key in crewman.status:
+					crewman.status[key] = 0
+				_log(state, "muster", {"actor": enemy.name, "raised": crewman.name, "target": raised, "hp": crewman.hp})
+			else:
+				_log(state, "muster", {"actor": enemy.name, "raised": "", "target": -1, "hp": 0})
+			_gain_block(state, enemy, move.amount)
 		"lull":
 			# The player draws fewer cards at the start of their next turn.
 			state.lull += int(move.amount)
@@ -870,6 +883,17 @@ func _apply_enemy_move(state: Dictionary, index: int, move: Dictionary) -> void:
 			_log(state, "siphon", {"actor": enemy["name"], "amount": state["drainedEnergy"]})
 		_:
 			_give_status(state, state["player"], move["kind"], move["amount"])
+
+# The lowest-index fallen ally. A preview also counts allies acting earlier that
+# Poison or Scorch will kill before the mustering enemy's turn.
+func _muster_target(state: Dictionary, caster: int, preview := false) -> int:
+	for other in range(state.enemies.size()):
+		if other == caster:
+			continue
+		var ally: Dictionary = state.enemies[other]
+		if ally.hp <= 0 or (preview and other < caster and ally.hp - ally.status.poison - ally.status.scorch <= 0):
+			return other
+	return -1
 
 func _ward_recipient(enemies: Array, caster: int, preview := false) -> int:
 	# Earlier actors have already cleared their Block for this enemy phase.
@@ -1534,6 +1558,9 @@ func view(state: Dictionary) -> Dictionary:
 				intent["pack"] = move.pack - lost
 				intent["amount"] = _attack_value(move.amount - lost * move.step, enemy, player_at_enemy_phase)
 				intent["lone_amount"] = _attack_value(move.amount - move.pack * move.step, enemy, player_at_enemy_phase)
+			if move.kind == "muster":
+				var raised := _muster_target(state, index, true)
+				intent["raises"] = state.enemies[raised].name if raised >= 0 else ""
 			if move.kind == "pilfer":
 				var standing: int = enemy.hp - enemy.status.poison - enemy.status.scorch
 				intent["taken"] = mini(int(move.amount), int(player_at_enemy_phase.block)) if standing > 0 else 0

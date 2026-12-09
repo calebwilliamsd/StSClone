@@ -520,6 +520,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# A Captain about to Muster raises the first fallen crewman, so one fresh kill is undone.
+	if enemies.any(func(enemy): return enemy.hp > 0 and enemy.intent != null and enemy.intent.kind == "muster"):
+		for index in range(enemies.size()):
+			if visible.enemies[index].hp > 0 and enemies[index].hp <= 0 and visible.enemies.slice(0, index).all(func(enemy): return enemy.hp > 0):
+				score -= float(visible.enemies[index].maxHp) * 0.15
+				break
 	# A Husk killed by this card bursts against the player's Block.
 	var burst_guard := int(player.block) + block_gain
 	var burst_taken := 0

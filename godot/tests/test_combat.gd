@@ -933,6 +933,40 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_wreck_crew(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.WRECK_CREW)
+	var open: Dictionary = rules.start(options)
+	open.enemies[2].move = 2
+	_check("a Muster with nobody fallen only gains Block and names no one",
+		rules.view(open).enemies[2].intent.kind == "muster" and rules.view(open).enemies[2].intent.raises == "")
+	open.enemies[1].hp = 1
+	_check("the Muster intent names the crewman it will raise",
+		_play(rules, open, "copperSplinter", 1) and open.enemies[1].hp == 0
+		and rules.view(open).enemies[2].intent.raises == Campaign.DROWNED_BOSUN_NAME)
+	open.enemies[1].status.vulnerable = 2
+	_check("Muster raises the fallen crewman at full HP with no statuses, and the Captain gains Block",
+		rules.dispatch(open, {"type": "end"}).ok and open.enemies[1].hp == 12 and open.enemies[1].status.vulnerable == 0
+		and open.enemies[2].block == 5 and open.enemies[1].block == 0
+		and open.events.any(func(event): return event.kind == "muster" and event.raised == Campaign.DROWNED_BOSUN_NAME))
+	_check("a raised crewman keeps its place in its pattern", rules.view(open).enemies[1].intent.kind == "weak")
+	var both: Dictionary = rules.start(options)
+	both.enemies[2].move = 2
+	both.enemies[0].hp = 1
+	both.enemies[1].hp = 1
+	_check("only the first fallen crewman rises",
+		_play(rules, both, "copperSplinter", 0) and _play(rules, both, "copperSplinter", 1)
+		and rules.dispatch(both, {"type": "end"}).ok and both.enemies[0].hp == 12 and both.enemies[1].hp == 0)
+	var poisoned: Dictionary = rules.start(options)
+	poisoned.enemies[2].move = 2
+	poisoned.enemies[0].status.poison = 12
+	_check("the forecast names a crewman that Poison will kill before the Muster",
+		rules.view(poisoned).enemies[2].intent.raises == Campaign.DROWNED_DECKHAND_NAME
+		and rules.dispatch(poisoned, {"type": "end"}).ok and poisoned.enemies[0].hp == 12)
+	var won: Dictionary = rules.start(options)
+	won.enemies[2].hp = 1
+	_check("defeating the Captain while crew stand does not end the fight",
+		_play(rules, won, "copperSplinter", 2) and won.result == null)
+
 func _verify_dirge_mourners(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"], Campaign.DIRGE_MOURNERS)
 	var fresh: Dictionary = rules.start(options)
@@ -1141,6 +1175,7 @@ func _initialize() -> void:
 	_verify_reef_shellbacks(rules)
 	_verify_ember_husks(rules)
 	_verify_dirge_mourners(rules)
+	_verify_wreck_crew(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

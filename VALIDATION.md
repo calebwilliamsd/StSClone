@@ -1,5 +1,22 @@
 # Validation
 
+## December 9, 2026 — Wreck Crew
+
+- Campaign version 57 adds the Wreck Crew to one third of Tideworks elite rooms, the seventh of 15 elite encounters. All 392 combat checks passed, including 7 Muster checks: a Muster with nobody fallen naming no one, the intent naming the crewman it will raise, the raise restoring full HP with no statuses while the Captain gains Block, a raised crewman keeping its place in its pattern, only the first fallen crewman rising, the forecast naming a crewman that Poison will kill first, and the fight continuing after the Captain falls while crew stand. The 112 default act checks passed, including a check that v57 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Wreck Crew, Dirge Mourners and Ember Husks showcases still win.
+- An independent read-only review confirmed that victory cannot slip between a death and a Muster, that a raised crewman carries no stale state, that no death-triggered reward can be farmed by killing a crewman again, and that routing and the comparison are correct. It found that new input during the enemy-phase presentation could cancel the scheduled rise and leave a living crewman lying down for the rest of the fight. The stage now stands any living rig that is still posed as dead at the start of each presentation, and the showcase checks that at least one crewman rose and none were left down.
+- The first tuning (16-HP crew and a 56-HP Captain hitting for 11) cost more than twice the HP of the elites it replaces with 17 lost fights, and the second (12-HP crew, 40-HP Captain) was easier than them. Matched first-act runs for the final tuning used seeds 13200–13247 and holdout seeds 13300–13323 across all four characters, compared against the Sexton of Glass or Lockwarden fight in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Crew | Total turns | Act clears, v56 → v57 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 78 | 631 → 558 | 410 → 441 | 184/192 → 184/192 |
+| Pilgrim | holdout | 40 | 443 → 365 | 232 → 239 | 89/96 → 91/96 |
+| Final measure | main | 80 | 1157 → 1286 | 516 → 589 | 98/192 → 98/192 |
+| Final measure | holdout | 40 | 652 → 732 | 266 → 315 | 39/96 → 37/96 |
+
+- No matched elite fight was lost, and every pair shared its elite reward. The Crew is about 1–2 HP easier on Pilgrim and 1.6–2 HP harder on the Final measure per fight, and takes slightly longer; human balance remains open.
+- The seed 10 native showcase with the Iron Ward deck won on turn six with 60 HP after one crewman was raised. The recording at 1440×900 and 60 FPS shows the three new rigs in the flooded hold, the crewman climbing back out of the water and every defeat. [Full encounter recording](dist/Bellwrought-Wreck-Crew.mp4)
+- A genuine v57 route on seed 13201 entered the Wreck Crew elite and autosaved on turn two at 60 HP. The exported game pack restored that save exactly, won after one Muster raise and granted the reward. The same decisions saved as version 56 restored to the original Lockwarden fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Dirge Mourners
 
 - Campaign version 56 adds Dirge Mourners to one third of ordinary Mute Belfry fight rooms on displayed floors two and three. With it, all 40 ordinary enemy types are in. All 385 combat checks passed, including 7 Grief checks: each Mourner showing Grief 2, survivors gaining 2 Strength and showing it in their intents when one dies, the stronger attacks landing, Grief stacking to 4, a Poison death granting Grief before later Mourners act, the intent forecasting that Poison Grief in advance, and validation of a zero Grief. The 111 default act checks passed, including a check that v56 changes only ordinary second- and third-floor Mute Belfry fights. 22 save checks and 880 slice checks passed, and the Carillon, Dirge Mourners, Ember Husks and Lantern Wake showcases still win.

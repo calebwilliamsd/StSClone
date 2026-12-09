@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS, Campaign.WRECK_CREW]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME, Campaign.WRECK_CREW_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -210,6 +210,7 @@ func _build_interface() -> void:
 			Campaign.REEF_SHELLBACKS: encounter_name = Campaign.REEF_SHELLBACKS_NAME
 			Campaign.EMBER_HUSKS: encounter_name = Campaign.EMBER_HUSKS_NAME
 			Campaign.DIRGE_MOURNERS: encounter_name = Campaign.DIRGE_MOURNERS_NAME
+			Campaign.WRECK_CREW: encounter_name = Campaign.WRECK_CREW_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -660,6 +661,8 @@ func _render() -> void:
 			lines.append("Pour Mantle  ·  %d layers" % event.mantle)
 		elif event.kind == "slag_cast_strike":
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
+		elif event.kind == "muster" and event.raised != "":
+			lines.append("Muster  ·  The %s raises the %s" % [event.actor, event.raised])
 		elif event.kind == "grief":
 			lines.append("Grief  ·  The %s gains %d Strength" % [event.actor, event.amount])
 		elif event.kind == "burst":
@@ -911,6 +914,10 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 func _intent_text(intent: Variant, omens: Array, actor_name := "") -> String:
 	if intent == null:
 		return "Defeated"
+	if intent.kind == "muster":
+		if intent.raises != "":
+			return "Muster  ·  Raises the %s at full HP and gains %d Block." % [intent.raises, intent.amount]
+		return "Muster  ·  Gains %d Block. Any crewman who falls first will be raised." % intent.amount
 	if intent.kind == "lull":
 		return "Lull  ·  You draw %d fewer %s next turn." % [intent.amount, "card" if int(intent.amount) == 1 else "cards"]
 	if intent.kind == "pack":

@@ -58,6 +58,7 @@ var lantern_wake := false
 var reef_shellbacks := false
 var ember_husks := false
 var dirge_mourners := false
+var wreck_crew := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -113,6 +114,7 @@ func _initialize() -> void:
 	reef_shellbacks = "--reef-shellbacks" in OS.get_cmdline_user_args()
 	ember_husks = "--ember-husks" in OS.get_cmdline_user_args()
 	dirge_mourners = "--dirge-mourners" in OS.get_cmdline_user_args()
+	wreck_crew = "--wreck-crew" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -205,6 +207,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if wreck_crew:
+		options = {"seed": 10, "encounter": Campaign.WRECK_CREW, "regionName": "The Tideworks",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if dirge_mourners:
 		options = {"seed": 9, "encounter": Campaign.DIRGE_MOURNERS, "regionName": "The Mute Belfry",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -459,6 +464,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif wreck_crew:
+		if not await _play_wreck_crew_showcase():
+			push_error("Wreck Crew showcase missed the Muster or victory.")
 			quit(1)
 			return
 	elif dirge_mourners:
@@ -1923,6 +1933,18 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_wreck_crew_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["DrownedDeckhand", "DrownedBosun", "WreckCaptain"]:
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var raised: Array = screen.combat.events.filter(func(event): return event.kind == "muster" and event.raised != "")
+	if raised.is_empty() or screen.stage.opponents.any(func(actor): return not screen.stage.home[actor].defeated and screen.stage.home[actor].dead):
+		return false
+	print("Wreck Crew: %d crewmen raised. Victory on turn %d with %d HP." % [raised.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_dirge_mourners_showcase() -> bool:

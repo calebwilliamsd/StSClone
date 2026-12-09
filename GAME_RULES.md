@@ -148,6 +148,12 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## The Wreck Crew
+
+Starting in version 57, one third of Tideworks elite rooms roll the Wreck Crew, checked before the Sexton of Glass and Lockwarden split. The Drowned Deckhand and Drowned Bosun have 12 HP each and the Wreck Captain has 46. The Deckhand cycles a 5-damage attack, two 2-damage hits and 4 Block; the Bosun cycles 1 Weak, a 5-damage attack and 4 Block. The Captain cycles a 9-damage attack, two 4-damage hits and Muster.
+
+Muster gives the Captain 5 Block and raises the first fallen crewman, by position, at full HP with no Block or statuses. A raised crewman resumes its pattern where it fell and acts again from the next enemy phase. The intent names the crewman who will rise, including one that Poison or Scorch will kill earlier in the same enemy phase. The fight ends only when all three are down, so defeating the Captain stops any further Muster. The encounter uses the same seeded elite reward table.
+
 ## The Lockwarden
 
 Starting in version 42, half of Tideworks elite rooms roll the Lockwarden in place of the Sexton of Glass. The elite has 66 HP and alternates Gatefall, 10 Block and two 6-damage hits. Other rooms and earlier saves retain their encounter selection. Both elites use the same seeded reward table.
