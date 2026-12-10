@@ -63,7 +63,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"ferrymansLantern": "+6 Block from a Retain card",
 	"eelskin": "+1 Energy from an upgrade",
 	"lockKeeper": "+1 Strength after breaking Block",
-	"oarlock": "Draw 1 after an Attack"
+	"oarlock": "Draw 1 after an Attack",
+	"cinderAnvil": "+1 Strength from an Exhaust card",
+	"hymnBook": "+1 Energy after a Skill",
+	"tollRope": "+1 Energy after an Attack",
+	"barnacle": "+8 Block after a kill",
+	"weirStone": "Every enemy gains 3 Poison",
+	"salvageHook": "+1 Strength from an upgrade"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -121,6 +127,10 @@ const LAB_DECKS := [
 		"potions": ["sparkVial"], "enemyStartBlock": 6},
 	{"key": "guildrelics", "label": "Bellkeeper · Ferry Relics", "deck": GUILD_DECK + ["rivercoat"], "relics": ["ropeLadder", "riverStone", "ferrymansLantern", "eelskin", "lockKeeper", "oarlock"],
 		"enemyStartBlock": 6},
+	{"key": "pressure", "label": "Bellkeeper · Weir Relics", "relics": ["cinderAnvil", "hymnBook", "tollRope", "barnacle", "weirStone", "salvageHook"],
+		"deck": ["bellHammer", "closeShutters", "closeShutters", "hookAndBrace", "wedgeStrike", "forkedClapper",
+			"ringTheFault", "hangingWeight", "rushwork", "ratchetStep", "crownTheClapper", "latchkey", "verdigrisPoultice",
+			{"card": "bellHammer", "upgraded": true}], "enemyStartBlock": 10},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

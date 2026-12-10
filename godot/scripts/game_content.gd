@@ -23,6 +23,7 @@ const HARBOR_RELICS_VERSION := 74
 const LAMPLIGHTER_RELICS_VERSION := 75
 const SURVEYOR_RELICS_VERSION := 76
 const FERRY_RELICS_VERSION := 77
+const WEIR_RELICS_VERSION := 78
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -541,6 +542,42 @@ static func relics() -> Dictionary:
 			"description": "Draw 1 card after the first Attack you play each combat.",
 			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_played_attack",
 			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"cinderAnvil": {
+			"name": "Cinder Anvil",
+			"description": "Gain 1 Strength after the first card you play that Exhausts each combat.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_played_exhaust",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"hymnBook": {
+			"name": "Hymn Book",
+			"description": "Gain 1 Energy after the first Skill you play each combat.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_played_skill",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"tollRope": {
+			"name": "Toll Rope",
+			"description": "Gain 1 Energy after the first Attack you play each combat.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_played_attack",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"barnacle": {
+			"name": "Barnacle",
+			"description": "Gain 8 Block the first time a card you play defeats an enemy each combat.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_kill",
+			"effects": [_block(8)]
+		},
+		"weirStone": {
+			"name": "Weir Stone",
+			"description": "At the start of your second turn, give every enemy 3 Poison.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "turn_two",
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 3}]
+		},
+		"salvageHook": {
+			"name": "Salvage Hook",
+			"description": "Gain 1 Strength after the first upgraded card you play each combat.",
+			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_upgraded_card",
+			"effects": [{"kind": "strength", "amount": 1}]
 		}
 	}
 

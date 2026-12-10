@@ -410,6 +410,43 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_weir_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["weirStone"]
+	var state: Dictionary = rules.start(options)
+	_check("Weir Stone waits for turn two", not state.relicUsed.weirStone
+		and state.enemies.all(func(enemy): return enemy.status.poison == 0))
+	rules.dispatch(state, {"type": "end"})
+	_check("Weir Stone gives every living enemy 3 Poison on turn two", state.turn == 2 and state.relicUsed.weirStone
+		and state.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.poison == 3))
+	var skill_options := _options(["moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket"], "rookery")
+	skill_options.relics = ["cinderAnvil", "hymnBook"]
+	var skill: Dictionary = rules.start(skill_options)
+	var energy_before: int = skill.energy
+	var gasket_cost: int = Content.cards().moltenGasket.cost
+	_check("Molten Gasket triggers Cinder Anvil and Hymn Book", _play(rules, skill, "moltenGasket")
+		and skill.player.status.strength == 1 and skill.energy == energy_before - gasket_cost + 1
+		and skill.relicUsed.cinderAnvil and skill.relicUsed.hymnBook)
+	var kill_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer"], "rookery")
+	kill_options.relics = ["tollRope", "barnacle"]
+	var kill: Dictionary = rules.start(kill_options)
+	kill.enemies[0].hp = 1
+	energy_before = kill.energy
+	var hammer_cost: int = Content.cards().bellHammer.cost
+	_check("the first Attack's kill triggers Toll Rope and Barnacle", _play(rules, kill, "bellHammer", 0)
+		and kill.energy == energy_before - hammer_cost + 1 and kill.player.block == 8
+		and kill.relicUsed.tollRope and kill.relicUsed.barnacle)
+	var upgraded := {"card": "bellHammer", "upgraded": true}
+	var hook_options := _options([upgraded, upgraded, upgraded, upgraded, upgraded], "rookery")
+	hook_options.relics = ["salvageHook"]
+	var hook: Dictionary = rules.start(hook_options)
+	_check("an upgraded card triggers Salvage Hook", _play(rules, hook, "bellHammer", 1)
+		and hook.player.status.strength == 1 and hook.relicUsed.salvageHook)
+
 func _verify_ferry_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1824,6 +1861,7 @@ func _initialize() -> void:
 	_verify_lamplighter_relics(rules)
 	_verify_surveyor_relics(rules)
 	_verify_ferry_relics(rules)
+	_verify_weir_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

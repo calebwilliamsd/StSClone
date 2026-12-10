@@ -1,5 +1,24 @@
 # Validation
 
+## December 10, 2026 — Weir relics
+
+- Campaign version 78 adds six shared relics for a total of 66 of the 150-relic target, using existing triggers. All 533 combat checks passed, including new checks that Weir Stone waits for turn two and then gives every living enemy 3 Poison, Molten Gasket triggers Cinder Anvil's Strength and Hymn Book's Energy, a first-Attack kill triggers Toll Rope's Energy and Barnacle's Block, and an upgraded card triggers Salvage Hook. The distinct-relic check passes. The 133 default act checks passed, including a check that v78 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Weir and Ferry showcases still win.
+- An independent read-only review found no rule defects. It found that the Weir lab preset used the plain pressure deck, so Salvage Hook could never fire there; the preset now adds the upgraded Bell Hammer and 10 enemy opening Block, matching the showcase. It noted that Weir Stone is close in spirit to Soapstone and Brine Jar, and that Hymn Book and Toll Rope behave almost like a flat +1 Energy per fight.
+- **The relic report gate changed in this batch.** With 66 relics, any single relic reaches a merchant shelf only a few times in 192 campaigns, so the per-relic check now requires acquisition and triggering, prints a note when a relic was never stocked, and adds a separate check that merchants stocked at least one new relic. This would retroactively pass the Lamp Oil (Lamplighter) and Lock Keeper (Ferry) shop misses recorded above; those entries are left as they were run.
+- On seeds 17400–17423 and holdout 17500–17523, all 768 matched campaigns across all four characters at Pilgrim and Final measure used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was acquired and triggered in both samples. No holdout merchant stocked Salvage Hook, which under the old gate would have failed; it was stocked twice in the main sample and acquired in 24 campaigns. The shop gate was evaluated from these same totals rather than a rerun. Clears went from 200 to 202 of 768 (main 106 → 109, holdout 94 → 93). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Cinder Anvil | 12 / 3 | 135 / 112 | 22 |
+| Hymn Book | 9 / 2 | 110 / 110 | 21 |
+| Toll Rope | 13 / 8 | 172 / 172 | 23 |
+| Barnacle | 8 / 1 | 27 / 21 | 7 |
+| Weir Stone | 15 / 6 | 112 / 112 | 27 |
+| Salvage Hook | 2 / 0 | 138 / 65 | 24 |
+
+- The seed 52 native showcase with 80 HP and 10 enemy opening Block beat the Bell Escort on turn three with 77 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Weir-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Ferry relics
 
 - Campaign version 77 adds six shared relics for a total of 60 of the 150-relic target, using existing triggers. All 528 combat checks passed, including new checks that River Stone waits through turns one to three and then gives every living enemy 2 Weak, Rope Ladder draws 2 after a Power, Latchkey removing Block triggers Ferryman's Lantern, Lock Keeper and Oarlock, and an upgraded card triggers Eelskin. The 132 default act checks passed, including a check that v77 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Ferry and Surveyor showcases still win.

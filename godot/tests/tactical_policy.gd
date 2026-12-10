@@ -578,6 +578,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			if visible.enemies[index].block > 0 and enemies[index].block == 0:
 				score += 1.8
 				break
+	if card.type == "skill" and _relic_ready(visible, "hymnBook"):
+		score += 1.2
+	if card.type == "attack" and _relic_ready(visible, "tollRope"):
+		score += 1.2
+	if card.get("exhaust", false) and _relic_ready(visible, "cinderAnvil"):
+		score += 0.8
+	if card.get("upgraded", false) and _relic_ready(visible, "salvageHook"):
+		score += 0.8
 	if card.type == "attack" and _relic_ready(visible, "oarlock") and hand_space > 0 and draw_available > 0:
 		adds_to_hand = true
 		score += 0.8

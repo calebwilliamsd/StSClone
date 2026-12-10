@@ -422,6 +422,19 @@ Campaign version 77 adds six more shared relics to the same pools, for 60 in all
 | Lock Keeper | Gain 1 Strength the first time a played card removes an enemy's last Block. |
 | Oarlock | Draw 1 after the first Attack you play. |
 
+## Weir relics
+
+Campaign version 78 adds six more shared relics to the same pools, for 66 in all. Version 77 and older journals keep their original pools. Each Weir relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Cinder Anvil | Gain 1 Strength after the first played card that Exhausts. |
+| Hymn Book | Gain 1 Energy after the first Skill you play. |
+| Toll Rope | Gain 1 Energy after the first Attack you play. |
+| Barnacle | Gain 8 Block the first time a card you play defeats an enemy, including the last one. |
+| Weir Stone | At the start of player turn two, every living enemy gains 3 Poison. Enemy Poison ticks at the start of that enemy's turn. |
+| Salvage Hook | Gain 1 Strength after the first upgraded card you play. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
