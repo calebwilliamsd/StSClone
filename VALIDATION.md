@@ -1,5 +1,24 @@
 # Validation
 
+## December 10, 2026 — Distillates
+
+- Campaign version 70 adds six potions for a total of 21 of the 35-potion target. All 484 combat checks passed, including 7 new checks: Thunder Jar's 5 damage and 1 Weak on both Rookery enemies, Copper Tincture's Energy and Block, Dawnmilk's 14 HP, Leech Salve's 4 Poison on only the chosen enemy plus 3 HP, Rust Bloom's 3 Vulnerable on only the chosen enemy, Ironroot Tea's 2 Strength, and Rust Bloom refusing to resolve without a living target. The 125 default act checks passed, including a check that v70 changes no map, RNG, relic pool or encounter and only adds six potions. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Distillates and Tinctures showcases still win.
+- The showcase driver now presses the chosen enemy after a targeted potion, as a player would. Before this, a policy-chosen targeted potion in a tactical showcase stopped the run.
+- An independent read-only review found no defects. It confirmed that a potion's effects resolve before victory is settled, that Thunder Jar's Weak skips enemies its blast defeats, that Leech Salve's target cannot die between its Poison and heal, and that every potion source uses the versioned pool. Its note that the Leech Salve targeting hint left out the heal was applied.
+- All 256 matched campaigns on seeds 15800–15815 and 256 on holdout seeds 15900–15915, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new potion dropped, was stocked and used, and no reward needed a replacement. Clears changed from 58/64 to 59/64 (Pilgrim) and 10/64 to 8/64 (Final measure) on the main sample, and from 56/64 to 57/64 and 9/64 to 13/64 on the holdout, 133 to 137 in all. Human balance remains open.
+
+| Potion | Drop offers / claims | Shop offers / buys | Carried slots / uses |
+|---|---:|---:|---:|
+| Thunder Jar | 46 / 46 | 25 / 14 | 60 / 58 |
+| Copper Tincture | 42 / 42 | 33 / 19 | 59 / 55 |
+| Dawnmilk | 22 / 22 | 34 / 11 | 49 / 33 |
+| Leech Salve | 29 / 29 | 35 / 12 | 45 / 41 |
+| Rust Bloom | 21 / 21 | 32 / 12 | 69 / 33 |
+| Ironroot Tea | 44 / 44 | 31 / 12 | 70 / 56 |
+
+- The seed 32 native showcase, starting at 44 of 64 HP, used all six potions and beat the Carillon on turn three with 61 HP. [Full encounter recording](dist/Bellwrought-Distillates.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Tinctures
 
 - Campaign version 69 adds six potions for a total of 15 of the 35-potion target. Area statuses are now valid potion effects and need no target. All 477 combat checks passed, including 8 new checks: Smoke Vial's 2 Weak, Tarnish Draught's 2 Vulnerable and Scorch Powder's 4 Scorch on every enemy without a target; Scorch Powder burning 4 and falling to 3; Ironwood Sap's Strength and Dexterity; Quickwick Oil's 3 draws; Brine Flask's 6 Block and 4 HP; and the view marking all three area potions untargeted. The 124 default act checks passed, including a check that v69 changes no map, RNG, relic pool or encounter and only adds six potions to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Tinctures and Tinker relic showcases still win.

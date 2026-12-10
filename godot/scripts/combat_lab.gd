@@ -75,6 +75,8 @@ const LAB_DECKS := [
 		"relics": ["gaffersGlove", "tinderPouch", "fogHorn", "cinderTongs", "tatteredPennant", "pilgrimsCandle"]},
 	{"key": "pressure", "label": "Bellkeeper · Tinctures", "relics": ["copperLatch"],
 		"potions": ["smokeVial", "tarnishDraught", "ironwoodSap", "quickwickOil", "brineFlask", "scorchPowder"]},
+	{"key": "pressure", "label": "Bellkeeper · Distillates", "relics": ["copperLatch"],
+		"potions": ["thunderJar", "copperTincture", "dawnmilk", "leechSalve", "rustBloom", "ironrootTea"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -802,6 +804,8 @@ func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: i
 			"status":
 				if effect.target == "enemy":
 					pieces.append("+%d %s" % [effect.amount, str(effect.status).capitalize()])
+			"heal":
+				pieces.append("you heal %d" % effect.amount)
 	if enemy.intent.kind == "charged_attack" and enemy.block > 0 and removed_block >= enemy.block:
 		pieces.append("Interrupts guard")
 	return "%s → %s" % [potion.name, ", ".join(pieces)]

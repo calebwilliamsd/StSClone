@@ -256,6 +256,41 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_distillates(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var results := {}
+	for id in ["thunderJar", "copperTincture", "dawnmilk", "leechSalve", "rustBloom", "ironrootTea"]:
+		var options := _options(deck, "rookery")
+		options.potions = [id]
+		var state: Dictionary = rules.start(options)
+		state.player.hp = 40
+		var command := {"type": "potion", "slot": 0}
+		if id in ["leechSalve", "rustBloom"]:
+			command["target"] = 1
+		var ok: bool = rules.dispatch(state, command).ok and state.potions[0] == null
+		results[id] = [ok, state]
+	var thunder: Dictionary = results.thunderJar[1]
+	_check("Thunder Jar hits both enemies for 5 and gives each 1 Weak", results.thunderJar[0]
+		and thunder.enemies[0].hp == 17 and thunder.enemies[1].hp == 22
+		and thunder.enemies.all(func(enemy): return enemy.status.weak == 1))
+	var tincture: Dictionary = results.copperTincture[1]
+	_check("Copper Tincture gives 1 Energy and 5 Block", results.copperTincture[0]
+		and tincture.energy == 4 and tincture.player.block == 5)
+	_check("Dawnmilk heals 14", results.dawnmilk[0] and results.dawnmilk[1].player.hp == 54)
+	var leech: Dictionary = results.leechSalve[1]
+	_check("Leech Salve poisons the chosen enemy for 4 and heals 3", results.leechSalve[0]
+		and leech.enemies[1].status.poison == 4 and leech.enemies[0].status.poison == 0 and leech.player.hp == 43)
+	var rust: Dictionary = results.rustBloom[1]
+	_check("Rust Bloom gives the chosen enemy 3 Vulnerable", results.rustBloom[0]
+		and rust.enemies[1].status.vulnerable == 3 and rust.enemies[0].status.vulnerable == 0)
+	_check("Ironroot Tea gives 2 Strength", results.ironrootTea[0] and results.ironrootTea[1].player.status.strength == 2)
+	var untargeted := _options(deck, "rookery")
+	untargeted.potions = ["rustBloom"]
+	var refused: Dictionary = rules.start(untargeted)
+	_check("Rust Bloom needs a living target", not rules.dispatch(refused, {"type": "potion", "slot": 0}).ok
+		and refused.potions[0] == "rustBloom")
+
 func _verify_tinctures(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
@@ -1524,6 +1559,7 @@ func _initialize() -> void:
 	_verify_chandler_relics(rules)
 	_verify_tinker_relics(rules)
 	_verify_tinctures(rules)
+	_verify_distillates(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

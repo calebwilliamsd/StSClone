@@ -15,6 +15,7 @@ const CURIO_RELICS_VERSION := 66
 const CHANDLER_RELICS_VERSION := 67
 const TINKER_RELICS_VERSION := 68
 const TINCTURES_VERSION := 69
+const DISTILLATES_VERSION := 70
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -432,5 +433,35 @@ static func potions() -> Dictionary:
 			"name": "Scorch Powder", "introduced_in": TINCTURES_VERSION, "price": 40,
 			"description": "Apply 4 Scorch to every enemy.",
 			"effects": [{"kind": "area_status", "status": "scorch", "amount": 4}]
+		},
+		"thunderJar": {
+			"name": "Thunder Jar", "introduced_in": DISTILLATES_VERSION, "price": 45,
+			"description": "Deal 5 damage to all enemies. Apply 1 Weak to every enemy.",
+			"effects": [{"kind": "blast", "amount": 5}, {"kind": "area_status", "status": "weak", "amount": 1}]
+		},
+		"copperTincture": {
+			"name": "Copper Tincture", "introduced_in": DISTILLATES_VERSION, "price": 40,
+			"description": "Gain 1 Energy. Gain 5 Block.",
+			"effects": [{"kind": "energy", "amount": 1}, {"kind": "block", "amount": 5}]
+		},
+		"dawnmilk": {
+			"name": "Dawnmilk", "introduced_in": DISTILLATES_VERSION, "price": 50,
+			"description": "Heal 14 HP.",
+			"effects": [{"kind": "heal", "amount": 14}]
+		},
+		"leechSalve": {
+			"name": "Leech Salve", "introduced_in": DISTILLATES_VERSION, "price": 40,
+			"description": "Apply 4 Poison to one enemy. Heal 3 HP.",
+			"effects": [_status("enemy", "poison", 4), {"kind": "heal", "amount": 3}]
+		},
+		"rustBloom": {
+			"name": "Rust Bloom", "introduced_in": DISTILLATES_VERSION, "price": 40,
+			"description": "Apply 3 Vulnerable to one enemy.",
+			"effects": [_status("enemy", "vulnerable", 3)]
+		},
+		"ironrootTea": {
+			"name": "Ironroot Tea", "introduced_in": DISTILLATES_VERSION, "price": 55,
+			"description": "Gain 2 Strength for this fight.",
+			"effects": [{"kind": "strength", "amount": 2}]
 		}
 	}

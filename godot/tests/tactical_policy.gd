@@ -151,7 +151,26 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 					var enemy: Dictionary = visible.enemies[index]
 					if not enemy.has("reflux"):
 						score += mini(int(enemy.hp), 10 + int(enemy.status.scorch) * 4) * 0.45 + (2.5 if enemy.hp >= 30 else 0.0)
-			"seambreakSolvent", "hushExtract", "verdigrisOil":
+			"thunderJar":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					var dealt := maxi(0, 5 - int(enemy.block))
+					score += mini(int(enemy.hp), dealt) * 0.63 + (12.0 if dealt >= enemy.hp else 0.0)
+					if _direct_attack(enemy.intent) and enemy.status.weak == 0 and not enemy.has("reflux"):
+						score += 1.2
+			"copperTincture":
+				if visible.hand.any(func(card): return not card.get("unplayable", false) and card.cost == visible.energy + 1):
+					score = 6.4 + mini(gap, 5) * 0.4
+			"dawnmilk":
+				var missing: int = player.maxHp - player.hp
+				if missing >= 14:
+					score = 6.5 + (1.5 if missing >= 22 else 0.0)
+				if gap >= player.hp and missing > 0:
+					score = 13.0
+			"ironrootTea":
+				if visible.turn <= 3:
+					score = minf(11.0, total_hp * 0.15)
+			"seambreakSolvent", "hushExtract", "verdigrisOil", "leechSalve", "rustBloom":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
 					var intent: Dictionary = enemy.intent
@@ -168,6 +187,12 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 							if _direct_attack(intent) and enemy.status.weak == 0 and gap > 0:
 								var prevented := ceili(intent.amount * 0.25) * int(intent.get("hits", 1))
 								value = mini(gap, prevented) + (4.0 if gap >= player.hp else (2.7 if enemy.hp >= 16 else 0.0))
+						"leechSalve":
+							if enemy.hp >= 16 and (enemy.hp >= 30 or visible.turn <= 2):
+								value = minf(8.0, enemy.hp * 0.16) + mini(player.maxHp - player.hp, 3) * 0.6
+						"rustBloom":
+							if attacks and enemy.hp >= 20 and enemy.status.vulnerable == 0 and not enemy.has("reflux"):
+								value = 3.0 + mini(int(enemy.hp), 60) * 0.08
 						"verdigrisOil":
 							if enemy.hp >= 16 and (enemy.hp >= 30 or enemy.block > 0 or visible.turn <= 2):
 								value = minf(9.0, (enemy.hp - enemy.status.poison) * 0.24 + enemy.block * 0.12)

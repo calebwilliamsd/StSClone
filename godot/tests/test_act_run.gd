@@ -859,6 +859,10 @@ func _initialize() -> void:
 		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
 	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
 		_report_guild_relics(15100, 16, Content.CURIO_RELICS_VERSION)
+	if "--distillates-matrix" in OS.get_cmdline_user_args():
+		_report_apothecary(15800, 16, Content.DISTILLATES_VERSION)
+	if "--distillates-holdout" in OS.get_cmdline_user_args():
+		_report_apothecary(15900, 16, Content.DISTILLATES_VERSION)
 	if "--tinctures-matrix" in OS.get_cmdline_user_args():
 		_report_apothecary(15600, 16, Content.TINCTURES_VERSION)
 	if "--tinctures-holdout" in OS.get_cmdline_user_args():
@@ -3753,6 +3757,20 @@ func _verify_tideglass_rotation() -> void:
 	var new_potions := Run.new(60, [], 3, 0, Content.TINCTURES_VERSION)._potion_pool()
 	_check("the v69 tinctures join only the potion pool", tinctures_stable
 		and new_potions.size() == old_potions.size() + 6 and old_potions.all(func(id): return new_potions.has(id)))
+	var distillates_stable := true
+	for seed in range(150, 180):
+		var before := Run.new(seed, [], 3, 0, Content.TINCTURES_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.DISTILLATES_VERSION)
+		distillates_stable = distillates_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._available_relics() == after._available_relics()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				distillates_stable = distillates_stable and after._encounter(slot) == before._encounter(slot)
+	var distilled := Run.new(60, [], 3, 0, Content.DISTILLATES_VERSION)._potion_pool()
+	_check("the v70 distillates join only the potion pool", distillates_stable
+		and distilled.size() == new_potions.size() + 6 and new_potions.all(func(id): return distilled.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

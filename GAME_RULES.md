@@ -262,6 +262,19 @@ Campaign version 69 adds six more potions to drops and merchant stock, for 15 in
 
 A Reflux Smelter returns Weak, Vulnerable or Scorch from an area potion to you, as it does for any other source.
 
+## Distillates
+
+Campaign version 70 adds six more potions to drops and merchant stock, for 21 in all. Version 69 and older journals keep their original potion pool and rolls.
+
+| Potion | Price | Effect |
+|---|---:|---|
+| Thunder Jar | 45 | Hit every living enemy for 5 base damage, then apply 1 Weak to every enemy still standing. Block can absorb the damage. |
+| Copper Tincture | 40 | Gain 1 Energy and 5 Block. Dexterity leaves the Block unchanged. |
+| Dawnmilk | 50 | Heal 14 HP. |
+| Leech Salve | 40 | Apply 4 Poison to one enemy, then heal 3 HP. |
+| Rust Bloom | 40 | Apply 3 Vulnerable to one enemy. |
+| Ironroot Tea | 55 | Gain 2 Strength for the fight. |
+
 Choose an enemy for targeted potions. Escape cancels without consuming the potion or a fight's allowance. An accepted potion resolves in written order, then Wick Coil can draw, and the fight checks for victory. Potions are free to use in Energy and leave played-card counters, Follow and played-card relics alone. A full belt needs an empty slot before claiming a reward or buying a bottle. The remaining bottles carry forward.
 
 ## Guild relics

@@ -88,9 +88,11 @@ const POTION_TINTS := {
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
 	"seambreakSolvent": Color("#8fe3cd"), "verdigrisOil": POISON_LIGHT,
 	"smokeVial": Color("#b9b2c4"), "tarnishDraught": Color("#d9a35a"), "ironwoodSap": Color("#c98b4f"),
-	"quickwickOil": Color("#f3d27a"), "brineFlask": Color("#7fd0e6"), "scorchPowder": SLAG_LIGHT
+	"quickwickOil": Color("#f3d27a"), "brineFlask": Color("#7fd0e6"), "scorchPowder": SLAG_LIGHT,
+	"thunderJar": Color("#9fc4ff"), "copperTincture": Color("#e0915a"), "dawnmilk": Color("#fff1cf"),
+	"leechSalve": POISON_LIGHT, "rustBloom": Color("#c8643c"), "ironrootTea": Color("#b07a3e")
 }
-const AREA_POTIONS := ["cinderSalts", "smokeVial", "tarnishDraught", "scorchPowder"]
+const AREA_POTIONS := ["cinderSalts", "smokeVial", "tarnishDraught", "scorchPowder", "thunderJar"]
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
