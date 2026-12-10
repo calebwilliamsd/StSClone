@@ -1,5 +1,37 @@
 # Validation
 
+## December 10, 2026 — Keeper relics and two new relic triggers
+
+- Campaign version 80 adds two relic triggers to the combat rules and six shared relics that use them, for 78 of the 150-relic target. **Unspent Energy** fires when a turn ends with Energy left, before Vigils, discards and enemy turns. **Enemy wound** fires after an enemy's turn if it cost the player HP, before the next enemy acts. Validation rejects draw and Energy effects for both, since they would be lost before the next turn.
+- All 544 combat checks passed, including 5 new checks:
+  - Ending a turn with Energy left triggers Banked Ember, Miser's Purse and Slack Tide before enemies act. The first enemy hit is partly absorbed, and the player ends with more HP than an identical fight without relics.
+  - Spending every Energy on Close Shutters leaves Banked Ember unused.
+  - The wound relics wait until an enemy costs HP, then fire together with more HP left than the plain fight.
+  - Validation refuses a drawing or Energy-giving relic on either trigger but accepts a Block one.
+- The distinct-relic check passes. The 135 default act checks passed, including a check that v80 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Keeper and Watch showcases still win.
+- The tactical test policy now avoids spending its last Energy while an unspent-Energy relic is ready, weighing the relic's value against the card using only visible relic state. Without this, the bot never ended a turn with Energy left, so those relics could not be measured.
+- An independent read-only review found no defects:
+  - Neither trigger can run while the action queue is resolving.
+  - Weak from Slack Tide applies to that enemy's attack before it expires.
+  - End-of-turn Block lasts through the enemy turns.
+  - The player's own Poison and Scorch do not count as a wound.
+  - Old versions are unchanged because no earlier relic uses these triggers.
+  - The new triggers use no randomness.
+  - It noted that the tests do not isolate Slack Tide's Weak or show Shell Plate's Block absorbing a later hit.
+- On seeds 17800–17823 and holdout 17900–17923, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was acquired and triggered in both samples, and the report gates all passed. Clears went from 182 to 198 of 768 (main 95 → 94, holdout 87 → 104). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Banked Ember | 8 / 2 | 46 / 33 | 10 |
+| Miser’s Purse | 8 / 4 | 45 / 36 | 11 |
+| Slack Tide | 2 / 0 | 96 / 69 | 21 |
+| Grudge Knot | 11 / 1 | 10 / 9 | 6 |
+| Bruise Salve | 3 / 1 | 69 / 53 | 9 |
+| Shell Plate | 4 / 0 | 47 / 35 | 9 |
+
+- The seed 62 native showcase, starting at 70 of 80 HP against a Bell Escort with 10 opening Block, won on turn four with 71 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Keeper-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Watch relics
 
 - Campaign version 79 adds six shared relics for a total of 72 of the 150-relic target, using existing triggers. All 539 combat checks passed, including new checks that Watch Glass waits through turn two and draws 2 on turn three, a kill with another enemy standing triggers Ragged Banner, Hearth Brick heals back Crown the Clapper's 4 HP cost, an upgraded Latchkey triggers Patience Stone and Burnisher, and Salve Cork heals 50 to 55 after a potion. The distinct-relic check passes. The 134 default act checks passed, including a check that v79 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Watch and Weir showcases still win.

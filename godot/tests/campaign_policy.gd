@@ -413,6 +413,18 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 4.0
 		"raggedBanner":
 			return 3.8
+		"bankedEmber":
+			return 3.8
+		"misersPurse":
+			return 3.8
+		"slackTide":
+			return 3.6
+		"grudgeKnot":
+			return 4.0
+		"bruiseSalve":
+			return 3.8
+		"shellPlate":
+			return 3.8
 		"hearthBrick":
 			var powers: int = visible.deck.filter(func(entry):
 				return cards[entry if entry is String else entry.card].type == "power").size()

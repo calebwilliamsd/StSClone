@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--keeper-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(17800, 24, Content.KEEPER_RELICS_VERSION)
+	if "--keeper-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(17900, 24, Content.KEEPER_RELICS_VERSION)
 	if "--watch-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(17600, 24, Content.WATCH_RELICS_VERSION)
 	if "--watch-relics-holdout" in OS.get_cmdline_user_args():
@@ -3945,6 +3949,20 @@ func _verify_tideglass_rotation() -> void:
 	var watch_relics := Run.new(60, [], 3, 0, Content.WATCH_RELICS_VERSION)._available_relics()
 	_check("the v79 watch relics join only the relic pool", watch_stable
 		and watch_relics.size() == weir_relics.size() + 6 and weir_relics.all(func(id): return watch_relics.has(id)))
+	var keeper_stable := true
+	for seed in range(450, 480):
+		var before := Run.new(seed, [], 3, 0, Content.WATCH_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.KEEPER_RELICS_VERSION)
+		keeper_stable = keeper_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				keeper_stable = keeper_stable and after._encounter(slot) == before._encounter(slot)
+	var keeper_relics := Run.new(60, [], 3, 0, Content.KEEPER_RELICS_VERSION)._available_relics()
+	_check("the v80 keeper relics join only the relic pool", keeper_stable
+		and keeper_relics.size() == watch_relics.size() + 6 and watch_relics.all(func(id): return keeper_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

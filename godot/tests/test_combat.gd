@@ -410,6 +410,52 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_keeper_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var end := {"type": "end"}
+	var plain: Dictionary = rules.start(_options(deck, "rookery", 42, 50))
+	rules.dispatch(plain, end)
+	var spare_options := _options(deck, "rookery", 42, 50)
+	spare_options.relics = ["bankedEmber", "misersPurse", "slackTide"]
+	var spare: Dictionary = rules.start(spare_options)
+	var events_before: int = spare.events.size()
+	rules.dispatch(spare, end)
+	var first_damage: Array = spare.events.slice(events_before).filter(func(event):
+		return event.kind == "damage" and event.actor == spare.player.name)
+	_check("ending with unspent Energy triggers Banked Ember, Miser's Purse and Slack Tide before enemies act",
+		spare.relicUsed.bankedEmber and spare.relicUsed.misersPurse and spare.relicUsed.slackTide
+		and spare.player.status.strength == 1 and not first_damage.is_empty() and first_damage[0].absorbed > 0
+		and spare.player.hp > plain.player.hp)
+	var spent_options := _options(["closeShutters", "closeShutters", "closeShutters", "closeShutters", "closeShutters",
+		"closeShutters", "closeShutters", "closeShutters"], "rookery", 42, 50)
+	spent_options.relics = ["bankedEmber"]
+	var spent: Dictionary = rules.start(spent_options)
+	while spent.energy > 0:
+		if not _play(rules, spent, "closeShutters"):
+			break
+	rules.dispatch(spent, end)
+	_check("spending every Energy leaves Banked Ember unused", spent.energy == rules.START_ENERGY and spent.turn == 2
+		and not spent.relicUsed.bankedEmber)
+	var wound_options := _options(deck, "rookery", 42, 50)
+	wound_options.maxHp = 64
+	wound_options.relics = ["grudgeKnot", "bruiseSalve", "shellPlate"]
+	var wound: Dictionary = rules.start(wound_options)
+	_check("wound relics wait for an enemy to cost HP", not wound.relicUsed.grudgeKnot)
+	rules.dispatch(wound, end)
+	_check("the first enemy wound triggers Grudge Knot, Bruise Salve and Shell Plate", wound.turn == 2
+		and wound.relicUsed.grudgeKnot and wound.relicUsed.bruiseSalve and wound.relicUsed.shellPlate
+		and wound.player.status.strength == 1 and wound.player.hp > plain.player.hp)
+	var bad_draw := Rules.new({}, {}, {"badDraw": {"name": "Bad Draw", "description": "x", "trigger": "turn_end_energy",
+		"effects": [{"kind": "draw", "amount": 1}]}})
+	var bad_energy := Rules.new({}, {}, {"badSpark": {"name": "Bad Spark", "description": "x", "trigger": "first_enemy_wound",
+		"effects": [{"kind": "energy", "amount": 1}]}})
+	var good_block := Rules.new({}, {}, {"goodPlate": {"name": "Good Plate", "description": "x", "trigger": "first_enemy_wound",
+		"effects": [{"kind": "block", "amount": 3}]}})
+	_check("end-of-turn and wound relics may not draw or give Energy", "Invalid relic" in bad_draw.validation_error
+		and "Invalid relic" in bad_energy.validation_error and good_block.validation_error.is_empty())
+
 func _verify_watch_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1904,6 +1950,7 @@ func _initialize() -> void:
 	_verify_ferry_relics(rules)
 	_verify_weir_relics(rules)
 	_verify_watch_relics(rules)
+	_verify_keeper_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

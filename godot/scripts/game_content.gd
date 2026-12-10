@@ -25,6 +25,7 @@ const SURVEYOR_RELICS_VERSION := 76
 const FERRY_RELICS_VERSION := 77
 const WEIR_RELICS_VERSION := 78
 const WATCH_RELICS_VERSION := 79
+const KEEPER_RELICS_VERSION := 80
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -615,6 +616,42 @@ static func relics() -> Dictionary:
 			"description": "After the first upgraded card you play each combat, give every enemy 1 Vulnerable.",
 			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_upgraded_card",
 			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}]
+		},
+		"bankedEmber": {
+			"name": "Banked Ember",
+			"description": "The first time you end a turn with unspent Energy each combat, gain 8 Block.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "turn_end_energy",
+			"effects": [_block(8)]
+		},
+		"misersPurse": {
+			"name": "Miser's Purse",
+			"description": "The first time you end a turn with unspent Energy each combat, gain 1 Strength.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "turn_end_energy",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"slackTide": {
+			"name": "Slack Tide",
+			"description": "The first time you end a turn with unspent Energy each combat, give every enemy 1 Weak.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "turn_end_energy",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 1}]
+		},
+		"grudgeKnot": {
+			"name": "Grudge Knot",
+			"description": "The first time an enemy's turn costs you HP each combat, gain 1 Strength.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "first_enemy_wound",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"bruiseSalve": {
+			"name": "Bruise Salve",
+			"description": "The first time an enemy's turn costs you HP each combat, heal 4 HP.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "first_enemy_wound",
+			"effects": [{"kind": "heal", "amount": 4}]
+		},
+		"shellPlate": {
+			"name": "Shell Plate",
+			"description": "The first time an enemy's turn costs you HP each combat, gain 6 Block.",
+			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "first_enemy_wound",
+			"effects": [_block(6)]
 		}
 	}
 

@@ -75,7 +75,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"patienceStone": "+1 Strength from a Retain card",
 	"watchGlass": "Draw 2 on turn 3",
 	"salveCork": "Heal 5 after a potion",
-	"burnisher": "Every enemy gains 1 Vulnerable"
+	"burnisher": "Every enemy gains 1 Vulnerable",
+	"bankedEmber": "+8 Block for unspent Energy",
+	"misersPurse": "+1 Strength for unspent Energy",
+	"slackTide": "Every enemy gains 1 Weak",
+	"grudgeKnot": "+1 Strength after a wound",
+	"bruiseSalve": "Heal 4 after a wound",
+	"shellPlate": "+6 Block after a wound"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -140,6 +146,7 @@ const LAB_DECKS := [
 	{"key": "guildrelics", "label": "Bellkeeper · Watch Relics", "deck": GUILD_DECK + ["rivercoat", {"card": "latchkey", "upgraded": true}],
 		"relics": ["raggedBanner", "hearthBrick", "patienceStone", "watchGlass", "salveCork", "burnisher"],
 		"potions": ["sparkVial"], "enemyStartBlock": 12},
+	{"key": "pressure", "label": "Bellkeeper · Keeper Relics", "relics": ["bankedEmber", "misersPurse", "slackTide", "grudgeKnot", "bruiseSalve", "shellPlate"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

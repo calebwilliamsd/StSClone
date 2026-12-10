@@ -448,6 +448,23 @@ Campaign version 79 adds six more shared relics to the same pools, for 72 in all
 | Salve Cork | Heal 5 HP after the first successfully used potion in combat. |
 | Burnisher | After the first upgraded card you play, every living enemy gains 1 Vulnerable. |
 
+## Keeper relics
+
+Campaign version 80 adds two relic triggers and six shared relics that use them, for 78 relics in all. Version 79 and older journals keep their original pools. Each Keeper relic triggers once per combat.
+
+- **Unspent Energy:** when you end a turn with at least 1 Energy left, these relics resolve first, before Vigils, discards and enemy turns. Block gained this way lasts through the enemy turns.
+- **Enemy wound:** after an enemy finishes its turn, if your HP is lower than when that enemy began, these relics resolve before the next enemy acts.
+- Neither trigger may draw cards or give Energy, since both would be lost before your next turn.
+
+| Relic | Effect |
+|---|---|
+| Banked Ember | The first time you end a turn with unspent Energy, gain 8 Block. |
+| Miser’s Purse | The first time you end a turn with unspent Energy, gain 1 Strength. |
+| Slack Tide | The first time you end a turn with unspent Energy, every living enemy gains 1 Weak. |
+| Grudge Knot | The first time an enemy's turn costs you HP, gain 1 Strength. |
+| Bruise Salve | The first time an enemy's turn costs you HP, heal 4 HP. |
+| Shell Plate | The first time an enemy's turn costs you HP, gain 6 Block. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

@@ -275,7 +275,9 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound"] \
+				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound"] and typeof(relic.get("effects")) == TYPE_ARRAY
+					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
 				or not _valid_item_effects(relic.get("effects")):
@@ -1309,6 +1311,10 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 
 func _end_turn(state: Dictionary) -> void:
+	# Relics that reward unspent Energy resolve before Vigils, discards and enemy turns.
+	# Draw and Energy are rejected for these triggers, since both would be lost at once.
+	if state["energy"] > 0:
+		_trigger_relics(state, "turn_end_energy")
 	_keep_vigils(state)
 	_tick_duration(state["player"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
@@ -1331,7 +1337,10 @@ func _end_turn(state: Dictionary) -> void:
 	for index in range(state["enemies"].size()):
 		if state["result"] != null:
 			break
+		var hp_before: int = state.player.hp
 		_enemy_turn(state, index, hand_size)
+		if state.result == null and state.player.hp < hp_before:
+			_trigger_relics(state, "first_enemy_wound")
 	if state.has("echoHits"):
 		state.echoPhase = false
 	if state["result"] == null:

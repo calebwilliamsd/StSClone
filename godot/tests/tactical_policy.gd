@@ -26,6 +26,14 @@ static func choose(visible: Dictionary) -> Dictionary:
 	var action := {}
 	var can_reserve := enemies.any(func(enemy): return enemy.intent != null and enemy.intent.has("reserve"))
 	var hand: Array = visible.get("hand", [])
+	# Unspent-Energy relics reward ending a turn with Energy left; spending the last point forfeits them.
+	var bank_value := 0.0
+	if _relic_ready(visible, "bankedEmber"):
+		bank_value += 2.5
+	if _relic_ready(visible, "misersPurse"):
+		bank_value += 3.0
+	if _relic_ready(visible, "slackTide"):
+		bank_value += 1.5
 	for card in hand:
 		if card.get("unplayable", false) or card.cost > visible.energy:
 			continue
@@ -42,6 +50,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 			var score := _card_score(card, target, visible) + setup
 			if can_reserve and visible.energy > 0 and card.cost == visible.energy:
 				score -= 7.0
+			if bank_value > 0.0 and visible.energy > 0 and card.cost == visible.energy:
+				score -= bank_value
 			if score > best:
 				best = score
 				action = {"type": "play", "uid": card.uid}

@@ -57,6 +57,7 @@ var surveyor_relics := false
 var ferry_relics := false
 var weir_relics := false
 var watch_relics := false
+var keeper_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -135,6 +136,7 @@ func _initialize() -> void:
 	ferry_relics = "--ferry-relics" in OS.get_cmdline_user_args()
 	weir_relics = "--weir-relics" in OS.get_cmdline_user_args()
 	watch_relics = "--watch-relics" in OS.get_cmdline_user_args()
+	keeper_relics = "--keeper-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -221,6 +223,9 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if keeper_relics:
+		options = {"seed": 62, "encounter": "bell_escort", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
+			"regionName": "The Keeper's Stair", "deck": Content.deck_presets().pressure, "relics": ["bankedEmber", "misersPurse", "slackTide", "grudgeKnot", "bruiseSalve", "shellPlate"]}
 	if watch_relics:
 		options = {"seed": 7, "encounter": "kiln_choir", "regionName": "The Night Watch", "hp": 70, "maxHp": 80,
 			"deck": screen.GUILD_DECK + ["rivercoat", {"card": "latchkey", "upgraded": true}],
@@ -564,6 +569,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif keeper_relics:
+		if not await _play_keeper_relics_showcase():
+			push_error("Keeper relics showcase missed a relic trigger or victory.")
 			quit(1)
 			return
 	elif watch_relics:
@@ -2659,6 +2669,17 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_keeper_relics_showcase() -> bool:
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id)
+	print("Keeper relics fired: %s. Victory on turn %d with %d HP." % [fired, screen.combat.turn, screen.combat.player.hp])
+	return ["bankedEmber", "misersPurse", "slackTide", "grudgeKnot", "bruiseSalve", "shellPlate"].all(func(id): return fired.has(id))
 
 func _play_watch_relics_showcase() -> bool:
 	for relic in screen.rules.view(screen.combat).relics:
