@@ -429,6 +429,77 @@ func _verify_wayfarer_relics(rules: RefCounted) -> void:
 		and "Invalid relic" in Rules.new({}, {}, {"badGold": {"name": "Bad Gold", "description": "x",
 			"trigger": "combat_start", "effects": [{"kind": "gold", "amount": 5}]}}).validation_error)
 
+func _verify_breakwater_relics(rules: RefCounted) -> void:
+	var deck := []
+	deck.resize(14)
+	deck.fill("closeShutters")
+	var plain_options := _options(deck, "corroded", 42, 50)
+	plain_options.maxHp = 64
+	var options := plain_options.duplicate(true)
+	options.relics = ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]
+	# The Beadle opens with 8 damage: one Shutters leaves a 2 HP leak, two stop it.
+	var leaked: Dictionary = rules.start(options)
+	_play(rules, leaked, "closeShutters")
+	rules.dispatch(leaked, {"type": "end"})
+	_check("a turn that lets any damage through does not trigger Breakwater relics", leaked.player.hp == 48
+		and leaked.relics.all(func(id): return not leaked.relicUsed[id]))
+	rules.dispatch(leaked, {"type": "end"})
+	_check("a turn without enemy attacks does not trigger Breakwater relics", leaked.turn == 3 and leaked.player.hp == 48
+		and leaked.relics.all(func(id): return not leaked.relicUsed[id]))
+	var healed_options := options.duplicate(true)
+	healed_options.relics = ["bruiseSalve"] + options.relics
+	var healed: Dictionary = rules.start(healed_options)
+	_play(rules, healed, "closeShutters")
+	rules.dispatch(healed, {"type": "end"})
+	_check("healing the damage back does not count as a full block", healed.player.hp == 52
+		and healed.relicUsed.bruiseSalve and not healed.relicUsed.breakwaterBell)
+	var plain: Dictionary = rules.start(plain_options)
+	var state: Dictionary = rules.start(options)
+	for fight in [plain, state]:
+		_play(rules, fight, "closeShutters")
+		_play(rules, fight, "closeShutters")
+		rules.dispatch(fight, {"type": "end"})
+	_check("a fully blocked enemy turn triggers all six Breakwater relics on the next turn", state.turn == 2
+		and state.player.hp == 50 and state.relics.all(func(id): return state.relicUsed[id]) and not state.has("cleanRoundPending"))
+	_check("the Breakwater relics give Energy, cards, Strength, Dexterity, damage and Vulnerable",
+		state.energy == plain.energy + 1 and state.piles.hand.size() == plain.piles.hand.size() + 2
+		and state.player.status.strength == 1 and state.player.status.dexterity == 1
+		and plain.enemies[0].hp - state.enemies[0].hp == 8 and state.enemies[0].status.vulnerable == 2)
+	var strength: int = state.player.status.strength
+	state.enemies[0].move = 0
+	for _index in range(2):
+		_play(rules, state, "closeShutters")
+	rules.dispatch(state, {"type": "end"})
+	_check("a second full block in the same fight pays nothing", state.turn == 3 and state.player.hp == 50
+		and state.player.status.strength == strength)
+	var poisoned: Dictionary = rules.start(options)
+	_play(rules, poisoned, "closeShutters")
+	_play(rules, poisoned, "closeShutters")
+	poisoned.player.hp = 2
+	poisoned.player.status.poison = 2
+	rules.dispatch(poisoned, {"type": "end"})
+	_check("dying to Poison after a full block leaves no pending trigger", poisoned.result == "defeat"
+		and not poisoned.has("cleanRoundPending") and not poisoned.relicUsed.breakwaterBell)
+	var husk_options := _options(deck, "ember_husks", 42, 4)
+	husk_options.maxHp = 64
+	husk_options.relics = ["answeringHammer", "unbowedCrest"]
+	var husks: Dictionary = rules.start(husk_options)
+	husks.player.block = 99
+	for enemy in husks.enemies:
+		if enemy.has("burst"):
+			enemy.hp = 6
+			enemy.block = 0
+	rules.dispatch(husks, {"type": "end"})
+	_check("a Husk burst from Answering Hammer is final and stops later relics", husks.relicUsed.answeringHammer
+		and husks.result == "defeat" and not husks.relicUsed.unbowedCrest)
+	var final: Dictionary = rules.start(options)
+	_play(rules, final, "closeShutters")
+	_play(rules, final, "closeShutters")
+	final.enemies[0].hp = 8
+	rules.dispatch(final, {"type": "end"})
+	_check("Answering Hammer can win the fight as the turn begins", final.result == "victory" and final.enemies[0].hp == 0
+		and final.player.hp == 50)
+
 func _verify_pocket_relics(rules: RefCounted) -> void:
 	var deck := []
 	deck.resize(14)
@@ -2175,6 +2246,7 @@ func _initialize() -> void:
 	_verify_ward_relics(rules)
 	_verify_rival_relics(rules)
 	_verify_pocket_relics(rules)
+	_verify_breakwater_relics(rules)
 	_verify_wayfarer_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)

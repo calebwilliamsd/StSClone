@@ -33,6 +33,7 @@ const RIVAL_RELICS_VERSION := 84
 const POCKET_RELICS_VERSION := 85
 const WAYFARER_RELICS_VERSION := 86
 const SATCHEL_RELICS_VERSION := 87
+const BREAKWATER_RELICS_VERSION := 88
 # These fire in the campaign rather than in combat. All but "pickup" fire every time and only give gold or healing.
 const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite", "pickup"]
 const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
@@ -914,6 +915,42 @@ static func relics() -> Dictionary:
 			"description": "When you take this, heal 24 HP.",
 			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
 			"effects": [{"kind": "heal", "amount": 24}]
+		},
+		"breakwaterBell": {
+			"name": "Breakwater Bell",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, gain 1 Energy on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"harborLog": {
+			"name": "Harbor Log",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, draw 2 more cards on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"unbowedCrest": {
+			"name": "Unbowed Crest",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, gain 1 Strength on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"answeringHammer": {
+			"name": "Answering Hammer",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, deal 8 damage to every enemy on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "blast", "amount": 8}]
+		},
+		"openedGuard": {
+			"name": "Opened Guard",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, give every enemy 2 Vulnerable on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 2}]
+		},
+		"seasonedPlanks": {
+			"name": "Seasoned Planks",
+			"description": "The first time your Block stops all damage from the enemies' turn each combat, gain 1 Dexterity on your next turn.",
+			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
+			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 1}]
 		}
 	}
 

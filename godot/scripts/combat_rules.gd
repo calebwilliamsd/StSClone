@@ -285,7 +285,7 @@ func validate_content() -> String:
 				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round"] \
 				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
@@ -631,6 +631,12 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		_trigger_relics(state, "turn_three")
 	if state["turn"] == 4:
 		_trigger_relics(state, "turn_four")
+	if state.get("cleanRoundPending", false):
+		state.erase("cleanRoundPending")
+		_trigger_relics(state, "first_clean_round")
+		_settle_after_relics(state)
+		if state.result != null:
+			return
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
 	if state.turn == 4 and rising_strength > 0:
 		for enemy in state.enemies:
@@ -1409,6 +1415,7 @@ func _end_turn(state: Dictionary) -> void:
 		state.echoPhase = true
 		state.echoHits = state.enemies.map(func(_enemy): return -1)
 	state["enemyPhase"] = true
+	var phase_start: int = state.events.size()
 	for index in range(state["enemies"].size()):
 		if state["result"] != null:
 			break
@@ -1418,6 +1425,11 @@ func _end_turn(state: Dictionary) -> void:
 			_trigger_relics(state, "first_enemy_wound")
 		_flush_deferred(state)
 	state.erase("enemyPhase")
+	if state.result == null and _relic_waiting(state, "first_clean_round"):
+		# Enemies must have hit Block, and nothing may have reached HP, even if a relic healed it back.
+		var hero_hits: Array = state.events.slice(phase_start).filter(func(event): return event.kind == "damage" and event.target == -1)
+		if not hero_hits.is_empty() and hero_hits.all(func(event): return event.amount == 0):
+			state["cleanRoundPending"] = true
 	if state.has("echoHits"):
 		state.echoPhase = false
 	if state["result"] == null:
@@ -1659,7 +1671,7 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 	if state.result == null:
 		_flush_relic_triggers(state)
 	else:
-		for key in ["reshufflePending", "bloodiedPending", "debuffPending", "enemyStrengthPending"]:
+		for key in ["reshufflePending", "bloodiedPending", "debuffPending", "enemyStrengthPending", "cleanRoundPending"]:
 			state.erase(key)
 	return {"ok": true}
 

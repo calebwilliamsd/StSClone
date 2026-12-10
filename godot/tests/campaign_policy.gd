@@ -415,6 +415,10 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks":
+			# Flat values: every deck starts with enough Block to stop a light enemy turn.
+			return {"breakwaterBell": 3.9, "harborLog": 4.0, "unbowedCrest": 3.9, "answeringHammer": 4.0,
+				"openedGuard": 3.9, "seasonedPlanks": 3.8}[id]
 		"stoutThread": return 4.8
 		"sealedPurse": return 3.2
 		"grindersGift": return 4.9

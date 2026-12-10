@@ -574,6 +574,19 @@ Campaign version 87 adds six relics that act once, at the moment you take them, 
 | Crate of Vials | Fill up to 2 empty potion slots with random potions. |
 | Warm Ladle | Heal 24 HP, up to your maximum. |
 
+## Breakwater relics
+
+Campaign version 88 adds six relics that reward a full block, for 126 relics in all. Version 87 and older journals keep their original pools. They trigger once per combat, the first time enemies deal you damage during their turn and Block stops every point of it. Damage during your own turn, such as a Tower Clock striking at Midnight, is not part of the enemies' turn. A turn without enemy damage does not count, and neither does one where damage reached HP and was healed back. The effects resolve at the start of your next turn, after that turn's draw and before Omens.
+
+| Relic | Effect on your next turn |
+|---|---|
+| Breakwater Bell | Gain 1 Energy. |
+| Harbor Log | Draw 2 more cards. |
+| Unbowed Crest | Gain 1 Strength. |
+| Answering Hammer | Deal 8 damage to every enemy. Your Block is already gone, so a Husk it kills bursts against your HP. |
+| Opened Guard | Give every enemy 2 Vulnerable. |
+| Seasoned Planks | Gain 1 Dexterity. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

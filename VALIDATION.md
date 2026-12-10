@@ -1,5 +1,24 @@
 # Validation
 
+## December 10, 2026 — Breakwater relics
+
+- Campaign version 88 adds a full-block trigger and six relics, for 126 of the 150-relic target. They trigger once per fight when Block stops all damage from the enemies' turn, and pay out on the next turn.
+- 586 combat checks, 143 act checks, 29 campaign relic checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 880 slice checks and the campaign screen checks passed. The nine new combat checks cover exact effects, a 2 HP leak, a leak healed back by another relic, a turn without attacks, a second full block, winning on the trigger, dying to Poison first, and a Husk burst.
+- An independent read-only review ran all six relics in 138 fights across every encounter and found no wrong trigger and no serious defect. Three low-severity notes were addressed: the text now says "the enemies' turn" instead of "a whole turn", a pending trigger is cleared when the fight ends, and the rules explain that Answering Hammer can burst a Husk against an unblocked hero.
+- On seeds 19400–19423 and holdout 19500–19523, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. One report gate failed and is left as recorded: in the holdout, Breakwater Bell was carried in one fight and did not trigger. Clears went from 207 to 208 of 768 (main 99 → 103, holdout 108 → 105). Human balance remains open. Text, popup and cleanup changes were made after these runs and change no outcome.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Breakwater Bell | 0 / 0 | 73 / 49 | 11 |
+| Harbor Log | 4 / 1 | 157 / 126 | 24 |
+| Unbowed Crest | 3 / 2 | 88 / 58 | 16 |
+| Answering Hammer | 2 / 0 | 35 / 20 | 5 |
+| Opened Guard | 2 / 0 | 24 / 13 | 6 |
+| Seasoned Planks | 8 / 3 | 53 / 32 | 11 |
+
+- The seeded recording blocks the first enemy turn, triggers all six relics on turn 2 and wins on turn 3. [Full-block relic recording](dist/Bellwrought-Breakwater-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Satchel relics
 
 - Campaign version 87 adds six relics that act once when taken, for 120 of the 150-relic target. All five ways of gaining a relic now use one shared rule.

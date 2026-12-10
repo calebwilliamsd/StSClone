@@ -111,7 +111,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"openPalm": "+8 Block on a fourth card",
 	"emptyScabbard": "+1 Strength on a fourth card",
 	"lastEmber": "6 damage to all on a fourth card",
-	"quietTithe": "Heal 4 on a fourth card"
+	"quietTithe": "Heal 4 on a fourth card",
+	"breakwaterBell": "+1 Energy after a full block",
+	"harborLog": "Draw 2 after a full block",
+	"unbowedCrest": "+1 Strength after a full block",
+	"answeringHammer": "8 damage to all after a full block",
+	"openedGuard": "2 Vulnerable to all after a full block",
+	"seasonedPlanks": "+1 Dexterity after a full block"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -182,6 +188,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Ward Relics", "relics": ["saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone"]},
 	{"key": "pressure", "label": "Bellkeeper · Rival Relics", "relics": ["hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread"]},
 	{"key": "pressure", "label": "Bellkeeper · Pocket Relics", "relics": ["liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe"]},
+	{"key": "pressure", "label": "Bellkeeper · Breakwater Relics", "relics": ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
