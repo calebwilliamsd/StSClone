@@ -1,5 +1,25 @@
 # Validation
 
+## December 10, 2026 — Bargain relics
+
+- Campaign version 90 adds six relics that pair an effect with a cost, for 138 of the 150-relic target. Each act boss offers one as a third choice. The passage buttons now show each relic's full text instead of a tooltip.
+- 620 combat checks, 145 act checks, 38 campaign relic checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 880 slice checks and the campaign screen checks passed. The 16 new combat checks and nine new campaign relic checks cover every effect and cost, the last-HP floor, the hand limit, combined rest penalties, exact replay and journal restore, and rejected malformed definitions. Bargains never enter an ordinary relic pool.
+- An independent read-only review restored 60 full campaigns and replayed 138 fights with all six bargains exactly. It measured the passage buttons at 900×700 and 1440×900 and found that they fit. It found one real text defect, now fixed and tested: the Siphon forecast left out Overwound Spring's Energy. It also found gaps in the test bot's rest choices, which were fixed before the final runs.
+- A rest site at full health with a fully upgraded deck used to have no legal action. It now offers "Move on".
+- With the final rules, seeds 19900–19923 and holdout 20000–20023 played 768 matched campaigns. All report gates passed: every run used legal actions, reproduced every simulated combat and restored the terminal save exactly. Bots took a bargain whenever they had at least 60% HP and met two simple limits. Clears were 218 → 218 of 768 (main 112 → 111, holdout 106 → 107). This does not show that each bargain is balanced on its own, and human balance remains open. Debtor's Seal and Hungry Grindstone are the ones to watch, because good timing lowers their cost.
+
+| Bargain | Campaigns acquired (main + holdout) | Fights carried |
+|---|---:|---:|
+| Overwound Spring | 46 | 302 |
+| Bottomless Satchel | 40 | 257 |
+| Glass Heart | 24 | 125 |
+| Leaden Anchor | 33 | 203 |
+| Debtor’s Seal | 32 | 140 |
+| Hungry Grindstone | 39 | 287 |
+
+- The recording shows three staged boss passages and a seeded fight with the four combat bargains. [Bargain relic recording](dist/Bellwrought-Bargain-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Abacus relics
 
 - Campaign version 89 adds six relics that count Attacks, Skills, cards, Exhausts, upgraded cards or turns and pay out each time the count fills, for 132 of the 150-relic target.

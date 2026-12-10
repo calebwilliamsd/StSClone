@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.ABACUS_RELICS_VERSION
+const VERSION := Content.BARGAIN_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -30,6 +30,7 @@ const ENCOUNTER_SALT := 0xc2b2ae35
 const BOSS_SALT := 0x106ba703
 const SHUFFLE_SALT := 0x27d4eb2f
 const PICKUP_SALT := 0x5a7c00
+const BARGAIN_SALT := 0x6e41d9b3
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
 const TRIAL_SHUFFLE_SALT := 0xe88961cb
@@ -261,11 +262,23 @@ func _draftable_cards(owner: String) -> Array:
 	pool.sort()
 	return pool
 
+# Bargains never join the ordinary pool, because elites and strongboxes hand their relic over without a choice.
+func _bargain_offer() -> Variant:
+	var pool := []
+	for id in _relics:
+		if _relics[id].get("bargain", false) and _relics[id].introduced_in <= state.version and not state.relics.has(id):
+			pool.append(id)
+	if pool.is_empty():
+		return null
+	pool.sort()
+	return pool[_room_roll(_rooms[state.current], BARGAIN_SALT) % pool.size()]
+
 func _available_relics() -> Array:
 	var pool := []
 	var character := character_id()
 	for id in _relics:
 		if not state["relics"].has(id) and not _relics[id].get("starter_only", false) \
+				and not _relics[id].get("bargain", false) \
 				and _relics[id].get("introduced_in", 0) <= state.version \
 				and _relics[id].get("character", character) == character:
 			pool.append(id)
@@ -340,8 +353,19 @@ func _campaign_relics(trigger: String) -> void:
 
 func _gain_relic(id: String) -> void:
 	state.relics.append(id)
-	if _relics[id].trigger != "pickup":
-		return
+	if _relics[id].trigger == "pickup":
+		_resolve_pickup(id)
+	var cost: Dictionary = _relics[id].get("cost", {})
+	if cost.has("max_hp"):
+		var lost := mini(cost.max_hp, state.maxHp - 1)
+		state.maxHp -= lost
+		state.hp = mini(state.hp, state.maxHp)
+		_append_note({"id": id, "kind": "lost_max_hp", "amount": lost})
+	if cost.has("all_gold"):
+		_append_note({"id": id, "kind": "lost_gold", "amount": state.gold})
+		state.gold = 0
+
+func _resolve_pickup(id: String) -> void:
 	for effect in _relics[id].effects:
 		var amount: int = effect.amount
 		match effect.kind:
@@ -362,8 +386,7 @@ func _gain_relic(id: String) -> void:
 		_note_relic(id, effect.kind, amount)
 	# Say so when a pickup found nothing to heal, fill or upgrade.
 	if not state.get("relicNotes", []).any(func(note): return note.id == id):
-		state["relicNotes"] = state.get("relicNotes", [])
-		state.relicNotes.append({"id": id, "kind": "none", "amount": 0})
+		_append_note({"id": id, "kind": "none", "amount": 0})
 
 # Random pickups roll from the room's seed, so they never shift the campaign's reward rolls.
 func _pickup_random(id: String, kind: String, count: int) -> void:
@@ -391,15 +414,18 @@ func _pickup_random(id: String, kind: String, count: int) -> void:
 func _note_relic(id: String, kind: String, amount: int, names: Array[String] = []) -> void:
 	if amount <= 0:
 		return
-	if not state.has("relicNotes"):
-		state["relicNotes"] = []
 	var note := {"id": id, "kind": kind, "amount": amount}
 	if not names.is_empty():
 		note["names"] = names
-	state.relicNotes.append(note)
+	_append_note(note)
 	if not state.has("relicGains"):
 		state["relicGains"] = {}
 	state.relicGains[id] = state.relicGains.get(id, 0) + 1
+
+func _append_note(note: Dictionary) -> void:
+	if not state.has("relicNotes"):
+		state["relicNotes"] = []
+	state.relicNotes.append(note)
 
 func _relic_offer() -> Variant:
 	var pool := _available_relics()
@@ -588,6 +614,8 @@ func enter(room_id: String) -> Dictionary:
 			state["phase"] = "rest"
 			var upgradable := _upgradable_indices()
 			var recovery: int = 14 - _oath_rules.rest_penalty
+			for id in state.relics:
+				recovery = maxi(0, recovery - _relics[id].get("cost", {}).get("rest_heal", 0))
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
 			var missing: int = state.maxHp - state.hp - state.offers.heal
@@ -696,6 +724,9 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			state.gold += 35
 			var recovery: int = 24 - _oath_rules.passage_heal_penalty
 			state["offers"] = {"relic": _relic_offer(), "heal": mini(recovery, state.maxHp - state.hp)}
+			var bargain: Variant = _bargain_offer()
+			if bargain != null:
+				state.offers["bargain"] = bargain
 			state["phase"] = "boss_reward"
 		return accepted
 	var elite: bool = state.roomKind == "elite"
@@ -737,7 +768,8 @@ func choose_trial(enter: bool) -> Dictionary:
 func choose_boss_reward(choice: String) -> Dictionary:
 	if state.phase != "boss_reward":
 		return _fail("No passage reward is open.")
-	if choice == "cache" or (choice == "heal" and state.offers.heal > 0):
+	if choice == "cache" or (choice == "heal" and state.offers.heal > 0) \
+			or (choice == "bargain" and state.offers.has("bargain")):
 		state.erase("relicNotes")
 	match choice:
 		"heal":
@@ -749,6 +781,10 @@ func choose_boss_reward(choice: String) -> Dictionary:
 				state.gold += 35
 			else:
 				_gain_relic(state.offers.relic)
+		"bargain":
+			if not state.offers.has("bargain"):
+				return _fail("No bargain is offered here.")
+			_gain_relic(state.offers.bargain)
 		_:
 			return _fail("Unknown passage reward.")
 	state.offers = {}
@@ -821,6 +857,10 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 			state["deck"][card_index] = {"card": id, "upgraded": true}
 			state.hp -= cost
 			_campaign_relics("rest_upgrade")
+		"leave":
+			# Only when there is nothing to heal and nothing to upgrade, so the room can never trap a run.
+			if state.offers.heal > 0 or not state.offers.upgradable.is_empty():
+				return _fail("Rest or upgrade a card first.")
 		_:
 			return _fail("Unknown rest choice.")
 	_room_done()

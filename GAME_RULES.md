@@ -602,6 +602,23 @@ A card counts after its own effects resolve. The card that wins the fight trigge
 | Scored Tablet | Every second upgraded card | Draw 1 card. |
 | Water Clock | Every third turn | Deal 6 damage to every enemy as the turn starts, before Omens. A Husk it kills bursts against your HP. |
 
+## Bargain relics
+
+Campaign version 90 adds six bargains, for 138 relics in all. Each pairs a strong effect with a cost. After an act boss, the passage offers one bargain as a third choice next to healing and the ordinary relic. Bargains appear nowhere else, so you never receive one without choosing it. The offer rolls from the room's seed and does not change other rewards. Version 89 and older journals have no bargains.
+
+| Relic | Effect | Cost |
+|---|---|---|
+| Overwound Spring | Gain 1 more Energy each turn. | Every enemy starts each fight with 2 Strength. |
+| Bottomless Satchel | Draw 1 more card each turn. | Lose 3 HP at the start of each fight, but never your last. |
+| Glass Heart | Start each fight with 3 Strength. | Lose 14 maximum HP when you take it. |
+| Leaden Anchor | Start each fight with 10 Block and 2 Dexterity. | Also start with 2 Weak. |
+| Debtor’s Seal | Gain 220 gold when you take it. | Resting heals 8 less HP. |
+| Hungry Grindstone | Upgrade 4 random cards when you take it. | Lose all your gold. |
+
+Costs apply before the first turn and do not count as gaining Weak or enemies gaining Strength for other relics. A fight that opens at or below half HP, including after the Satchel's cost, still triggers the half-HP relics. An enemy raised during a fight does not receive the Spring's Strength.
+
+If you are at full health and every card is upgraded, a rest site now lets you move on.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

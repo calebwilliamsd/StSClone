@@ -468,6 +468,14 @@ func _action(value: String, callback: Callable, tooltip := "", available := true
 	button.disabled = not available
 	room_actions.add_child(button)
 
+# Boss relics can carry a cost, so the full text is on the button instead of in a tooltip.
+func _relic_action(verb: String, id: String, choice: String) -> void:
+	_action("%s %s\n%s" % [verb, relics[id].name, relics[id].description],
+		func(): _choose(run.choose_boss_reward.bind(choice)))
+	var button: Button = room_actions.get_child(-1)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size.y = 92
+
 func _choose(callback: Callable) -> void:
 	var result: Dictionary = callback.call()
 	room_message.text = "" if result.ok else result.reason
@@ -718,14 +726,21 @@ func _describe_card(id: String, upgraded := false) -> String:
 		details += "\n" + " · ".join(tags)
 	return details
 
+func _name_list(names: Array) -> String:
+	if names.size() < 3:
+		return " and ".join(names)
+	return ", ".join(names.slice(0, -1)) + " and " + names[-1]
+
 func _note_text(note: Dictionary) -> String:
 	match note.kind:
 		"gold": return "+%d gold" % note.amount
 		"none": return "no effect"
+		"lost_max_hp": return "-%d maximum HP" % note.amount
+		"lost_gold": return "-%d gold" % note.amount
 		"max_hp": return "+%d maximum HP" % note.amount
 		"potion_slot": return "+%d potion slot" % note.amount
-		"upgrade": return "upgraded " + " and ".join(note.names)
-		"potion": return "found " + " and ".join(note.names)
+		"upgrade": return "upgraded " + _name_list(note.names)
+		"potion": return "found " + _name_list(note.names)
 	return "+%d HP" % note.amount
 
 func _render_room() -> void:
@@ -777,8 +792,13 @@ func _render_room() -> void:
 			for id in state.relics:
 				if relics[id].trigger == "rest_upgrade" and not offers.upgradable.is_empty():
 					room_description.text += "\n%s: upgrading heals up to %d HP." % [relics[id].name, relics[id].effects[0].amount]
+				if relics[id].get("cost", {}).has("rest_heal"):
+					room_description.text += "\n%s: resting heals %d less." % [relics[id].name, relics[id].cost.rest_heal]
 			_action("Rest · Recover %d HP" % offers.heal,
 				func(): _choose(run.choose_rest.bind("heal")), "", offers.heal > 0)
+			if offers.heal <= 0 and offers.upgradable.is_empty():
+				room_description.text = "You are at full health and every card is upgraded."
+				_action("Move on", func(): _choose(run.choose_rest.bind("leave")))
 			for index in offers.upgradable:
 				var entry: Variant = state.deck[index]
 				var id: String = entry if entry is String else entry.card
@@ -875,9 +895,12 @@ func _render_room() -> void:
 			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()
 			_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
 				"", offers.heal > 0)
-			var cache := "Take 35 gold" if offers.relic == null else "Take " + str(relics[offers.relic].name)
-			var tooltip := "" if offers.relic == null else str(relics[offers.relic].description)
-			_action(cache, func(): _choose(run.choose_boss_reward.bind("cache")), tooltip)
+			if offers.relic == null:
+				_action("Take 35 gold", func(): _choose(run.choose_boss_reward.bind("cache")))
+			else:
+				_relic_action("Take", offers.relic, "cache")
+			if offers.has("bargain"):
+				_relic_action("Bargain ·", offers.bargain, "bargain")
 		"act_break":
 			var next_name := str(Campaign.act(state.act + 1).name)
 			phase_heading.text = next_name

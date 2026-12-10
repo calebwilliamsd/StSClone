@@ -65,6 +65,7 @@ var rival_relics := false
 var pocket_relics := false
 var breakwater_relics := false
 var abacus_relics := false
+var bargain_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -151,6 +152,7 @@ func _initialize() -> void:
 	pocket_relics = "--pocket-relics" in OS.get_cmdline_user_args()
 	breakwater_relics = "--breakwater-relics" in OS.get_cmdline_user_args()
 	abacus_relics = "--abacus-relics" in OS.get_cmdline_user_args()
+	bargain_relics = "--bargain-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -237,6 +239,10 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if bargain_relics:
+		options = {"seed": 74, "encounter": "rookery", "hp": 70, "maxHp": 80,
+			"regionName": "The Pawned Belfry", "deck": Content.deck_presets().pressure,
+			"relics": ["overwoundSpring", "bottomlessSatchel", "glassHeart", "leadenAnchor"]}
 	if abacus_relics:
 		options = {"seed": 77, "encounter": "sexton", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
 			"regionName": "The Counting House", "deck": ["bellHammer", {"card": "bellHammer", "upgraded": true}, "closeShutters",
@@ -607,6 +613,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif bargain_relics:
+		if not await _play_bargain_relics_showcase():
+			push_error("Bargain relics showcase missed an effect, a cost or victory.")
 			quit(1)
 			return
 	elif abacus_relics:
@@ -2750,6 +2761,18 @@ func _play_apothecary_showcase() -> bool:
 	if not won or screen.combat.result != "victory" or screen.combat.turn != 4:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
+	return true
+
+func _play_bargain_relics_showcase() -> bool:
+	var opening: Dictionary = screen.combat
+	if opening.energy != 4 or opening.piles.hand.size() != 6 or opening.player.hp != 67 \
+			or opening.player.status.strength != 3 or opening.player.status.weak != 2 \
+			or not opening.enemies.all(func(enemy): return enemy.status.strength >= 2):
+		return false
+	await _beat(1.6)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	print("Bargains held: %s. Victory on turn %d with %d HP." % [screen.combat.relics, screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_abacus_relics_showcase() -> bool:

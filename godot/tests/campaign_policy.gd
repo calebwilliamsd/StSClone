@@ -498,6 +498,20 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return minf(4.2, 1.6 + upgrades * 0.9)
 	return INF
 
+# Healthy runs take the bargain; hurt ones recover first. Only the visible offer and HP matter.
+func boss_reward(visible: Dictionary, offers: Dictionary) -> String:
+	if offers.has("bargain") and visible.hp * 10 >= visible.maxHp * 6:
+		match offers.bargain:
+			"glassHeart":
+				if visible.maxHp >= 54:
+					return "bargain"
+			"hungryGrindstone":
+				if visible.gold <= 120:
+					return "bargain"
+			_:
+				return "bargain"
+	return "heal" if offers.heal >= 8 else "cache"
+
 func potion_value(id: String, visible: Dictionary) -> float:
 	match id:
 		"emberTonic": return 5.1 if visible.hp < visible.maxHp - 12 else 3.5

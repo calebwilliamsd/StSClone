@@ -123,7 +123,11 @@ const GUILD_RELIC_FEEDBACK := {
 	"beadAbacus": "+1 Energy on an eighth card",
 	"ashPips": "+5 Block on a second Exhaust",
 	"scoredTablet": "Draw 1 on a second upgraded card",
-	"waterClock": "6 damage to all every third turn"
+	"waterClock": "6 damage to all every third turn",
+	"overwoundSpring": "+1 Energy each turn",
+	"bottomlessSatchel": "Draw 1 more each turn",
+	"glassHeart": "+3 Strength to start the fight",
+	"leadenAnchor": "+10 Block and +2 Dexterity"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -196,6 +200,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Pocket Relics", "relics": ["liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe"]},
 	{"key": "pressure", "label": "Bellkeeper · Breakwater Relics", "relics": ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]},
 	{"key": "pressure", "label": "Bellkeeper · Abacus Relics", "relics": ["strikersCount", "knottedCord", "beadAbacus", "ashPips", "scoredTablet", "waterClock"]},
+	{"key": "pressure", "label": "Bellkeeper · Bargain Relics", "relics": ["overwoundSpring", "bottomlessSatchel", "glassHeart", "leadenAnchor"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -786,6 +791,10 @@ func _render() -> void:
 			var relic_name: String = rules.relic_definitions[event.id].name
 			lines.append("%s  ·  %s" % [relic_name, GUILD_RELIC_FEEDBACK[event.id]] \
 				if GUILD_RELIC_FEEDBACK.has(event.id) else "%s triggered" % relic_name)
+		elif event.kind == "bargain":
+			lines.append("%s  ·  %s" % [rules.relic_definitions[event.id].name, {
+				"enemy_strength": "enemies start with %d Strength", "fight_weak": "you start with %d Weak",
+				"fight_hp": "you lose %d HP"}[event.cost] % event.amount])
 		elif event.kind == "potion":
 			var potion_name: String = rules.potion_definitions[event.id].name
 			lines.append("Used %s on %s" % [potion_name, current.enemies[event.target].name] \

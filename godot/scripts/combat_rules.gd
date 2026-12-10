@@ -52,6 +52,11 @@ func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
 func _natural(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT and value >= 0
 
+func _valid_relic_cost(cost: Variant, bargain: bool) -> bool:
+	# Every bargain states a cost, and nothing else has one.
+	return cost is Dictionary and bargain == not cost.is_empty() and cost.keys().all(func(kind):
+		return kind in Content.RELIC_COSTS and _natural(cost[kind]) and cost[kind] > 0)
+
 func _valid_campaign_effects(effects: Variant, trigger: String) -> bool:
 	if not effects is Array or effects.is_empty():
 		return false
@@ -285,7 +290,8 @@ func validate_content() -> String:
 				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally", "each_turn"] \
+				or not _valid_relic_cost(relic.get("cost", {}), relic.get("bargain", false)) \
 				or (relic.trigger == "tally" and (relic.get("counts") not in Content.TALLY_COUNTS
 					or not _natural(relic.get("every")) or relic.every < 2)) \
 				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
@@ -627,6 +633,10 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
 	_flush_relic_triggers(state)
+	for id in state.relics:
+		if relic_definitions[id].trigger == "each_turn":
+			_log(state, "relic", {"id": id})
+			_queue_item_effects(state, relic_definitions[id].effects, id)
 	if state["turn"] == 2:
 		_trigger_relics(state, "turn_two")
 	if state["turn"] == 3:
@@ -1629,11 +1639,29 @@ func start(options: Dictionary) -> Dictionary:
 	var opening_weak: int = options.get("playerStartWeak", 0)
 	if opening_weak > 0:
 		_give_status(state, state.player, "weak", opening_weak)
+	_pay_fight_costs(state)
 	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")
 	if state.player.hp * 2 <= int(state.player.maxHp):
 		_trigger_relics(state, "first_bloodied")
 	return state
+
+# Bargain costs are part of the opening state, so gaining Weak or enemy Strength here triggers no relic.
+# HP lost here can still leave the hero at half HP, which the opening check in start() then sees.
+func _pay_fight_costs(state: Dictionary) -> void:
+	for id in state.relics:
+		var cost: Dictionary = relic_definitions[id].get("cost", {})
+		if cost.has("enemy_strength"):
+			for enemy in state.enemies:
+				enemy.status.strength += cost.enemy_strength
+			_log(state, "bargain", {"id": id, "cost": "enemy_strength", "amount": cost.enemy_strength})
+		if cost.has("fight_weak"):
+			state.player.status.weak += cost.fight_weak
+			_log(state, "bargain", {"id": id, "cost": "fight_weak", "amount": cost.fight_weak})
+		if cost.has("fight_hp"):
+			var paid := mini(cost.fight_hp, int(state.player.hp) - 1)
+			state.player.hp -= paid
+			_log(state, "bargain", {"id": id, "cost": "fight_hp", "amount": paid})
 
 func rejection(state: Dictionary, command: Dictionary) -> Variant:
 	if state["resolving"] or not state["actionQueue"].is_empty():
@@ -1869,6 +1897,10 @@ func view(state: Dictionary) -> Dictionary:
 			elif move.kind == "siphon" and state.get("reserveSiphonEnergy", false):
 				intent["reserve"] = 1
 				intent["next_energy"] = START_ENERGY - _siphon_amount(state, move)
+				for id in state.relics:
+					if relic_definitions[id].trigger == "each_turn":
+						for effect in relic_definitions[id].effects:
+							intent.next_energy += int(effect.amount) if effect.kind == "energy" else 0
 			elif move.kind == "ward_ally":
 				var recipient := _ward_recipient(state.enemies, index, true)
 				if recipient != index:

@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_verify_victories()
 	_verify_notes()
 	_verify_pickups()
+	_verify_bargains()
 	print("Campaign relic checks: %d total, %d failed" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -169,6 +170,60 @@ func _verify_pickups() -> void:
 	_check("a boss cache applies its pickup and replaces the earlier note", boss.choose_boss_reward("cache").ok
 		and boss.state.maxHp == plain.state.maxHp + 8 and boss.state.relicNotes.map(func(note): return note.id) == ["stoutThread"])
 
+# Opens a boss passage that offers one bargain, then takes it.
+func _bargain(id: String, gold := 80) -> RefCounted:
+	var run := _enter("shop", [], 60)
+	run.state.gold = gold
+	run.state.phase = "boss_reward"
+	run.state.offers = {"relic": "tollPurse", "heal": 4, "bargain": id}
+	return run if run.choose_boss_reward("bargain").ok and run.state.relics == [id] and run.state.phase == "act_break" else null
+
+func _verify_bargains() -> void:
+	var plain := _enter("shop", [])
+	var heart := _bargain("glassHeart")
+	_check("Glass Heart takes 14 maximum HP and caps current HP", heart.state.maxHp == plain.state.maxHp - 14
+		and heart.state.hp == mini(60, heart.state.maxHp) and heart.state.relicNotes.map(func(note): return note.kind) == ["lost_max_hp"])
+	var seal := _bargain("debtorsSeal")
+	_check("Debtor's Seal pays 220 gold", seal.state.gold == 300)
+	var rest := _enter("rest", ["debtorsSeal"], 30)
+	_check("Debtor's Seal makes resting heal 8 less", rest.state.offers.heal == 6)
+	var strict := _enter("rest", ["debtorsSeal", "beddingRoll"], 30, 19)
+	_check("Debtor's Seal, Bedding Roll and the rest oath add up", strict.state.offers.heal == 14 - strict._oath_rules.rest_penalty)
+	var stone := _bargain("hungryGrindstone")
+	_check("Hungry Grindstone upgrades four cards and takes all gold", stone.state.gold == 0
+		and stone.state.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size() == 4
+		and stone.state.relicNotes.map(func(note): return note.kind) == ["upgrade", "lost_gold"])
+	var finished := _enter("rest", [], 30)
+	_check("a rest site cannot be skipped while it can still help", not finished.choose_rest("leave").ok)
+	finished.state.offers.heal = 0
+	finished.state.offers.upgradable = []
+	_check("a rest site with nothing to do lets the run move on", finished.choose_rest("leave").ok and finished.state.phase == "room_done")
+	# Every real boss passage from v90 offers one bargain; ordinary relic sources never do.
+	var offered := {}
+	var clean := true
+	var restored_ok := false
+	for seed in range(40):
+		var run := Run.new(seed)
+		var older := Run.new(seed, [], 3, 0, Content.ABACUS_RELICS_VERSION)
+		for passage in [run, older]:
+			passage.state.current = passage.state.map[-1][0].id
+		var id: Variant = run._bargain_offer()
+		offered[id] = true
+		clean = clean and older._bargain_offer() == null and not run._available_relics().has(id)
+	_check("bargains appear only at boss passages, and all six turn up", clean and offered.size() == 6 and not offered.has(null))
+	for seed in range(60):
+		var played := Run.new(seed)
+		while played.state.result == null and played.state.phase == "route":
+			if not played.enter(played.legal_rooms()[0]).ok or not _clear_room(played):
+				break
+		if played.state.phase != "boss_reward":
+			continue
+		restored_ok = played.state.offers.has("bargain") and played.choose_boss_reward("bargain").ok
+		var restored := Snapshot.restore(Snapshot.take(played))
+		restored_ok = restored_ok and restored.ok and restored.run.state == played.state
+		break
+	_check("a naturally won bargain restores exactly from its journal", restored_ok)
+
 func _clear_room(run: RefCounted) -> bool:
 	match run.state.phase:
 		"combat":
@@ -181,7 +236,10 @@ func _clear_room(run: RefCounted) -> bool:
 			if run.state.phase == "reward":
 				run.choose_reward("skip")
 		"rest":
-			run.choose_rest("upgrade", run.state.offers.upgradable[0])
+			if run.state.offers.upgradable.is_empty():
+				run.choose_rest("heal" if run.state.offers.heal > 0 else "leave")
+			else:
+				run.choose_rest("upgrade", run.state.offers.upgradable[0])
 		"shop":
 			run.shop_action("leave")
 		"event":

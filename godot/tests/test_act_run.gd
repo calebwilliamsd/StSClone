@@ -61,6 +61,8 @@ func _finish_fast(run: RefCounted) -> bool:
 		"rest":
 			if run.state["offers"]["heal"] > 0:
 				return run.choose_rest("heal")["ok"]
+			if run.state.offers.upgradable.is_empty():
+				return run.choose_rest("leave").ok
 			return run.choose_rest("upgrade", run.state["offers"]["upgradable"][0])["ok"]
 		"event":
 			return run.choose_event("leave")["ok"]
@@ -278,7 +280,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					if combat.relicUsed.has(id):
 						relic_samples[id][2] += 1
 						relic_samples[id][3] += int(combat.relicUsed[id]
-							or combat.get("tallies", {}).get(id, 0) >= Content.relics()[id].get("every", 1 << 30))
+							or combat.get("tallies", {}).get(id, 0) >= Content.relics()[id].get("every", 1 << 30)
+							or Content.relics()[id].trigger == "each_turn")
 				if not potion_samples.is_empty():
 					for id in options.potions:
 						if potion_samples.has(id):
@@ -371,8 +374,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				if not rest_offer.upgradable.is_empty():
 					upgrade_index = rest_offer.upgradable[0] if planner == null else \
 						planner.upgrade(_observe_campaign(run), rest_offer.upgradable)
-				var heal := recovery > 0 and (planner == null or recovery >= 7 or upgrade_index == -1)
-				if not run.choose_rest("heal" if heal else "upgrade", upgrade_index if not heal else -1).ok:
+				# A badly hurt hero takes even a small rest, such as one reduced by Debtor's Seal.
+				var heal: bool = recovery > 0 and (planner == null or recovery >= 7 or upgrade_index == -1
+					or run.state.hp * 10 < run.state.maxHp * 4)
+				var rest_action := "heal" if heal else ("leave" if upgrade_index == -1 else "upgrade")
+				if not run.choose_rest(rest_action, upgrade_index if not heal else -1).ok:
 					all_actions_ok = false
 					break
 			"event":
@@ -466,6 +472,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			break
 		if run.state.phase == "boss_reward":
 			var choice := "heal" if run.state.offers.heal >= 8 else "cache"
+			if planner != null:
+				choice = planner.boss_reward(_observe_campaign(run), run.state.offers)
 			if not run.choose_boss_reward(choice).ok or not run.advance_act().ok:
 				all_actions_ok = false
 				break
@@ -848,6 +856,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--bargain-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(19900, 24, Content.BARGAIN_RELICS_VERSION)
+	if "--bargain-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(20000, 24, Content.BARGAIN_RELICS_VERSION)
 	if "--abacus-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(19600, 24, Content.ABACUS_RELICS_VERSION)
 	if "--abacus-relics-holdout" in OS.get_cmdline_user_args():
@@ -3076,9 +3088,9 @@ func _report_guild_relics(first_seed: int, count: int, current := Content.GUILD_
 	# shop stock is reported rather than required; acquisition and triggering still are.
 	for id in added:
 		_check(id + " acquired and triggered in matched runs", totals[id][3] > 0 and totals[id][4] > 0)
-		if totals[id][0] == 0:
+		if totals[id][0] == 0 and not definitions[id].get("bargain", false):
 			print("Note: no merchant stocked %s in this sample." % id)
-	_check("merchants stocked at least one new relic in matched runs", added.any(func(id): return totals[id][0] > 0))
+	_check("merchants stocked at least one new relic in matched runs", current == Content.BARGAIN_RELICS_VERSION or added.any(func(id): return totals[id][0] > 0))
 	print("v%d relics shop offers/buys, fights carried/triggered, campaigns acquired: " % current, totals)
 
 func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
@@ -4138,6 +4150,19 @@ func _verify_tideglass_rotation() -> void:
 	var abacus_relics := Run.new(60, [], 3, 0, Content.ABACUS_RELICS_VERSION)._available_relics()
 	_check("the v89 abacus relics join only the relic pool", abacus_stable
 		and abacus_relics.size() == breakwater_relics.size() + 6 and breakwater_relics.all(func(id): return abacus_relics.has(id)))
+	var bargain_stable := true
+	for seed in range(750, 780):
+		var before := Run.new(seed, [], 3, 0, Content.ABACUS_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.BARGAIN_RELICS_VERSION)
+		bargain_stable = bargain_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool() \
+			and before._available_relics() == after._available_relics()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				bargain_stable = bargain_stable and after._encounter(slot) == before._encounter(slot)
+	_check("the v90 bargain relics join no ordinary relic pool", bargain_stable)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -400,7 +400,7 @@ func _verify_distinct_relics() -> void:
 	var relics: Dictionary = Content.relics()
 	for id in relics:
 		var shape: Array = relics[id].get("effects", []).map(func(effect): return "%s:%s" % [effect.get("kind", ""), effect.get("status", "")])
-		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("counts", ""), shape]
+		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("counts", "") + "".join(relics[id].get("cost", {}).keys()), shape]
 		# Two pairs shipped in v73 and v76 before this check counted amounts as the same design.
 		# They stay as they are so saved runs keep their rules; nothing new may join them.
 		if seen.has(key) and not ["spareRatchet=saltedLedger", "sextonsCoin=surveyorsRope"].has("%s=%s" % [seen[key], id]):
@@ -428,6 +428,71 @@ func _verify_wayfarer_relics(rules: RefCounted) -> void:
 	_check("campaign relics may only give gold or healing, and combat relics may not give gold", rejected
 		and "Invalid relic" in Rules.new({}, {}, {"badGold": {"name": "Bad Gold", "description": "x",
 			"trigger": "combat_start", "effects": [{"kind": "gold", "amount": 5}]}}).validation_error)
+
+func _verify_bargain_relics(rules: RefCounted) -> void:
+	var deck := []
+	deck.resize(20)
+	deck.fill("closeShutters")
+	var options := _options(deck, "rookery", 42, 50)
+	options.maxHp = 64
+	var plain: Dictionary = rules.start(options)
+	var start := func(relics: Array, hp := 50) -> Dictionary:
+		var held := options.duplicate(true)
+		held.relics = relics
+		held.hp = hp
+		return rules.start(held)
+	var spring: Dictionary = start.call(["overwoundSpring"])
+	_check("Overwound Spring gives 1 Energy on turn one and 2 Strength to every enemy", spring.energy == plain.energy + 1
+		and spring.enemies.all(func(enemy): return enemy.status.strength == 2))
+	_check("enemy intents show the bargained Strength", rules.view(plain).enemies[0].intent.kind == "attack"
+		and rules.view(spring).enemies[0].intent.amount == rules.view(plain).enemies[0].intent.amount + 2)
+	rules.dispatch(spring, {"type": "end"})
+	rules.dispatch(plain, {"type": "end"})
+	_check("Overwound Spring pays every turn and is never spent", spring.turn == 2 and spring.energy == plain.energy + 1
+		and not spring.relicUsed.overwoundSpring and spring.player.hp == plain.player.hp - 2)
+	var satchel: Dictionary = start.call(["bottomlessSatchel"])
+	_check("Bottomless Satchel draws 1 more card and costs 3 HP", satchel.piles.hand.size() == 6 and satchel.player.hp == 47)
+	rules.dispatch(satchel, {"type": "end"})
+	_check("Bottomless Satchel draws on later turns without another cost", satchel.piles.hand.size() == 6
+		and satchel.player.hp == plain.player.hp - 3)
+	_check("the Satchel's cost never takes the last HP", start.call(["bottomlessSatchel"], 2).player.hp == 1
+		and start.call(["bottomlessSatchel"], 1).player.hp == 1)
+	var crown_options := _options(deck, "hollow_crown", 42, 60)
+	crown_options.maxHp = 64
+	crown_options.reserveSiphonEnergy = true
+	crown_options.relics = ["overwoundSpring"]
+	var crown: Dictionary = rules.start(crown_options)
+	var forecasts := 0
+	var forecast_ok := true
+	for _turn in range(6):
+		var intent: Dictionary = rules.view(crown).enemies[0].intent
+		rules.dispatch(crown, {"type": "end"})
+		if crown.result != null:
+			break
+		if intent.kind == "siphon":
+			forecasts += 1
+			forecast_ok = forecast_ok and intent.next_energy == crown.energy
+	_check("the Siphon forecast includes Overwound Spring", forecasts > 0 and forecast_ok)
+	var full_options := options.duplicate(true)
+	full_options.relics = ["bottomlessSatchel"]
+	full_options.openingHandSize = 10
+	_check("Bottomless Satchel respects the hand limit", rules.start(full_options).piles.hand.size() == Rules.HAND_LIMIT)
+	var heart: Dictionary = start.call(["glassHeart"])
+	_check("Glass Heart starts the fight with 3 Strength", heart.player.status.strength == 3 and heart.player.hp == 50)
+	var anchor: Dictionary = start.call(["leadenAnchor"])
+	_check("Leaden Anchor starts with 10 Block, 2 Dexterity and 2 Weak", anchor.player.block == 10
+		and anchor.player.status.dexterity == 2 and anchor.player.status.weak == 2)
+	var paired: Dictionary = start.call(["saltWard", "leadLining", "hushWeight", "overwoundSpring", "leadenAnchor"])
+	_check("bargain costs trigger no other relic", not paired.relicUsed.saltWard and not paired.relicUsed.leadLining
+		and not paired.relicUsed.hushWeight)
+	_play(rules, satchel, "closeShutters")
+	var satchel_options := options.duplicate(true)
+	satchel_options.relics = ["bottomlessSatchel"]
+	_check("a fight with a bargain replays exactly", rules.replay(satchel_options, satchel.commands) == satchel)
+	for bad in [{"bargain": true}, {"cost": {"fight_hp": 3}}, {"bargain": true, "cost": {"soul": 1}}, {"bargain": true, "cost": {"fight_hp": 0}}]:
+		var definition: Dictionary = {"name": "Bad Bargain", "description": "x", "trigger": "each_turn", "effects": [{"kind": "draw", "amount": 1}]}
+		definition.merge(bad)
+		_check("a bargain defined as %s fails validation" % [bad], "Invalid relic" in Rules.new({}, {}, {"badBargain": definition}, {}).validation_error)
 
 func _verify_abacus_relics(rules: RefCounted) -> void:
 	var attacks := []
@@ -2326,6 +2391,7 @@ func _initialize() -> void:
 	_verify_pocket_relics(rules)
 	_verify_breakwater_relics(rules)
 	_verify_abacus_relics(rules)
+	_verify_bargain_relics(rules)
 	_verify_wayfarer_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)

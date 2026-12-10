@@ -4,6 +4,7 @@ extends SceneTree
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Run = preload("res://scripts/act_run.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
+const BARGAINS := ["glassHeart", "debtorsSeal", "hungryGrindstone"]
 const PICKUPS := ["stoutThread", "sealedPurse", "grindersGift", "deepSash", "crateOfVials", "warmLadle"]
 const RELICS := ["tollPurse", "roadsideCairn", "beddingRoll", "whetstoneKit", "pilgrimsFlask", "bountyLedger"]
 
@@ -51,6 +52,18 @@ func _play() -> void:
 			if not screen.room_description.text.contains(screen.relics[id].name):
 				push_error("A pickup was missing from the room text: " + id)
 			print(screen.room_description.text.replace("\n", " "))
+		quit()
+		return
+	if "--bargains" in OS.get_cmdline_user_args():
+		for id in BARGAINS:
+			var run := _staged("boss")
+			run.state.relics = []
+			run.state.phase = "boss_reward"
+			run.state.offers = {"relic": "tollPurse", "heal": 24, "bargain": id}
+			await _show(screen, run)
+			run.choose_boss_reward("bargain")
+			await _show(screen, run)
+			print(id, ": ", screen.room_description.text.replace("\n", " "))
 		quit()
 		return
 	var paid := {}

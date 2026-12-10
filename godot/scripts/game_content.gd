@@ -35,8 +35,11 @@ const WAYFARER_RELICS_VERSION := 86
 const SATCHEL_RELICS_VERSION := 87
 const BREAKWATER_RELICS_VERSION := 88
 const ABACUS_RELICS_VERSION := 89
+const BARGAIN_RELICS_VERSION := 90
 # These fire in the campaign rather than in combat. All but "pickup" fire every time and only give gold or healing.
 const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite", "pickup"]
+# Bargain relics pair an effect with a "cost". Only a boss passage offers them, where they can be refused.
+const RELIC_COSTS := ["enemy_strength", "fight_hp", "fight_weak", "max_hp", "rest_heal", "all_gold"]
 # What a "tally" relic can count. It pays out each time its count reaches another multiple of "every".
 const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn"]
 const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
@@ -990,6 +993,48 @@ static func relics() -> Dictionary:
 			"description": "At the start of every third turn in a combat, deal 6 damage to every enemy.",
 			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "turn", "every": 3,
 			"effects": [{"kind": "blast", "amount": 6}]
+		},
+		"overwoundSpring": {
+			"name": "Overwound Spring",
+			"description": "Gain 1 more Energy each turn. Cost: every enemy starts each fight with 2 Strength.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "each_turn", "cost": {"enemy_strength": 2},
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"bottomlessSatchel": {
+			"name": "Bottomless Satchel",
+			"description": "Draw 1 more card each turn. Cost: lose 3 HP at the start of each fight, but never your last.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "each_turn", "cost": {"fight_hp": 3},
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"glassHeart": {
+			"name": "Glass Heart",
+			"description": "Start each fight with 3 Strength. Cost: lose 14 maximum HP when you take this.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "combat_start", "cost": {"max_hp": 14},
+			"effects": [{"kind": "strength", "amount": 3}]
+		},
+		"leadenAnchor": {
+			"name": "Leaden Anchor",
+			"description": "Start each fight with 10 Block and 2 Dexterity. Cost: also start with 2 Weak.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "combat_start", "cost": {"fight_weak": 2},
+			"effects": [_block(10), {"kind": "status", "target": "self", "status": "dexterity", "amount": 2}]
+		},
+		"debtorsSeal": {
+			"name": "Debtor's Seal",
+			"description": "When you take this, gain 220 gold. Cost: resting heals 8 less HP.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "pickup", "cost": {"rest_heal": 8},
+			"effects": [{"kind": "gold", "amount": 220}]
+		},
+		"hungryGrindstone": {
+			"name": "Hungry Grindstone",
+			"description": "When you take this, upgrade 4 random cards. Cost: lose all your gold.",
+			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
+			"trigger": "pickup", "cost": {"all_gold": 1},
+			"effects": [{"kind": "upgrade", "amount": 4}]
 		}
 	}
 
