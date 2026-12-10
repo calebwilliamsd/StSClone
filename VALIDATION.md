@@ -1,5 +1,29 @@
 # Validation
 
+## December 10, 2026 — Pocket relics and the fourth-card trigger
+
+- Campaign version 85 adds a fourth-card-in-a-turn relic trigger and six shared relics, for 108 of the 150-relic target. Unused Pocket relics show the turn's count, such as 3/4, beside their name.
+- The trigger changed twice during testing:
+  - "Play the last card in your hand" never fired in seven scripted showcase fights.
+  - "Play a third card" fired in all but one of the 314 fights that carried one of the relics, so it was not a real condition.
+  - "Play a fourth card" fired in 258 of 317.
+- All 575 combat checks passed, including 8 new checks: counts from different turns do not add up, the relics wait through three cards, the count is shown, the fourth card triggers all six with exact results against an identical relic-free fight, fights without these relics keep no count, and a Husk burst caused by Last Ember is final.
+- The 140 default act checks passed, including a check that v85 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed.
+- An independent read-only review found one defect, now fixed. If Last Ember's damage burst a Husk and killed the hero, Quiet Tithe then healed them and the fight went on. Relic resolution now stops once the hero is dead. By reading the code, the same hole existed for Challenge Coin with Mender's Thread (v84) and Thorn Collar with Bitter Root (v83). The fix is not version-gated, so a v83 or v84 journal that relied on such a revival would replay differently.
+- On seeds 18800–18823 and holdout 18900–18923, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. One report gate failed and is left as recorded: in the main sample Second Bellows was carried in only one fight and did not trigger. In the holdout it triggered in 41 of 43. Every other gate passed. Clears went from 223 to 216 of 768 (main 107 → 105, holdout 116 → 111). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Lining Pocket | 3 / 1 | 32 / 29 | 7 |
+| Second Bellows | 3 / 0 | 44 / 41 | 12 |
+| Open Palm | 1 / 0 | 79 / 59 | 13 |
+| Empty Scabbard | 1 / 0 | 24 / 19 | 7 |
+| Last Ember | 2 / 1 | 43 / 37 | 8 |
+| Quiet Tithe | 2 / 0 | 95 / 73 | 15 |
+
+- The seed 74 native showcase, starting at 70 of 80 HP against a Bell Escort with 10 opening Block, won on turn three with 70 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Pocket-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Rival relics and the enemy-Strength trigger
 
 - Campaign version 84 adds a first-enemy-Strength relic trigger, a new "sap" relic effect and six shared relics, for 102 of the 150-relic target.

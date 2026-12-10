@@ -275,7 +275,7 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn"] \
 				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
@@ -588,6 +588,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.verdictEvidence = 0
 	if state.has("cardsPlayedThisTurn"):
 		state.cardsPlayedThisTurn = 0
+	if state.has("turnCards"):
+		state.turnCards = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	_flush_relic_triggers(state)
@@ -1096,9 +1098,10 @@ func _drain_action_queue(state: Dictionary) -> void:
 	_flush_relic_triggers(state)
 
 func _trigger_relics(state: Dictionary, trigger: String) -> void:
-	if state["player"]["hp"] == 0:
-		return
 	for id in state["relics"]:
+		# An earlier relic's blast can burst a Husk and kill the hero; later relics must not revive them.
+		if state["player"]["hp"] == 0:
+			return
 		if state["relicUsed"][id] or relic_definitions[id]["trigger"] != trigger:
 			continue
 		state["relicUsed"][id] = true
@@ -1183,6 +1186,10 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_trigger_relics(state, "first_partial_kill")
 	if _play_emitted_event(state, first_effect, "death"):
 		_trigger_relics(state, "first_kill")
+	if state.has("turnCards"):
+		state.turnCards += 1
+		if state.turnCards == 4:
+			_trigger_relics(state, "fourth_card_turn")
 	_settle(state)
 	if state.result == null:
 		_advance_clocks(state)
@@ -1508,6 +1515,8 @@ func start(options: Dictionary) -> Dictionary:
 		state["omens"] = []
 	for id in owned_relics:
 		state["relicUsed"][id] = false
+		if relic_definitions[id].trigger == "fourth_card_turn":
+			state["turnCards"] = 0
 	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
 		var actor := _actor(enemy["name"], enemy["hp"])
@@ -1703,6 +1712,8 @@ func view(state: Dictionary) -> Dictionary:
 			"id": id, "name": definition["name"], "description": definition["description"],
 			"used": state["relicUsed"][id]
 		})
+		if definition["trigger"] == "fourth_card_turn" and not state["relicUsed"][id]:
+			relics[-1]["progress"] = "%d/4" % mini(4, state.turnCards)
 	var potions := []
 	for id in state["potions"]:
 		if id == null:

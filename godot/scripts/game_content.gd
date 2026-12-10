@@ -30,6 +30,7 @@ const MILL_RELICS_VERSION := 81
 const BRINK_RELICS_VERSION := 82
 const WARD_RELICS_VERSION := 83
 const RIVAL_RELICS_VERSION := 84
+const POCKET_RELICS_VERSION := 85
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -800,6 +801,42 @@ static func relics() -> Dictionary:
 			"description": "The first time an enemy gains Strength each combat, heal 5 HP.",
 			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
 			"effects": [{"kind": "heal", "amount": 5}]
+		},
+		"liningPocket": {
+			"name": "Lining Pocket",
+			"description": "The first time you play a fourth card in one turn each combat, draw 2 cards.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"secondBellows": {
+			"name": "Second Bellows",
+			"description": "The first time you play a fourth card in one turn each combat, gain 1 Energy.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"openPalm": {
+			"name": "Open Palm",
+			"description": "The first time you play a fourth card in one turn each combat, gain 8 Block.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [_block(8)]
+		},
+		"emptyScabbard": {
+			"name": "Empty Scabbard",
+			"description": "The first time you play a fourth card in one turn each combat, gain 1 Strength.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"lastEmber": {
+			"name": "Last Ember",
+			"description": "The first time you play a fourth card in one turn each combat, deal 6 damage to every enemy.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [{"kind": "blast", "amount": 6}]
+		},
+		"quietTithe": {
+			"name": "Quiet Tithe",
+			"description": "The first time you play a fourth card in one turn each combat, heal 4 HP.",
+			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
+			"effects": [{"kind": "heal", "amount": 4}]
 		}
 	}
 

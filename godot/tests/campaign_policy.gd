@@ -415,6 +415,14 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe":
+			# Cheap cards reach a fourth play sooner.
+			var cheap := 0
+			for entry in visible.deck:
+				var cost = cards[entry if entry is String else entry.card].cost
+				cheap += int(cost is int and cost <= 0)
+			return {"liningPocket": 3.9, "secondBellows": 4.0, "openPalm": 3.7, "emptyScabbard": 3.9,
+				"lastEmber": 4.0, "quietTithe": 3.4}[id] + minf(cheap * 0.12, 0.6)
 		"hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread":
 			# Elites and bosses that scale make these count most in the fights that matter.
 			return {"hushWeight": 3.9, "dampingCloth": 3.9, "rivalsMark": 4.1, "steadyHand": 3.7,

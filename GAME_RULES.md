@@ -533,6 +533,21 @@ They may not draw cards or give Energy. Hush Weight leaves negative Strength alo
 | Challenge Coin | Deal 5 damage to every enemy, through Block. |
 | Mender’s Thread | Heal 5 HP. |
 
+## Pocket relics
+
+Campaign version 85 adds a fourth-card trigger and six shared relics that use it, for 108 relics in all. Version 84 and older journals keep their original pools. Each Pocket relic triggers once per combat, the first time you play a fourth card in one turn. The count restarts every turn, potions do not count, and unused Pocket relics show the count beside their name. They resolve after the fourth card's own effects and other card-play relics.
+
+| Relic | Effect |
+|---|---|
+| Lining Pocket | Draw 2 cards. |
+| Second Bellows | Gain 1 Energy. |
+| Open Palm | Gain 8 Block. |
+| Empty Scabbard | Gain 1 Strength. |
+| Last Ember | Deal 6 damage to every enemy, through Block. |
+| Quiet Tithe | Heal 4 HP. |
+
+If a relic's damage bursts a Husk and kills you, the fight is lost and no later relic on that trigger resolves.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

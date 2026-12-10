@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--pocket-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(18800, 24, Content.POCKET_RELICS_VERSION)
+	if "--pocket-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(18900, 24, Content.POCKET_RELICS_VERSION)
 	if "--rival-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(18600, 24, Content.RIVAL_RELICS_VERSION)
 	if "--rival-relics-holdout" in OS.get_cmdline_user_args():
@@ -4035,6 +4039,20 @@ func _verify_tideglass_rotation() -> void:
 	var rival_relics := Run.new(60, [], 3, 0, Content.RIVAL_RELICS_VERSION)._available_relics()
 	_check("the v84 rival relics join only the relic pool", rival_stable
 		and rival_relics.size() == ward_relics.size() + 6 and ward_relics.all(func(id): return rival_relics.has(id)))
+	var pocket_stable := true
+	for seed in range(600, 630):
+		var before := Run.new(seed, [], 3, 0, Content.RIVAL_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.POCKET_RELICS_VERSION)
+		pocket_stable = pocket_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				pocket_stable = pocket_stable and after._encounter(slot) == before._encounter(slot)
+	var pocket_relics := Run.new(60, [], 3, 0, Content.POCKET_RELICS_VERSION)._available_relics()
+	_check("the v85 pocket relics join only the relic pool", pocket_stable
+		and pocket_relics.size() == rival_relics.size() + 6 and rival_relics.all(func(id): return pocket_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

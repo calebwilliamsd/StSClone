@@ -410,6 +410,54 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_pocket_relics(rules: RefCounted) -> void:
+	var deck := []
+	deck.resize(14)
+	deck.fill("copperSplinter")
+	var plain_options := _options(deck, "corroded", 42, 50)
+	plain_options.maxHp = 64
+	var plain: Dictionary = rules.start(plain_options)
+	var options := plain_options.duplicate(true)
+	options.relics = ["liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe"]
+	var split: Dictionary = rules.start(options)
+	for _index in range(3):
+		_play(rules, split, "copperSplinter")
+	rules.dispatch(split, {"type": "end"})
+	_play(rules, split, "copperSplinter")
+	_check("cards from different turns do not add up to a fourth card", split.turn == 2
+		and split.relics.all(func(id): return not split.relicUsed[id]))
+	var state: Dictionary = rules.start(options)
+	for _index in range(3):
+		_play(rules, state, "copperSplinter")
+		_play(rules, plain, "copperSplinter")
+	_check("an unused Pocket relic shows the turn's card count",
+		rules.view(state).relics.all(func(relic): return relic.progress == "3/4"))
+	_check("Pocket relics wait through the first three cards of a turn", state.relics.all(func(id): return not state.relicUsed[id])
+		and state.enemies[0].hp == plain.enemies[0].hp)
+	_check("the fourth card in one turn triggers all six Pocket relics", _play(rules, state, "copperSplinter")
+		and _play(rules, plain, "copperSplinter") and state.relics.all(func(id): return state.relicUsed[id]))
+	_check("the Pocket relics draw 2, give Energy, Block, Strength, heal and hit every enemy",
+		state.piles.hand.size() == plain.piles.hand.size() + 2 and state.energy == plain.energy + 1
+		and state.player.block == 8 and state.player.status.strength == 1 and state.player.hp == 54
+		and state.enemies[0].hp == plain.enemies[0].hp - 6)
+	_check("fights without a fourth-card relic keep no card count", not plain.has("turnCards"))
+	for pair in [["lastEmber"], ["lastEmber", "quietTithe"]]:
+		var burst_options := _options(deck, "ember_husks", 42, 4)
+		burst_options.maxHp = 64
+		burst_options.relics = pair
+		var burst: Dictionary = rules.start(burst_options)
+		for _index in range(3):
+			_play(rules, burst, "copperSplinter", 1)
+		burst.player.hp = 4
+		burst.player.block = 0
+		for enemy in burst.enemies:
+			if enemy.has("burst"):
+				enemy.hp = 6
+				enemy.block = 0
+		_play(rules, burst, "copperSplinter", 1)
+		_check("a Husk burst from Last Ember is final with relics %s" % [pair], burst.player.hp == 0
+			and burst.result == "defeat" and not burst.relicUsed.get("quietTithe", false))
+
 func _verify_rival_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
@@ -2107,6 +2155,7 @@ func _initialize() -> void:
 	_verify_brink_relics(rules)
 	_verify_ward_relics(rules)
 	_verify_rival_relics(rules)
+	_verify_pocket_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

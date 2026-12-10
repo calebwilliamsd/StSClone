@@ -105,7 +105,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"rivalsMark": "+2 Strength when they scale",
 	"steadyHand": "+1 Dexterity when they scale",
 	"challengeCoin": "5 damage to all when they scale",
-	"mendersThread": "Heal 5 when they scale"
+	"mendersThread": "Heal 5 when they scale",
+	"liningPocket": "Draw 2 on a fourth card",
+	"secondBellows": "+1 Energy on a fourth card",
+	"openPalm": "+8 Block on a fourth card",
+	"emptyScabbard": "+1 Strength on a fourth card",
+	"lastEmber": "6 damage to all on a fourth card",
+	"quietTithe": "Heal 4 on a fourth card"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -175,6 +181,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Brink Relics", "relics": ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]},
 	{"key": "pressure", "label": "Bellkeeper · Ward Relics", "relics": ["saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone"]},
 	{"key": "pressure", "label": "Bellkeeper · Rival Relics", "relics": ["hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread"]},
+	{"key": "pressure", "label": "Bellkeeper · Pocket Relics", "relics": ["liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -613,7 +620,8 @@ func _render() -> void:
 	var relic_prefix := "RELIC  " if relics.size() == 1 else ""
 	var spent_relics := 0
 	for relic in relics:
-		var name_and_status := "%s%s" % [relic.name, " (spent)" if relic.used else ""]
+		var note := " (spent)" if relic.used else (" (%s)" % relic.progress if relic.has("progress") else "")
+		var name_and_status: String = relic.name + note
 		relic_lines.append(relic_prefix + name_and_status)
 		relic_details.append("%s — %s" % [name_and_status, relic.description])
 		if relic.used:
