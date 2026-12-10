@@ -27,7 +27,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"fourthChime": "+2 Energy on turn 4",
 	"brassThimble": "+1 Dexterity to open the fight",
 	"sootLantern": "Every enemy gains 1 Weak",
-	"mendedBellrope": "Heal 3 on turn 3"
+	"mendedBellrope": "Heal 3 on turn 3",
+	"gaffersGlove": "+4 Block after an Attack",
+	"tinderPouch": "Every enemy gains 2 Scorch",
+	"fogHorn": "+10 Block on turn 4",
+	"cinderTongs": "Draw 1 after an Exhaust",
+	"tatteredPennant": "+8 Block after a kill",
+	"pilgrimsCandle": "Draw 2 after a kill"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -65,6 +71,8 @@ const LAB_DECKS := [
 		"potions": ["wardglass"], "enemyStartBlock": 4},
 	{"key": "pressure", "label": "Bellkeeper · Chandler Relics",
 		"relics": ["ropewalkKnot", "sextonsCoin", "fourthChime", "brassThimble", "sootLantern", "mendedBellrope"]},
+	{"key": "pressure", "label": "Bellkeeper · Tinker Relics",
+		"relics": ["gaffersGlove", "tinderPouch", "fogHorn", "cinderTongs", "tatteredPennant", "pilgrimsCandle"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

@@ -45,6 +45,7 @@ var astral_vigil := false
 var guild_relics := false
 var curio_relics := false
 var chandler_relics := false
+var tinker_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -111,6 +112,7 @@ func _initialize() -> void:
 	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
 	curio_relics = "--curio-relics" in OS.get_cmdline_user_args()
 	chandler_relics = "--chandler-relics" in OS.get_cmdline_user_args()
+	tinker_relics = "--tinker-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -197,6 +199,10 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if tinker_relics:
+		options = {"seed": 27, "encounter": "bell_escort", "hp": 80, "enemyStartBlock": 10, "regionName": "The Mute Belfry",
+			"deck": Content.deck_presets().pressure,
+			"relics": ["gaffersGlove", "tinderPouch", "fogHorn", "cinderTongs", "tatteredPennant", "pilgrimsCandle"]}
 	if chandler_relics:
 		options = {"seed": 23, "encounter": "carillon", "regionName": "The Tideworks",
 			"deck": Content.deck_presets().pressure,
@@ -492,6 +498,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif tinker_relics:
+		if not await _play_tinker_relics_showcase():
+			push_error("Tinker relics showcase missed a relic trigger or victory.")
 			quit(1)
 			return
 	elif chandler_relics:
@@ -2527,6 +2538,19 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_tinker_relics_showcase() -> bool:
+	if not screen.combat.enemies.all(func(enemy): return enemy.status.scorch == 2):
+		return false
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id)
+	print("Tinker relics fired: %s. Victory on turn %d with %d HP." % [fired, screen.combat.turn, screen.combat.player.hp])
+	return ["gaffersGlove", "tinderPouch", "fogHorn", "cinderTongs", "tatteredPennant", "pilgrimsCandle"].all(func(id): return fired.has(id))
 
 func _play_chandler_relics_showcase() -> bool:
 	if screen.combat.player.status.dexterity != 1 or not screen.combat.enemies.all(func(enemy): return enemy.status.weak == 1):

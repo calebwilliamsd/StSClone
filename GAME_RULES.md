@@ -288,6 +288,19 @@ Campaign version 67 adds six more shared relics to the same pools, for 24 in all
 | Soot Lantern | At the start of each fight, every living enemy gains 1 Weak. A Reflux Smelter returns 1 Weak to you. |
 | Mended Bellrope | Heal 3 HP at the start of player turn three. |
 
+## Tinker relics
+
+Campaign version 68 adds six more shared relics to the same pools, for 30 in all. Version 67 and older journals keep their original pools. Each Tinker relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Gaffer’s Glove | Gain 4 Block after the first Attack you play finishes resolving. |
+| Tinder Pouch | At the start of each fight, every living enemy gains 2 Scorch. Enemy Scorch deals its value at the end of that enemy's turn, then falls by 1. A Reflux Smelter returns 2 Scorch to you. |
+| Fog Horn | Gain 10 Block at the start of player turn four, after that turn's Block is cleared. |
+| Cinder Tongs | Draw 1 after the first played card that Exhausts. It shares the trigger with Copper Latch, and both resolve in the order they were acquired. |
+| Tattered Pennant | Gain 8 Block the first time a played card defeats an enemy while another enemy still stands, as Rout Standard judges it. |
+| Pilgrim’s Candle | Draw 2 the first time a card you play defeats an enemy, including the last one. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

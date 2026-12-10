@@ -256,6 +256,41 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_tinker_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "copperSplinter", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["tinderPouch", "fogHorn"]
+	var state: Dictionary = rules.start(options)
+	_check("Tinder Pouch gives every enemy 2 Scorch", state.enemies.all(func(enemy): return enemy.status.scorch == 2))
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Tinder Pouch Scorch burns 2 then 1", state.enemies[0].hp == 20 and state.enemies[0].status.scorch == 1)
+	rules.dispatch(state, end)
+	_check("Fog Horn waits until turn four", state.turn == 3 and not state.relicUsed.fogHorn)
+	rules.dispatch(state, end)
+	_check("Fog Horn gives 10 Block on turn four", state.result == null and state.turn == 4
+		and state.player.block == 10 and state.relicUsed.fogHorn)
+	var play_options := _options(deck)
+	play_options.relics = ["gaffersGlove", "cinderTongs"]
+	var play: Dictionary = rules.start(play_options)
+	_check("Gaffer's Glove ignores Skills", _play(rules, play, "closeShutters") and not play.relicUsed.gaffersGlove)
+	var block_before: int = play.player.block
+	var hand_before: int = play.piles.hand.size()
+	_check("Copper Splinter triggers Gaffer's Glove and Cinder Tongs together", _play(rules, play, "copperSplinter", 0)
+		and play.player.block == block_before + 4 and play.piles.hand.size() == hand_before
+		and play.relicUsed.gaffersGlove and play.relicUsed.cinderTongs)
+	var kill_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer"], "rookery")
+	kill_options.relics = ["tatteredPennant", "pilgrimsCandle"]
+	var kill: Dictionary = rules.start(kill_options)
+	kill.enemies[0].hp = 1
+	var kill_hand: int = kill.piles.hand.size()
+	_check("a kill with another enemy standing triggers Tattered Pennant and Pilgrim's Candle", _play(rules, kill, "bellHammer", 0)
+		and kill.player.block == 8 and kill.piles.hand.size() == kill_hand + 1
+		and kill.relicUsed.tatteredPennant and kill.relicUsed.pilgrimsCandle)
+
 func _verify_chandler_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "bellHammer", "closeShutters", "closeShutters", "bellHammer", "bellHammer",
 		"closeShutters", "bellHammer", "bellHammer", "closeShutters", "bellHammer", "bellHammer",
@@ -1451,6 +1486,7 @@ func _initialize() -> void:
 	_verify_guild_relics(rules)
 	_verify_curio_relics(rules)
 	_verify_chandler_relics(rules)
+	_verify_tinker_relics(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

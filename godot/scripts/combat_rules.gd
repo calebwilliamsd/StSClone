@@ -275,7 +275,7 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four"] \
+					"first_kill", "turn_four", "first_played_attack"] \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
 				or not _valid_item_effects(relic.get("effects")):
@@ -1106,6 +1106,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_relics(state, "first_played_power")
 	if card.type == "skill":
 		_trigger_relics(state, "first_played_skill")
+	elif card.type == "attack":
+		_trigger_relics(state, "first_played_attack")
 	if state.has("mimicType"):
 		state.mimicType = card.type
 	if state.has("lastCardType"):

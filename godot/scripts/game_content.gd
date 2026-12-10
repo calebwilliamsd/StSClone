@@ -13,6 +13,7 @@ const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const GUILD_RELICS_VERSION := 38
 const CURIO_RELICS_VERSION := 66
 const CHANDLER_RELICS_VERSION := 67
+const TINKER_RELICS_VERSION := 68
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -315,6 +316,42 @@ static func relics() -> Dictionary:
 			"description": "Heal 3 HP at the start of your third turn.",
 			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "turn_three",
 			"effects": [{"kind": "heal", "amount": 3}]
+		},
+		"gaffersGlove": {
+			"name": "Gaffer’s Glove",
+			"description": "Gain 4 Block after the first Attack you play each combat.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "first_played_attack",
+			"effects": [_block(4)]
+		},
+		"tinderPouch": {
+			"name": "Tinder Pouch",
+			"description": "At the start of each fight, give every enemy 2 Scorch.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [{"kind": "area_status", "status": "scorch", "amount": 2}]
+		},
+		"fogHorn": {
+			"name": "Fog Horn",
+			"description": "Gain 10 Block at the start of your fourth turn.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "turn_four",
+			"effects": [_block(10)]
+		},
+		"cinderTongs": {
+			"name": "Cinder Tongs",
+			"description": "Draw 1 card after the first card you play that Exhausts each combat.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "first_played_exhaust",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"tatteredPennant": {
+			"name": "Tattered Pennant",
+			"description": "Gain 8 Block the first time a card you play defeats an enemy while another still stands.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "first_partial_kill",
+			"effects": [_block(8)]
+		},
+		"pilgrimsCandle": {
+			"name": "Pilgrim’s Candle",
+			"description": "Draw 2 cards the first time a card you play defeats an enemy each combat.",
+			"introduced_in": TINKER_RELICS_VERSION, "trigger": "first_kill",
+			"effects": [{"kind": "draw", "amount": 2}]
 		}
 	}
 
