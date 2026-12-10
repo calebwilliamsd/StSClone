@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Surveyor relics
+
+- Campaign version 76 adds six shared relics for a total of 54 of the 150-relic target, using existing triggers. All 520 combat checks passed, including 6 new checks: Tally Stick's Energy on turn two, Stern Lamp's 10 Block on turn three, Map Pin's Block after Molten Gasket, Latchkey removing Block so Brine Jar poisons every enemy, Surveyor's Rope healing 50 to 55 on the first kill, and Drift Glass's Energy after a potion. The 131 default act checks passed, including a check that v76 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Surveyor and Lamplighter showcases still win.
+- An independent read-only review found no rule defects. It noticed that the first Drift Glass draft (draw 2 after the first potion) exactly duplicated the existing Wick Coil, so Drift Glass now gives 1 Energy instead, and its test, policy value and reports were redone. Surveyor's Rope remains close to Sexton's Coin (heal 5 rather than 4 after a kill). The reviewer also noted the Sexton showcase has one enemy, so it proves Brine Jar fires but not its Poison spread; the combat test covers the spread.
+- On seeds 17000–17023 and holdout 17100–17123, all 768 matched campaigns across all four characters at Pilgrim and Final measure used legal actions, reproduced every simulated combat and restored the terminal save exactly, and every new relic was offered, carried, triggered and acquired in both samples. Clears went from 202 to 207 of 768 (main 100 → 106, holdout 102 → 101). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Map Pin | 11 / 1 | 213 / 211 | 30 |
+| Tally Stick | 12 / 4 | 138 / 137 | 19 |
+| Brine Jar | 11 / 3 | 83 / 25 | 16 |
+| Surveyor’s Rope | 20 / 1 | 90 / 82 | 15 |
+| Drift Glass | 8 / 2 | 143 / 53 | 29 |
+| Stern Lamp | 14 / 2 | 52 / 52 | 10 |
+
+- The seed 46 native showcase, starting at 70 of 80 HP against the Sexton of Glass, won on turn five with 77 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Surveyor-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Lamplighter relics
 
 - Campaign version 75 adds six shared relics for a total of 48 of the 150-relic target, using existing triggers. All 514 combat checks passed, including 5 new checks: Soapstone's opening Poison on every enemy, Lamplighter's Pole's extra Energy on turn three, Oilcloth's 7-card hand on turn four, Molten Gasket triggering Wick Trimmer's Block and Lamp Oil's heal, and a kill with another enemy standing triggering Chain Link's Block and draw. The 130 default act checks passed, including a check that v75 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Lamplighter and Harbor showcases still win.

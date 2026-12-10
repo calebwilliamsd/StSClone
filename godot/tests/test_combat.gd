@@ -394,6 +394,44 @@ func _verify_tinctures(rules: RefCounted) -> void:
 	var belt: Dictionary = rules.start(belt_options)
 	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
 
+func _verify_surveyor_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["tallyStick", "sternLamp"]
+	var state: Dictionary = rules.start(options)
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Tally Stick gives 1 more Energy on turn two", state.turn == 2 and state.energy == rules.START_ENERGY + 1
+		and state.relicUsed.tallyStick and not state.relicUsed.sternLamp)
+	rules.dispatch(state, end)
+	_check("Stern Lamp gives 10 Block on turn three", state.result == null and state.turn == 3
+		and state.player.block == 10 and state.relicUsed.sternLamp)
+	var skill_options := _options(["moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket"], "rookery")
+	skill_options.relics = ["mapPin"]
+	var skill: Dictionary = rules.start(skill_options)
+	_check("Map Pin adds 5 Block after the first Skill", _play(rules, skill, "moltenGasket")
+		and skill.player.block == 13 and skill.relicUsed.mapPin)
+	var hit_options := _options(["latchkey", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer"], "rookery", 42, 50)
+	hit_options.maxHp = 64
+	hit_options.relics = ["brineJar", "surveyorsRope"]
+	var hit: Dictionary = rules.start(hit_options)
+	hit.enemies[1].block = 3
+	_check("Latchkey removes the Block and Brine Jar poisons every enemy", _play(rules, hit, "latchkey", 1)
+		and hit.relicUsed.brineJar and hit.enemies.all(func(enemy): return enemy.status.poison == 3))
+	hit.enemies[0].hp = 1
+	_check("the first kill triggers Surveyor's Rope", _play(rules, hit, "bellHammer", 0)
+		and hit.player.hp == 55 and hit.relicUsed.surveyorsRope)
+	var potion_options := _options(deck, "rookery")
+	potion_options.relics = ["driftGlass"]
+	potion_options.potions = ["wardglass"]
+	var potion: Dictionary = rules.start(potion_options)
+	var energy_before: int = potion.energy
+	_check("Drift Glass gives 1 Energy after the first potion", rules.dispatch(potion, {"type": "potion", "slot": 0}).ok
+		and potion.energy == energy_before + 1 and potion.relicUsed.driftGlass)
+
 func _verify_lamplighter_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1728,6 +1766,7 @@ func _initialize() -> void:
 	_verify_shipwright_relics(rules)
 	_verify_harbor_relics(rules)
 	_verify_lamplighter_relics(rules)
+	_verify_surveyor_relics(rules)
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)

@@ -396,6 +396,19 @@ Campaign version 75 adds six more shared relics to the same pools, for 48 in all
 | Soapstone | At the start of each fight, every enemy gains 2 Poison. Enemy Poison ticks at the start of that enemy's turn. |
 | Chain Link | The first time a played card defeats an enemy while another still stands, gain 5 Block, then draw 1. |
 
+## Surveyor relics
+
+Campaign version 76 adds six more shared relics to the same pools, for 54 in all. Version 75 and older journals keep their original pools. Each Surveyor relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Map Pin | Gain 5 Block after the first Skill you play. |
+| Tally Stick | Gain 1 Energy at the start of player turn two. |
+| Brine Jar | The first time a played card removes an enemy's last Block, every living enemy gains 3 Poison. |
+| Surveyor’s Rope | Heal 5 HP the first time a card you play defeats an enemy, including the last one. |
+| Drift Glass | Gain 1 Energy after the first successfully used potion in combat. |
+| Stern Lamp | Gain 10 Block at the start of player turn three, after that turn's Block is cleared. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

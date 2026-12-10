@@ -51,7 +51,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"lamplightersPole": "+1 Energy on turn 3",
 	"oilcloth": "Draw 2 on turn 4",
 	"soapstone": "Every enemy gains 2 Poison",
-	"chainLink": "+5 Block, draw 1 after a kill with a foe left"
+	"chainLink": "+5 Block, draw 1 after a kill with a foe left",
+	"mapPin": "+5 Block after a Skill",
+	"tallyStick": "+1 Energy on turn 2",
+	"brineJar": "Every enemy gains 3 Poison",
+	"surveyorsRope": "Heal 5 after a kill",
+	"driftGlass": "+1 Energy after a potion",
+	"sternLamp": "+10 Block on turn 3"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -105,6 +111,8 @@ const LAB_DECKS := [
 	{"key": "guildrelics", "label": "Bellkeeper · Harbor Relics", "deck": GUILD_DECK, "relics": ["lanternWick", "harborBell", "tallowSeal", "mooringHook", "tideQuill", "slateCharm"],
 		"potions": ["sparkVial"], "enemyStartBlock": 6},
 	{"key": "pressure", "label": "Bellkeeper · Lamplighter Relics", "relics": ["wickTrimmer", "lampOil", "lamplightersPole", "oilcloth", "soapstone", "chainLink"]},
+	{"key": "guildrelics", "label": "Bellkeeper · Surveyor Relics", "deck": GUILD_DECK, "relics": ["mapPin", "tallyStick", "brineJar", "surveyorsRope", "driftGlass", "sternLamp"],
+		"potions": ["sparkVial"], "enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

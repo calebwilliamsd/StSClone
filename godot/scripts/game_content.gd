@@ -21,6 +21,7 @@ const RESERVE_DRAUGHTS_VERSION := 72
 const SHIPWRIGHT_RELICS_VERSION := 73
 const HARBOR_RELICS_VERSION := 74
 const LAMPLIGHTER_RELICS_VERSION := 75
+const SURVEYOR_RELICS_VERSION := 76
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -467,6 +468,42 @@ static func relics() -> Dictionary:
 			"description": "The first time a card you play defeats an enemy while another still stands, gain 5 Block and draw 1 card.",
 			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "first_partial_kill",
 			"effects": [_block(5), {"kind": "draw", "amount": 1}]
+		},
+		"mapPin": {
+			"name": "Map Pin",
+			"description": "Gain 5 Block after the first Skill you play each combat.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "first_played_skill",
+			"effects": [_block(5)]
+		},
+		"tallyStick": {
+			"name": "Tally Stick",
+			"description": "Gain 1 Energy at the start of your second turn.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "turn_two",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"brineJar": {
+			"name": "Brine Jar",
+			"description": "The first time a card you play removes an enemy's last Block each combat, give every enemy 3 Poison.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "first_block_break",
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 3}]
+		},
+		"surveyorsRope": {
+			"name": "Surveyor's Rope",
+			"description": "Heal 5 HP the first time a card you play defeats an enemy each combat.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "first_kill",
+			"effects": [{"kind": "heal", "amount": 5}]
+		},
+		"driftGlass": {
+			"name": "Drift Glass",
+			"description": "Gain 1 Energy after the first potion you use each combat.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "first_potion",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"sternLamp": {
+			"name": "Stern Lamp",
+			"description": "Gain 10 Block at the start of your third turn.",
+			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [_block(10)]
 		}
 	}
 

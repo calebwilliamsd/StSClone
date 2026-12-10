@@ -370,6 +370,18 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 4.4
 		"chainLink":
 			return 4.0
+		"mapPin":
+			return 3.8
+		"tallyStick":
+			return 4.4
+		"brineJar":
+			return 4.0
+		"surveyorsRope":
+			return 3.8
+		"driftGlass":
+			return 4.1 if visible.potions.any(func(potion): return potion != null) else 2.8
+		"sternLamp":
+			return 4.0
 	return INF
 
 func potion_value(id: String, visible: Dictionary) -> float:
