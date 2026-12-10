@@ -256,6 +256,38 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_elixirs(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var results := {}
+	for id in ["rattlingBomb", "shellwax", "quietInk", "bitterNettle", "hearthsalt", "cracklewine"]:
+		var options := _options(deck, "rookery")
+		options.potions = [id]
+		var state: Dictionary = rules.start(options)
+		state.player.hp = 40
+		var command := {"type": "potion", "slot": 0}
+		if id == "bitterNettle":
+			command["target"] = 1
+		var ok: bool = rules.dispatch(state, command).ok and state.potions[0] == null
+		results[id] = [ok, state]
+	var bomb: Dictionary = results.rattlingBomb[1]
+	_check("Rattling Bomb hits both enemies for 10", results.rattlingBomb[0]
+		and bomb.enemies[0].hp == 12 and bomb.enemies[1].hp == 17)
+	var wax: Dictionary = results.shellwax[1]
+	_check("Shellwax gives 8 Block and 1 Dexterity", results.shellwax[0] and wax.player.block == 8
+		and wax.player.status.dexterity == 1)
+	var ink: Dictionary = results.quietInk[1]
+	_check("Quiet Ink gives 1 Energy and draws 2", results.quietInk[0] and ink.energy == 4 and ink.piles.hand.size() == 7)
+	var nettle: Dictionary = results.bitterNettle[1]
+	_check("Bitter Nettle poisons only the chosen enemy for 9", results.bitterNettle[0]
+		and nettle.enemies[1].status.poison == 9 and nettle.enemies[0].status.poison == 0)
+	var salt: Dictionary = results.hearthsalt[1]
+	_check("Hearthsalt heals 6 and gives 1 Strength", results.hearthsalt[0] and salt.player.hp == 46
+		and salt.player.status.strength == 1)
+	var wine: Dictionary = results.cracklewine[1]
+	_check("Cracklewine gives every enemy 1 Weak and 1 Vulnerable", results.cracklewine[0]
+		and wine.enemies.all(func(enemy): return enemy.status.weak == 1 and enemy.status.vulnerable == 1))
+
 func _verify_distillates(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
@@ -1560,6 +1592,7 @@ func _initialize() -> void:
 	_verify_tinker_relics(rules)
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
+	_verify_elixirs(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

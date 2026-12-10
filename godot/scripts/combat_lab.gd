@@ -77,6 +77,8 @@ const LAB_DECKS := [
 		"potions": ["smokeVial", "tarnishDraught", "ironwoodSap", "quickwickOil", "brineFlask", "scorchPowder"]},
 	{"key": "pressure", "label": "Bellkeeper · Distillates", "relics": ["copperLatch"],
 		"potions": ["thunderJar", "copperTincture", "dawnmilk", "leechSalve", "rustBloom", "ironrootTea"]},
+	{"key": "pressure", "label": "Bellkeeper · Elixirs", "relics": ["copperLatch"],
+		"potions": ["rattlingBomb", "shellwax", "quietInk", "bitterNettle", "hearthsalt", "cracklewine"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

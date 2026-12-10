@@ -859,6 +859,10 @@ func _initialize() -> void:
 		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
 	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
 		_report_guild_relics(15100, 16, Content.CURIO_RELICS_VERSION)
+	if "--elixirs-matrix" in OS.get_cmdline_user_args():
+		_report_apothecary(16000, 16, Content.ELIXIRS_VERSION)
+	if "--elixirs-holdout" in OS.get_cmdline_user_args():
+		_report_apothecary(16100, 16, Content.ELIXIRS_VERSION)
 	if "--distillates-matrix" in OS.get_cmdline_user_args():
 		_report_apothecary(15800, 16, Content.DISTILLATES_VERSION)
 	if "--distillates-holdout" in OS.get_cmdline_user_args():
@@ -3771,6 +3775,20 @@ func _verify_tideglass_rotation() -> void:
 	var distilled := Run.new(60, [], 3, 0, Content.DISTILLATES_VERSION)._potion_pool()
 	_check("the v70 distillates join only the potion pool", distillates_stable
 		and distilled.size() == new_potions.size() + 6 and new_potions.all(func(id): return distilled.has(id)))
+	var elixirs_stable := true
+	for seed in range(180, 210):
+		var before := Run.new(seed, [], 3, 0, Content.DISTILLATES_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.ELIXIRS_VERSION)
+		elixirs_stable = elixirs_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._available_relics() == after._available_relics()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				elixirs_stable = elixirs_stable and after._encounter(slot) == before._encounter(slot)
+	var elixir_pool := Run.new(60, [], 3, 0, Content.ELIXIRS_VERSION)._potion_pool()
+	_check("the v71 elixirs join only the potion pool", elixirs_stable
+		and elixir_pool.size() == distilled.size() + 6 and distilled.all(func(id): return elixir_pool.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -16,6 +16,7 @@ const CHANDLER_RELICS_VERSION := 67
 const TINKER_RELICS_VERSION := 68
 const TINCTURES_VERSION := 69
 const DISTILLATES_VERSION := 70
+const ELIXIRS_VERSION := 71
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -463,5 +464,36 @@ static func potions() -> Dictionary:
 			"name": "Ironroot Tea", "introduced_in": DISTILLATES_VERSION, "price": 55,
 			"description": "Gain 2 Strength for this fight.",
 			"effects": [{"kind": "strength", "amount": 2}]
+		},
+		"rattlingBomb": {
+			"name": "Rattling Bomb", "introduced_in": ELIXIRS_VERSION, "price": 55,
+			"description": "Deal 10 damage to all enemies. Strength, Weak, and Vulnerable do not modify this damage.",
+			"effects": [{"kind": "blast", "amount": 10}]
+		},
+		"shellwax": {
+			"name": "Shellwax", "introduced_in": ELIXIRS_VERSION, "price": 45,
+			"description": "Gain 8 Block. Gain 1 Dexterity for this fight.",
+			"effects": [{"kind": "block", "amount": 8}, _status("self", "dexterity", 1)]
+		},
+		"quietInk": {
+			"name": "Quiet Ink", "introduced_in": ELIXIRS_VERSION, "price": 45,
+			"description": "Gain 1 Energy. Draw 2 cards.",
+			"effects": [{"kind": "energy", "amount": 1}, {"kind": "draw", "amount": 2}]
+		},
+		"bitterNettle": {
+			"name": "Bitter Nettle", "introduced_in": ELIXIRS_VERSION, "price": 45,
+			"description": "Apply 9 Poison to one enemy.",
+			"effects": [_status("enemy", "poison", 9)]
+		},
+		"hearthsalt": {
+			"name": "Hearthsalt", "introduced_in": ELIXIRS_VERSION, "price": 45,
+			"description": "Heal 6 HP. Gain 1 Strength for this fight.",
+			"effects": [{"kind": "heal", "amount": 6}, {"kind": "strength", "amount": 1}]
+		},
+		"cracklewine": {
+			"name": "Cracklewine", "introduced_in": ELIXIRS_VERSION, "price": 45,
+			"description": "Apply 1 Weak and 1 Vulnerable to every enemy.",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 1},
+				{"kind": "area_status", "status": "vulnerable", "amount": 1}]
 		}
 	}

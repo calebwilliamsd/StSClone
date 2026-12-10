@@ -154,7 +154,9 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 			"thunderJar":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
-					var dealt := maxi(0, 5 - int(enemy.block))
+					var glaze: Dictionary = enemy.get("glaze", {})
+					var landed := maxi(0, mini(5, int(enemy.get("shell", 5))) - (int(glaze.absorb) if glaze.get("layers", 0) > 0 else 0))
+					var dealt := maxi(0, landed - int(enemy.block))
 					score += mini(int(enemy.hp), dealt) * 0.63 + (12.0 if dealt >= enemy.hp else 0.0)
 					if _direct_attack(enemy.intent) and enemy.status.weak == 0 and not enemy.has("reflux"):
 						score += 1.2
@@ -167,10 +169,36 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 					score = 6.5 + (1.5 if missing >= 22 else 0.0)
 				if gap >= player.hp and missing > 0:
 					score = 13.0
+			"rattlingBomb":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					var glaze: Dictionary = enemy.get("glaze", {})
+					var landed := maxi(0, mini(10, int(enemy.get("shell", 10))) - (int(glaze.absorb) if glaze.get("layers", 0) > 0 else 0))
+					var dealt := maxi(0, landed - int(enemy.block))
+					score += mini(int(enemy.hp), dealt) * 0.63 + (12.0 if dealt >= enemy.hp else 0.0)
+			"shellwax":
+				if gap > 0:
+					score = mini(gap, 8) * 0.9 + (2.5 if visible.turn <= 2 else 0.0)
+					if gap >= player.hp:
+						score += 10.0
+			"quietInk":
+				if visible.energy <= 1 and visible.hand.size() <= 6 and visible.counts.draw + visible.counts.discard > 0:
+					score = minf(8.0, 3.5 + total_hp * 0.07)
+			"hearthsalt":
+				if visible.turn <= 3:
+					score = minf(player.maxHp - player.hp, 6) * 0.5 + minf(total_hp * 0.06, 4.5)
+			"cracklewine":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					if enemy.hp >= 14 and not enemy.has("reflux"):
+						if _direct_attack(enemy.intent) and enemy.status.weak == 0:
+							score += 1.4
+						if attacks and enemy.status.vulnerable == 0:
+							score += 2.0 + mini(int(enemy.hp), 60) * 0.05
 			"ironrootTea":
 				if visible.turn <= 3:
 					score = minf(11.0, total_hp * 0.15)
-			"seambreakSolvent", "hushExtract", "verdigrisOil", "leechSalve", "rustBloom":
+			"seambreakSolvent", "hushExtract", "verdigrisOil", "leechSalve", "rustBloom", "bitterNettle":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
 					var intent: Dictionary = enemy.intent
@@ -190,6 +218,9 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						"leechSalve":
 							if enemy.hp >= 16 and (enemy.hp >= 30 or visible.turn <= 2):
 								value = minf(8.0, enemy.hp * 0.16) + mini(player.maxHp - player.hp, 3) * 0.6
+						"bitterNettle":
+							if enemy.hp >= 25:
+								value = minf(9.0, (enemy.hp - enemy.status.poison) * 0.2)
 						"rustBloom":
 							if attacks and enemy.hp >= 20 and enemy.status.vulnerable == 0 and not enemy.has("reflux"):
 								value = 3.0 + mini(int(enemy.hp), 60) * 0.08

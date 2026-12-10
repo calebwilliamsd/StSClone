@@ -48,6 +48,7 @@ var chandler_relics := false
 var tinker_relics := false
 var tinctures := false
 var distillates := false
+var elixirs := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -117,6 +118,7 @@ func _initialize() -> void:
 	tinker_relics = "--tinker-relics" in OS.get_cmdline_user_args()
 	tinctures = "--tinctures" in OS.get_cmdline_user_args()
 	distillates = "--distillates" in OS.get_cmdline_user_args()
+	elixirs = "--elixirs" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -203,6 +205,10 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if elixirs:
+		options = {"seed": 35, "encounter": "carillon_trial", "regionName": "The Tideworks", "hp": 48, "maxHp": 64,
+			"deck": Content.deck_presets().pressure, "relics": ["copperLatch"], "enemyStartBlock": 4,
+			"potions": ["rattlingBomb", "shellwax", "quietInk", "bitterNettle", "hearthsalt", "cracklewine"]}
 	if distillates:
 		options = {"seed": 32, "encounter": "carillon_trial", "regionName": "The Tideworks", "hp": 44, "maxHp": 64,
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch"],
@@ -510,6 +516,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif elixirs:
+		if not await _play_elixirs_showcase():
+			push_error("Elixirs showcase missed a potion or victory.")
 			quit(1)
 			return
 	elif distillates:
@@ -2560,6 +2571,18 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_elixirs_showcase() -> bool:
+	var shown: Array = screen.rules.view(screen.combat).potions
+	if screen.potion_row.get_child_count() != 6 \
+			or shown.map(func(potion): return potion.get("target", false)) != [false, false, false, true, false, false]:
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var used: Array = screen.combat.events.filter(func(event): return event.kind == "potion").map(func(event): return event.id)
+	print("Elixirs used: %s. Victory on turn %d with %d HP." % [used, screen.combat.turn, screen.combat.player.hp])
+	return ["rattlingBomb", "shellwax", "quietInk", "bitterNettle", "hearthsalt", "cracklewine"].all(func(id): return used.has(id))
 
 func _play_distillates_showcase() -> bool:
 	var shown: Array = screen.rules.view(screen.combat).potions

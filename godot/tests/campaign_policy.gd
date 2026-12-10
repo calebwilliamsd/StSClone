@@ -352,6 +352,12 @@ func potion_value(id: String, visible: Dictionary) -> float:
 		"leechSalve": return 4.0
 		"rustBloom": return 4.2
 		"ironrootTea": return 4.6
+		"rattlingBomb": return 5.0 if visible.act < 2 else 4.4
+		"shellwax": return 4.6 if visible.hp <= 36 else 4.0
+		"quietInk": return 4.4
+		"bitterNettle": return 4.3
+		"hearthsalt": return 4.6 if visible.hp < visible.maxHp - 8 else 4.0
+		"cracklewine": return 4.2
 	return 0.0
 
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:

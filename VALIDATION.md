@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Elixirs
+
+- Campaign version 71 adds six potions for a total of 27 of the 35-potion target. All 490 combat checks passed, including 6 new checks: Rattling Bomb's 10 damage to both Rookery enemies, Shellwax's fixed 8 Block and 1 Dexterity, Quiet Ink's Energy and 2 draws, Bitter Nettle's 9 Poison on only the chosen enemy, Hearthsalt's 6 HP and Strength, and Cracklewine's Weak and Vulnerable on every enemy. The 126 default act checks passed, including a check that v71 changes no map, RNG, relic pool or encounter and only adds six potions. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Distillates and Elixirs showcases still win.
+- An independent read-only review found no defects in the rules, stage, saves or tests. Its note that the test policy overrated area blasts against Shell and Glaze was applied to Rattling Bomb and Thunder Jar. The reports were rerun afterwards with identical results.
+- All 256 matched campaigns on seeds 16000–16015 and 256 on holdout seeds 16100–16115, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new potion dropped, was stocked and used, and no reward needed a replacement. Clears changed from 58/64 to 58/64 (Pilgrim) and 16/64 to 18/64 (Final measure) on the main sample, and from 52/64 to 53/64 and 8/64 to 6/64 on the holdout, 134 to 135 in all. Human balance remains open.
+
+| Potion | Drop offers / claims | Shop offers / buys | Carried slots / uses |
+|---|---:|---:|---:|
+| Rattling Bomb | 17 / 17 | 47 / 34 | 52 / 50 |
+| Shellwax | 40 / 40 | 14 / 7 | 47 / 47 |
+| Quiet Ink | 33 / 33 | 28 / 14 | 62 / 46 |
+| Bitter Nettle | 25 / 25 | 8 / 4 | 30 / 26 |
+| Hearthsalt | 21 / 21 | 21 / 9 | 41 / 28 |
+| Cracklewine | 27 / 27 | 44 / 14 | 44 / 41 |
+
+- The seed 35 native showcase, starting at 48 of 64 HP, used all six potions and beat the Carillon on turn three with 51 HP. [Full encounter recording](dist/Bellwrought-Elixirs.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Distillates
 
 - Campaign version 70 adds six potions for a total of 21 of the 35-potion target. All 484 combat checks passed, including 7 new checks: Thunder Jar's 5 damage and 1 Weak on both Rookery enemies, Copper Tincture's Energy and Block, Dawnmilk's 14 HP, Leech Salve's 4 Poison on only the chosen enemy plus 3 HP, Rust Bloom's 3 Vulnerable on only the chosen enemy, Ironroot Tea's 2 Strength, and Rust Bloom refusing to resolve without a living target. The 125 default act checks passed, including a check that v70 changes no map, RNG, relic pool or encounter and only adds six potions. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Distillates and Tinctures showcases still win.

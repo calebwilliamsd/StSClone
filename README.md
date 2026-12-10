@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Distillates-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Distillates-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Elixirs-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Elixirs-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -79,6 +79,8 @@ Choose **Carillon · Campaign**, **Bellkeeper · Apothecary** and seed 3. End th
 Six Tinctures join potion drops and merchant stock in new runs. Choose **Bell Escort**, **Bellkeeper · Tinctures** and seed 28 to use all six: Weak, Vulnerable and Scorch on both enemies at once, Strength and Dexterity, three extra cards, and Block with a small heal. The fight is recorded in `dist/Bellwrought-Tinctures.mp4`.
 
 Six Distillates follow. Choose **Carillon · Campaign**, **Bellkeeper · Distillates** and seed 32 to use Ironroot Tea, Leech Salve and Rust Bloom on the boss, Dawnmilk to recover, then Copper Tincture and Thunder Jar. The showcase starts the hero at 44 of 64 HP and is recorded in `dist/Bellwrought-Distillates.mp4`.
+
+Six Elixirs follow. Choose **Carillon · Campaign**, **Bellkeeper · Elixirs** and seed 35 to see Bitter Nettle's Poison, Hearthsalt, Quiet Ink, Rattling Bomb, Shellwax and Cracklewine against the boss. The showcase starts the hero at 48 of 64 HP and is recorded in `dist/Bellwrought-Elixirs.mp4`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -246,8 +248,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Distillates-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Distillates-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Elixirs-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Elixirs-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

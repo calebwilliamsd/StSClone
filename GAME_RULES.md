@@ -275,6 +275,19 @@ Campaign version 70 adds six more potions to drops and merchant stock, for 21 in
 | Rust Bloom | 40 | Apply 3 Vulnerable to one enemy. |
 | Ironroot Tea | 55 | Gain 2 Strength for the fight. |
 
+## Elixirs
+
+Campaign version 71 adds six more potions to drops and merchant stock, for 27 in all. Version 70 and older journals keep their original potion pool and rolls.
+
+| Potion | Price | Effect |
+|---|---:|---|
+| Rattling Bomb | 55 | Hit every living enemy for 10 base damage. Block can absorb it. Strength, Weak and Vulnerable leave the damage unchanged. |
+| Shellwax | 45 | Gain 8 Block, then 1 Dexterity for the fight. The potion's own Block is fixed. |
+| Quiet Ink | 45 | Gain 1 Energy and draw 2 cards. The draw obeys the hand limit. |
+| Bitter Nettle | 45 | Apply 9 Poison to one enemy. |
+| Hearthsalt | 45 | Heal 6 HP and gain 1 Strength for the fight. |
+| Cracklewine | 45 | Apply 1 Weak and 1 Vulnerable to every living enemy. It needs no target. |
+
 Choose an enemy for targeted potions. Escape cancels without consuming the potion or a fight's allowance. An accepted potion resolves in written order, then Wick Coil can draw, and the fight checks for victory. Potions are free to use in Energy and leave played-card counters, Follow and played-card relics alone. A full belt needs an empty slot before claiming a reward or buying a bottle. The remaining bottles carry forward.
 
 ## Guild relics
