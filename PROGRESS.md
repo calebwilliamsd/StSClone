@@ -15,7 +15,7 @@ Bellwrought is a provisional internal title. Work in `C:\Games\StSClone`. The au
 
 ## Next task
 
-Each region now has five elites, and the 35-potion pool is complete. The ordinary enemy, elite encounter and potion targets are met. Continue the Phase 5 content targets with the remaining relic, character card and event counts, following the Curio relics pattern for relic batches: a versioned pool, known-outcome tests, a lab preset and showcase, and a matched-campaign report. Separating overlapping floating Block labels when several enemies gain Block at once is a small open polish item. Human balance, reference pacing and the remaining content targets stay open.
+Each region now has five elites, and the 35-potion pool is complete. The ordinary enemy, elite encounter and potion targets are met. Continue the Phase 5 content targets with the remaining relic, character card and event counts, following the Curio relics pattern for relic batches: a versioned pool, known-outcome tests, a lab preset and showcase, and a matched-campaign report. Relics stand at 72 of 150. The combinations of existing triggers and effect kinds are nearly used up, and the Watch review judged three of its relics weaker variants of older ones, so the next relic batch should first add a new trigger or effect kind, such as one that reacts to taking damage, ending a turn with unspent Energy or shuffling the draw pile. Separating overlapping floating Block labels when several enemies gain Block at once is a small open polish item. Human balance, reference pacing and the remaining content targets stay open.
 
 ## Known limits
 
