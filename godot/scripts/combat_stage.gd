@@ -92,10 +92,13 @@ const POTION_TINTS := {
 	"thunderJar": Color("#9fc4ff"), "copperTincture": Color("#e0915a"), "dawnmilk": Color("#fff1cf"),
 	"leechSalve": POISON_LIGHT, "rustBloom": Color("#c8643c"), "ironrootTea": Color("#b07a3e"),
 	"rattlingBomb": SLAG_LIGHT, "shellwax": Color("#e8d9a8"), "quietInk": Color("#6f7fd8"),
-	"bitterNettle": POISON_LIGHT, "hearthsalt": Color("#ff9e6b"), "cracklewine": Color("#c77fb3")
+	"bitterNettle": POISON_LIGHT, "hearthsalt": Color("#ff9e6b"), "cracklewine": Color("#c77fb3"),
+	"pewterDraught": Color("#aeb7c2"), "emberwine": Color("#ff7a4a"), "bellowsTonic": Color("#e3a861"),
+	"glassflyVenom": POISON_LIGHT, "ashenPhial": SLAG_LIGHT, "wardensBalm": Color("#9fe0b0"),
+	"brokenSeal": Color("#8fe3cd"), "fogInk": Color("#8a93b8")
 }
 const AREA_POTIONS := ["cinderSalts", "smokeVial", "tarnishDraught", "scorchPowder", "thunderJar",
-	"rattlingBomb", "cracklewine"]
+	"rattlingBomb", "cracklewine", "ashenPhial"]
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25

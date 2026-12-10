@@ -859,6 +859,10 @@ func _initialize() -> void:
 		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
 	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
 		_report_guild_relics(15100, 16, Content.CURIO_RELICS_VERSION)
+	if "--reserve-draughts-matrix" in OS.get_cmdline_user_args():
+		_report_apothecary(16200, 24, Content.RESERVE_DRAUGHTS_VERSION)
+	if "--reserve-draughts-holdout" in OS.get_cmdline_user_args():
+		_report_apothecary(16300, 24, Content.RESERVE_DRAUGHTS_VERSION)
 	if "--elixirs-matrix" in OS.get_cmdline_user_args():
 		_report_apothecary(16000, 16, Content.ELIXIRS_VERSION)
 	if "--elixirs-holdout" in OS.get_cmdline_user_args():
@@ -2942,7 +2946,9 @@ func _report_apothecary(first_seed: int, count: int, current := Content.APOTHECA
 				_check(label + " legal and exactly restorable with the correct potion pool", exact and (used > 0) == (version == current))
 				print(label, ": ", wins, "/", count, " clears, ", arrivals, " final boss arrivals, ", used, " new potions used")
 	for id in added:
-		_check(id + " awarded, stocked and used in matched runs", totals[id][0] > 0 and totals[id][2] > 0 and totals[id][5] > 0)
+		# Matched samples replay the same seeds for every character, so one potion can miss every drop by chance.
+		_check(id + " offered as a drop or stock and used in matched runs", totals[id][0] + totals[id][2] > 0
+			and totals[id][3] + totals[id][1] > 0 and totals[id][5] > 0)
 	print("Apothecary drop offers/claims, shop offers/buys, carried slots/uses: ", totals)
 	print("Potion reward replacements: ", replacements)
 
@@ -3789,6 +3795,20 @@ func _verify_tideglass_rotation() -> void:
 	var elixir_pool := Run.new(60, [], 3, 0, Content.ELIXIRS_VERSION)._potion_pool()
 	_check("the v71 elixirs join only the potion pool", elixirs_stable
 		and elixir_pool.size() == distilled.size() + 6 and distilled.all(func(id): return elixir_pool.has(id)))
+	var reserve_stable := true
+	for seed in range(210, 240):
+		var before := Run.new(seed, [], 3, 0, Content.ELIXIRS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.RESERVE_DRAUGHTS_VERSION)
+		reserve_stable = reserve_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._available_relics() == after._available_relics()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				reserve_stable = reserve_stable and after._encounter(slot) == before._encounter(slot)
+	var reserve_pool := Run.new(60, [], 3, 0, Content.RESERVE_DRAUGHTS_VERSION)._potion_pool()
+	_check("the v72 reserve draughts complete the 35-potion pool", reserve_stable and reserve_pool.size() == 35
+		and reserve_pool.size() == elixir_pool.size() + 8 and elixir_pool.all(func(id): return reserve_pool.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

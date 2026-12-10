@@ -1,5 +1,26 @@
 # Validation
 
+## December 10, 2026 — Reserve draughts complete the potion pool
+
+- Campaign version 72 adds the last eight potions, completing the 35-potion target. All 498 combat checks passed, including 8 new checks: Pewter Draught's 14 Block, Emberwine's 2 Energy, Bellows Tonic's Strength and Block, Glassfly Venom's Poison and Weak on only the chosen enemy, Ashen Phial's Scorch and Weak on every enemy, Warden's Balm's 10 HP and Dexterity, Broken Seal stripping 15 Block from the chosen enemy, and Fog Ink's Block and 2 draws. The 127 default act checks passed, including a check that v72 changes no map, RNG, relic pool or encounter and that the pool is exactly 35. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Elixirs and Distillates showcases still win.
+- An independent read-only review found no defects. It confirmed that Broken Seal follows Seambreak Solvent's guard-break path, that every new potion has a stage tint, that both lab presets leave the earlier preset indices in place, and that every potion source uses the versioned pool.
+- The potion coverage check now requires each new potion to be offered as a drop or in stock, bought or claimed, and used. The first 16-seed samples had no Glassfly Venom drop because every character replays the same room rolls. Across 41,970 rolled drop rooms on seeds 1000–2999, every potion fell between 1,155 and 1,256, so the drop spread itself is even. The review agreed the change is justified.
+- All 384 matched campaigns on seeds 16200–16223 and 384 on holdout seeds 16300–16323, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new potion was offered, acquired and used. Two rewards in the main sample were replaced from a full belt. Clears changed from 84/96 to 87/96 (Pilgrim) and 21/96 to 23/96 (Final measure) on the main sample, and from 88/96 to 91/96 and 20/96 to 19/96 on the holdout, 213 to 220 of 384 in all. Human balance remains open.
+
+| Potion | Drop offers / claims | Shop offers / buys | Carried slots / uses |
+|---|---:|---:|---:|
+| Pewter Draught | 37 / 37 | 38 / 16 | 60 / 53 |
+| Emberwine | 43 / 43 | 38 / 25 | 69 / 68 |
+| Bellows Tonic | 33 / 33 | 36 / 19 | 56 / 51 |
+| Glassfly Venom | 2 / 2 | 50 / 18 | 34 / 19 |
+| Ashen Phial | 28 / 28 | 35 / 17 | 74 / 40 |
+| Warden’s Balm | 32 / 32 | 35 / 9 | 67 / 40 |
+| Broken Seal | 25 / 25 | 34 / 7 | 114 / 25 |
+| Fog Ink | 28 / 28 | 38 / 18 | 45 / 45 |
+
+- Two native showcases use all eight potions: the seed 36 Carillon fight, starting at 44 of 64 HP, uses six and wins on turn five with 48 HP. The seed 37 Kiln Choir fight uses Bellows Tonic and Ashen Phial and wins on turn two with 47 HP. [Joined recording](dist/Bellwrought-Reserve-Draughts.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Elixirs
 
 - Campaign version 71 adds six potions for a total of 27 of the 35-potion target. All 490 combat checks passed, including 6 new checks: Rattling Bomb's 10 damage to both Rookery enemies, Shellwax's fixed 8 Block and 1 Dexterity, Quiet Ink's Energy and 2 draws, Bitter Nettle's 9 Poison on only the chosen enemy, Hearthsalt's 6 HP and Strength, and Cracklewine's Weak and Vulnerable on every enemy. The 126 default act checks passed, including a check that v71 changes no map, RNG, relic pool or encounter and only adds six potions. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Distillates and Elixirs showcases still win.

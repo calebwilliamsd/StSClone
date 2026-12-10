@@ -195,10 +195,36 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 							score += 1.4
 						if attacks and enemy.status.vulnerable == 0:
 							score += 2.0 + mini(int(enemy.hp), 60) * 0.05
+			"pewterDraught":
+				score = mini(gap, 14) * 0.65 + (10.0 if gap >= player.hp else 0.0)
+			"emberwine":
+				if visible.energy <= 1 and visible.hand.filter(func(card): return not card.get("unplayable", false) \
+						and card.cost >= 1).size() >= 2:
+					score = 6.4 + minf(total_hp * 0.03, 2.0)
+			"bellowsTonic":
+				if visible.turn <= 3:
+					score = minf(total_hp * 0.1, 5.5) + mini(gap, 6) * 0.4
+			"ashenPhial":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					if not enemy.has("reflux"):
+						score += mini(int(enemy.hp), 3) * 0.45 + (2.5 if enemy.hp >= 30 else 0.0)
+						if _direct_attack(enemy.intent) and enemy.status.weak == 0:
+							score += 1.0
+			"wardensBalm":
+				var missing: int = player.maxHp - player.hp
+				if missing >= 12:
+					score = 6.4 + (1.0 if missing >= 20 else 0.0)
+				if gap >= player.hp and missing > 0:
+					score = 13.0
+			"fogInk":
+				if visible.hand.size() <= 6 and visible.counts.draw + visible.counts.discard > 0 and gap > 0:
+					score = 5.0 + mini(gap, 4) * 0.5
 			"ironrootTea":
 				if visible.turn <= 3:
 					score = minf(11.0, total_hp * 0.15)
-			"seambreakSolvent", "hushExtract", "verdigrisOil", "leechSalve", "rustBloom", "bitterNettle":
+			"seambreakSolvent", "hushExtract", "verdigrisOil", "leechSalve", "rustBloom", "bitterNettle",\
+					"glassflyVenom", "brokenSeal":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]
 					var intent: Dictionary = enemy.intent
@@ -218,6 +244,16 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						"leechSalve":
 							if enemy.hp >= 16 and (enemy.hp >= 30 or visible.turn <= 2):
 								value = minf(8.0, enemy.hp * 0.16) + mini(player.maxHp - player.hp, 3) * 0.6
+						"glassflyVenom":
+							if enemy.hp >= 20:
+								value = minf(7.0, enemy.hp * 0.14)
+								if _direct_attack(intent) and enemy.status.weak == 0 and gap > 0 and not enemy.has("reflux"):
+									value += 1.5
+						"brokenSeal":
+							if intent.kind == "charged_attack" and enemy.block <= 20 and enemy.block > 0:
+								value = 9.0 + intent.amount * intent.get("hits", 1) * 0.3
+							elif attacks and enemy.block >= 12:
+								value = mini(int(enemy.block), 20) * 0.45
 						"bitterNettle":
 							if enemy.hp >= 25:
 								value = minf(9.0, (enemy.hp - enemy.status.poison) * 0.2)

@@ -288,6 +288,21 @@ Campaign version 71 adds six more potions to drops and merchant stock, for 27 in
 | Hearthsalt | 45 | Heal 6 HP and gain 1 Strength for the fight. |
 | Cracklewine | 45 | Apply 1 Weak and 1 Vulnerable to every living enemy. It needs no target. |
 
+## Reserve draughts
+
+Campaign version 72 adds the last eight potions to drops and merchant stock, completing the 35-potion pool. Version 71 and older journals keep their original potion pool and rolls.
+
+| Potion | Price | Effect |
+|---|---:|---|
+| Pewter Draught | 45 | Gain 14 Block. Dexterity leaves it unchanged. |
+| Emberwine | 45 | Gain 2 Energy. |
+| Bellows Tonic | 45 | Gain 1 Strength for the fight and 6 Block. |
+| Glassfly Venom | 40 | Apply 5 Poison and 1 Weak to one enemy. |
+| Ashen Phial | 40 | Apply 2 Scorch and 1 Weak to every living enemy. It needs no target. |
+| Warden’s Balm | 55 | Heal 10 HP, then gain 1 Dexterity for the fight. |
+| Broken Seal | 45 | Remove up to 20 Block from one enemy. Removing the last Block can interrupt a charged attack, as Seambreak Solvent does. |
+| Fog Ink | 35 | Gain 4 Block and draw 2 cards. |
+
 Choose an enemy for targeted potions. Escape cancels without consuming the potion or a fight's allowance. An accepted potion resolves in written order, then Wick Coil can draw, and the fight checks for victory. Potions are free to use in Energy and leave played-card counters, Follow and played-card relics alone. A full belt needs an empty slot before claiming a reward or buying a bottle. The remaining bottles carry forward.
 
 ## Guild relics

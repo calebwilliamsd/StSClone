@@ -17,6 +17,7 @@ const TINKER_RELICS_VERSION := 68
 const TINCTURES_VERSION := 69
 const DISTILLATES_VERSION := 70
 const ELIXIRS_VERSION := 71
+const RESERVE_DRAUGHTS_VERSION := 72
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -495,5 +496,46 @@ static func potions() -> Dictionary:
 			"description": "Apply 1 Weak and 1 Vulnerable to every enemy.",
 			"effects": [{"kind": "area_status", "status": "weak", "amount": 1},
 				{"kind": "area_status", "status": "vulnerable", "amount": 1}]
+		},
+		"pewterDraught": {
+			"name": "Pewter Draught", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 45,
+			"description": "Gain 14 Block.",
+			"effects": [{"kind": "block", "amount": 14}]
+		},
+		"emberwine": {
+			"name": "Emberwine", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 45,
+			"description": "Gain 2 Energy.",
+			"effects": [{"kind": "energy", "amount": 2}]
+		},
+		"bellowsTonic": {
+			"name": "Bellows Tonic", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 45,
+			"description": "Gain 1 Strength for this fight. Gain 6 Block.",
+			"effects": [{"kind": "strength", "amount": 1}, {"kind": "block", "amount": 6}]
+		},
+		"glassflyVenom": {
+			"name": "Glassfly Venom", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 40,
+			"description": "Apply 5 Poison and 1 Weak to one enemy.",
+			"effects": [_status("enemy", "poison", 5), _status("enemy", "weak", 1)]
+		},
+		"ashenPhial": {
+			"name": "Ashen Phial", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 40,
+			"description": "Apply 2 Scorch and 1 Weak to every enemy.",
+			"effects": [{"kind": "area_status", "status": "scorch", "amount": 2},
+				{"kind": "area_status", "status": "weak", "amount": 1}]
+		},
+		"wardensBalm": {
+			"name": "Warden’s Balm", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 55,
+			"description": "Heal 10 HP. Gain 1 Dexterity for this fight.",
+			"effects": [{"kind": "heal", "amount": 10}, _status("self", "dexterity", 1)]
+		},
+		"brokenSeal": {
+			"name": "Broken Seal", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 45,
+			"description": "Remove up to 20 Block from one enemy.",
+			"effects": [{"kind": "strip_block", "amount": 20}]
+		},
+		"fogInk": {
+			"name": "Fog Ink", "introduced_in": RESERVE_DRAUGHTS_VERSION, "price": 35,
+			"description": "Gain 4 Block. Draw 2 cards.",
+			"effects": [{"kind": "block", "amount": 4}, {"kind": "draw", "amount": 2}]
 		}
 	}

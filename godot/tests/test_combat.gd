@@ -256,6 +256,41 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_reserve_draughts(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var results := {}
+	for id in ["pewterDraught", "emberwine", "bellowsTonic", "glassflyVenom", "ashenPhial", "wardensBalm", "brokenSeal", "fogInk"]:
+		var options := _options(deck, "rookery")
+		options.potions = [id]
+		var state: Dictionary = rules.start(options)
+		state.player.hp = 40
+		state.enemies[1].block = 15
+		var command := {"type": "potion", "slot": 0}
+		if id in ["glassflyVenom", "brokenSeal"]:
+			command["target"] = 1
+		var ok: bool = rules.dispatch(state, command).ok and state.potions[0] == null
+		results[id] = [ok, state]
+	_check("Pewter Draught gives 14 Block", results.pewterDraught[0] and results.pewterDraught[1].player.block == 14)
+	_check("Emberwine gives 2 Energy", results.emberwine[0] and results.emberwine[1].energy == 5)
+	var tonic: Dictionary = results.bellowsTonic[1]
+	_check("Bellows Tonic gives 1 Strength and 6 Block", results.bellowsTonic[0]
+		and tonic.player.status.strength == 1 and tonic.player.block == 6)
+	var venom: Dictionary = results.glassflyVenom[1]
+	_check("Glassfly Venom gives only the chosen enemy 5 Poison and 1 Weak", results.glassflyVenom[0]
+		and venom.enemies[1].status.poison == 5 and venom.enemies[1].status.weak == 1 and venom.enemies[0].status.poison == 0)
+	var ash: Dictionary = results.ashenPhial[1]
+	_check("Ashen Phial gives every enemy 2 Scorch and 1 Weak", results.ashenPhial[0]
+		and ash.enemies.all(func(enemy): return enemy.status.scorch == 2 and enemy.status.weak == 1))
+	var balm: Dictionary = results.wardensBalm[1]
+	_check("Warden's Balm heals 10 and gives 1 Dexterity", results.wardensBalm[0] and balm.player.hp == 50
+		and balm.player.status.dexterity == 1)
+	var seal: Dictionary = results.brokenSeal[1]
+	_check("Broken Seal strips the chosen enemy's 15 Block", results.brokenSeal[0] and seal.enemies[1].block == 0
+		and seal.events.any(func(event): return event.kind == "strip_block" and event.amount == 15))
+	var ink: Dictionary = results.fogInk[1]
+	_check("Fog Ink gives 4 Block and draws 2", results.fogInk[0] and ink.player.block == 4 and ink.piles.hand.size() == 7)
+
 func _verify_elixirs(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
@@ -1593,6 +1628,7 @@ func _initialize() -> void:
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)
+	_verify_reserve_draughts(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)
