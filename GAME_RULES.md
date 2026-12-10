@@ -640,6 +640,26 @@ Campaign version 91 adds three relics for each character, for 150 relics in all.
 
 Cracked Tongue pays once per card, even if the card breaks several enemies. A card with several Follow effects counts once. When several Omens resolve at the start of a turn, Star Chart pays after the last one. The Omen set by Folded Almanac does not count as setting your first Omen for Dawn Compass.
 
+## Coldfire cards
+
+Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Cold Chisel | Attack, common, 1 | Deal 7 damage. Cold: deal 5 more. | 9, then 7 |
+| Cold Start | Skill, common, 1 | Gain 6 Block. Cold: gain 2 Heat. | 8 Block, 3 Heat |
+| Radiant Shard | Attack, common, 1 | Deal 6 damage, plus 1 for each Heat you hold. | 9 damage |
+| Cooling Rack | Power, uncommon, 1 | Once each turn, after a card Tempers, gain 4 Block. | 6 Block |
+| Rekindle | Skill, uncommon, 0, Exhaust | Double your Heat and draw 1 card. | Gain 1 Heat first |
+| Frosted Screen | Skill, uncommon, 1 | Give every enemy 1 Weak and gain 5 Block. Cold: gain 4 more Block. | 7 and 5 Block |
+| Flashover | Attack, rare, 2 | Spend all Heat. Deal 5 damage to every enemy, plus 3 for each Heat spent. | 8 damage |
+| Shower of Sparks | Power, rare, 2 | Whenever a card Tempers, deal 4 damage to every enemy. | 6 damage |
+
+- **Cold** effects work only if you hold no Heat when they resolve. The check happens in the card's own order, so an earlier effect on the card can change it.
+- Flashover's spending is not a Temper, so it does not trigger Cooling Rack or Shower of Sparks. It does count for Annealing Fork.
+- Each copy of Cooling Rack works once each turn, starting from the next Temper after you play it. Dexterity adds to its Block.
+- Shower of Sparks triggers once for each card that Tempers. Strength does not change its damage. Cooling Rack's Block arrives before the sparks.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

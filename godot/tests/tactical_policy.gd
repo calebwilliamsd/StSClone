@@ -359,6 +359,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var score := 0.0
 	var block_gain := 0
 	var triggered_follow := false
+	var triggered_temper := false
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
@@ -412,8 +413,23 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"opening_heat":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += amount * (4.4 if longer_fight else 0.85)
+			"double_heat":
+				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
+				heat += gain
+				score += gain * 1.35
+			"cold":
+				if heat == 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"temper_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += maxi(0, amount + int(player.status.dexterity)) * (1.3 if longer_fight else 0.4)
+			"temper_blast":
+				var living: int = enemies.filter(func(enemy): return enemy.hp > 0).size()
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * living * (2.4 if longer_fight else 0.6)
 			"temper":
 				if heat >= amount:
+					triggered_temper = true
 					heat -= amount
 					score -= amount * 0.7
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -436,8 +452,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
+				if effect.kind == "attack_heat":
+					amount += heat
+				if effect.kind == "area_vent":
+					amount += heat * int(effect.bonus)
+					score -= heat * 0.7
+					heat = 0
 				if effect.kind == "area_energy":
 					var spent := mini(remaining_energy, effect.limit)
 					remaining_energy -= spent
@@ -446,7 +468,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if spent > 0 and remaining_energy == 0 and enemies.any(
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
-				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy"] else [effect_target]
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent"] else [effect_target]
 				for hit in range(effect.get("hits", 1)):
 					for index in targets:
 						var enemy: Dictionary = enemies[index]
@@ -564,6 +586,23 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 								score += amount * 1.5
 							"vulnerable": score += amount * 2.1
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if triggered_temper:
+		block_gain += int(visible.get("temper_guard", 0))
+		for spark in visible.get("temper_blast", []):
+			for enemy in enemies:
+				if enemy.hp > 0:
+					var hit: int = spark
+					if enemy.get("glaze", {}).get("layers", 0) > 0:
+						hit -= mini(hit, enemy.glaze.absorb)
+						enemy.glaze.layers -= 1
+					var guarded: bool = enemy.block > 0 and enemy.intent != null and enemy.intent.kind == "charged_attack"
+					var absorbed := mini(enemy.block, hit)
+					var dealt := mini(enemy.hp, hit - absorbed)
+					enemy.block -= absorbed
+					enemy.hp -= dealt
+					score += dealt + absorbed * 0.12 + (5.0 if enemy.hp == 0 else 0.0)
+					if enemy.hp > 0 and guarded and enemy.block == 0:
+						enemy.intent = {"kind": "recover", "amount": 0}
 	if triggered_follow:
 		block_gain += int(visible.get("follow_guard", 0))
 	if card.upgraded and _relic_ready(visible, "engraversLens"):
@@ -758,7 +797,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
 			var hits: int = 1
 			for effect in card.effects:
-				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy"]:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent"]:
 					hits = maxi(hits, int(effect.get("hits", 1)))
 			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
 				score -= float(hulk.accrete) * 0.6 * hits
@@ -769,7 +808,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
 			score += float(mini(block_gain, maxi(0, int(clock.midnight) - int(player.block)))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
-	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy"])
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent"])
 	for index in range(enemies.size() if damaging else 0):
 		var bellows: Dictionary = visible.enemies[index]
 		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \

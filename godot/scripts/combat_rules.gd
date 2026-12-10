@@ -29,10 +29,12 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
-	"block_omens", "unseal_latest", "omen_guard"]
+	"block_omens", "unseal_latest", "omen_guard", "cold", "attack_heat", "area_vent", "double_heat", "temper_guard", "temper_blast"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
-const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard"]
-const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn"}
+const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
+	"temper_guard", "temper_blast"]
+const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
+	"temper_guard": "temperGuardTurn"}
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal"]
 
 var definitions: Dictionary
@@ -114,7 +116,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen"]:
+	if effect.kind in ["temper", "follow", "omen", "cold"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
@@ -145,8 +147,12 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"block_deep_draw":
 			return effect.amount > 0 and _natural(effect.get("step")) and effect.step > 0 \
 				and _natural(effect.get("limit")) and effect.limit > 0
-		"heat", "strip_block", "block_heat", "copy_poison":
+		"heat", "strip_block", "block_heat", "copy_poison", "attack_heat":
 			return effect.amount > 0
+		"double_heat":
+			return effect.amount == 1
+		"area_vent":
+			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
 		"opening_heat":
 			return allow_conditional and effect.amount > 0 and effect.amount <= Characters.HEAT_LIMIT
 		"quench":
@@ -161,7 +167,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 					return _valid_card_effect(bonus, status_names, false) and bonus.kind in ["energy", "draw"] and bonus.amount > 0)
 		"exhaust_basic":
 			return effect.amount == 1
-		"exhaust_strength", "follow_guard", "omen_guard":
+		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard", "block_omens":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
@@ -370,11 +376,11 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen"] or (effect.kind == "follow" and effect.after == previous_type)
+		var conditional: bool = effect.kind in ["temper", "omen", "cold"] or (effect.kind == "follow" and effect.after == previous_type)
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -739,9 +745,9 @@ func _last_basic_discard_index(state: Dictionary) -> int:
 
 func _ready_turn_powers(state: Dictionary, kind: String, turn_offset := 0) -> Array:
 	var ready := []
-	var turn_field: String = TURN_POWER_FIELDS[kind]
+	var turn_field: String = TURN_POWER_FIELDS.get(kind, "")
 	for instance in state.piles.powers:
-		if instance.get(turn_field, 0) == state.turn + turn_offset:
+		if not turn_field.is_empty() and instance.get(turn_field, 0) == state.turn + turn_offset:
 			continue
 		var card := _card_of(instance)
 		var amount := 0
@@ -768,6 +774,16 @@ func _trigger_guard_powers(state: Dictionary, kind: String) -> void:
 		var amount := maxi(0, power.amount + state.player.status.dexterity)
 		_log(state, kind, {"actor": state.player.name, "source": power.source, "amount": amount})
 		_gain_block(state, state.player, amount)
+
+# Every copy answers every card that Tempers, so this is not limited to once each turn.
+func _trigger_temper_blast(state: Dictionary) -> void:
+	for power in _ready_turn_powers(state, "temper_blast"):
+		if state.player.hp <= 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+			return
+		_log(state, "temper_blast", {"actor": state.player.name, "source": power.source, "amount": power.amount})
+		for index in range(state.enemies.size()):
+			if state.enemies[index].hp > 0 and state.player.hp > 0:
+				_hit_with_block(state, state.enemies[index], power.amount, index, state.player.name)
 
 static func draw_pile_bonus(effect: Dictionary, remaining: int) -> int:
 	match effect.kind:
@@ -799,7 +815,14 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"attack_own_block":
 			var bonus := mini(effect.bonus, floori(player.block / 2.0))
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
-		"area", "area_energy":
+		"attack_heat":
+			_strike(state, player, [enemy_index], amount + int(player.get("heat", 0)))
+		"area", "area_energy", "area_vent":
+			if effect.kind == "area_vent" and player.get("heat", 0) > 0:
+				var vented: int = player.heat
+				player.heat = 0
+				amount += vented * int(effect.bonus)
+				_log(state, "vent", {"actor": player.name, "amount": vented, "bonus": vented * int(effect.bonus)})
 			if effect.kind == "area_energy":
 				var spent := mini(state.energy, effect.limit)
 				if spent > 0:
@@ -854,6 +877,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				_log(state, "heal", {"actor": player["name"], "amount": restored})
 		"heat":
 			_gain_heat(state, amount)
+		"double_heat":
+			_gain_heat(state, int(player.get("heat", 0)))
+		"cold":
+			if player.get("heat", 0) == 0:
+				_log(state, "cold", {"actor": player.name})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"temper":
 			if player.get("heat", 0) >= amount:
 				player.heat -= amount
@@ -1207,7 +1236,7 @@ func _count_vocation(state: Dictionary, played: Array, broke: bool) -> void:
 		_count_tally(state, "break")
 	var spent := 0
 	for event in played:
-		spent += int(event.amount) if event.kind in ["temper", "quench"] else 0
+		spent += int(event.amount) if event.kind in ["temper", "quench", "vent"] else 0
 	_count_tally(state, "heat_spent", spent)
 	_count_tally(state, "follow", int(played.any(func(event): return event.kind == "follow")))
 	var resolved := played.filter(func(event): return event.kind == "omen_resolve").size()
@@ -1284,6 +1313,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_guard_powers(state, "follow_guard")
 	elif state.has("omens") and _play_emitted_event(state, first_effect, "omen_set"):
 		_trigger_relics(state, "first_omen")
+	if _play_emitted_event(state, first_effect, "temper"):
+		_trigger_guard_powers(state, "temper_guard")
+		_trigger_temper_blast(state)
 	if instance.upgraded:
 		_trigger_relics(state, "first_upgraded_card")
 	if card.get("retain", false):
@@ -2027,6 +2059,17 @@ func view(state: Dictionary) -> Dictionary:
 		ready_strength += int(power.amount)
 	if ready_strength > 0:
 		visible["exhaust_strength"] = ready_strength
+	if state.player.has("heat"):
+		var temper_block := 0
+		for power in _ready_turn_powers(state, "temper_guard"):
+			temper_block += maxi(0, power.amount + state.player.status.dexterity)
+		if temper_block > 0:
+			visible["temper_guard"] = temper_block
+		var sparks := []
+		for power in _ready_turn_powers(state, "temper_blast"):
+			sparks.append(power.amount)
+		if not sparks.is_empty():
+			visible["temper_blast"] = sparks
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
 		var ready_guard := 0

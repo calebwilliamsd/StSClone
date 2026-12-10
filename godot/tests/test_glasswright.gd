@@ -4,6 +4,7 @@ const Characters = preload("res://scripts/characters.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Run = preload("res://scripts/act_run.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 
@@ -34,8 +35,8 @@ func _initialize() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
-	_check("36 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
-		and glass_cards.size() == 36 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
+	_check("44 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
+		and glass_cards.size() == 44 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
 		not rules.setup_error(_options(["bellHammer"])).is_empty()
 		and not rules.setup_error({"seed": 42, "encounter": "corroded", "deck": ["bellHammer"],
@@ -124,6 +125,7 @@ func _initialize() -> void:
 	_verify_banked_heat(rules)
 	_verify_waterline(rules)
 	_verify_kiln_reserve(rules)
+	_verify_coldfire(rules)
 	_verify_kiln_reserve_attacks(rules)
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
@@ -132,7 +134,7 @@ func _initialize() -> void:
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 34 and campaign._reward_pool().all(func(id): return id in glass_cards)
+		campaign._reward_pool().size() == 42 and campaign._reward_pool().all(func(id): return id in glass_cards)
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
@@ -146,7 +148,7 @@ func _initialize() -> void:
 	_check("v27 keeps 22 rewards while v28 adds six pool cards and keeps the same starter",
 		original_pool.size() == 22 and additions.size() == 6 and previous.initial_deck == campaign.initial_deck
 		and additions.all(func(id): return cards[id].introduced_in == Characters.GLASSWRIGHT_REWARDS_VERSION and id in crucible))
-	_verify_reserve_campaign(campaign)
+	_verify_reserve_campaign(Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.GLASSWRIGHT))
 	var basin_snapshot := Snapshot.take(Run.new(42, ["glassBasin"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT))
 	_check("v28 accepts a campaign with Quench Basin", Snapshot.restore(basin_snapshot).ok)
 	basin_snapshot.version = Characters.STARREADER_REWARDS_VERSION
@@ -318,6 +320,138 @@ func _verify_kiln_reserve_attacks(rules: RefCounted) -> void:
 		forecast.map(func(hit): return hit.amount) == [4, 5, 10] and _play(rules, group, "glassPrismQuake")
 		and group.enemies[0].hp == 0 and group.enemies[0].status.vulnerable == 0
 		and group.enemies[1].hp == 12 and group.enemies[1].status.vulnerable == 1 and group.player.heat == 0)
+
+func _warm(rules: RefCounted, deck: Array, heat: int, encounter := "corroded") -> Dictionary:
+	var fight: Dictionary = rules.start(_options(deck, encounter))
+	fight.player.heat = heat
+	return fight
+
+func _verify_coldfire(rules: RefCounted) -> void:
+	var chisel := _warm(rules, ["glassColdChisel"], 0)
+	_check("Cold Chisel previews and lands both hits with no Heat",
+		rules.preview(chisel, _hand(rules, chisel, "glassColdChisel"), 0).map(func(hit): return hit.amount) == [7, 5]
+		and _play(rules, chisel, "glassColdChisel", 0) and chisel.enemies[0].hp == 38 - 12)
+	var warm_chisel := _warm(rules, ["glassColdChisel"], 1)
+	_check("Cold Chisel hits once while any Heat is held", _play(rules, warm_chisel, "glassColdChisel", 0)
+		and warm_chisel.enemies[0].hp == 31 and warm_chisel.player.heat == 1
+		and warm_chisel.events.all(func(event): return event.kind != "cold"))
+	var start := _warm(rules, ["glassColdStart", "glassColdStart"], 0)
+	_play(rules, start, "glassColdStart")
+	_check("Cold Start gives 6 Block and 2 Heat when Cold", start.player.block == 6 and start.player.heat == 2)
+	_play(rules, start, "glassColdStart")
+	_check("a second Cold Start gives only Block", start.player.block == 12 and start.player.heat == 2)
+	var shard := _warm(rules, ["glassRadiantShard"], 6)
+	_check("Radiant Shard adds held Heat to damage and keeps it", _play(rules, shard, "glassRadiantShard", 0)
+		and shard.enemies[0].hp == 38 - 12 and shard.player.heat == 6)
+	var kindle := _warm(rules, ["glassRekindle", "glassApron"], 2)
+	_check("Rekindle doubles Heat for no Energy and Exhausts", _play(rules, kindle, "glassRekindle")
+		and kindle.player.heat == 4 and kindle.energy == 3 and kindle.piles.exhaust.size() == 1)
+	var capped := _warm(rules, [{"card": "glassRekindle", "upgraded": true}], 4)
+	_play(rules, capped, "glassRekindle")
+	_check("Rekindle+ gains 1 Heat first and stops at the cap", capped.player.heat == 6)
+	var empty := _warm(rules, [{"card": "glassRekindle", "upgraded": true}], 0)
+	_play(rules, empty, "glassRekindle")
+	_check("Rekindle+ turns no Heat into 2", empty.player.heat == 2)
+	var screen := _warm(rules, ["glassFrostedScreen"], 0, "rookery")
+	_play(rules, screen, "glassFrostedScreen")
+	_check("Frosted Screen weakens every enemy and gives 9 Block when Cold",
+		screen.player.block == 9 and screen.enemies.all(func(enemy): return enemy.status.weak == 1))
+	var flash := _warm(rules, ["glassFlashover"], 4, "rookery")
+	_check("Flashover spends all Heat for 17 damage to every enemy", _play(rules, flash, "glassFlashover")
+		and flash.player.heat == 0 and flash.enemies[0].hp == 22 - 17 and flash.enemies[1].hp == 27 - 17
+		and flash.events.any(func(event): return event.kind == "vent" and event.amount == 4 and event.bonus == 12))
+	var cold_flash := _warm(rules, ["glassFlashover"], 0, "rookery")
+	_play(rules, cold_flash, "glassFlashover")
+	_check("Flashover without Heat deals its base damage", cold_flash.enemies[0].hp == 17
+		and cold_flash.events.all(func(event): return event.kind != "vent"))
+	var forked: Dictionary = rules.start(_options(["glassFlashover", "glassApron"]).merged({"relics": ["annealingFork"]}, true))
+	forked.player.heat = 4
+	_play(rules, forked, "glassFlashover")
+	_check("vented Heat counts as Heat spent", forked.tallies.annealingFork == 4)
+
+	var options := _options(["glassCoolingRack", "glassSparkShower", "glassKilnTap", "glassKilnTap", "glassFlashover"], "rookery")
+	var powers: Dictionary = rules.start(options)
+	_play(rules, powers, "glassCoolingRack")
+	_play(rules, powers, "glassSparkShower")
+	_check("Temper powers do nothing when played", powers.player.block == 0 and powers.enemies[0].hp == 22
+		and rules.view(powers).temper_guard == 4 and rules.view(powers).temper_blast == [4])
+	rules.dispatch(powers, {"type": "end"})
+	powers.player.heat = 4
+	powers.player.block = 0
+	var hp: Array = powers.enemies.map(func(enemy): return enemy.hp + enemy.block)
+	_play(rules, powers, "glassKilnTap", 0)
+	_check("the first Temper gives 4 Block and 4 damage to every enemy", powers.player.block == 4
+		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 14 and powers.enemies[1].hp + powers.enemies[1].block == hp[1] - 4)
+	_play(rules, powers, "glassKilnTap", 1)
+	_check("the second Temper deals damage again but gives no more Block", powers.player.block == 4
+		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 18 and not rules.view(powers).has("temper_guard"))
+	var stacked: Dictionary = rules.start(_options(["glassSparkShower", {"card": "glassSparkShower", "upgraded": true}, "glassKilnTap"], "rookery"))
+	stacked.energy = 9
+	_play(rules, stacked, "glassSparkShower")
+	_play(rules, stacked, "glassSparkShower")
+	stacked.enemies[1].hp = 2
+	stacked.enemies[0].hp = 13
+	_play(rules, stacked, "glassKilnTap", 0)
+	_check("two Showers stack and can win the fight", stacked.result == "victory")
+	var missed: Dictionary = rules.start(_options(["glassSparkShower", "glassCoolingRack", "glassKilnTap"]).merged({"relics": []}, true))
+	missed.energy = 9
+	_play(rules, missed, "glassSparkShower")
+	_play(rules, missed, "glassCoolingRack")
+	_play(rules, missed, "glassKilnTap", 0)
+	_check("a card that fails to Temper triggers neither power", missed.enemies[0].hp == 33 and missed.player.block == 0)
+	var late: Dictionary = rules.start(_options(["glassCoolingRack", "glassKilnTap", "glassKilnTap"]))
+	late.energy = 9
+	late.player.heat = 4
+	_play(rules, late, "glassKilnTap", 0)
+	_play(rules, late, "glassCoolingRack")
+	_play(rules, late, "glassKilnTap", 0)
+	_check("Cooling Rack played after a Temper still answers the next one", late.player.block == 4)
+	var husks: Dictionary = rules.start(_options(["glassSparkShower", "glassBafflePlate"], Campaign.EMBER_HUSKS).merged({"relics": []}, true))
+	husks.energy = 9
+	_play(rules, husks, "glassSparkShower")
+	husks.player.heat = 2
+	husks.player.hp = 1
+	for enemy in husks.enemies:
+		enemy.hp = 1
+		enemy.block = 0
+	_play(rules, husks, "glassBafflePlate")
+	_check("sparks that burst Husks settle the fight without reviving anyone", husks.result != null
+		and husks.actionQueue.is_empty() and (husks.result == "defeat") == (husks.player.hp == 0))
+	for bad in [["glassColdChisel", {"kind": "cold", "effects": []}], ["glassFlashover", {"kind": "area_vent", "amount": 5, "bonus": 0}],
+			["glassColdStart", {"kind": "temper_blast", "amount": 3}], ["glassRekindle", {"kind": "double_heat", "amount": 2}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Content.VOCATION_RELICS_VERSION, Characters.GLASSWRIGHT)
+	var current := Run.new(42, [], 3, 0, Characters.COLDFIRE_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v92 adds exactly eight Glasswright offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().coldfire) and prior.initial_deck == current.initial_deck
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.MOTHBINDER, Characters.STARREADER]:
+		_check("v92 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Content.VOCATION_RELICS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.COLDFIRE_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().coldfire, 3, 0, Characters.COLDFIRE_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Content.VOCATION_RELICS_VERSION
+	_check("v91 rejects a version 92 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(40):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v92 campaign fight restores exactly", restored.ok and restored.combat == combat)
 
 func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)

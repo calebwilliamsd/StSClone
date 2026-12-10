@@ -854,6 +854,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--coldfire-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
+	if "--coldfire-holdout" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
 	if "--vocation-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(20100, 48, Content.VOCATION_RELICS_VERSION)
 	if "--vocation-relics-holdout" in OS.get_cmdline_user_args():

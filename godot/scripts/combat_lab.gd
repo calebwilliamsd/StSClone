@@ -229,6 +229,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible"]},
 	{"key": "kilnreserve", "label": "Glasswright · Own Relics", "character": Characters.GLASSWRIGHT,
 		"relics": ["slowKiln", "annealingFork", "crucibleLid"]},
+	{"key": "coldfire", "label": "Glasswright · Coldfire", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -935,6 +937,14 @@ func _render() -> void:
 			lines.append("%s  ·  +%d Block after Omen" % [event.source, event.amount])
 		elif event.kind == "temper":
 			lines.append("Tempered with %d Heat" % event.amount)
+		elif event.kind == "vent":
+			lines.append("Vented %d Heat  ·  +%d to all" % [event.amount, event.bonus])
+		elif event.kind == "cold":
+			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "temper_guard":
+			lines.append("%s  ·  +%d Block after Temper" % [event.source, event.amount])
+		elif event.kind == "temper_blast":
+			lines.append("%s  ·  %d damage to all after Temper" % [event.source, event.amount])
 		elif event.kind == "follow":
 			lines.append("Follow after %s" % str(event.after).capitalize())
 		elif event.kind == "omen_set":
@@ -1085,11 +1095,13 @@ func _render_hand(current: Dictionary) -> void:
 		var ready := ""
 		if _temper_ready(card.effects, current.player.get("heat", 0)):
 			ready = "Temper"
+		elif current.player.get("heat", -1) == 0 and card.effects.any(func(effect): return effect.kind == "cold"):
+			ready = "Cold"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and effect.after == previous_type):
 			ready = "Follow"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest"]):
 			ready = "Unseal"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold"])
 		button.configure(card, effect_text(card.effects, card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1105,6 +1117,13 @@ func _render_hand(current: Dictionary) -> void:
 			if ready == "Follow" and current.get("follow_guard", 0) > 0:
 				button.tooltip_text = "Silken Rhythm ready: +%d Block after play.\n" % [
 					current.follow_guard] + button.tooltip_text
+			if ready == "Temper" and (current.has("temper_guard") or current.has("temper_blast")):
+				var answers: Array[String] = []
+				if current.has("temper_guard"):
+					answers.append("+%d Block" % current.temper_guard)
+				for spark in current.get("temper_blast", []):
+					answers.append("%d damage to all" % spark)
+				button.tooltip_text = "Powers after Temper: %s.\n" % ", ".join(answers) + button.tooltip_text
 			for effect in card.effects:
 				if effect.kind == "block_omens":
 					var pending: int = current.get("omens", []).size()
@@ -1122,6 +1141,12 @@ func _render_hand(current: Dictionary) -> void:
 					var bonus: int = card.get("draw_bonus", 0)
 					button.tooltip_text = "Draw pile now: %d cards, +%d Block before drawing.\n" % [
 						current.counts.draw, bonus] + button.tooltip_text
+				elif effect.kind == "attack_heat":
+					button.tooltip_text = "Current Heat adds %d damage and stays available.\n" % [
+						current.player.get("heat", 0)] + button.tooltip_text
+				elif effect.kind == "area_vent":
+					button.tooltip_text = "Now: spend %d Heat for +%d damage to each enemy.\n" % [
+						current.player.get("heat", 0), current.player.get("heat", 0) * effect.bonus] + button.tooltip_text
 				elif effect.kind == "block_heat":
 					button.tooltip_text = "Current Heat adds %d Block and stays available.\n" % [
 						current.player.get("heat", 0)] + button.tooltip_text
@@ -1150,6 +1175,8 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 	for effect in effects:
 		if effect.kind == "heat":
 			heat = mini(Characters.HEAT_LIMIT, heat + int(effect.amount))
+		elif effect.kind == "double_heat":
+			heat = mini(Characters.HEAT_LIMIT, heat * 2)
 		elif effect.kind == "temper" and heat >= effect.amount:
 			return true
 	return false
@@ -1322,6 +1349,12 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "opening_heat" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#eab98c")
+		elif event.kind == "temper_guard" and event.amount > 0:
+			panel = hero_panel
+			tint = Color("#9ce7df")
+		elif event.kind == "vent":
+			panel = hero_panel
+			tint = Color("#f1bd94")
 		elif event.kind == "follow_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#c6b2e5")
@@ -1410,6 +1443,19 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Apply %d %s to all" % [amount, str(effect.status).capitalize()])
 			"block":
 				parts.append("Gain %d Block" % amount)
+			"attack_heat":
+				parts.append("Deal %d damage\n+1 per held Heat" % amount)
+			"area_vent":
+				parts.append("Spend all Heat\nDeal %d to all\n+%d per Heat spent" % [amount, effect.bonus])
+			"double_heat":
+				parts.append("Double your Heat")
+			"cold":
+				var chill := effect_text(effect.effects, definitions, compact)
+				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"temper_guard":
+				parts.append("Once a turn, after you Temper:\nGain %d Block" % amount)
+			"temper_blast":
+				parts.append("Whenever you Temper:\nDeal %d to all" % amount)
 			"block_heat":
 				parts.append("Gain %d Block\n+1 per held Heat" % amount)
 			"block_omens":
@@ -1514,6 +1560,18 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nQuench spends available Heat up to its cap.\nEach spent Heat gives 2 Block; Dexterity applies once."
 	if card.effects.any(func(effect): return effect.kind == "quench" and effect.get("draw_at", 0) > 0):
 		detail += "\nAt the listed Heat threshold, draw 1 after the Block gain.\nAn empty draw and discard pile yields no card."
+	if card.effects.any(func(effect): return effect.kind == "cold"):
+		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "attack_heat"):
+		detail += "\nAdds your current Heat to damage without spending it."
+	if card.effects.any(func(effect): return effect.kind == "area_vent"):
+		detail += "\nSpending Heat this way is not a Temper."
+	if card.effects.any(func(effect): return effect.kind == "double_heat"):
+		detail += "\nHeat cannot exceed the cap of %d." % Characters.HEAT_LIMIT
+	if card.effects.any(func(effect): return effect.kind == "temper_guard"):
+		detail += "\nWhile active, gain this Block once each turn, after a card Tempers.\nDexterity applies to the Block."
+	if card.effects.any(func(effect): return effect.kind == "temper_blast"):
+		detail += "\nWhile active, each card that Tempers deals this damage once.\nStrength does not change it."
 	if card.effects.any(func(effect): return effect.kind == "block_heat"):
 		detail += "\nAdds your current Heat to Block without spending it.\nDexterity applies normally."
 	if card.effects.any(func(effect): return effect.kind == "opening_heat"):

@@ -2,6 +2,30 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Coldfire cards
+
+- Campaign version 92 adds eight Glasswright cards, for 44 of 75. They add a Cold condition for holding no Heat, damage from held Heat, a way to spend all Heat at once, doubled Heat, and two Powers that react to Temper.
+- 92 Glasswright, 654 combat, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 58 Mothbinder, 61 Starreader, 63 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks. The 29 new Glasswright checks cover every card, the Heat cap, stacked Powers, malformed definitions, unchanged pools for other characters, and exact restore.
+- An independent read-only review found no rules defect. It compared 4,000 random fights using version 91 and older content with the previous commit, and all matched. In 6,000 random fights with the new cards, every damage preview matched the result. It found gaps in the test bot's estimates and unclear wording for Cold and Cooling Rack. Those were fixed, and the final campaigns ran after the fixes.
+- Bots rarely drafted Radiant Shard or Shower of Sparks in the first run. Radiant Shard went from 5 to 6 damage and Shower of Sparks from 3 to 4, and the bots' draft value for Shower of Sparks was raised.
+- With the final rules, seeds 20300–20395 and holdout 20400–20495 played 768 matched Glasswright campaigns, 384 on each version. Every run used legal actions, reproduced every simulated combat and restored the terminal save exactly.
+- Clears went from 176 to 172 of 384: Pilgrim 150 → 151 of 192 and Final measure 26 → 21 of 192. That is too small a change to separate from chance. Human balance remains open.
+
+| Card | Reward offers (both samples) | Drafted |
+|---|---:|---:|
+| Cold Chisel | 303 | 158 |
+| Cold Start | 238 | 54 |
+| Radiant Shard | 272 | 61 |
+| Cooling Rack | 178 | 34 |
+| Rekindle | 137 | 78 |
+| Frosted Screen | 156 | 127 |
+| Flashover | 86 | 85 |
+| Shower of Sparks | 83 | 64 |
+
+- Flashover is the one to watch. Bots took it almost every time, and it deals 23 damage to every enemy at 6 Heat.
+- The recording shows a seeded fight with all five new event types. It uses a short deck and Overwound Spring so that they all appear. [Coldfire recording](dist/Bellwrought-Coldfire-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Character relics
 
 - Campaign version 91 adds three relics for each character, built on that character's own mechanic. This completes the 150-relic target.

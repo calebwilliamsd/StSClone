@@ -67,6 +67,7 @@ var breakwater_relics := false
 var abacus_relics := false
 var bargain_relics := false
 var vocation_character := ""
+var coldfire := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -154,6 +155,7 @@ func _initialize() -> void:
 	breakwater_relics = "--breakwater-relics" in OS.get_cmdline_user_args()
 	abacus_relics = "--abacus-relics" in OS.get_cmdline_user_args()
 	bargain_relics = "--bargain-relics" in OS.get_cmdline_user_args()
+	coldfire = "--coldfire" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -243,6 +245,13 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if coldfire:
+		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
+			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
+				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
 	if vocation_character != "":
 		var unsealers := ["starShatter", "starShatter"] if vocation_character == Characters.STARREADER else []
 		var relics: Dictionary = Content.relics()
@@ -626,6 +635,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif coldfire:
+		if not await _play_coldfire_showcase():
+			push_error("Coldfire showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif vocation_character != "":
@@ -2780,6 +2794,17 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_coldfire_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind in ["cold", "vent", "temper_guard", "temper_blast", "temper"]:
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 5
 
 func _play_vocation_relics_showcase() -> bool:
 	await _beat(0.8)

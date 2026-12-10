@@ -19,6 +19,9 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _temper(heat: int, effects: Array) -> Dictionary:
 	return {"kind": "temper", "amount": heat, "effects": effects}
 
+static func _cold(effects: Array) -> Dictionary:
+	return {"kind": "cold", "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"glassScore": {
@@ -217,6 +220,54 @@ static func cards() -> Dictionary:
 				{"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("area", 7)])],
 			"upgrade": {"effects": [_effect("area", 7), _temper(3, [
 				{"kind": "area_status", "status": "vulnerable", "amount": 2}, _effect("area", 8)])]}
+		},
+		"glassColdChisel": {
+			"name": "Cold Chisel", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_hit(7), _cold([_hit(5)])],
+			"upgrade": {"effects": [_hit(9), _cold([_hit(7)])]}
+		},
+		"glassColdStart": {
+			"name": "Cold Start", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _cold([_effect("heat", 2)])],
+			"upgrade": {"effects": [_effect("block", 8), _cold([_effect("heat", 3)])]}
+		},
+		"glassRadiantShard": {
+			"name": "Radiant Shard", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_effect("attack_heat", 6)],
+			"upgrade": {"effects": [_effect("attack_heat", 9)]}
+		},
+		"glassCoolingRack": {
+			"name": "Cooling Rack", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_effect("temper_guard", 4)],
+			"upgrade": {"effects": [_effect("temper_guard", 6)]}
+		},
+		"glassRekindle": {
+			"name": "Rekindle", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_effect("double_heat", 1), _effect("draw", 1)],
+			"upgrade": {"effects": [_effect("heat", 1), _effect("double_heat", 1), _effect("draw", 1)]}
+		},
+		"glassFrostedScreen": {
+			"name": "Frosted Screen", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 1}, _effect("block", 5), _cold([_effect("block", 4)])],
+			"upgrade": {"effects": [{"kind": "area_status", "status": "weak", "amount": 1}, _effect("block", 7), _cold([_effect("block", 5)])]}
+		},
+		"glassFlashover": {
+			"name": "Flashover", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [{"kind": "area_vent", "amount": 5, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "area_vent", "amount": 8, "bonus": 3}]}
+		},
+		"glassSparkShower": {
+			"name": "Shower of Sparks", "type": "power", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
+			"effects": [_effect("temper_blast", 4)],
+			"upgrade": {"effects": [_effect("temper_blast", 6)]}
 		}
 	}
 
@@ -252,5 +303,10 @@ static func deck_presets() -> Dictionary:
 			"glassHeatSink", "glassWaterline", "glassKilnReserve", "glassRunningBead", "glassBellowsPin", "glassPrismQuake",
 			"glassScore", "glassApron", "glassKilnTap", "glassUndercut", "glassBafflePlate", "glassSunFurnace",
 			"glassStokeSleeve", "glassPrismEdge"
+		],
+		"coldfire": [
+			"glassColdChisel", "glassColdStart", "glassRadiantShard", "glassCoolingRack", "glassRekindle", "glassFrostedScreen",
+			"glassFlashover", "glassSparkShower", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
+			"glassStokeSleeve", "glassFurnaceJet"
 		]
 	}

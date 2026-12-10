@@ -2418,7 +2418,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 			"heal":
 				if _actor_named(event.actor) == hero:
 					restored_hp += event.amount
-			"temper":
+			"temper", "vent":
 				tempered = true
 			"follow":
 				followed = true

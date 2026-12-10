@@ -89,6 +89,12 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
+			"attack_heat": score += (amount + maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))) * 0.56
+			"area_vent": score += amount + 2.6 * (effect.bonus - 0.6)
+			"double_heat": score += 2.4
+			"temper_guard": score += amount * (0.35 + minf(1.1, _temper_cards(visible.deck) * 0.22))
+			"temper_blast": score += amount * (0.6 + minf(2.2, _temper_cards(visible.deck) * 0.5))
 			"block_heat":
 				var stored_heat := maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))
 				score += (amount + stored_heat) * defensive
@@ -140,7 +146,12 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 func _heat_spenders(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
-		return cards[id].effects.any(func(effect): return effect.kind in ["temper", "quench"])).size()
+		return cards[id].effects.any(func(effect): return effect.kind in ["temper", "quench", "area_vent"])).size()
+
+func _temper_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind == "temper")).size()
 
 func _omen_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
