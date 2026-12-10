@@ -410,6 +410,47 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_watch_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["watchGlass"]
+	var state: Dictionary = rules.start(options)
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Watch Glass waits through turn two", state.turn == 2 and not state.relicUsed.watchGlass and state.piles.hand.size() == 5)
+	rules.dispatch(state, end)
+	_check("Watch Glass draws 2 more on turn three", state.result == null and state.turn == 3
+		and state.piles.hand.size() == 7 and state.relicUsed.watchGlass)
+	var kill_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer"], "rookery")
+	kill_options.relics = ["raggedBanner"]
+	var kill: Dictionary = rules.start(kill_options)
+	kill.enemies[0].hp = 1
+	_check("a kill with another enemy standing triggers Ragged Banner", _play(rules, kill, "bellHammer", 0)
+		and kill.player.status.strength == 1 and kill.relicUsed.raggedBanner)
+	var power_options := _options(["crownTheClapper", "closeShutters", "closeShutters", "closeShutters", "closeShutters"], "corroded", 42, 50)
+	power_options.maxHp = 64
+	power_options.relics = ["hearthBrick"]
+	var power: Dictionary = rules.start(power_options)
+	_check("Hearth Brick heals 4 after Crown the Clapper's 4 HP cost", _play(rules, power, "crownTheClapper")
+		and power.player.hp == 50 and power.relicUsed.hearthBrick)
+	var upgraded := {"card": "latchkey", "upgraded": true}
+	var latch_options := _options([upgraded, upgraded, upgraded, upgraded, upgraded], "rookery")
+	latch_options.relics = ["patienceStone", "burnisher"]
+	var latch: Dictionary = rules.start(latch_options)
+	_check("an upgraded Latchkey triggers Patience Stone and Burnisher", _play(rules, latch, "latchkey", 1)
+		and latch.player.status.strength == 1 and latch.relicUsed.patienceStone and latch.relicUsed.burnisher
+		and latch.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.vulnerable == 1))
+	var potion_options := _options(deck, "rookery", 42, 50)
+	potion_options.maxHp = 64
+	potion_options.relics = ["salveCork"]
+	potion_options.potions = ["wardglass"]
+	var potion: Dictionary = rules.start(potion_options)
+	_check("Salve Cork heals 5 after the first potion", rules.dispatch(potion, {"type": "potion", "slot": 0}).ok
+		and potion.player.hp == 55 and potion.relicUsed.salveCork)
+
 func _verify_weir_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1862,6 +1903,7 @@ func _initialize() -> void:
 	_verify_surveyor_relics(rules)
 	_verify_ferry_relics(rules)
 	_verify_weir_relics(rules)
+	_verify_watch_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

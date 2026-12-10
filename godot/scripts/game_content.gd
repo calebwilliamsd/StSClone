@@ -24,6 +24,7 @@ const LAMPLIGHTER_RELICS_VERSION := 75
 const SURVEYOR_RELICS_VERSION := 76
 const FERRY_RELICS_VERSION := 77
 const WEIR_RELICS_VERSION := 78
+const WATCH_RELICS_VERSION := 79
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -578,6 +579,42 @@ static func relics() -> Dictionary:
 			"description": "Gain 1 Strength after the first upgraded card you play each combat.",
 			"introduced_in": WEIR_RELICS_VERSION, "trigger": "first_upgraded_card",
 			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"raggedBanner": {
+			"name": "Ragged Banner",
+			"description": "Gain 1 Strength the first time a card you play defeats an enemy while another still stands each combat.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_partial_kill",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"hearthBrick": {
+			"name": "Hearth Brick",
+			"description": "Heal 4 HP after the first Power you play each combat.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_played_power",
+			"effects": [{"kind": "heal", "amount": 4}]
+		},
+		"patienceStone": {
+			"name": "Patience Stone",
+			"description": "Gain 1 Strength after the first card with Retain you play each combat.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_played_retain",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"watchGlass": {
+			"name": "Watch Glass",
+			"description": "Draw 2 cards at the start of your third turn.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"salveCork": {
+			"name": "Salve Cork",
+			"description": "Heal 5 HP after the first potion you use each combat.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_potion",
+			"effects": [{"kind": "heal", "amount": 5}]
+		},
+		"burnisher": {
+			"name": "Burnisher",
+			"description": "After the first upgraded card you play each combat, give every enemy 1 Vulnerable.",
+			"introduced_in": WATCH_RELICS_VERSION, "trigger": "first_upgraded_card",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}]
 		}
 	}
 

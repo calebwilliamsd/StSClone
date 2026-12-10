@@ -435,6 +435,19 @@ Campaign version 78 adds six more shared relics to the same pools, for 66 in all
 | Weir Stone | At the start of player turn two, every living enemy gains 3 Poison. Enemy Poison ticks at the start of that enemy's turn. |
 | Salvage Hook | Gain 1 Strength after the first upgraded card you play. |
 
+## Watch relics
+
+Campaign version 79 adds six more shared relics to the same pools, for 72 in all. Version 78 and older journals keep their original pools. Each Watch relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Ragged Banner | Gain 1 Strength the first time a played card defeats an enemy while another still stands. |
+| Hearth Brick | Heal 4 HP after the first Power you play. Healing never exceeds maximum HP. |
+| Patience Stone | Gain 1 Strength after the first played card with Retain. |
+| Watch Glass | Draw 2 at the start of player turn three. The hand limit still applies. |
+| Salve Cork | Heal 5 HP after the first successfully used potion in combat. |
+| Burnisher | After the first upgraded card you play, every living enemy gains 1 Vulnerable. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

@@ -411,6 +411,23 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"weirStone":
 			return 4.0
+		"raggedBanner":
+			return 3.8
+		"hearthBrick":
+			var powers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].type == "power").size()
+			return minf(3.6, 1.2 + powers * 1.2)
+		"patienceStone":
+			var retains: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(4.0, 1.4 + retains * 1.2)
+		"watchGlass":
+			return 4.0
+		"salveCork":
+			return 3.6 if visible.potions.any(func(potion): return potion != null) else 2.4
+		"burnisher":
+			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
+			return minf(4.2, 1.6 + upgrades * 0.9)
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)

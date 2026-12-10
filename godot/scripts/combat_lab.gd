@@ -69,7 +69,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"tollRope": "+1 Energy after an Attack",
 	"barnacle": "+8 Block after a kill",
 	"weirStone": "Every enemy gains 3 Poison",
-	"salvageHook": "+1 Strength from an upgrade"
+	"salvageHook": "+1 Strength from an upgrade",
+	"raggedBanner": "+1 Strength after a kill with a foe left",
+	"hearthBrick": "Heal 4 after a Power",
+	"patienceStone": "+1 Strength from a Retain card",
+	"watchGlass": "Draw 2 on turn 3",
+	"salveCork": "Heal 5 after a potion",
+	"burnisher": "Every enemy gains 1 Vulnerable"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -131,6 +137,9 @@ const LAB_DECKS := [
 		"deck": ["bellHammer", "closeShutters", "closeShutters", "hookAndBrace", "wedgeStrike", "forkedClapper",
 			"ringTheFault", "hangingWeight", "rushwork", "ratchetStep", "crownTheClapper", "latchkey", "verdigrisPoultice",
 			{"card": "bellHammer", "upgraded": true}], "enemyStartBlock": 10},
+	{"key": "guildrelics", "label": "Bellkeeper · Watch Relics", "deck": GUILD_DECK + ["rivercoat", {"card": "latchkey", "upgraded": true}],
+		"relics": ["raggedBanner", "hearthBrick", "patienceStone", "watchGlass", "salveCork", "burnisher"],
+		"potions": ["sparkVial"], "enemyStartBlock": 12},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

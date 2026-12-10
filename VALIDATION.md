@@ -1,5 +1,24 @@
 # Validation
 
+## December 10, 2026 — Watch relics
+
+- Campaign version 79 adds six shared relics for a total of 72 of the 150-relic target, using existing triggers. All 539 combat checks passed, including new checks that Watch Glass waits through turn two and draws 2 on turn three, a kill with another enemy standing triggers Ragged Banner, Hearth Brick heals back Crown the Clapper's 4 HP cost, an upgraded Latchkey triggers Patience Stone and Burnisher, and Salve Cork heals 50 to 55 after a potion. The distinct-relic check passes. The 134 default act checks passed, including a check that v79 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Watch and Weir showcases still win.
+- An independent read-only review found no rule defects but judged three relics to be weaker variants of existing designs: Ragged Banner beside Gallows Chalk, Watch Glass beside Tally Wheel, and Burnisher beside Tarnished Pin and Rivet Pouch. They are kept, but the shared design space of existing triggers and effects is now thin, and later relic batches should add new triggers or effect kinds rather than more combinations.
+- **The relic report gate changed again.** The per-group check now gates legality, exact replay, save restore and old pools holding no new relics, but no longer requires every current-version group to pick up a new relic; a group with none prints a note. In the main sample, Mothbinder at Final measure picked up none of the six new relics in 24 campaigns (8 clears, 10 final boss arrivals). This loosens the gate for earlier batches too, and it loses the check that each character and difficulty group separately sees new relics; only the summed per-relic check remains for that.
+- On seeds 17600–17623 and holdout 17700–17723, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. **One holdout check fails:** Hearth Brick was carried into 15 holdout fights and never triggered, because those decks played no Power. The campaign policy rates it too low to buy without Powers; bots received it as forced elite, treasure or boss rewards. Every other new relic was acquired and triggered in both samples, and Hearth Brick triggered 17 times in the main sample. Clears went from 204 to 200 of 768 (main 107 → 108, holdout 97 → 92). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Ragged Banner | 4 / 1 | 57 / 24 | 15 |
+| Hearth Brick | 22 / 0 | 57 / 17 | 12 |
+| Patience Stone | 12 / 3 | 105 / 90 | 21 |
+| Watch Glass | 1 / 0 | 159 / 154 | 27 |
+| Salve Cork | 9 / 3 | 64 / 24 | 12 |
+| Burnisher | 9 / 0 | 98 / 30 | 22 |
+
+- The seed 7 Kiln Choir showcase, with Rivercoat and an upgraded Latchkey added, the hero at 70 of 80 HP and 12 enemy opening Block, won on turn three with 78 HP after all six relics fired. The lab preset matches it. [Full encounter recording](dist/Bellwrought-Watch-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Weir relics
 
 - Campaign version 78 adds six shared relics for a total of 66 of the 150-relic target, using existing triggers. All 533 combat checks passed, including new checks that Weir Stone waits for turn two and then gives every living enemy 3 Poison, Molten Gasket triggers Cinder Anvil's Strength and Hymn Book's Energy, a first-Attack kill triggers Toll Rope's Energy and Barnacle's Block, and an upgraded card triggers Salvage Hook. The distinct-relic check passes. The 133 default act checks passed, including a check that v78 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Weir and Ferry showcases still win.

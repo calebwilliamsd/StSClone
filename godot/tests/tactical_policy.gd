@@ -578,6 +578,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			if visible.enemies[index].block > 0 and enemies[index].block == 0:
 				score += 1.8
 				break
+	if card.get("retain", false) and _relic_ready(visible, "patienceStone"):
+		score += 0.8
+	if card.get("upgraded", false) and _relic_ready(visible, "burnisher"):
+		score += 1.0
 	if card.type == "skill" and _relic_ready(visible, "hymnBook"):
 		score += 1.2
 	if card.type == "attack" and _relic_ready(visible, "tollRope"):
