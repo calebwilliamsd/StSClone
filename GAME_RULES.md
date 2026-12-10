@@ -409,6 +409,19 @@ Campaign version 76 adds six more shared relics to the same pools, for 54 in all
 | Drift Glass | Gain 1 Energy after the first successfully used potion in combat. |
 | Stern Lamp | Gain 10 Block at the start of player turn three, after that turn's Block is cleared. |
 
+## Ferry relics
+
+Campaign version 77 adds six more shared relics to the same pools, for 60 in all. Version 76 and older journals keep their original pools. Each Ferry relic triggers once per combat. From this batch on, the combat suite rejects a new relic whose trigger and kinds of effect match another relic, even with different amounts. Two earlier pairs, Spare Ratchet with Salted Ledger and Sexton's Coin with Surveyor's Rope, are grandfathered so saved runs keep their rules.
+
+| Relic | Effect |
+|---|---|
+| Rope Ladder | Draw 2 after the first Power you play. |
+| River Stone | At the start of player turn four, every living enemy gains 2 Weak. |
+| Ferryman’s Lantern | Gain 6 Block after the first played card with Retain. |
+| Eelskin | Gain 1 Energy after the first upgraded card you play. |
+| Lock Keeper | Gain 1 Strength the first time a played card removes an enemy's last Block. |
+| Oarlock | Draw 1 after the first Attack you play. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

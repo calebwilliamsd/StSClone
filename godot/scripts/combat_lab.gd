@@ -57,7 +57,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"brineJar": "Every enemy gains 3 Poison",
 	"surveyorsRope": "Heal 5 after a kill",
 	"driftGlass": "+1 Energy after a potion",
-	"sternLamp": "+10 Block on turn 3"
+	"sternLamp": "+10 Block on turn 3",
+	"ropeLadder": "Draw 2 after a Power",
+	"riverStone": "Every enemy gains 2 Weak",
+	"ferrymansLantern": "+6 Block from a Retain card",
+	"eelskin": "+1 Energy from an upgrade",
+	"lockKeeper": "+1 Strength after breaking Block",
+	"oarlock": "Draw 1 after an Attack"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -113,6 +119,8 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Lamplighter Relics", "relics": ["wickTrimmer", "lampOil", "lamplightersPole", "oilcloth", "soapstone", "chainLink"]},
 	{"key": "guildrelics", "label": "Bellkeeper · Surveyor Relics", "deck": GUILD_DECK, "relics": ["mapPin", "tallyStick", "brineJar", "surveyorsRope", "driftGlass", "sternLamp"],
 		"potions": ["sparkVial"], "enemyStartBlock": 6},
+	{"key": "guildrelics", "label": "Bellkeeper · Ferry Relics", "deck": GUILD_DECK + ["rivercoat"], "relics": ["ropeLadder", "riverStone", "ferrymansLantern", "eelskin", "lockKeeper", "oarlock"],
+		"enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

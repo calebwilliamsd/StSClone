@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--ferry-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(17200, 24, Content.FERRY_RELICS_VERSION)
+	if "--ferry-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(17300, 24, Content.FERRY_RELICS_VERSION)
 	if "--surveyor-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(17000, 24, Content.SURVEYOR_RELICS_VERSION)
 	if "--surveyor-relics-holdout" in OS.get_cmdline_user_args():
@@ -3882,6 +3886,20 @@ func _verify_tideglass_rotation() -> void:
 	var surveyor_relics := Run.new(60, [], 3, 0, Content.SURVEYOR_RELICS_VERSION)._available_relics()
 	_check("the v76 surveyor relics join only the relic pool", surveyor_stable
 		and surveyor_relics.size() == lamplighter_relics.size() + 6 and lamplighter_relics.all(func(id): return surveyor_relics.has(id)))
+	var ferry_stable := true
+	for seed in range(360, 390):
+		var before := Run.new(seed, [], 3, 0, Content.SURVEYOR_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.FERRY_RELICS_VERSION)
+		ferry_stable = ferry_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				ferry_stable = ferry_stable and after._encounter(slot) == before._encounter(slot)
+	var ferry_relics := Run.new(60, [], 3, 0, Content.FERRY_RELICS_VERSION)._available_relics()
+	_check("the v77 ferry relics join only the relic pool", ferry_stable
+		and ferry_relics.size() == surveyor_relics.size() + 6 and surveyor_relics.all(func(id): return ferry_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -382,6 +382,23 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 4.1 if visible.potions.any(func(potion): return potion != null) else 2.8
 		"sternLamp":
 			return 4.0
+		"ropeLadder":
+			var powers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].type == "power").size()
+			return minf(4.0, 1.4 + powers * 1.4)
+		"riverStone":
+			return 3.8
+		"ferrymansLantern":
+			var retains: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(4.0, 1.4 + retains * 1.2)
+		"eelskin":
+			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
+			return minf(4.4, 1.6 + upgrades * 0.9)
+		"lockKeeper":
+			return 4.2
+		"oarlock":
+			return 4.2
 	return INF
 
 func potion_value(id: String, visible: Dictionary) -> float:

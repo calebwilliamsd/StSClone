@@ -22,6 +22,7 @@ const SHIPWRIGHT_RELICS_VERSION := 73
 const HARBOR_RELICS_VERSION := 74
 const LAMPLIGHTER_RELICS_VERSION := 75
 const SURVEYOR_RELICS_VERSION := 76
+const FERRY_RELICS_VERSION := 77
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -504,6 +505,42 @@ static func relics() -> Dictionary:
 			"description": "Gain 10 Block at the start of your third turn.",
 			"introduced_in": SURVEYOR_RELICS_VERSION, "trigger": "turn_three",
 			"effects": [_block(10)]
+		},
+		"ropeLadder": {
+			"name": "Rope Ladder",
+			"description": "Draw 2 cards after the first Power you play each combat.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_played_power",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"riverStone": {
+			"name": "River Stone",
+			"description": "At the start of your fourth turn, give every enemy 2 Weak.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "turn_four",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 2}]
+		},
+		"ferrymansLantern": {
+			"name": "Ferryman's Lantern",
+			"description": "Gain 6 Block after the first card with Retain you play each combat.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_played_retain",
+			"effects": [_block(6)]
+		},
+		"eelskin": {
+			"name": "Eelskin",
+			"description": "Gain 1 Energy after the first upgraded card you play each combat.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_upgraded_card",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"lockKeeper": {
+			"name": "Lock Keeper",
+			"description": "Gain 1 Strength the first time a card you play removes an enemy's last Block each combat.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_block_break",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"oarlock": {
+			"name": "Oarlock",
+			"description": "Draw 1 card after the first Attack you play each combat.",
+			"introduced_in": FERRY_RELICS_VERSION, "trigger": "first_played_attack",
+			"effects": [{"kind": "draw", "amount": 1}]
 		}
 	}
 

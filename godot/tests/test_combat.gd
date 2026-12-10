@@ -399,13 +399,56 @@ func _verify_distinct_relics() -> void:
 	var copies: Array = []
 	var relics: Dictionary = Content.relics()
 	for id in relics:
-		var key := "%s|%s" % [relics[id].get("trigger", ""), JSON.stringify(relics[id].get("effects", []))]
-		if seen.has(key):
+		var shape: Array = relics[id].get("effects", []).map(func(effect): return "%s:%s" % [effect.get("kind", ""), effect.get("status", "")])
+		var key := "%s|%s" % [relics[id].get("trigger", ""), shape]
+		# Two pairs shipped in v73 and v76 before this check counted amounts as the same design.
+		# They stay as they are so saved runs keep their rules; nothing new may join them.
+		if seen.has(key) and not ["spareRatchet=saltedLedger", "sextonsCoin=surveyorsRope"].has("%s=%s" % [seen[key], id]):
 			copies.append("%s=%s" % [seen[key], id])
 		seen[key] = id
 	if not copies.is_empty():
-		print("Relics with the same trigger and effects: %s" % [copies])
-	_check("no two relics share the same trigger and effects", copies.is_empty())
+		print("Relics with the same trigger and effect kinds: %s" % [copies])
+	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
+
+func _verify_ferry_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["riverStone"]
+	var state: Dictionary = rules.start(options)
+	var end := {"type": "end"}
+	for turn in range(3):
+		_check("River Stone waits for turn four (turn %d)" % state.turn, not state.relicUsed.riverStone
+			and state.enemies.all(func(enemy): return enemy.status.weak == 0))
+		rules.dispatch(state, end)
+	_check("River Stone gives every living enemy 2 Weak on turn four", state.result == null and state.turn == 4
+		and state.relicUsed.riverStone and state.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.weak == 2))
+	var power_options := _options(["crownTheClapper", "closeShutters", "closeShutters", "closeShutters", "closeShutters",
+		"closeShutters", "closeShutters", "closeShutters"])
+	power_options.relics = ["ropeLadder"]
+	var power: Dictionary = rules.start(power_options)
+	_check("Rope Ladder draws 2 after the first Power", _play(rules, power, "crownTheClapper")
+		and power.piles.hand.size() == 6 and power.relicUsed.ropeLadder)
+	var play_options := _options(["latchkey", {"card": "bellHammer", "upgraded": true}, "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "rookery")
+	play_options.relics = ["ferrymansLantern", "lockKeeper", "oarlock", "eelskin"]
+	play_options.openingHandSize = 2
+	var play: Dictionary = rules.start(play_options)
+	play.enemies[0].block = 3
+	_check("Latchkey triggers Ferryman's Lantern, Lock Keeper and Oarlock", _play(rules, play, "latchkey", 0)
+		and play.player.block == 6 and play.piles.hand.size() == 2 and play.player.status.strength == 1
+		and play.relicUsed.ferrymansLantern
+		and play.relicUsed.lockKeeper and play.relicUsed.oarlock and not play.relicUsed.eelskin)
+	var upgraded_uid := -1
+	for item in play.piles.hand:
+		if item.get("upgraded", false):
+			upgraded_uid = item.uid
+	var energy_before: int = play.energy
+	var cost: int = Content.cards().bellHammer.cost
+	_check("an upgraded card triggers Eelskin", upgraded_uid >= 0
+		and rules.dispatch(play, {"type": "play", "uid": upgraded_uid, "target": 1}).ok
+		and play.energy == energy_before - cost + 1 and play.relicUsed.eelskin)
 
 func _verify_surveyor_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1780,6 +1823,7 @@ func _initialize() -> void:
 	_verify_harbor_relics(rules)
 	_verify_lamplighter_relics(rules)
 	_verify_surveyor_relics(rules)
+	_verify_ferry_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

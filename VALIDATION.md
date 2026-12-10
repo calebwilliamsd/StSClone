@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Ferry relics
+
+- Campaign version 77 adds six shared relics for a total of 60 of the 150-relic target, using existing triggers. All 528 combat checks passed, including new checks that River Stone waits through turns one to three and then gives every living enemy 2 Weak, Rope Ladder draws 2 after a Power, Latchkey removing Block triggers Ferryman's Lantern, Lock Keeper and Oarlock, and an upgraded card triggers Eelskin. The 132 default act checks passed, including a check that v77 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Ferry and Surveyor showcases still win.
+- The distinct-relic check caught the first Rope Ladder draft copying Kettle Plate, and an independent review found that the first Lock Keeper draft was Fracture Gauge with a larger draw. Rope Ladder now draws 2 and Lock Keeper now gives 1 Strength. The check was tightened to compare kinds of effect rather than exact amounts; it found two older pairs (Spare Ratchet and Salted Ledger, Sexton's Coin and Surveyor's Rope), which are listed as known exceptions because changing shipped relics would change saved runs. The review's other suggestion, a tactical bonus for Ferryman's Lantern, was added.
+- On seeds 17200–17223 and holdout 17300–17323, all 768 matched campaigns across all four characters at Pilgrim and Final measure used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was acquired and triggered in both samples. **One main-sample check fails:** no main-sample merchant stocked Lock Keeper, though it was stocked 4 times in the holdout and acquired in 11 campaigns through other rewards. Clears went from 213 to 205 of 768 (main 107 → 101, holdout 106 → 104). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Rope Ladder | 19 / 1 | 30 / 16 | 9 |
+| River Stone | 6 / 0 | 133 / 104 | 20 |
+| Ferryman’s Lantern | 24 / 4 | 110 / 93 | 27 |
+| Eelskin | 17 / 0 | 61 / 16 | 19 |
+| Lock Keeper | 4 / 0 | 65 / 26 | 11 |
+| Oarlock | 11 / 5 | 95 / 95 | 19 |
+
+- The seed 7 native showcase with 80 HP and 6 enemy opening Block beat the Drowned Carillon on turn seven with 79 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Ferry-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Distinct relic guard
 
 - After the Surveyor review found a relic that copied another, the combat suite now checks that no two relics share both a trigger and an identical effect list. It passes for all 54 relics, and the suite now has 521 checks, all passing.

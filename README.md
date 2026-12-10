@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Surveyor-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Surveyor-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Ferry-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Ferry-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -91,6 +91,8 @@ Six Harbor relics follow. Choose **Sexton of Glass**, **Bellkeeper · Harbor Rel
 Six Lamplighter relics follow. Choose **Bell Escort**, **Bellkeeper · Lamplighter Relics** and seed 50 to see Soapstone poison both enemies, Wick Trimmer and Lamp Oil after Rushwork, Chain Link after the first kill, then Lamplighter's Pole and Oilcloth on turns three and four. The showcase starts the hero at 70 of 80 HP with 10 enemy opening Block and is recorded in `dist/Bellwrought-Lamplighter-Relics.mp4`.
 
 Six Surveyor relics follow. Choose **Sexton of Glass**, **Bellkeeper · Surveyor Relics** and seed 46 to see Map Pin after the first Skill, Brine Jar after a guard breaks, Drift Glass's Energy after Spark Vial, Tally Stick and Stern Lamp on turns two and three, and Surveyor's Rope on the final kill. The showcase starts the hero at 70 of 80 HP and is recorded in `dist/Bellwrought-Surveyor-Relics.mp4`.
+
+Six Ferry relics follow. Choose **The Drowned Carillon**, **Bellkeeper · Ferry Relics** and seed 7 to see Oarlock's draw and Lock Keeper's Strength on the opening attack, Ferryman's Lantern after Anchor Pin, Rope Ladder after Rivercoat, Eelskin after an upgraded card and River Stone on turn four. The showcase gives the hero 80 HP and the enemies 6 opening Block, and is recorded in `dist/Bellwrought-Ferry-Relics.mp4`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -258,8 +260,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Surveyor-Relics-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Surveyor-Relics-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Ferry-Relics-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Ferry-Relics-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

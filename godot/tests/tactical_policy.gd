@@ -578,6 +578,21 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			if visible.enemies[index].block > 0 and enemies[index].block == 0:
 				score += 1.8
 				break
+	if card.type == "attack" and _relic_ready(visible, "oarlock") and hand_space > 0 and draw_available > 0:
+		adds_to_hand = true
+		score += 0.8
+	if card.get("upgraded", false) and _relic_ready(visible, "eelskin"):
+		score += 1.2
+	if card.type == "power" and _relic_ready(visible, "ropeLadder") and hand_space > 0 and draw_available > 0:
+		adds_to_hand = true
+		score += 1.2
+	if _relic_ready(visible, "lockKeeper"):
+		for index in range(enemies.size()):
+			if visible.enemies[index].block > 0 and enemies[index].block == 0:
+				score += 1.2
+				break
+	if card.get("retain", false) and _relic_ready(visible, "ferrymansLantern"):
+		score += 0.6
 	if card.type == "attack" and _relic_ready(visible, "rivetPouch"):
 		score += 1.2
 	if card.type == "power" and _relic_ready(visible, "chimeworkSpring"):
