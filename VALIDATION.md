@@ -1,5 +1,9 @@
 # Validation
 
+## December 10, 2026 — Distinct relic guard
+
+- After the Surveyor review found a relic that copied another, the combat suite now checks that no two relics share both a trigger and an identical effect list. It passes for all 54 relics, and the suite now has 521 checks, all passing.
+
 ## December 10, 2026 — Surveyor relics
 
 - Campaign version 76 adds six shared relics for a total of 54 of the 150-relic target, using existing triggers. All 520 combat checks passed, including 6 new checks: Tally Stick's Energy on turn two, Stern Lamp's 10 Block on turn three, Map Pin's Block after Molten Gasket, Latchkey removing Block so Brine Jar poisons every enemy, Surveyor's Rope healing 50 to 55 on the first kill, and Drift Glass's Energy after a potion. The 131 default act checks passed, including a check that v76 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Surveyor and Lamplighter showcases still win.

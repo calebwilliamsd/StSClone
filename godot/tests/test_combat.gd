@@ -394,6 +394,19 @@ func _verify_tinctures(rules: RefCounted) -> void:
 	var belt: Dictionary = rules.start(belt_options)
 	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
 
+func _verify_distinct_relics() -> void:
+	var seen := {}
+	var copies: Array = []
+	var relics: Dictionary = Content.relics()
+	for id in relics:
+		var key := "%s|%s" % [relics[id].get("trigger", ""), JSON.stringify(relics[id].get("effects", []))]
+		if seen.has(key):
+			copies.append("%s=%s" % [seen[key], id])
+		seen[key] = id
+	if not copies.is_empty():
+		print("Relics with the same trigger and effects: %s" % [copies])
+	_check("no two relics share the same trigger and effects", copies.is_empty())
+
 func _verify_surveyor_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1767,6 +1780,7 @@ func _initialize() -> void:
 	_verify_harbor_relics(rules)
 	_verify_lamplighter_relics(rules)
 	_verify_surveyor_relics(rules)
+	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)
