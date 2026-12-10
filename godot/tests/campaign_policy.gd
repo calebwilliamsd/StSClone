@@ -415,6 +415,10 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread":
+			# Elites and bosses that scale make these count most in the fights that matter.
+			return {"hushWeight": 3.9, "dampingCloth": 3.9, "rivalsMark": 4.1, "steadyHand": 3.7,
+				"challengeCoin": 4.2, "mendersThread": 3.6}[id]
 		"saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone":
 			# Most fights include a debuffing enemy sooner or later.
 			return {"saltWard": 3.8, "thornCollar": 4.3, "leadLining": 3.6, "spiteThorn": 3.8,

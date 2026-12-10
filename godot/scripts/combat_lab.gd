@@ -99,7 +99,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"leadLining": "+1 Dexterity when debuffed",
 	"spiteThorn": "+1 Strength when debuffed",
 	"bitterRoot": "Heal 5 when debuffed",
-	"gallStone": "Every enemy gains 3 Poison"
+	"gallStone": "Every enemy gains 3 Poison",
+	"hushWeight": "Enemies lose 2 Strength",
+	"dampingCloth": "Every enemy gains 2 Weak",
+	"rivalsMark": "+2 Strength when they scale",
+	"steadyHand": "+1 Dexterity when they scale",
+	"challengeCoin": "5 damage to all when they scale",
+	"mendersThread": "Heal 5 when they scale"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -168,6 +174,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Mill Relics", "relics": ["deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle"]},
 	{"key": "pressure", "label": "Bellkeeper · Brink Relics", "relics": ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]},
 	{"key": "pressure", "label": "Bellkeeper · Ward Relics", "relics": ["saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone"]},
+	{"key": "pressure", "label": "Bellkeeper · Rival Relics", "relics": ["hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -783,6 +790,8 @@ func _render() -> void:
 			lines.append("%s shattered" % ("Both gate seals" if event.seals.size() == 2 else "%d HP gate seal" % event.seals[0]))
 		elif event.kind == "gatefall_strike":
 			lines.append("Gatefall  ·  %d live seals" % event.seals)
+		elif event.kind == "sap":
+			lines.append("%s lost %d Strength" % [event.actor, event.amount])
 		elif event.kind == "cleanse":
 			lines.append("%s shed %d %s" % [rules.relic_definitions[event.source].name if rules.relic_definitions.has(event.source) else "You", event.amount, event.key.capitalize()])
 		elif event.kind == "mantle_shed":

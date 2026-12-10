@@ -29,6 +29,7 @@ const KEEPER_RELICS_VERSION := 80
 const MILL_RELICS_VERSION := 81
 const BRINK_RELICS_VERSION := 82
 const WARD_RELICS_VERSION := 83
+const RIVAL_RELICS_VERSION := 84
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -763,6 +764,42 @@ static func relics() -> Dictionary:
 			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, give every enemy 3 Poison.",
 			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
 			"effects": [{"kind": "area_status", "status": "poison", "amount": 3}]
+		},
+		"hushWeight": {
+			"name": "Hush Weight",
+			"description": "The first time an enemy gains Strength each combat, every enemy loses up to 2 Strength.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "sap", "amount": 2}]
+		},
+		"dampingCloth": {
+			"name": "Damping Cloth",
+			"description": "The first time an enemy gains Strength each combat, give every enemy 2 Weak.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 2}]
+		},
+		"rivalsMark": {
+			"name": "Rival's Mark",
+			"description": "The first time an enemy gains Strength each combat, gain 2 Strength.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "strength", "amount": 2}]
+		},
+		"steadyHand": {
+			"name": "Steady Hand",
+			"description": "The first time an enemy gains Strength each combat, gain 1 Dexterity.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 1}]
+		},
+		"challengeCoin": {
+			"name": "Challenge Coin",
+			"description": "The first time an enemy gains Strength each combat, deal 5 damage to every enemy.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "blast", "amount": 5}]
+		},
+		"mendersThread": {
+			"name": "Mender's Thread",
+			"description": "The first time an enemy gains Strength each combat, heal 5 HP.",
+			"introduced_in": RIVAL_RELICS_VERSION, "trigger": "first_enemy_strength",
+			"effects": [{"kind": "heal", "amount": 5}]
 		}
 	}
 

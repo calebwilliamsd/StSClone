@@ -514,6 +514,25 @@ They may not draw cards or give Energy. If Thorn Collar's damage defeats the las
 | Bitter Root | Heal 5 HP. |
 | Gall Stone | Every living enemy gains 3 Poison. |
 
+## Rival relics
+
+Campaign version 84 adds an enemy-Strength trigger and six shared relics that use it, for 102 relics in all. Version 83 and older journals keep their original pools. Each Rival relic triggers once per combat, the first time any enemy gains Strength. When they resolve depends on where the Strength came from:
+- From an enemy's own move: after that enemy's whole turn.
+- From a Watchman's Vigil at the end of your turn: before any enemy acts.
+- During a card, such as a Molten core or a grieving ally: before that card's command finishes.
+- At the start of your turn: before the command finishes.
+
+They may not draw cards or give Energy. Hush Weight leaves negative Strength alone, and Strength an enemy gains after it has fired is not removed.
+
+| Relic | Effect |
+|---|---|
+| Hush Weight | Every living enemy loses up to 2 Strength. |
+| Damping Cloth | Every living enemy gains 2 Weak. |
+| Rival’s Mark | Gain 2 Strength. |
+| Steady Hand | Gain 1 Dexterity. |
+| Challenge Coin | Deal 5 damage to every enemy, through Block. |
+| Mender’s Thread | Heal 5 HP. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

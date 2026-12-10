@@ -410,6 +410,40 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_rival_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var end := {"type": "end"}
+	var plain_options := _options(deck, "rookery", 42, 50)
+	plain_options.maxHp = 64
+	var plain: Dictionary = rules.start(plain_options)
+	rules.dispatch(plain, end)
+	var options := _options(deck, "rookery", 42, 50)
+	options.maxHp = 64
+	options.relics = ["hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread"]
+	var state: Dictionary = rules.start(options)
+	_check("Rival relics wait for an enemy to gain Strength", state.relics.all(func(id): return not state.relicUsed[id]))
+	rules.dispatch(state, end)
+	_check("the Lead Talon's Strength triggers all six Rival relics after its turn", plain.enemies[1].status.strength == 2
+		and state.turn == 2 and state.relics.all(func(id): return state.relicUsed[id]) and not state.has("enemyStrengthPending"))
+	_check("the Rival relics sap the Talon, Weaken both enemies, hit both, heal and give Strength and Dexterity",
+		state.enemies[1].status.strength == 0 and state.enemies.all(func(enemy): return enemy.status.weak == 2)
+		and range(2).all(func(index): return state.enemies[index].hp == plain.enemies[index].hp - 5)
+		and state.player.hp == plain.player.hp + 5 and state.player.status.strength == 2 and state.player.status.dexterity == 1)
+	var vigil_options := _options(["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"],
+		"belfry_watchman", 5, 70)
+	vigil_options.relics = ["hushWeight"]
+	var vigil: Dictionary = rules.start(vigil_options)
+	var vigil_start: int = vigil.events.size()
+	rules.dispatch(vigil, end)
+	var vigil_kinds: Array = vigil.events.slice(vigil_start).map(func(event): return event.kind)
+	_check("Hush Weight saps Vigil Strength before the Watchman attacks with it", vigil_kinds.has("vigil")
+		and vigil_kinds.find("sap") >= 0 and vigil_kinds.find("sap") < vigil_kinds.find("damage")
+		and not vigil.has("enemyStrengthPending"))
+	var bad := Rules.new({}, {}, {"badRival": {"name": "Bad Rival", "description": "x", "trigger": "first_enemy_strength",
+		"effects": [{"kind": "draw", "amount": 1}]}})
+	_check("enemy-Strength relics may not draw", "Invalid relic" in bad.validation_error)
+
 func _verify_ward_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
@@ -2072,6 +2106,7 @@ func _initialize() -> void:
 	_verify_mill_relics(rules)
 	_verify_brink_relics(rules)
 	_verify_ward_relics(rules)
+	_verify_rival_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

@@ -1,5 +1,32 @@
 # Validation
 
+## December 10, 2026 — Rival relics and the enemy-Strength trigger
+
+- Campaign version 84 adds a first-enemy-Strength relic trigger, a new "sap" relic effect and six shared relics, for 102 of the 150-relic target.
+- All 567 combat checks passed, including 5 new checks:
+  - The relics wait.
+  - The Lead Talon's opening Strength triggers all six after its turn. Hush Weight removes the Talon's 2 Strength, both enemies gain 2 Weak and take 5 more damage than in an identical relic-free fight, and the hero heals 5 and gains 2 Strength and 1 Dexterity.
+  - Hush Weight saps a Belfry Watchman's Vigil Strength before the Watchman attacks.
+  - Validation rejects a drawing enemy-Strength relic.
+- The 139 default act checks passed, including a check that v84 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Rival, Ward and Keeper showcases still win.
+- An independent read-only review found one timing defect, now fixed. Vigil Strength is gained at the end of the hero's turn, but its relics waited until after the Watchman's whole turn. A probe showed Hush Weight sapping only after the Watchman had already hit for 17 with the full +6. Deferred relic triggers now also resolve right after Vigils.
+  - The review confirmed that every other Strength source is flushed before the command returns: Molten, grief, Rising and enemy moves.
+  - Challenge Coin killing a Mourner cannot fire a relic twice.
+  - Sap leaves negative Strength alone.
+- On seeds 18600–18623 and holdout 18700–18723, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was acquired and triggered in both samples, and every report gate passed. Clears went from 198 to 210 of 768 (main 94 → 99, holdout 104 → 111), and were unchanged by the Vigil fix. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Hush Weight | 11 / 3 | 93 / 52 | 17 |
+| Damping Cloth | 4 / 2 | 131 / 62 | 23 |
+| Rival’s Mark | 5 / 3 | 85 / 38 | 16 |
+| Steady Hand | 9 / 4 | 87 / 35 | 12 |
+| Challenge Coin | 2 / 0 | 29 / 15 | 11 |
+| Mender’s Thread | 1 / 0 | 32 / 16 | 10 |
+
+- The seed 71 native showcase, starting at 70 of 80 HP against the Rookery with 10 opening Block, won on turn three with 72 HP after all six relics fired on the Lead Talon's opening Strength. [Full encounter recording](dist/Bellwrought-Rival-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Ward relics and the debuff trigger
 
 - Campaign version 83 adds a first-debuff relic trigger and six shared relics, for 96 of the 150-relic target.

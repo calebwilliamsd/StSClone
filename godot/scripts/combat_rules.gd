@@ -58,7 +58,7 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 	for effect in effects:
 		if not effect is Dictionary or not _natural(effect.get("amount")) or effect.amount == 0:
 			return false
-		if effect.get("kind") in ["energy", "draw", "block", "heal", "heat", "strength", "blast", "cleanse"]:
+		if effect.get("kind") in ["energy", "draw", "block", "heal", "heat", "strength", "blast", "cleanse", "sap"]:
 			continue
 		if effect.get("kind") == "area_status":
 			if not _actor("", 1).status.has(effect.get("status")):
@@ -275,8 +275,8 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed"] \
-				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed"] and typeof(relic.get("effects")) == TYPE_ARRAY
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength"] \
+				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
@@ -382,7 +382,8 @@ func _flush_relic_triggers(state: Dictionary) -> void:
 		_flush_deferred(state)
 
 func _flush_deferred(state: Dictionary) -> void:
-	for pending in [["bloodiedPending", "first_bloodied"], ["debuffPending", "first_debuffed"]]:
+	for pending in [["bloodiedPending", "first_bloodied"], ["debuffPending", "first_debuffed"],
+			["enemyStrengthPending", "first_enemy_strength"]]:
 		if state.result == null and state.get(pending[0], false):
 			state.erase(pending[0])
 			_trigger_relics(state, pending[1])
@@ -539,6 +540,8 @@ func _give_status(state: Dictionary, target: Dictionary, key: String, amount: in
 	if amount > 0 and key in REFLUX_KEYS and is_same(target, state.player) and _relic_waiting(state, "first_debuffed"):
 		# Resolved after the current queue drains, or after the debuffing enemy's turn.
 		state["debuffPending"] = true
+	if amount > 0 and key == "strength" and not is_same(target, state.player) and _relic_waiting(state, "first_enemy_strength"):
+		state["enemyStrengthPending"] = true
 	if target.has("reflux") and amount > 0 and key in REFLUX_KEYS and state.player.hp > 0:
 		# The Smelter throws part of each debuff straight back at the player.
 		var returned := mini(int(target.reflux), amount)
@@ -1044,6 +1047,12 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, t
 			_give_status(state, state["player"], "strength", effect["amount"])
 		"heal", "heat", "status", "strip_block", "area_status":
 			_card_effect(state, effect, target)
+		"sap":
+			for enemy in state.enemies:
+				var sapped := mini(int(effect.amount), maxi(0, int(enemy.status.strength)))
+				if enemy.hp > 0 and sapped > 0:
+					enemy.status.strength -= sapped
+					_log(state, "sap", {"source": source, "actor": enemy.name, "amount": sapped})
 		"cleanse":
 			for key in REFLUX_KEYS:
 				var removed := mini(int(effect.amount), int(state.player.status[key]))
@@ -1361,6 +1370,8 @@ func _end_turn(state: Dictionary) -> void:
 	if state["energy"] > 0:
 		_trigger_relics(state, "turn_end_energy")
 	_keep_vigils(state)
+	# Vigil Strength comes from the hero's own end of turn, so its relics resolve before any enemy acts.
+	_flush_deferred(state)
 	_tick_duration(state["player"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
@@ -1628,7 +1639,7 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 	if state.result == null:
 		_flush_relic_triggers(state)
 	else:
-		for key in ["reshufflePending", "bloodiedPending", "debuffPending"]:
+		for key in ["reshufflePending", "bloodiedPending", "debuffPending", "enemyStrengthPending"]:
 			state.erase(key)
 	return {"ok": true}
 
