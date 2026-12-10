@@ -256,6 +256,50 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_curio_relics(rules: RefCounted) -> void:
+	var opening_options := _options(["bellHammer", "bellHammer", "closeShutters", "closeShutters", "bellHammer", "bellHammer",
+		"closeShutters", "bellHammer", "bellHammer", "closeShutters", "bellHammer", "bellHammer"], "corroded")
+	opening_options.relics = ["leadSounding", "tarnishedPin", "tallyWheel"]
+	var opening: Dictionary = rules.start(opening_options)
+	_check("Lead Sounding starts the fight with 6 Block", opening.player.block == 6 and opening.relicUsed.leadSounding)
+	_check("Tarnished Pin gives every enemy 1 Vulnerable at the start",
+		opening.enemies.all(func(enemy): return enemy.status.vulnerable == 1) and opening.relicUsed.tarnishedPin)
+	_check("Tally Wheel waits for the second turn", not opening.relicUsed.tallyWheel and opening.piles.hand.size() == 5)
+	_check("Tally Wheel draws 2 more on the second turn",
+		rules.dispatch(opening, {"type": "end"}).ok and opening.turn == 2 and opening.relicUsed.tallyWheel
+		and opening.piles.hand.size() == 7 and rules.replay(opening_options, opening.commands) == opening)
+	var breach_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"])
+	breach_options.merge({"relics": ["breachWedge"], "enemyStartBlock": 3})
+	var breach: Dictionary = rules.start(breach_options)
+	_check("Breach Wedge gains 5 Block once after a card removes an enemy's last Block",
+		_play(rules, breach, "bellHammer") and breach.enemies[0].block == 0 and breach.player.block == 5
+		and breach.relicUsed.breachWedge)
+	var power_options := _options(["rivercoat", "rivercoat", "bellHammer", "bellHammer", "bellHammer"])
+	power_options.relics = ["emberBead"]
+	var power: Dictionary = rules.start(power_options)
+	_check("Ember Bead gives 1 Strength after the first Power only",
+		_play(rules, power, "rivercoat") and power.player.status.strength == 1 and power.relicUsed.emberBead)
+	var potion_options := _options(["bellHammer", "closeShutters", "hushCloth", "hookAndBrace", "bellHammer", "bellHammer"])
+	potion_options.merge({"relics": ["corkFloat"], "potions": ["wardglass", "wardglass", null]})
+	var potion: Dictionary = rules.start(potion_options)
+	_check("Cork Float adds 6 Block after the first potion only",
+		rules.dispatch(potion, {"type": "potion", "slot": 0}).ok and potion.player.block == 16
+		and rules.dispatch(potion, {"type": "potion", "slot": 1}).ok and potion.player.block == 26)
+	var paired_options := potion_options.duplicate(true)
+	paired_options.relics = ["wickCoil", "corkFloat"]
+	var paired: Dictionary = rules.start(paired_options)
+	_check("Wick Coil and Cork Float both fire on the same first potion, in held order",
+		rules.dispatch(paired, {"type": "potion", "slot": 0}).ok and paired.player.block == 16
+		and paired.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id) == ["wickCoil", "corkFloat"])
+	var reflux_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], Campaign.REFLUX_SMELTER)
+	reflux_options.relics = ["tarnishedPin"]
+	var reflux: Dictionary = rules.start(reflux_options)
+	_check("Tarnished Pin on the Reflux Smelter returns 1 Vulnerable to the player",
+		reflux.enemies[0].status.vulnerable == 1 and reflux.player.status.vulnerable == 1)
+	var invalid := Rules.new({}, {}, {"badPin": {"name": "Bad Pin", "description": "x", "trigger": "combat_start",
+		"effects": [{"kind": "area_status", "status": "glory", "amount": 1}]}})
+	_check("a relic with an unknown area status fails validation", "Invalid relic" in invalid.validation_error)
+
 func _verify_guild_relics(rules: RefCounted) -> void:
 	var end := {"type": "end"}
 	var upgraded_hammer := {"card": "bellHammer", "upgraded": true}
@@ -1367,6 +1411,7 @@ func _initialize() -> void:
 	_verify_spill(rules)
 	_verify_verdict(rules)
 	_verify_guild_relics(rules)
+	_verify_curio_relics(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

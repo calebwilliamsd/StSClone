@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Curio relics
+
+- Campaign version 66 adds six shared relics for a total of 18 of the 150-relic target, with a new turn-two trigger and relic-only area statuses. All 453 combat checks passed, including 10 new checks: Lead Sounding's opening Block, Tarnished Pin's Vulnerable on every enemy, Tally Wheel waiting for turn two and then drawing 2 with an exact replay, Breach Wedge after a Block break, Ember Bead after the first Power only, Cork Float after the first potion only, Wick Coil and Cork Float firing together in held order, Tarnished Pin against the Reflux Smelter returning 1 Vulnerable, and validation of an unknown area status. The 121 default act checks passed, including a check that v66 changes no map, RNG or encounter and only adds the six relics to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Curio relics, Guild relics and Belfry Watchman showcases still win.
+- An independent read-only review confirmed that relics sharing a trigger resolve deterministically in acquisition order, that the turn-two draw follows the normal draw and Lull and respects the hand limit, that Tarnished Pin is safe with fallen or later enemies, and that every relic source filters by version so v65 and older journals cannot receive a Curio relic. It found that the showcase's relic-count check contained a literal line break that would break on a CRLF checkout; that was rewritten. It also suggested the paired-trigger and Reflux tests above, which were added.
+- All 256 matched campaigns on seeds 15000–15015 and 256 on holdout seeds 15100–15115, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was offered by merchants, carried into fights, triggered and acquired. Clears changed from 56/64 to 50/64 (Pilgrim) and 8/64 to 8/64 (Final measure) on the main sample, and from 56/64 to 55/64 and 4/64 to 8/64 on the holdout, 124 to 121 in all. The new relics dilute the pool that holds the six Guild relics, and both samples are small; human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Lead Sounding | 35 / 22 | 345 / 345 | 67 |
+| Tarnished Pin | 17 / 7 | 260 / 260 | 50 |
+| Tally Wheel | 48 / 18 | 335 / 334 | 66 |
+| Breach Wedge | 34 / 5 | 164 / 54 | 37 |
+| Ember Bead | 11 / 0 | 205 / 147 | 45 |
+| Cork Float | 29 / 4 | 242 / 92 | 40 |
+
+- The seed 21 native showcase with the Curio relics preset beat the Sexton of Glass on turn five with 60 HP after all six relics fired. The recording at 1440×900 and 60 FPS shows the six relics listed in the hero panel and each trigger's feedback. [Full encounter recording](dist/Bellwrought-Curio-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. Saves holding the new relics were checked in the engine through the matched-campaign restores, not from the exported pack.
+
 ## December 10, 2026 — Belfry Watchman
 
 - Campaign version 65 adds the Belfry Watchman to one fifth of Mute Belfry elite rooms, completing all 15 elite encounters. All 443 combat checks passed, including 7 Vigil checks: the panel value, 3 unspent Energy giving 6 Strength, no Energy giving none, a fallen Watchman gaining none, a real end-turn command applying the Vigil and matching the Energy left, and validation of a zero Vigil. The 120 default act checks passed, including a check that v65 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Belfry Watchman, Silent Verger and Tower Clock showcases still win.

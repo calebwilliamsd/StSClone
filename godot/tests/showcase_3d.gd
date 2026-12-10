@@ -43,6 +43,7 @@ var meridian := false
 var skyturn := false
 var astral_vigil := false
 var guild_relics := false
+var curio_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -107,6 +108,7 @@ func _initialize() -> void:
 	skyturn = "--skyturn" in OS.get_cmdline_user_args()
 	astral_vigil = "--astral-vigil" in OS.get_cmdline_user_args()
 	guild_relics = "--guild-relics" in OS.get_cmdline_user_args()
+	curio_relics = "--curio-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -193,6 +195,11 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if curio_relics:
+		options = {"seed": 21, "encounter": "sexton", "regionName": "The Tideworks",
+			"deck": Content.deck_presets().pressure + ["rivercoat"],
+			"relics": ["leadSounding", "tarnishedPin", "tallyWheel", "breachWedge", "emberBead", "corkFloat"],
+			"potions": ["wardglass"], "enemyStartBlock": 4}
 	if guild_relics:
 		options["seed"] = 3
 		options["encounter"] = "kiln_choir"
@@ -479,6 +486,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif curio_relics:
+		if not await _play_curio_relics_showcase():
+			push_error("Curio relics showcase missed a relic trigger or victory.")
 			quit(1)
 			return
 	elif guild_relics:
@@ -2504,6 +2516,20 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_curio_relics_showcase() -> bool:
+	if screen.relic_label.text.split("\n").size() != 6 or screen.combat.player.block != 6 \
+			or not screen.combat.enemies.all(func(enemy): return enemy.status.vulnerable == 1):
+		return false
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id)
+	print("Curio relics fired: %s. Victory on turn %d with %d HP." % [fired, screen.combat.turn, screen.combat.player.hp])
+	return ["leadSounding", "tarnishedPin", "tallyWheel", "breachWedge", "emberBead", "corkFloat"].all(func(id): return fired.has(id))
 
 func _play_guild_relics_showcase() -> bool:
 	if screen.combat.encounter != "kiln_choir" or screen.stage.opponents.size() != 2 \

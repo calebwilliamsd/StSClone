@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--curio-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
+	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(15100, 16, Content.CURIO_RELICS_VERSION)
 	if "--apothecary-matrix" in OS.get_cmdline_user_args():
 		_report_apothecary(9000, 16)
 	if "--apothecary-holdout" in OS.get_cmdline_user_args():
@@ -2923,9 +2927,8 @@ func _report_apothecary(first_seed: int, count: int) -> void:
 	print("Apothecary drop offers/claims, shop offers/buys, carried slots/uses: ", totals)
 	print("Potion reward replacements: ", replacements)
 
-func _report_guild_relics(first_seed: int, count: int) -> void:
+func _report_guild_relics(first_seed: int, count: int, current := Content.GUILD_RELICS_VERSION) -> void:
 	var definitions := Content.relics()
-	var current := Content.GUILD_RELICS_VERSION
 	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
 	var totals := {}
 	for id in added:
@@ -2961,7 +2964,7 @@ func _report_guild_relics(first_seed: int, count: int) -> void:
 				print(label, ": ", wins, "/", count, " clears, ", arrivals, " final boss arrivals, ", held, " new relics acquired")
 	for id in added:
 		_check(id + " acquired, stocked and triggered in matched runs", totals[id][0] > 0 and totals[id][3] > 0 and totals[id][4] > 0)
-	print("Guild relics shop offers/buys, fights carried/triggered, campaigns acquired: ", totals)
+	print("v%d relics shop offers/buys, fights carried/triggered, campaigns acquired: " % current, totals)
 
 func _report_card_pool(character: String, current: int, first_seed: int, count: int) -> void:
 	var config := {"character": character, "tactical": true, "adaptive": true,
@@ -3683,6 +3686,20 @@ func _verify_tideglass_rotation() -> void:
 					watchmen_stable = watchmen_stable and act == 2 and slot.kind == "elite" and after._encounter(slot) == Campaign.BELFRY_WATCHMAN
 					watchmen_found += 1
 	_check("the Belfry Watchman replaces only Mute Belfry elites from v65", watchmen_stable and watchmen_found > 0)
+	var curios_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.BELFRY_WATCHMAN_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.CURIO_RELICS_VERSION)
+		curios_stable = curios_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				curios_stable = curios_stable and after._encounter(slot) == before._encounter(slot)
+	var old_pool := Run.new(60, [], 3, 0, Campaign.BELFRY_WATCHMAN_VERSION)._available_relics()
+	var new_pool := Run.new(60, [], 3, 0, Content.CURIO_RELICS_VERSION)._available_relics()
+	_check("the v66 curio relics join only the relic pool", curios_stable and new_pool.size() == old_pool.size() + 6
+		and old_pool.all(func(id): return new_pool.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

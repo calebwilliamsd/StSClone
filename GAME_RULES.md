@@ -262,6 +262,19 @@ Campaign version 38 adds six shared relics to elite victories, treasure, passage
 | Third Bell | Gain 1 Strength at the start of player turn three, after the normal draw and before Omens resolve. |
 | Wick Coil | Draw 2 after the first successfully used potion finishes resolving. The normal ten-card hand limit still applies. |
 
+## Curio relics
+
+Campaign version 66 adds six more shared relics to the same pools, for 18 in all. Version 65 and older journals keep their original pools. Each Curio relic triggers once per combat. Relics that share a trigger resolve one after another in the order they were acquired.
+
+| Relic | Effect |
+|---|---|
+| Lead Sounding | Gain 6 Block at the start of each fight, after the opening draw, so it lasts through the first enemy turn. |
+| Tarnished Pin | At the start of each fight, every living enemy gains 1 Vulnerable. A Reflux Smelter returns 1 Vulnerable to you. |
+| Tally Wheel | Draw 2 more at the start of player turn two, after the normal draw and before Omens resolve. The hand limit still applies. |
+| Breach Wedge | Gain 5 Block after the first played card removes the last point of an enemy's Block, as Fracture Gauge judges it. |
+| Ember Bead | Gain 1 Strength after playing the first Power. |
+| Cork Float | Gain 6 Block after the first successfully used potion finishes resolving. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

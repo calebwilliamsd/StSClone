@@ -11,6 +11,7 @@ const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const GUILD_RELICS_VERSION := 38
+const CURIO_RELICS_VERSION := 66
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -241,6 +242,42 @@ static func relics() -> Dictionary:
 			"description": "Draw 2 cards after the first potion you use each combat.",
 			"introduced_in": GUILD_RELICS_VERSION, "trigger": "first_potion",
 			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"leadSounding": {
+			"name": "Lead Sounding",
+			"description": "Start each fight with 6 Block.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [_block(6)]
+		},
+		"tarnishedPin": {
+			"name": "Tarnished Pin",
+			"description": "At the start of each fight, give every enemy 1 Vulnerable.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}]
+		},
+		"tallyWheel": {
+			"name": "Tally Wheel",
+			"description": "Draw 2 more cards at the start of your second turn.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "turn_two",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"breachWedge": {
+			"name": "Breach Wedge",
+			"description": "Once per fight, gain 5 Block after a card you play removes an enemy’s last Block.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "first_block_break",
+			"effects": [_block(5)]
+		},
+		"emberBead": {
+			"name": "Ember Bead",
+			"description": "Gain 1 Strength after the first Power you play each combat.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "first_played_power",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"corkFloat": {
+			"name": "Cork Float",
+			"description": "Gain 6 Block after the first potion you use each combat.",
+			"introduced_in": CURIO_RELICS_VERSION, "trigger": "first_potion",
+			"effects": [_block(6)]
 		}
 	}
 

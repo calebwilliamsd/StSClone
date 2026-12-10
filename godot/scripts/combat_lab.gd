@@ -15,7 +15,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"engraversLens": "+4 Block from an upgrade",
 	"wickCoil": "Draw 2 after potion",
 	"routStandard": "+1 Energy after a kill",
-	"thirdBell": "+1 Strength on turn 3"
+	"thirdBell": "+1 Strength on turn 3",
+	"leadSounding": "+6 Block to open the fight",
+	"tarnishedPin": "Every enemy gains 1 Vulnerable",
+	"tallyWheel": "Draw 2 more on turn 2",
+	"breachWedge": "+5 Block after breaking Block",
+	"emberBead": "+1 Strength from a Power",
+	"corkFloat": "+6 Block after potion"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -48,6 +54,9 @@ const LAB_DECKS := [
 	{"key": "guildrelics", "label": "Bellkeeper · Guild Relics", "deck": GUILD_DECK,
 		"relics": ["fractureGauge", "nightGlass", "engraversLens", "wickCoil", "routStandard", "thirdBell"],
 		"enemyStartBlock": 6},
+	{"key": "pressure", "label": "Bellkeeper · Curio Relics",
+		"relics": ["leadSounding", "tarnishedPin", "tallyWheel", "breachWedge", "emberBead", "corkFloat"],
+		"potions": ["wardglass"], "enemyStartBlock": 4},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

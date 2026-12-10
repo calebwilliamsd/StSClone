@@ -438,6 +438,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		block_gain += 4
 	if card.get("retain", false) and _relic_ready(visible, "nightGlass"):
 		score += 2.8
+	if card.type == "power" and _relic_ready(visible, "emberBead"):
+		score += 2.4
 	if _relic_ready(visible, "fractureGauge") and hand_space > 0 and draw_available > 0:
 		for index in range(enemies.size()):
 			if visible.enemies[index].block > 0 and enemies[index].block == 0:
