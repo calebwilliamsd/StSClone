@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Pocket-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Pocket-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Wayfarer-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Wayfarer-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -109,6 +109,8 @@ Six Ward relics fire the first time the hero is debuffed. Choose **Sexton**, **B
 Six Rival relics fire the first time an enemy gains Strength. Choose **Rookery**, **Bellkeeper · Rival Relics** and seed 71. The Lead Talon's opening Strength sets off all six, and Hush Weight strips that Strength away. The showcase starts at 70 of 80 HP, gives the enemies 10 opening Block, and is recorded in `dist/Bellwrought-Rival-Relics.mp4`.
 
 Six Pocket relics fire the first time the hero plays a fourth card in one turn. Choose **Bell Escort**, **Bellkeeper · Pocket Relics** and seed 74. The showcase adds two free Copper Splinters to the deck, starts at 70 of 80 HP, gives the enemies 10 opening Block, and is recorded in `dist/Bellwrought-Pocket-Relics.mp4`.
+
+Six Wayfarer relics pay gold or healing between fights. They appear in new campaigns. `dist/Bellwrought-Wayfarer-Relics.mp4` shows each one paying out in staged merchant, event, rest and elite-reward rooms. Run the checks with `--script res://tests/test_campaign_relics.gd`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -276,8 +278,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Pocket-Relics-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Pocket-Relics-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Wayfarer-Relics-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Wayfarer-Relics-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

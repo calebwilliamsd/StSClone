@@ -136,7 +136,7 @@ func _verify_region_scope() -> void:
 	var exact := true
 	for act in [0, 2]:
 		var previous := Run.new(63, [], 3, 0, Campaign.LOCKWARDEN_VERSION)
-		var current := Run.new(63)
+		var current := Run.new(63, [], 3, 0, Campaign.KILNWARD_EVENTS_VERSION)
 		for run in [previous, current]:
 			run.state.act = act
 			run._open_act()

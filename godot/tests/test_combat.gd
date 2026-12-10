@@ -410,6 +410,25 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_wayfarer_relics(rules: RefCounted) -> void:
+	var options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "corroded", 42, 50)
+	var plain: Dictionary = rules.start(options)
+	options.relics = ["tollPurse", "roadsideCairn", "beddingRoll", "whetstoneKit", "pilgrimsFlask", "bountyLedger"]
+	var state: Dictionary = rules.start(options)
+	for fight in [plain, state]:
+		while fight.result == null:
+			if not _play(rules, fight, "bellHammer"):
+				rules.dispatch(fight, {"type": "end"})
+	_check("Wayfarer relics change nothing inside combat", state.result == plain.result and state.turn == plain.turn
+		and state.player.hp == plain.player.hp and state.relics.all(func(id): return not state.relicUsed[id]))
+	var rejected := true
+	for effect in [{"kind": "draw", "amount": 1}, {"kind": "gold", "amount": 0}]:
+		rejected = rejected and "Invalid relic" in Rules.new({}, {}, {"badRoad": {"name": "Bad Road", "description": "x",
+			"trigger": "enter_shop", "effects": [effect]}}).validation_error
+	_check("campaign relics may only give gold or healing, and combat relics may not give gold", rejected
+		and "Invalid relic" in Rules.new({}, {}, {"badGold": {"name": "Bad Gold", "description": "x",
+			"trigger": "combat_start", "effects": [{"kind": "gold", "amount": 5}]}}).validation_error)
+
 func _verify_pocket_relics(rules: RefCounted) -> void:
 	var deck := []
 	deck.resize(14)
@@ -2156,6 +2175,7 @@ func _initialize() -> void:
 	_verify_ward_relics(rules)
 	_verify_rival_relics(rules)
 	_verify_pocket_relics(rules)
+	_verify_wayfarer_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

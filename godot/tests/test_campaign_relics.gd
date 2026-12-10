@@ -1,0 +1,157 @@
+extends SceneTree
+
+const Run = preload("res://scripts/act_run.gd")
+const Content = preload("res://scripts/game_content.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Tactical = preload("res://tests/tactical_policy.gd")
+
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_verify_rooms()
+	_verify_rest()
+	_verify_victories()
+	_verify_notes()
+	print("Campaign relic checks: %d total, %d failed" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+func _check(label: String, ok: bool) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + label)
+
+# Enters the first reachable room of a kind with controlled HP, gold and relics.
+func _enter(kind: String, relics: Array, hp := 30, difficulty := 0) -> RefCounted:
+	for seed in range(32):
+		var run := Run.new(seed, [], 3, difficulty)
+		run.state.hp = hp
+		run.state.gold = 100
+		run.state.relics = relics.duplicate()
+		for floor in run.state.map:
+			for node in floor:
+				if node.kind != kind:
+					continue
+				var room: Dictionary = run._rooms[node.id]
+				if room.floor > 0:
+					var parents: Array = run.state.map[room.floor - 1].filter(func(parent): return node.id in parent.next)
+					run.state.current = parents[0].id
+					run.state.visited = [parents[0].id]
+				if run.enter(node.id).ok:
+					return run
+	push_error("No fixture for room " + kind)
+	return null
+
+func _win(run: RefCounted, hp: int) -> bool:
+	var combat: Dictionary = Rules.new().start(run.combat_options())
+	combat.result = "victory"
+	combat.player.hp = hp
+	return run.finish_combat(combat).ok
+
+func _verify_rooms() -> void:
+	var shop := _enter("shop", ["tollPurse"])
+	var plain_shop := _enter("shop", [])
+	_check("Toll Purse gives 35 gold on reaching a merchant", shop.state.gold == 135 and plain_shop.state.gold == 100)
+	var event := _enter("event", ["roadsideCairn"])
+	_check("Roadside Cairn heals 8 on reaching an event", event.state.hp == 38)
+	var healthy := _enter("event", ["roadsideCairn"])
+	healthy.state.hp = healthy.state.maxHp - 2
+	healthy._campaign_relics("enter_event")
+	_check("campaign healing stops at maximum HP", healthy.state.hp == healthy.state.maxHp
+		and healthy.state.relicNotes[-1].amount == 2)
+	healthy._campaign_relics("enter_event")
+	_check("healing nothing leaves no note", healthy.state.relicNotes.size() == 2)
+
+func _verify_rest() -> void:
+	var rest := _enter("rest", ["beddingRoll", "whetstoneKit"])
+	_check("Bedding Roll is included in the offered recovery", rest.state.offers.heal == 22 and rest.state.hp == 30)
+	_check("resting heals the offered 22 and credits Bedding Roll with 8", rest.choose_rest("heal").ok and rest.state.hp == 52
+		and rest.state.relicNotes == [{"id": "beddingRoll", "kind": "heal", "amount": 8}])
+	var full := _enter("rest", ["beddingRoll"], rest.state.maxHp - 16)
+	_check("Bedding Roll adds only the HP still missing", full.state.offers.heal == 16
+		and full.state.offers.relic_heal.amount == 2)
+	var strict := _enter("rest", ["beddingRoll", "whetstoneKit"], 30, 19)
+	var base: int = 14 - strict._oath_rules.rest_penalty
+	var cost: int = strict._oath_rules.rest_upgrade_cost
+	_check("the hardest oath still applies its rest penalty and upgrade cost", base < 14 and cost > 0
+		and strict.state.offers.heal == base + 8 and strict.choose_rest("upgrade", strict.state.offers.upgradable[0]).ok
+		and strict.state.hp == 30 - cost + 10)
+	var forge := _enter("rest", ["beddingRoll", "whetstoneKit"])
+	_check("upgrading heals 10 from Whetstone Kit and nothing from Bedding Roll",
+		forge.choose_rest("upgrade", forge.state.offers.upgradable[0]).ok and forge.state.hp == 40)
+
+func _verify_victories() -> void:
+	var fight := _enter("fight", ["pilgrimsFlask", "bountyLedger"])
+	var plain := _enter("fight", [])
+	_check("an ordinary victory heals 2 and pays no bounty", _win(fight, 30) and _win(plain, 30)
+		and fight.state.hp == 32 and fight.state.gold == plain.state.gold)
+	var elite := _enter("elite", ["pilgrimsFlask", "bountyLedger"])
+	var plain_elite := _enter("elite", [])
+	_check("an elite victory heals 2 and pays 40 more gold", _win(elite, 30) and _win(plain_elite, 30)
+		and elite.state.hp == 32 and elite.state.gold == plain_elite.state.gold + 40)
+	var awarded := false
+	var paid_itself := false
+	for seed in range(1, 2000):
+		var fresh := _enter("elite", [])
+		fresh.state.rng = seed
+		var before: int = fresh.state.gold
+		if not _win(fresh, 30) or not fresh.state.relics.has("bountyLedger"):
+			continue
+		awarded = true
+		paid_itself = fresh.state.gold != before + fresh.state.offers.gold_gained
+		break
+	_check("an elite that awards Bounty Ledger does not also pay it", awarded and not paid_itself)
+	var lost := _enter("fight", ["pilgrimsFlask"])
+	var combat: Dictionary = Rules.new().start(lost.combat_options())
+	combat.result = "defeat"
+	combat.player.hp = 0
+	_check("a defeat heals nothing", lost.finish_combat(combat).ok and lost.state.hp == 0 and lost.state.result == "defeat")
+
+func _clear_room(run: RefCounted) -> bool:
+	match run.state.phase:
+		"combat":
+			var rules := Rules.new()
+			var combat: Dictionary = rules.start(run.combat_options())
+			while combat.result == null:
+				if not rules.dispatch(combat, Tactical.choose(rules.view(combat))).ok:
+					return false
+			run.finish_combat(combat)
+			if run.state.phase == "reward":
+				run.choose_reward("skip")
+		"rest":
+			run.choose_rest("upgrade", run.state.offers.upgradable[0])
+		"shop":
+			run.shop_action("leave")
+		"event":
+			run.choose_event("leave")
+		"treasure":
+			run.claim_treasure()
+	if run.state.phase == "room_done":
+		run.continue_route()
+	return run.state.phase == "route"
+
+func _verify_notes() -> void:
+	var run := _enter("shop", ["tollPurse"])
+	_check("the merchant note names the relic and its gold", run.state.relicNotes == [{"id": "tollPurse", "kind": "gold", "amount": 35}]
+		and run.state.relicGains == {"tollPurse": 1})
+	run.shop_action("leave")
+	run.continue_route()
+	run.state.relics = []
+	_check("the note clears on entering the next room", run.enter(run.legal_rooms()[0]).ok and not run.state.has("relicNotes")
+		and run.state.relicGains == {"tollPurse": 1})
+	# A run that earns its relic normally must come back from its journal with the same gains.
+	var restored_ok := false
+	for seed in range(120):
+		var played := Run.new(seed)
+		while played.state.result == null and not played.legal_rooms().is_empty() and not played.state.has("relicGains"):
+			if not played.enter(played.legal_rooms()[0]).ok or not _clear_room(played):
+				break
+		if played.state.has("relicGains"):
+			var restored := Snapshot.restore(Snapshot.take(played))
+			restored_ok = restored.ok and restored.run.state == played.state and restored.run.journal == played.journal
+			break
+	_check("a journal restores an earned relic's payouts exactly", restored_ok)
+	var plain := _enter("shop", [])
+	_check("runs without campaign relics gain no extra state", not plain.state.has("relicNotes") and not plain.state.has("relicGains"))

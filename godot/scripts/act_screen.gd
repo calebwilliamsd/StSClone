@@ -764,6 +764,9 @@ func _render_room() -> void:
 				room_description.text = "Rest or spend %d HP to upgrade one card." % upgrade_cost
 				if state.hp <= upgrade_cost:
 					room_description.text = "Upgrading requires more than %d HP." % upgrade_cost
+			for id in state.relics:
+				if relics[id].trigger == "rest_upgrade" and not offers.upgradable.is_empty():
+					room_description.text += "\n%s: upgrading heals up to %d HP." % [relics[id].name, relics[id].effects[0].amount]
 			_action("Rest · Recover %d HP" % offers.heal,
 				func(): _choose(run.choose_rest.bind("heal")), "", offers.heal > 0)
 			for index in offers.upgradable:
@@ -891,3 +894,7 @@ func _render_room() -> void:
 		"dead":
 			phase_heading.text = "The bell falls silent"
 			room_description.text = "Your run ended in %s after %d cleared rooms." % [region.name, state.roomsCleared]
+	# A gain belongs to the room that paid it, so it is gone once the route or the next act shows.
+	if state.result == null and state.phase not in ["route", "act_break"]:
+		for note in state.get("relicNotes", []):
+			room_description.text += "\n%s: +%d %s." % [relics[note.id].name, note.amount, "gold" if note.kind == "gold" else "HP"]

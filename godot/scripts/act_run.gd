@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.POCKET_RELICS_VERSION
+const VERSION := Content.WAYFARER_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -323,6 +323,30 @@ func _shop_offers(room: Dictionary) -> Dictionary:
 		offers["transactions_left"] = _oath_rules.shop_transactions
 	return offers
 
+# Campaign relics fire every time. Notes explain the latest gains and clear on entering a room.
+func _campaign_relics(trigger: String) -> void:
+	for id in state.relics:
+		if _relics[id].trigger != trigger:
+			continue
+		for effect in _relics[id].effects:
+			var amount: int = effect.amount
+			if effect.kind == "heal":
+				amount = mini(amount, state.maxHp - state.hp)
+				state.hp += amount
+			else:
+				state.gold += amount
+			_note_relic(id, effect.kind, amount)
+
+func _note_relic(id: String, kind: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	if not state.has("relicNotes"):
+		state["relicNotes"] = []
+	state.relicNotes.append({"id": id, "kind": kind, "amount": amount})
+	if not state.has("relicGains"):
+		state["relicGains"] = {}
+	state.relicGains[id] = state.relicGains.get(id, 0) + 1
+
 func _relic_offer() -> Variant:
 	var pool := _available_relics()
 	if pool.is_empty():
@@ -500,6 +524,7 @@ func enter(room_id: String) -> Dictionary:
 	state["visited"].append(room_id)
 	state["roomKind"] = room["kind"]
 	state["offers"] = {}
+	state.erase("relicNotes")
 	match room["kind"]:
 		"fight", "elite", "boss":
 			state["phase"] = "combat"
@@ -511,15 +536,24 @@ func enter(room_id: String) -> Dictionary:
 			var recovery: int = 14 - _oath_rules.rest_penalty
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
 				"upgradable": upgradable}
+			var missing: int = state.maxHp - state.hp - state.offers.heal
+			for id in state.relics:
+				if _relics[id].trigger == "rest_heal" and missing > 0:
+					var bonus := mini(_relics[id].effects[0].amount, missing)
+					missing -= bonus
+					state.offers.heal += bonus
+					state.offers["relic_heal"] = {"id": id, "amount": bonus}
 			if _oath_rules.rest_upgrade_cost > 0:
 				state.offers["upgrade_cost"] = _oath_rules.rest_upgrade_cost
 				if state.hp <= state.offers.upgrade_cost:
 					upgradable.clear()
 		"event":
 			state["phase"] = "event"
+			_campaign_relics("enter_event")
 			state["offers"] = _event_offers(room)
 		"shop":
 			state["phase"] = "shop"
+			_campaign_relics("enter_shop")
 			state["offers"] = _shop_offers(room)
 		"treasure":
 			state["phase"] = "treasure"
@@ -594,6 +628,9 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 		state["result"] = "defeat"
 		return accepted
 	state["roomsCleared"] += 1
+	_campaign_relics("win_fight")
+	if state.roomKind == "elite":
+		_campaign_relics("win_elite")
 	if state["roomKind"] == "boss":
 		if state.act + 1 == state.actCount:
 			if state.version >= TRIAL_VERSION and state.actCount == Campaign.ACTS.size():
@@ -716,6 +753,8 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 			if state["offers"]["heal"] <= 0:
 				return _fail("Already at full health.")
 			state["hp"] += state["offers"]["heal"]
+			if state.offers.has("relic_heal"):
+				_note_relic(state.offers.relic_heal.id, "heal", state.offers.relic_heal.amount)
 		"upgrade":
 			var cost: int = state.offers.get("upgrade_cost", 0)
 			if state.hp <= cost:
@@ -725,6 +764,7 @@ func choose_rest(action: String, card_index: int = -1) -> Dictionary:
 			var id := _card_id(state["deck"][card_index])
 			state["deck"][card_index] = {"card": id, "upgraded": true}
 			state.hp -= cost
+			_campaign_relics("rest_upgrade")
 		_:
 			return _fail("Unknown rest choice.")
 	_room_done()

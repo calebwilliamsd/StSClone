@@ -52,6 +52,15 @@ func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
 func _natural(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT and value >= 0
 
+func _valid_campaign_effects(effects: Variant) -> bool:
+	if not effects is Array or effects.is_empty():
+		return false
+	for effect in effects:
+		if not effect is Dictionary or effect.get("kind") not in ["gold", "heal"] \
+				or not _natural(effect.get("amount")) or effect.amount == 0:
+			return false
+	return true
+
 func _valid_item_effects(effects: Variant, potion := false) -> bool:
 	if typeof(effects) != TYPE_ARRAY or effects.is_empty():
 		return false
@@ -272,7 +281,7 @@ func validate_content() -> String:
 		var relic: Variant = relic_definitions[id]
 		if typeof(relic) != TYPE_DICTIONARY or str(relic.get("name", "")).is_empty() \
 				or str(relic.get("description", "")).is_empty() \
-				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
+				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
 					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn"] \
@@ -280,7 +289,8 @@ func validate_content() -> String:
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
-				or not _valid_item_effects(relic.get("effects")):
+				or not (_valid_campaign_effects(relic.get("effects")) if relic.trigger in Content.CAMPAIGN_RELIC_TRIGGERS
+					else _valid_item_effects(relic.get("effects"))):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:
 		var potion: Variant = potion_definitions[id]

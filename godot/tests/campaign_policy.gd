@@ -415,6 +415,10 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"tollPurse", "roadsideCairn", "beddingRoll", "whetstoneKit", "pilgrimsFlask", "bountyLedger":
+			# These pay out over the rooms still ahead, so they fade as the campaign runs down.
+			return {"tollPurse": 4.0, "roadsideCairn": 3.8, "beddingRoll": 4.1, "whetstoneKit": 4.0,
+				"pilgrimsFlask": 4.6, "bountyLedger": 4.0}[id] - visible.act * 0.6
 		"liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe":
 			# Cheap cards reach a fourth play sooner.
 			var cheap := 0

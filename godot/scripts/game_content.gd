@@ -31,6 +31,9 @@ const BRINK_RELICS_VERSION := 82
 const WARD_RELICS_VERSION := 83
 const RIVAL_RELICS_VERSION := 84
 const POCKET_RELICS_VERSION := 85
+const WAYFARER_RELICS_VERSION := 86
+# These fire in the campaign rather than in combat, every time, and only give gold or healing.
+const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite"]
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -837,6 +840,42 @@ static func relics() -> Dictionary:
 			"description": "The first time you play a fourth card in one turn each combat, heal 4 HP.",
 			"introduced_in": POCKET_RELICS_VERSION, "trigger": "fourth_card_turn",
 			"effects": [{"kind": "heal", "amount": 4}]
+		},
+		"tollPurse": {
+			"name": "Toll Purse",
+			"description": "Whenever you reach a merchant, gain 35 gold.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "enter_shop",
+			"effects": [{"kind": "gold", "amount": 35}]
+		},
+		"roadsideCairn": {
+			"name": "Roadside Cairn",
+			"description": "Whenever you reach an event, heal 8 HP.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "enter_event",
+			"effects": [{"kind": "heal", "amount": 8}]
+		},
+		"beddingRoll": {
+			"name": "Bedding Roll",
+			"description": "Resting to recover heals 8 more HP.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "rest_heal",
+			"effects": [{"kind": "heal", "amount": 8}]
+		},
+		"whetstoneKit": {
+			"name": "Whetstone Kit",
+			"description": "Upgrading a card at a rest site also heals 10 HP.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "rest_upgrade",
+			"effects": [{"kind": "heal", "amount": 10}]
+		},
+		"pilgrimsFlask": {
+			"name": "Pilgrim's Flask",
+			"description": "Whenever you win a fight, heal 2 HP.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "win_fight",
+			"effects": [{"kind": "heal", "amount": 2}]
+		},
+		"bountyLedger": {
+			"name": "Bounty Ledger",
+			"description": "Whenever you defeat an elite encounter, gain 40 more gold.",
+			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "win_elite",
+			"effects": [{"kind": "gold", "amount": 40}]
 		}
 	}
 

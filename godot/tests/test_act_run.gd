@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--wayfarer-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(19000, 24, Content.WAYFARER_RELICS_VERSION)
+	if "--wayfarer-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(19100, 24, Content.WAYFARER_RELICS_VERSION)
 	if "--pocket-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(18800, 24, Content.POCKET_RELICS_VERSION)
 	if "--pocket-relics-holdout" in OS.get_cmdline_user_args():
@@ -3033,6 +3037,8 @@ func _report_guild_relics(first_seed: int, count: int, current := Content.GUILD_
 						if version == current:
 							for column in range(4):
 								totals[id][column] += played.relic_samples[id][column]
+							# Campaign relics never fire in combat; the run counts their payouts instead.
+							totals[id][3] += run.state.get("relicGains", {}).get(id, 0)
 							totals[id][4] += int(run.state.relics.has(id))
 						else:
 							exact = exact and played.relic_samples[id] == [0, 0, 0, 0]
@@ -4053,6 +4059,20 @@ func _verify_tideglass_rotation() -> void:
 	var pocket_relics := Run.new(60, [], 3, 0, Content.POCKET_RELICS_VERSION)._available_relics()
 	_check("the v85 pocket relics join only the relic pool", pocket_stable
 		and pocket_relics.size() == rival_relics.size() + 6 and rival_relics.all(func(id): return pocket_relics.has(id)))
+	var wayfarer_stable := true
+	for seed in range(630, 660):
+		var before := Run.new(seed, [], 3, 0, Content.POCKET_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.WAYFARER_RELICS_VERSION)
+		wayfarer_stable = wayfarer_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				wayfarer_stable = wayfarer_stable and after._encounter(slot) == before._encounter(slot)
+	var wayfarer_relics := Run.new(60, [], 3, 0, Content.WAYFARER_RELICS_VERSION)._available_relics()
+	_check("the v86 wayfarer relics join only the relic pool", wayfarer_stable
+		and wayfarer_relics.size() == pocket_relics.size() + 6 and pocket_relics.all(func(id): return wayfarer_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

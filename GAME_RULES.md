@@ -548,6 +548,19 @@ Campaign version 85 adds a fourth-card trigger and six shared relics that use it
 
 If a relic's damage bursts a Husk and kills you, the fight is lost and no later relic on that trigger resolves.
 
+## Wayfarer relics
+
+Campaign version 86 adds six relics that pay out in the campaign instead of in combat, for 114 relics in all. Version 85 and older journals keep their original pools. They work every time, not once, and never do anything inside a fight. Healing stops at maximum HP. The room text names each payout.
+
+| Relic | Effect |
+|---|---|
+| Toll Purse | Gain 35 gold on reaching a merchant, before you shop. |
+| Roadside Cairn | Heal 8 HP on reaching an event, before its choices are offered. |
+| Bedding Roll | Resting heals 8 more HP. The rest button shows the full amount. |
+| Whetstone Kit | Upgrading at a rest site also heals 10 HP, after any oath's HP cost. |
+| Pilgrim’s Flask | Heal 2 HP after each fight won in the three acts. The optional Underworks trial ends the run, so it pays nothing there. |
+| Bounty Ledger | Gain 40 more gold for defeating an elite encounter. An elite that awards the Ledger does not also pay it. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

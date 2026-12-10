@@ -1,5 +1,28 @@
 # Validation
 
+## December 10, 2026 — Wayfarer relics
+
+- Campaign version 86 adds six relics that give gold or healing between fights, for 114 of the 150-relic target. They fire in the campaign rules, never in combat, and the room text names each payout.
+- The new campaign relic suite passes 17 checks. They cover exact payouts for all six relics, the maximum-HP limit, the hardest oath's rest penalty and upgrade cost, defeat, an elite that awards Bounty Ledger itself, note clearing, and exact journal restore of a run that earned its relic normally.
+- 577 combat checks, 141 act checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 880 slice checks and the campaign screen checks passed. The act checks confirm that v86 changes no map, RNG, potion pool or encounter.
+- The Kilnward event suite was already failing before this change. One check compared version 42 with the newest version instead of version 43, so later relic batches changed the Lamplighter's Cache stock it compared. It now compares against version 43, as its name says. The same failure was reproduced on commit 2610220.
+- An independent read-only review found no serious defect. It replayed 120 campaigns with a save round trip after every decision and found no mismatch. Its minor findings were addressed: payout notes no longer linger on the route or next-act screens, and rest sites now say that Whetstone Kit heals.
+- The first comparison used smaller payouts. Most relics fired only a few times per 192 campaigns, so Toll Purse went from 20 to 35 gold, Bounty Ledger from 25 to 40 gold, Roadside Cairn from 5 to 8 HP, Bedding Roll from 6 to 8 HP and Whetstone Kit from 6 to 10 HP.
+- With the final amounts, seeds 19000–19023 and holdout 19100–19123 played 768 matched campaigns. All used legal actions, reproduced every simulated combat and restored the terminal save exactly. Two report gates failed and are left as recorded: in the holdout, Toll Purse and Bounty Ledger were acquired in two and three campaigns but never paid out. Both paid out in the main sample. Clears went from 212 to 207 of 768 (main 104 → 101, holdout 108 → 106).
+- Evidence for these relics is thin. They were acquired 33 times in total, bots bought none of 33 merchant offers, and the test bot ignores Whetstone Kit when choosing at rest sites. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / payouts | Campaigns acquired |
+|---|---:|---:|---:|
+| Toll Purse | 9 / 0 | 23 / 4 | 4 |
+| Roadside Cairn | 6 / 0 | 48 / 8 | 9 |
+| Bedding Roll | 2 / 0 | 11 / 3 | 2 |
+| Whetstone Kit | 11 / 0 | 30 / 3 | 6 |
+| Pilgrim’s Flask | 1 / 0 | 19 / 16 | 5 |
+| Bounty Ledger | 4 / 0 | 20 / 1 | 7 |
+
+- The recording uses staged rooms with all six relics held, and each payout matched its rule. [Campaign relic recording](dist/Bellwrought-Wayfarer-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Pocket relics and the fourth-card trigger
 
 - Campaign version 85 adds a fourth-card-in-a-turn relic trigger and six shared relics, for 108 of the 150-relic target. Unused Pocket relics show the turn's count, such as 3/4, beside their name.
