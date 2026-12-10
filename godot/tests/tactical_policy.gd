@@ -42,7 +42,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 			for next in hand:
 				if next.uid != card.uid and not next.get("unplayable", false) \
 						and next.cost <= visible.energy - card.cost and next.effects.any(
-							func(effect): return effect.kind == "follow" and effect.after == card.type):
+							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
 		var targets: Array = living if card.get("target", false) else [-1]
@@ -382,7 +382,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if visible.enemies[effect_target].block > 0 and enemies[effect_target].block == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"follow":
-				if visible.get("last_card_type", "") == effect.after:
+				if Rules.follow_ready(effect.after, visible.get("last_card_type", "")):
 					triggered_follow = true
 					if _relic_ready(visible, "spindleCharm"):
 						score += 2.8
@@ -413,6 +413,34 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"opening_heat":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += amount * (4.4 if longer_fight else 0.85)
+			"thread_reward":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += (7.5 - amount * 1.3) * (1.0 if longer_fight else 0.25)
+			"turn_poison":
+				for enemy in enemies:
+					score += minf(enemy.hp, 30) * 0.12 * amount if enemy.hp > 0 else 0.0
+					if enemy.hp > 0 and enemy.get("reflux", 0) > 0:
+						score -= 6.0 * mini(amount, int(enemy.reflux))
+			"burst_poison":
+				var host: Dictionary = enemies[effect_target]
+				if host.hp > 0 and host.status.poison > 0:
+					var stacks: int = host.status.poison
+					var hit: int = stacks * amount
+					if host.get("glaze", {}).get("layers", 0) > 0:
+						hit -= mini(hit, host.glaze.absorb)
+						host.glaze.layers -= 1
+					if host.has("shell"):
+						hit = mini(hit, int(host.shell))
+					var guarded: bool = host.block > 0 and host.intent != null and host.intent.kind == "charged_attack"
+					var absorbed := mini(host.block, hit)
+					var dealt := mini(host.hp, hit - absorbed)
+					host.block -= absorbed
+					host.hp -= dealt
+					host.status.poison = 0
+					# The Poison would have dealt much of this damage over the next few turns.
+					score += dealt + absorbed * 0.12 - minf(host.hp, stacks * 1.5) + (5.0 if host.hp == 0 else 0.0)
+					if host.hp > 0 and guarded and host.block == 0:
+						host.intent = {"kind": "recover", "amount": 0}
 			"double_heat":
 				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
 				heat += gain
@@ -452,10 +480,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
+				if effect.kind == "attack_thread":
+					amount += int(effect.bonus) * int(visible.get("follows", 0))
 				if effect.kind == "area_vent":
 					amount += heat * int(effect.bonus)
 					score -= heat * 0.7
@@ -469,7 +499,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
 				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent"] else [effect_target]
-				for hit in range(effect.get("hits", 1)):
+				var strikes: int = effect.get("hits", 1)
+				if effect.kind == "attack_thread_hits":
+					strikes = 1 + mini(effect.limit, int(visible.get("follows", 0)))
+				for hit in range(strikes):
 					for index in targets:
 						var enemy: Dictionary = enemies[index]
 						if enemy.hp <= 0:
@@ -507,6 +540,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				block_gain += maxi(0, amount + int(player.status.dexterity)
 					+ (exhaust_count if effect.kind == "block_exhaust" else 0)
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
+			"block_thread":
+				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("follows", 0)) + int(player.status.dexterity))
 			"block_heat":
 				block_gain += maxi(0, amount + heat + int(player.status.dexterity))
 			"block_omens":
@@ -604,6 +639,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if enemy.hp > 0 and guarded and enemy.block == 0:
 						enemy.intent = {"kind": "recover", "amount": 0}
 	if triggered_follow:
+		# Building the chain is worth more while a card or Power in reach counts it.
+		if visible.hand.any(func(other): return other.uid != card.uid and other.cost <= remaining_energy and other.effects.any(
+				func(effect): return effect.kind in ["attack_thread", "block_thread", "attack_thread_hits"])):
+			score += 2.0
+		for needed in visible.get("thread_rewards", []):
+			score += 5.0 if needed == int(visible.follows) + 1 else 0.8
+			adds_to_hand = adds_to_hand or (needed == int(visible.follows) + 1 and hand_space > 0 and draw_available > 0)
 		block_gain += int(visible.get("follow_guard", 0))
 	if card.upgraded and _relic_ready(visible, "engraversLens"):
 		block_gain += 4

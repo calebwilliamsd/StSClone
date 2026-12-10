@@ -29,10 +29,11 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
-	"block_omens", "unseal_latest", "omen_guard", "cold", "attack_heat", "area_vent", "double_heat", "temper_guard", "temper_blast"]
+	"block_omens", "unseal_latest", "omen_guard", "cold", "attack_heat", "area_vent", "double_heat", "temper_guard", "temper_blast",
+	"attack_thread", "block_thread", "attack_thread_hits", "burst_poison", "thread_reward", "turn_poison"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
-	"temper_guard", "temper_blast"]
+	"temper_guard", "temper_blast", "thread_reward", "turn_poison"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn"}
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal"]
@@ -122,7 +123,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
 				or effect.amount > Characters.HEAT_LIMIT):
 			return false
-		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill"]:
+		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill", "any"]:
 			return false
 		if effect.kind == "omen":
 			return effect.effects.all(func(bonus):
@@ -151,6 +152,12 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0
 		"double_heat":
 			return effect.amount == 1
+		"burst_poison":
+			return effect.amount > 0
+		"attack_thread", "block_thread":
+			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
+		"attack_thread_hits":
+			return effect.amount > 0 and _natural(effect.get("limit")) and effect.limit > 0
 		"area_vent":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
 		"opening_heat":
@@ -167,7 +174,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 					return _valid_card_effect(bonus, status_names, false) and bonus.kind in ["energy", "draw"] and bonus.amount > 0)
 		"exhaust_basic":
 			return effect.amount == 1
-		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast":
+		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard", "block_omens":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
@@ -376,14 +383,17 @@ func _card_of(instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold"] or (effect.kind == "follow" and effect.after == previous_type)
+		var conditional: bool = effect.kind in ["temper", "omen", "cold"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
+
+static func follow_ready(after: String, previous_type: String) -> bool:
+	return not previous_type.is_empty() if after == "any" else after == previous_type
 
 func _add_card(state: Dictionary, card_id: String, upgraded: bool = false) -> Dictionary:
 	var item := {"card": card_id, "upgraded": upgraded, "uid": state["nextUid"]}
@@ -621,6 +631,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	state["player"]["block"] = 0
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
+		state["follows"] = 0
 	if state.has("mimicType"):
 		state.mimicType = ""
 	if state.has("turnAttacks"):
@@ -694,6 +705,12 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 		for effect in card.effects:
 			if effect.kind == "opening_heat":
 				_gain_heat(state, effect.amount, card.name)
+				continue
+			if effect.kind == "turn_poison":
+				_log(state, "turn_poison", {"actor": player.name, "source": card.name, "amount": effect.amount})
+				for enemy in state.enemies:
+					if enemy.hp > 0:
+						_give_status(state, enemy, "poison", effect.amount)
 				continue
 			if effect.kind not in OPENING_GUARD_EFFECTS:
 				continue
@@ -775,6 +792,23 @@ func _trigger_guard_powers(state: Dictionary, kind: String) -> void:
 		_log(state, kind, {"actor": state.player.name, "source": power.source, "amount": amount})
 		_gain_block(state, state.player, amount)
 
+func _trigger_thread_rewards(state: Dictionary) -> void:
+	for power in _power_effects(state, "thread_reward"):
+		if power.amount != state.follows or state.player.hp <= 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+			continue
+		_log(state, "thread_reward", {"actor": state.player.name, "source": power.source, "follows": power.amount})
+		_queue_item_effects(state, [{"kind": "energy", "amount": 1}, {"kind": "draw", "amount": 1}], power.source)
+
+# Lists each played Power's effect on its own, because thresholds and per-copy events must not be summed.
+func _power_effects(state: Dictionary, kind: String) -> Array:
+	var found := []
+	for instance in state.piles.powers:
+		var card := _card_of(instance)
+		for effect in card.effects:
+			if effect.kind == kind:
+				found.append({"source": card.name, "amount": int(effect.amount)})
+	return found
+
 # Every copy answers every card that Tempers, so this is not limited to once each turn.
 func _trigger_temper_blast(state: Dictionary) -> void:
 	for power in _ready_turn_powers(state, "temper_blast"):
@@ -815,6 +849,19 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"attack_own_block":
 			var bonus := mini(effect.bonus, floori(player.block / 2.0))
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
+		"attack_thread":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.get("follows", 0)))
+		"attack_thread_hits":
+			_strike(state, player, [enemy_index], amount, 1 + mini(effect.limit, int(state.get("follows", 0))))
+		"block_thread":
+			_gain_block(state, player, maxi(0, amount + int(effect.bonus) * int(state.get("follows", 0)) + int(player.status.dexterity)))
+		"burst_poison":
+			var host: Dictionary = state.enemies[enemy_index]
+			var stacks: int = host.status.poison
+			if host.hp > 0 and stacks > 0:
+				host.status.poison = 0
+				_log(state, "burst_poison", {"actor": player.name, "target": enemy_index, "stacks": stacks, "amount": stacks * amount})
+				_hit_with_block(state, host, stacks * amount, enemy_index, player.name)
 		"attack_heat":
 			_strike(state, player, [enemy_index], amount + int(player.get("heat", 0)))
 		"area", "area_energy", "area_vent":
@@ -900,7 +947,7 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 					_draw(state, 1)
 					_log(state, "quench_draw", {"actor": player.name, "amount": state.piles.hand.size() - before})
 		"follow":
-			if state.get("lastCardType", "") == effect.after:
+			if follow_ready(effect.after, state.get("lastCardType", "")):
 				_log(state, "follow", {"actor": player.name, "after": effect.after})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"omen":
@@ -1309,8 +1356,10 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	if state.has("lastCardType"):
 		state["lastCardType"] = card.type
 		if _play_emitted_event(state, first_effect, "follow"):
+			state.follows += 1
 			_trigger_relics(state, "first_follow")
 			_trigger_guard_powers(state, "follow_guard")
+			_trigger_thread_rewards(state)
 	elif state.has("omens") and _play_emitted_event(state, first_effect, "omen_set"):
 		_trigger_relics(state, "first_omen")
 	if _play_emitted_event(state, first_effect, "temper"):
@@ -1669,6 +1718,7 @@ func start(options: Dictionary) -> Dictionary:
 		state.player["heat"] = 0
 	elif character == Characters.MOTHBINDER:
 		state["lastCardType"] = ""
+		state["follows"] = 0
 	elif character == Characters.STARREADER:
 		state["omens"] = []
 	for id in owned_relics:
@@ -2072,6 +2122,10 @@ func view(state: Dictionary) -> Dictionary:
 			visible["temper_blast"] = sparks
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
+		visible["follows"] = state.follows
+		var rewards := _power_effects(state, "thread_reward").filter(func(power): return power.amount > state.follows)
+		if not rewards.is_empty():
+			visible["thread_rewards"] = rewards.map(func(power): return power.amount)
 		var ready_guard := 0
 		for power in _ready_turn_powers(state, "follow_guard"):
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)

@@ -51,7 +51,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 	for effect in effects:
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
-			"follow": score += _effect_value(effect.effects, visible) * 0.64
+			"follow": score += _effect_value(effect.effects, visible) * (0.85 if effect.after == "any" else 0.64)
 			"breach_bonus": score += _effect_value(effect.effects, visible) * 0.27
 			"exhaust_basic":
 				var basics: Array = Characters.profile(visible.character).starter_basics
@@ -83,6 +83,12 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 				var value: float = {"weak": 2.2, "vulnerable": 1.9}.get(effect.status, 0.0)
 				score += amount * value
 			"copy_poison": score += amount * 0.62
+			"attack_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * 0.56
+			"block_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * defensive
+			"attack_thread_hits": score += amount * (1.0 + minf(effect.limit, _typical_follows(visible.deck))) * 0.56
+			"burst_poison": score += amount * minf(3.0, _poison_cards(visible.deck) * 0.6) * 0.5
+			"thread_reward": score += 2.2 + 3.4 * _typical_follows(visible.deck) / amount
+			"turn_poison": score += amount * 4.2
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
@@ -147,6 +153,20 @@ func _heat_spenders(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind in ["temper", "quench", "area_vent"])).size()
+
+# Measured with the combat policy: a starter-based deck lands about 0.9 Follows each turn, and fewer before a given card.
+func _typical_follows(deck: Array) -> float:
+	var followers: int = deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind == "follow")).size()
+	return minf(1.2, 1.5 * followers / maxf(10.0, deck.size()))
+
+func _poison_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect):
+			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind == "follow"
+				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
 
 func _temper_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

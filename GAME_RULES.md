@@ -660,6 +660,28 @@ Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and o
 - Each copy of Cooling Rack works once each turn, starting from the next Temper after you play it. Dexterity adds to its Block.
 - Shower of Sparks triggers once for each card that Tempers. Strength does not change its damage. Cooling Rack's Block arrives before the sparks.
 
+## Long Thread cards
+
+Campaign version 93 adds eight Mothbinder cards, for 44 of 75. Version 92 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Long Stitch | Attack, common, 1 | Deal 7 damage, plus 3 for each card that Followed this turn. | 9, plus 4 |
+| Gathered Silk | Skill, common, 1 | Gain 7 Block, plus 3 for each card that Followed this turn. | 9, plus 4 |
+| Loose Thread | Attack, common, 1 | Deal 5 damage. Follow any card: deal 5 more. | 6, then 7 |
+| Hatching | Attack, uncommon, 1 | Deal 6 damage, then remove all of the target's Poison and deal 3 damage for each stack. | 9 damage |
+| Shake the Wings | Skill, uncommon, 1 | Gain 5 Block and create 2 Dust Motes. | 6 Block, 3 Motes |
+| Weaver's Count | Power, uncommon, 1 | The second card that Follows each turn gives 1 Energy and draws 1 card. | Costs 0 |
+| Unspool | Attack, rare, 1 | Deal 6 damage, and hit again for each card that Followed this turn, up to 4 more times. | 8 damage |
+| Hungry Brood | Power, rare, 2 | At the start of each later turn, give every enemy 2 Poison. | Costs 1 |
+
+- The Follow count goes up once for each card whose Follow condition is met, and resets at the start of your turn. A card does not count itself. The fight screen shows the count beside the last card type.
+- Follow any card works after any card you played this turn, including a Power. It does not work on the first card.
+- Hatching's burst is one hit. Block and Shell reduce it, and Strength does not change it. It can break a charged guard.
+- A Dust Mote is a 0-cost Skill: gain 2 Block, give an enemy 1 Poison, Exhaust. It exists only during fights and is never offered as a reward. Motes that do not fit in your hand go to the discard pile.
+- Each copy of Weaver's Count pays once each turn.
+- Hungry Brood's Poison arrives after your own Poison resolves and before you draw. Enemies with Reflux return it as usual.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

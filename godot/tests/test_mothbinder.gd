@@ -34,9 +34,9 @@ func _initialize() -> void:
 func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
-	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER)
-	_check("36 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 36 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
+	_check("44 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 44 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -109,8 +109,8 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and thirty-four eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 34
+	_check("campaign starts with the proper HP, relic and forty-two eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 42
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
@@ -146,7 +146,8 @@ func _exercise() -> void:
 	_verify_spore_relay(rules)
 	_verify_rhythm(rules)
 	_verify_rhythm_attacks(rules)
-	_verify_rhythm_campaign(run, rules)
+	_verify_rhythm_campaign(Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.MOTHBINDER), rules)
+	_verify_long_thread(rules)
 	await _exercise_screen()
 	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -308,6 +309,159 @@ func _verify_rhythm_attacks(rules: RefCounted) -> void:
 	malformed.mothSilkenRhythm.type = "skill"
 	_check("Follow guard requires a Power", not Rules.new(malformed).validation_error.is_empty())
 
+func _thread_fight(rules: RefCounted, deck: Array, encounter := "corroded") -> Dictionary:
+	var fight: Dictionary = rules.start({"seed": 42, "encounter": encounter, "character": Characters.MOTHBINDER, "deck": deck, "relics": []})
+	fight.energy = 12
+	return fight
+
+func _verify_long_thread(rules: RefCounted) -> void:
+	var chain := _thread_fight(rules, ["mothNick", "mothScreen", "mothStitch", "mothLongStitch", "mothGatheredSilk"], "sexton")
+	var foe: Dictionary = chain.enemies[0]
+	foe.block = 0
+	_check("no card has Followed at the start of a turn", rules.view(chain).follows == 0)
+	_play(rules, chain, "mothNick", 0)
+	_play(rules, chain, "mothScreen")
+	_play(rules, chain, "mothStitch", 0)
+	_check("each card that Follows counts once", rules.view(chain).follows == 2 and chain.player.block == 9)
+	var before: int = foe.hp
+	_check("Long Stitch previews and deals 3 more for each Follow",
+		rules.preview(chain, _hand(rules, chain, "mothLongStitch"), 0)[0].amount == 13
+		and _play(rules, chain, "mothLongStitch", 0) and foe.hp == before - 13)
+	_play(rules, chain, "mothGatheredSilk")
+	_check("Gathered Silk gives 3 more Block for each Follow", chain.player.block == 9 + 13 and rules.view(chain).follows == 2)
+	rules.dispatch(chain, {"type": "end"})
+	_check("the Follow count resets each turn", rules.view(chain).follows == 0)
+
+	var loose := _thread_fight(rules, ["mothLooseThread", "mothLooseThread", "mothHungryBrood"], "sexton")
+	foe = loose.enemies[0]
+	foe.block = 0
+	before = foe.hp
+	_play(rules, loose, "mothLooseThread", 0)
+	_check("Loose Thread cannot Follow as the first card", foe.hp == before - 5 and loose.follows == 0)
+	_play(rules, loose, "mothHungryBrood")
+	_play(rules, loose, "mothLooseThread", 0)
+	_check("Loose Thread Follows a Power", foe.hp == before - 15 and loose.follows == 1)
+
+	var hatch := _thread_fight(rules, ["mothHatching", "mothHatching"], "sexton")
+	foe = hatch.enemies[0]
+	foe.block = 6
+	foe.status.poison = 5
+	hatch.player.status.strength = 2
+	before = foe.hp
+	_play(rules, hatch, "mothHatching", 0)
+	_check("Hatching removes 5 Poison for 15 damage, with Strength only on its first hit and Block absorbing",
+		foe.status.poison == 0 and foe.block == 0 and before + 6 - foe.hp == 8 + 15)
+	before = foe.hp
+	_play(rules, hatch, "mothHatching", 0)
+	_check("Hatching without Poison only hits", before - foe.hp == 8
+		and hatch.events.filter(func(event): return event.kind == "burst_poison").size() == 1)
+
+	var wings := _thread_fight(rules, ["mothSwarm"])
+	_play(rules, wings, "mothSwarm")
+	_check("Shake the Wings gives 5 Block and two Dust Motes", wings.player.block == 5
+		and wings.piles.hand.map(func(item): return item.card) == ["mothMote", "mothMote"])
+	_play(rules, wings, "mothMote", 0)
+	_check("a Dust Mote costs nothing, blocks 2, poisons 1 and Exhausts", wings.energy == 11 and wings.player.block == 7
+		and wings.enemies[0].status.poison == 1 and wings.piles.exhaust.size() == 1 and wings.lastCardType == "skill")
+
+	var count := _thread_fight(rules, ["mothWeaversCount", "mothScreen", "mothStitch", "mothNick", "mothStitch"], "sexton")
+	count.piles.draw.append_array([{"card": "mothGuard", "upgraded": false, "uid": 901}, {"card": "mothGuard", "upgraded": false, "uid": 902}])
+	for id in ["mothWeaversCount", "mothNick", "mothScreen"]:
+		_play(rules, count, id, 0)
+	_check("Weaver's Count waits for the second Follow", count.follows == 1 and count.energy == 9
+		and rules.view(count).thread_rewards == [2])
+	_play(rules, count, "mothStitch", 0)
+	_check("the second Follow returns 1 Energy and draws 1 card", count.follows == 2 and count.energy == 9
+		and count.piles.hand.size() == 2 and not rules.view(count).has("thread_rewards"))
+	_play(rules, count, "mothGuard")
+	_play(rules, count, "mothStitch", 0)
+	_check("a third Follow pays nothing more", count.follows == 3 and count.energy == 7 and count.piles.hand.is_empty())
+
+	var unspool := _thread_fight(rules, ["mothUnspool"], "sexton")
+	unspool.enemies[0].block = 0
+	unspool.follows = 6
+	before = unspool.enemies[0].hp
+	_play(rules, unspool, "mothUnspool", 0)
+	_check("Unspool hits once plus once for each Follow, up to five hits", unspool.enemies[0].hp == before - 30 and unspool.energy == 11)
+
+	for case in [[0, 6], [2, 18]]:
+		var partial := _thread_fight(rules, ["mothUnspool"], "sexton")
+		partial.enemies[0].block = 0
+		partial.follows = case[0]
+		before = partial.enemies[0].hp
+		_play(rules, partial, "mothUnspool", 0)
+		_check("Unspool deals %d after %d Follows" % [case[1], case[0]], partial.enemies[0].hp == before - case[1])
+	var shelled := _thread_fight(rules, ["mothHatching"], Campaign.REEF_SHELLBACKS)
+	var turtle: Dictionary = shelled.enemies[0]
+	turtle.block = 0
+	turtle.status.poison = 8
+	before = turtle.hp
+	_play(rules, shelled, "mothHatching", 0)
+	_check("a Shell limits the burst as it limits any hit", turtle.status.poison == 0 and before - turtle.hp == 2 * mini(5, turtle.shell))
+	var guard := _thread_fight(rules, ["mothHatching"], "carillon_trial")
+	for _step in range(6):
+		if rules.view(guard).enemies[0].intent.kind == "charged_attack":
+			break
+		guard.player.block = 99
+		rules.dispatch(guard, {"type": "end"})
+	guard.enemies[0].block = 10
+	guard.enemies[0].status.poison = 8
+	_play(rules, guard, "mothHatching", 0)
+	_check("the burst can break a charged guard", rules.view(guard).enemies[0].intent.kind == "recover")
+	var packed := _thread_fight(rules, ["mothSwarm"])
+	for index in range(9):
+		packed.piles.hand.append({"card": "mothGuard", "upgraded": false, "uid": 800 + index})
+	_play(rules, packed, "mothSwarm")
+	_check("Motes that do not fit in hand go to the discard pile", packed.piles.hand.size() == 10
+		and packed.piles.discard.filter(func(item): return item.card == "mothMote").size() == 1)
+
+	var brood := _thread_fight(rules, ["mothHungryBrood", {"card": "mothHungryBrood", "upgraded": true}], "rookery")
+	_play(rules, brood, "mothHungryBrood")
+	_play(rules, brood, "mothHungryBrood")
+	_check("Hungry Brood does nothing when played", brood.enemies.all(func(enemy): return enemy.status.poison == 0))
+	brood.player.block = 99
+	rules.dispatch(brood, {"type": "end"})
+	_check("two Hungry Broods add their Poison to every enemy next turn", brood.enemies.all(func(enemy): return enemy.status.poison == 4))
+
+	for bad in [["mothLongStitch", {"kind": "attack_thread", "amount": 5, "bonus": 0}], ["mothUnspool", {"kind": "attack_thread_hits", "amount": 5}],
+			["mothHatching", {"kind": "burst_poison", "amount": 0}], ["mothGatheredSilk", {"kind": "turn_poison", "amount": 2}],
+			["mothLooseThread", {"kind": "follow", "after": "power", "effects": [{"kind": "draw", "amount": 1}]}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
+	_check("a deck cannot contain Dust Motes", not rules.setup_error({"seed": 1, "encounter": "corroded",
+		"character": Characters.MOTHBINDER, "deck": ["mothMote"]}).is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.COLDFIRE_REWARDS_VERSION, Characters.MOTHBINDER)
+	var current := Run.new(42, [], 3, 0, Characters.LONG_THREAD_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v93 adds exactly eight Mothbinder offers and never a Dust Mote", added.size() == 8 and "mothMote" not in added
+		and added.all(func(id): return id in Content.deck_presets().longthread)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.STARREADER]:
+		_check("v93 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.COLDFIRE_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.LONG_THREAD_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().longthread, 3, 0, Characters.LONG_THREAD_REWARDS_VERSION, Characters.MOTHBINDER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.COLDFIRE_REWARDS_VERSION
+	_check("v92 rejects a version 93 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v93 campaign fight restores exactly", restored.ok and restored.combat == combat)
+
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)
 	var old_pool: Array = prior._reward_pool()
@@ -354,6 +508,17 @@ func _exercise_screen() -> void:
 	_check("character picker loads the native rig, mantle and Follow HUD", mounted
 		and battle.stage.hero.has_node("Body/Mantle") and battle.follow_label.text == "FOLLOW  —")
 	if mounted:
+		var panel_width: float = battle.hero_panel.size.x
+		battle.combat.lastCardType = "attack"
+		battle.combat.follows = 12
+		battle._render()
+		await process_frame
+		_check("the Follow count shows without widening the hero panel",
+			battle.follow_label.text == "FOLLOW Attack ×9+" and battle.hero_panel.size.x == panel_width)
+		battle.combat.lastCardType = ""
+		battle.combat.follows = 0
+		battle._render()
+		await process_frame
 		var nick := _hand(battle.rules, battle.combat, "mothNick")
 		_check("the opening hand has Nick for the targeting check", not nick.is_empty())
 		if not nick.is_empty():

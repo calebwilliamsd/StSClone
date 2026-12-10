@@ -2420,7 +2420,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 					restored_hp += event.amount
 			"temper", "vent":
 				tempered = true
-			"follow":
+			"follow", "thread_reward":
 				followed = true
 			"turn":
 				turn_started = true

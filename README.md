@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Coldfire-Cards-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Coldfire-Cards-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Long-Thread-Cards-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Long-Thread-Cards-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -123,6 +123,8 @@ Each act boss offers a bargain relic with an upside and a cost. `dist/Bellwrough
 Each character also has three relics of its own. `dist/Bellwrought-Character-Relics.mp4` shows one seeded fight per character with all three held. Try them in the combat lab with the "Own Relics" decks.
 
 The Glasswright's Coldfire cards reward holding no Heat, spending it all at once, or Tempering often. `dist/Bellwrought-Coldfire-Cards.mp4` shows a seeded fight with them. The fight uses a short deck and the Overwound Spring relic so that every effect appears. Try the "Glasswright · Coldfire" deck in the combat lab.
+
+The Mothbinder's Long Thread cards reward chaining Follow cards and building up Poison. `dist/Bellwrought-Long-Thread-Cards.mp4` shows a seeded fight with them, using a short deck and the Overwound Spring relic so that every effect appears. Try the "Mothbinder · Long Thread" deck in the combat lab.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -290,8 +292,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Coldfire-Cards-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Coldfire-Cards-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Long-Thread-Cards-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Long-Thread-Cards-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

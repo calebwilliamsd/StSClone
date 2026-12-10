@@ -2,6 +2,44 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Long Thread cards
+
+- Campaign version 93 adds eight Mothbinder cards, for 44 of 75, and a fight-only Dust Mote card. They add a count of Follows each turn, Follow after any card, a Poison burst, and Powers that pay for Follows and spread Poison.
+- 93 Mothbinder, 654 combat, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 92 Glasswright, 61 Starreader, 63 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- An independent read-only review found no serious rules defect. It compared 3,600 fights using version 92 and older content with the previous commit, and all matched. In 1,500 random fights with the new cards, every damage preview matched and every fight replayed exactly. It found two bot estimate errors for Hatching, a Follow label that widened the hero panel, and unclear text. All were fixed. The review came before the balance changes below.
+- The review also confirmed an unlimited turn that already existed in version 92: Silk Bobbin, Bead Abacus and Scored Tablet together with several Tack Stitch+ and Cut Lacing+. The new cards make it somewhat easier to reach. It remains open.
+
+**Balance: Final measure got harder for bots, and this is not resolved.** Wins are Mothbinder campaigns, on the same seeds for both versions.
+
+| Rules and seeds | Pilgrim, v92 → v93 | Final measure, v92 → v93 |
+|---|---:|---:|
+| First draft of the cards, 20500–20695 | 171 → 164 of 192 | 55 → 41 of 192 |
+| Retuned, same seeds | 171 → 173 of 192 | 55 → 45 of 192 |
+| Retuned, 20700–20895 | 173 → 174 of 192 | 62 → 45 of 192 |
+| Retuned, 20900–21695 | not run | 218 → 190 of 768 |
+| Buffed (final), 20500–21695 | not run | 335 → 318 of 1,152 |
+| Buffed (final), fresh seeds 21700–21895 | 181 → 173 of 192 | 52 → 34 of 192 |
+
+- The buff raised Long Stitch, Gathered Silk and Hatching by 1, and Shake the Wings by 2 Block. It looked sufficient on the seeds used to choose it, but the untouched seeds still show a clear drop.
+- With the retuned rules, stopping bots from drafting any of the new cards lowered Final measure wins further, from 90 to 80 of 384. That suggests the larger pool hides stronger old cards, more than the new cards being harmful. It is not proven.
+- Bots average about 0.9 Follows each turn, so they undervalue cards that reward long chains. The cards were not raised further for that reason. Human balance remains open.
+- The two-version reports (rows 1 to 3 and the last row) used only legal actions, reproduced every simulated combat and restored every terminal save. The 20900–21695 and 1,152-run samples counted wins only, in a scratch copy of the project.
+
+| Card | Reward offers (final rules, 21700–21895) | Drafted |
+|---|---:|---:|
+| Long Stitch | 288 | 73 |
+| Gathered Silk | 349 | 65 |
+| Loose Thread | 322 | 82 |
+| Hatching | 133 | 37 |
+| Shake the Wings | 147 | 109 |
+| Weaver's Count | 151 | 0 |
+| Unspool | 81 | 47 |
+| Hungry Brood | 73 | 49 |
+
+- Bots never drafted Weaver's Count with the final rules, so these campaigns say nothing about its balance.
+- The recording shows a seeded fight with all the new effects. It uses a short deck and Overwound Spring so that they all appear. [Long Thread recording](dist/Bellwrought-Long-Thread-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Coldfire cards
 
 - Campaign version 92 adds eight Glasswright cards, for 44 of 75. They add a Cold condition for holding no Heat, damage from held Heat, a way to spend all Heat at once, doubled Heat, and two Powers that react to Temper.

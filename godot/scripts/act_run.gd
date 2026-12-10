@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.COLDFIRE_REWARDS_VERSION
+const VERSION := Characters.LONG_THREAD_REWARDS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -254,7 +254,7 @@ func _draftable_cards(owner: String) -> Array:
 	var basics: Array = [] if owner == Characters.NEUTRAL else Characters.profile(owner).starter_basics
 	for id in _cards:
 		var card: Dictionary = _cards[id]
-		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" \
+		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" and not card.get("combat_only", false) \
 				and card.get("introduced_in", 0) <= state.version \
 				and card.get("character", Characters.BELLKEEPER) == owner:
 			if state.version >= ECONOMY_VERSION and id in basics:

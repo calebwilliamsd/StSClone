@@ -231,6 +231,59 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
 			"effects": [_effect("block", 4), _effect("follow_guard", 3)],
 			"upgrade": {"effects": [_effect("block", 6), _effect("follow_guard", 4)]}
+		},
+		"mothLongStitch": {
+			"name": "Long Stitch", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [{"kind": "attack_thread", "amount": 7, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "attack_thread", "amount": 9, "bonus": 4}]}
+		},
+		"mothGatheredSilk": {
+			"name": "Gathered Silk", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [{"kind": "block_thread", "amount": 7, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "block_thread", "amount": 9, "bonus": 4}]}
+		},
+		"mothLooseThread": {
+			"name": "Loose Thread", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_hit(5), _follow("any", [_hit(5)])],
+			"upgrade": {"effects": [_hit(6), _follow("any", [_hit(7)])]}
+		},
+		"mothHatching": {
+			"name": "Hatching", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_hit(6), _effect("burst_poison", 3)],
+			"upgrade": {"effects": [_hit(9), _effect("burst_poison", 3)]}
+		},
+		"mothSwarm": {
+			"name": "Shake the Wings", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_effect("block", 5), {"kind": "create", "card": "mothMote", "amount": 2}],
+			"upgrade": {"effects": [_effect("block", 6), {"kind": "create", "card": "mothMote", "amount": 3}]}
+		},
+		"mothMote": {
+			"name": "Dust Mote", "plural": "Dust Motes", "type": "skill", "rarity": "common", "cost": 0, "exhaust": true, "combat_only": true,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_effect("block", 2), _status("enemy", "poison", 1)]
+		},
+		"mothWeaversCount": {
+			"name": "Weaver's Count", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_effect("thread_reward", 2)],
+			"upgrade": {"cost": 0, "effects": [_effect("thread_reward", 2)]}
+		},
+		"mothUnspool": {
+			"name": "Unspool", "type": "attack", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [{"kind": "attack_thread_hits", "amount": 6, "limit": 4}],
+			"upgrade": {"effects": [{"kind": "attack_thread_hits", "amount": 8, "limit": 4}]}
+		},
+		"mothHungryBrood": {
+			"name": "Hungry Brood", "type": "power", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
+			"effects": [_effect("turn_poison", 2)],
+			"upgrade": {"cost": 1, "effects": [_effect("turn_poison", 2)]}
 		}
 	}
 
@@ -261,5 +314,9 @@ static func deck_presets() -> Dictionary:
 		"silkenrhythm": [
 			"mothDarningLunge", "mothGossamerGuard", "mothSporeRelay", "mothSoftLanding", "mothWidowcut", "mothSilkenRhythm",
 			"mothDustfall", "mothTack", "mothStitch", "mothScreen", "mothBriarPiercer", "mothFanlash", "mothCrossweave", "mothPinwheel"
+		],
+		"longthread": [
+			"mothLongStitch", "mothGatheredSilk", "mothLooseThread", "mothHatching", "mothSwarm", "mothWeaversCount",
+			"mothUnspool", "mothHungryBrood", "mothStitch", "mothScreen", "mothTack", "mothPinwheel", "mothDustfall", "mothCrossweave"
 		]
 	}
