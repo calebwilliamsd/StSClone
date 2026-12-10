@@ -859,6 +859,10 @@ func _initialize() -> void:
 		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
 	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
 		_report_guild_relics(15100, 16, Content.CURIO_RELICS_VERSION)
+	if "--tinctures-matrix" in OS.get_cmdline_user_args():
+		_report_apothecary(15600, 16, Content.TINCTURES_VERSION)
+	if "--tinctures-holdout" in OS.get_cmdline_user_args():
+		_report_apothecary(15700, 16, Content.TINCTURES_VERSION)
 	if "--apothecary-matrix" in OS.get_cmdline_user_args():
 		_report_apothecary(9000, 16)
 	if "--apothecary-holdout" in OS.get_cmdline_user_args():
@@ -2892,9 +2896,8 @@ func _report_tideglass_patrol(first_seed: int, count: int) -> void:
 					and (totals.patrol_fights > 0) == (version == new_version))
 				print(label, ": ", totals)
 
-func _report_apothecary(first_seed: int, count: int) -> void:
+func _report_apothecary(first_seed: int, count: int, current := Content.APOTHECARY_VERSION) -> void:
 	var definitions := Content.potions()
-	var current := Content.APOTHECARY_VERSION
 	var added := definitions.keys().filter(func(id): return definitions[id].get("introduced_in", 0) == current)
 	var totals := {}
 	for id in added:
@@ -3735,6 +3738,21 @@ func _verify_tideglass_rotation() -> void:
 	var tinker_pool := Run.new(60, [], 3, 0, Content.TINKER_RELICS_VERSION)._available_relics()
 	_check("the v68 tinker relics join only the relic pool", tinkers_stable
 		and tinker_pool.size() == chandler_pool.size() + 6 and chandler_pool.all(func(id): return tinker_pool.has(id)))
+	var tinctures_stable := true
+	for seed in range(120, 150):
+		var before := Run.new(seed, [], 3, 0, Content.TINKER_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.TINCTURES_VERSION)
+		tinctures_stable = tinctures_stable and before.state.map == after.state.map and before.state.rng == after.state.rng \
+			and before._available_relics() == after._available_relics()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				tinctures_stable = tinctures_stable and after._encounter(slot) == before._encounter(slot)
+	var old_potions := Run.new(60, [], 3, 0, Content.TINKER_RELICS_VERSION)._potion_pool()
+	var new_potions := Run.new(60, [], 3, 0, Content.TINCTURES_VERSION)._potion_pool()
+	_check("the v69 tinctures join only the potion pool", tinctures_stable
+		and new_potions.size() == old_potions.size() + 6 and old_potions.all(func(id): return new_potions.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

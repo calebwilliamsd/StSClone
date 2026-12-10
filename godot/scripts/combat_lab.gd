@@ -73,6 +73,8 @@ const LAB_DECKS := [
 		"relics": ["ropewalkKnot", "sextonsCoin", "fourthChime", "brassThimble", "sootLantern", "mendedBellrope"]},
 	{"key": "pressure", "label": "Bellkeeper · Tinker Relics",
 		"relics": ["gaffersGlove", "tinderPouch", "fogHorn", "cinderTongs", "tatteredPennant", "pilgrimsCandle"]},
+	{"key": "pressure", "label": "Bellkeeper · Tinctures", "relics": ["copperLatch"],
+		"potions": ["smokeVial", "tarnishDraught", "ironwoodSap", "quickwickOil", "brineFlask", "scorchPowder"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

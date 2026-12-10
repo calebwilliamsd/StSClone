@@ -86,8 +86,11 @@ const SLAG_CAST_LIGHT := Color("#ffb15e")
 const POTION_TINTS := {
 	"brassleafCordial": Color("#ffc261"), "cinderSalts": SLAG_LIGHT,
 	"glassrootTonic": GLASS_LIGHT, "hushExtract": Color("#b79aeb"),
-	"seambreakSolvent": Color("#8fe3cd"), "verdigrisOil": POISON_LIGHT
+	"seambreakSolvent": Color("#8fe3cd"), "verdigrisOil": POISON_LIGHT,
+	"smokeVial": Color("#b9b2c4"), "tarnishDraught": Color("#d9a35a"), "ironwoodSap": Color("#c98b4f"),
+	"quickwickOil": Color("#f3d27a"), "brineFlask": Color("#7fd0e6"), "scorchPowder": SLAG_LIGHT
 }
+const AREA_POTIONS := ["cinderSalts", "smokeVial", "tarnishDraught", "scorchPowder"]
 const MOTION := 0.38
 const IMPACT_TIME := 0.20
 const HIT_SPACING := 0.25
@@ -2433,7 +2436,7 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 					else:
 						# A self-destruction, such as a detonation, is not a hit on the actor.
 						self_deaths.append({"actor": actor, "after_hits": packets.size()})
-	var thrown: bool = potion.has("target") or potion.get("id") == "cinderSalts"
+	var thrown: bool = potion.has("target") or potion.get("id", "") in AREA_POTIONS
 	if command.type == "potion" and not thrown and restored_hp == 0 and not wards.has(hero):
 		wards.append(hero)
 	for verdict in verdict_guards:
@@ -2529,10 +2532,17 @@ func _present_potion(potion: Dictionary, packets: Array[Dictionary], thrown: boo
 		_throw_potion(target, tint)
 		_schedule_visual(IMPACT_TIME, revision, _show_potion_burst.bind(target, tint, true))
 	else:
-		for index in range(packets.size()):
-			var target: Node3D = packets[index].target
-			if target == hero:
-				continue
+		var targets: Array[Node3D] = []
+		for packet in packets:
+			if packet.target != hero:
+				targets.append(packet.target)
+		if targets.is_empty():
+			# An area debuff deals no damage, so it lands on every standing opponent.
+			for opponent in opponents:
+				if opponent.visible and not home[opponent].get("defeated", false):
+					targets.append(opponent)
+		for index in range(targets.size()):
+			var target: Node3D = targets[index]
 			var offset := index * HIT_SPACING
 			_schedule_visual(offset, revision, _throw_potion.bind(target, tint))
 			_schedule_visual(offset + IMPACT_TIME, revision, _show_potion_burst.bind(target, tint, true))

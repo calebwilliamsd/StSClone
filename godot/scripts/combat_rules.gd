@@ -60,7 +60,7 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			return false
 		if effect.get("kind") in ["energy", "draw", "block", "heal", "heat", "strength"]:
 			continue
-		if not potion and effect.get("kind") == "area_status":
+		if effect.get("kind") == "area_status":
 			if not _actor("", 1).status.has(effect.get("status")):
 				return false
 			continue

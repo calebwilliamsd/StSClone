@@ -14,6 +14,7 @@ const GUILD_RELICS_VERSION := 38
 const CURIO_RELICS_VERSION := 66
 const CHANDLER_RELICS_VERSION := 67
 const TINKER_RELICS_VERSION := 68
+const TINCTURES_VERSION := 69
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -401,5 +402,35 @@ static func potions() -> Dictionary:
 			"name": "Verdigris Oil", "introduced_in": APOTHECARY_VERSION, "price": 35,
 			"description": "Apply 6 Poison to one enemy.",
 			"effects": [_status("enemy", "poison", 6)]
+		},
+		"smokeVial": {
+			"name": "Smoke Vial", "introduced_in": TINCTURES_VERSION, "price": 40,
+			"description": "Apply 2 Weak to every enemy.",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 2}]
+		},
+		"tarnishDraught": {
+			"name": "Tarnish Draught", "introduced_in": TINCTURES_VERSION, "price": 45,
+			"description": "Apply 2 Vulnerable to every enemy.",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 2}]
+		},
+		"ironwoodSap": {
+			"name": "Ironwood Sap", "introduced_in": TINCTURES_VERSION, "price": 50,
+			"description": "Gain 1 Strength and 1 Dexterity for this fight.",
+			"effects": [{"kind": "strength", "amount": 1}, _status("self", "dexterity", 1)]
+		},
+		"quickwickOil": {
+			"name": "Quickwick Oil", "introduced_in": TINCTURES_VERSION, "price": 35,
+			"description": "Draw 3 cards.",
+			"effects": [{"kind": "draw", "amount": 3}]
+		},
+		"brineFlask": {
+			"name": "Brine Flask", "introduced_in": TINCTURES_VERSION, "price": 40,
+			"description": "Gain 6 Block. Heal 4 HP.",
+			"effects": [{"kind": "block", "amount": 6}, {"kind": "heal", "amount": 4}]
+		},
+		"scorchPowder": {
+			"name": "Scorch Powder", "introduced_in": TINCTURES_VERSION, "price": 40,
+			"description": "Apply 4 Scorch to every enemy.",
+			"effects": [{"kind": "area_status", "status": "scorch", "amount": 4}]
 		}
 	}

@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Tinctures
+
+- Campaign version 69 adds six potions for a total of 15 of the 35-potion target. Area statuses are now valid potion effects and need no target. All 477 combat checks passed, including 8 new checks: Smoke Vial's 2 Weak, Tarnish Draught's 2 Vulnerable and Scorch Powder's 4 Scorch on every enemy without a target; Scorch Powder burning 4 and falling to 3; Ironwood Sap's Strength and Dexterity; Quickwick Oil's 3 draws; Brine Flask's 6 Block and 4 HP; and the view marking all three area potions untargeted. The 124 default act checks passed, including a check that v69 changes no map, RNG, relic pool or encounter and only adds six potions to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Tinctures and Tinker relic showcases still win.
+- An independent read-only review found no rule or save defects. It confirmed that drops, merchant stock and the event bottle all use the versioned pool, and that dead enemies receive nothing from area potions. Its presentation and policy notes were applied. The stage now gives the six potions bottle tints and throws the area debuff potions at every standing opponent instead of playing a defend pose. The test policy no longer drinks Quickwick Oil or Ironwood Sap in small fights. It values Tarnish Draught and Scorch Powder against a single strong enemy, counts existing Scorch correctly, and avoids area debuffs on a Reflux Smelter. The reports below were rerun after those changes.
+- All 256 matched campaigns on seeds 15600–15615 and 256 on holdout seeds 15700–15715, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new potion dropped, was stocked and used, and no reward needed a replacement. Clears changed from 53/64 to 51/64 (Pilgrim) and 17/64 to 16/64 (Final measure) on the main sample, and from 58/64 to 57/64 and 9/64 to 8/64 on the holdout, 137 to 132 in all. The larger pool dilutes the stronger Apothecary bottles; human balance remains open.
+
+| Potion | Drop offers / claims | Shop offers / buys | Carried slots / uses |
+|---|---:|---:|---:|
+| Smoke Vial | 70 / 70 | 53 / 15 | 211 / 77 |
+| Tarnish Draught | 35 / 35 | 41 / 17 | 64 / 52 |
+| Ironwood Sap | 40 / 40 | 85 / 23 | 78 / 62 |
+| Quickwick Oil | 70 / 70 | 51 / 17 | 93 / 87 |
+| Brine Flask | 44 / 44 | 72 / 22 | 66 / 66 |
+| Scorch Powder | 38 / 38 | 33 / 17 | 55 / 53 |
+
+- The seed 28 native showcase with the Tinctures preset used all six potions and beat the Bell Escort on turn two with 64 HP. [Full encounter recording](dist/Bellwrought-Tinctures.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Tinker relics
 
 - Campaign version 68 adds six shared relics for a total of 30 of the 150-relic target, with a new first-played-Attack trigger. All 469 combat checks passed, including 7 new checks: Tinder Pouch's 2 Scorch on every enemy and its 2-then-1 burn, Fog Horn waiting and then giving 10 Block on turn four, Gaffer's Glove ignoring Skills, Copper Splinter triggering Gaffer's Glove and Cinder Tongs together, and a kill with another enemy standing triggering Tattered Pennant's Block and Pilgrim's Candle's two draws. The 123 default act checks passed, including a check that v68 changes no map, RNG or encounter and only adds six relics to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Tinker, Chandler and Curio relic showcases still win.

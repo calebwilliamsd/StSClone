@@ -247,6 +247,21 @@ Campaign version 39 expands the potion pool to nine items. Normal and elite drop
 | Seambreak Solvent | 40 | Remove up to 12 Block from one enemy, then apply 1 Vulnerable. Removing the last Block can interrupt a charged attack. |
 | Verdigris Oil | 35 | Apply 6 Poison to one enemy. Poison deals damage at the start of its turn and declines by one stack. |
 
+## Tinctures
+
+Campaign version 69 adds six more potions to drops and merchant stock, for 15 in all. Version 68 and older journals keep their original potion pool and rolls.
+
+| Potion | Price | Effect |
+|---|---:|---|
+| Smoke Vial | 40 | Apply 2 Weak to every living enemy. It needs no target. |
+| Tarnish Draught | 45 | Apply 2 Vulnerable to every living enemy. It needs no target. |
+| Ironwood Sap | 50 | Gain 1 Strength and 1 Dexterity for the fight. |
+| Quickwick Oil | 35 | Draw 3 cards. The draw obeys the hand limit. |
+| Brine Flask | 40 | Gain 6 Block, then heal 4 HP. Dexterity leaves the Block unchanged. |
+| Scorch Powder | 40 | Apply 4 Scorch to every living enemy. Enemy Scorch deals its value at the start of that enemy's turn, then falls by 1. |
+
+A Reflux Smelter returns Weak, Vulnerable or Scorch from an area potion to you, as it does for any other source.
+
 Choose an enemy for targeted potions. Escape cancels without consuming the potion or a fight's allowance. An accepted potion resolves in written order, then Wick Coil can draw, and the fight checks for victory. Potions are free to use in Energy and leave played-card counters, Follow and played-card relics alone. A full belt needs an empty slot before claiming a reward or buying a bottle. The remaining bottles carry forward.
 
 ## Guild relics
@@ -295,7 +310,7 @@ Campaign version 68 adds six more shared relics to the same pools, for 30 in all
 | Relic | Effect |
 |---|---|
 | Gaffer’s Glove | Gain 4 Block after the first Attack you play finishes resolving. |
-| Tinder Pouch | At the start of each fight, every living enemy gains 2 Scorch. Enemy Scorch deals its value at the end of that enemy's turn, then falls by 1. A Reflux Smelter returns 2 Scorch to you. |
+| Tinder Pouch | At the start of each fight, every living enemy gains 2 Scorch. Enemy Scorch deals its value at the start of that enemy's turn, after its Block clears, then falls by 1. A Reflux Smelter returns 2 Scorch to you. |
 | Fog Horn | Gain 10 Block at the start of player turn four, after that turn's Block is cleared. |
 | Cinder Tongs | Draw 1 after the first played card that Exhausts. It shares the trigger with Copper Latch, and both resolve in the order they were acquired. |
 | Tattered Pennant | Gain 8 Block the first time a played card defeats an enemy while another enemy still stands, as Rout Standard judges it. |

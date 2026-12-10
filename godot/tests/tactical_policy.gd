@@ -121,6 +121,36 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 						score += enemy.intent.amount - _undertow_at_block(enemy.intent, maxi(0, enemy.block - damage))
 					elif enemy.intent.kind == "gatefall":
 						score += enemy.intent.amount - _gatefall_at_health(enemy.intent, enemy.intent.gate_hp - dealt)
+			"smokeVial":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					if _direct_attack(enemy.intent) and enemy.status.weak == 0 and not enemy.has("reflux"):
+						score += ceili(enemy.intent.amount * 0.25) * int(enemy.intent.get("hits", 1)) * (1.0 if gap > 0 else 0.4)
+						score += 1.6 if enemy.hp >= 16 else 0.0
+				if gap >= player.hp and score > 0.0:
+					score += 6.0
+			"tarnishDraught":
+				if attacks:
+					for index in living:
+						var enemy: Dictionary = visible.enemies[index]
+						if enemy.status.vulnerable == 0 and enemy.hp >= 14 and not enemy.has("reflux"):
+							score += 2.6 + mini(int(enemy.hp), 60) * 0.07
+			"ironwoodSap":
+				if visible.turn <= 3:
+					score = minf(10.0, total_hp * 0.13)
+			"quickwickOil":
+				if visible.energy >= 1 and visible.hand.size() <= 6 and visible.counts.draw + visible.counts.discard > 0:
+					score = minf(8.0, 3.0 + total_hp * 0.08) + (1.5 if visible.hand.size() < 4 else 0.0)
+			"brineFlask":
+				var missing: int = player.maxHp - player.hp
+				score = mini(gap, 6) * 1.1 + mini(missing, 4) * 0.7
+				if gap >= player.hp:
+					score += 10.0
+			"scorchPowder":
+				for index in living:
+					var enemy: Dictionary = visible.enemies[index]
+					if not enemy.has("reflux"):
+						score += mini(int(enemy.hp), 10 + int(enemy.status.scorch) * 4) * 0.45 + (2.5 if enemy.hp >= 30 else 0.0)
 			"seambreakSolvent", "hushExtract", "verdigrisOil":
 				for index in living:
 					var enemy: Dictionary = visible.enemies[index]

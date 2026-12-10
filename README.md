@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Tinker-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Tinker-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Tinctures-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Tinctures-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -75,6 +75,8 @@ Six Chandler relics follow in new runs. Choose **The Drowned Carillon**, **Bellk
 Six Tinker relics follow. Choose **Bell Escort**, **Bellkeeper · Tinker Relics** and seed 27 to see Tinder Pouch's Scorch, Gaffer's Glove and Cinder Tongs on the first plays, Tattered Pennant and Pilgrim's Candle on the first kill, and Fog Horn on turn four. The showcase recording also gives the hero 80 HP and the enemies 10 opening Block, and is saved as `dist/Bellwrought-Tinker-Relics.mp4`.
 
 Choose **Carillon · Campaign**, **Bellkeeper · Apothecary** and seed 3. End the first turn, then use Latchkey and Ratchet Step to reduce the Carillon's guard to 5 Block. Select **Seambreak Solvent** and target the boss to interrupt Double Toll. Use **Cinder Salts** for 7 damage. The full fight is recorded in `dist/Bellwrought-Apothecary.mp4`. New campaigns carry up to three potions on Pilgrim. The six-bottle belt is available in this demo.
+
+Six Tinctures join potion drops and merchant stock in new runs. Choose **Bell Escort**, **Bellkeeper · Tinctures** and seed 28 to use all six: Weak, Vulnerable and Scorch on both enemies at once, Strength and Dexterity, three extra cards, and Block with a small heal. The fight is recorded in `dist/Bellwrought-Tinctures.mp4`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -242,8 +244,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Tinker-Relics-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Tinker-Relics-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Tinctures-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Tinctures-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

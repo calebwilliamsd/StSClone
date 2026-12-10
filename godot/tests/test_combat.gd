@@ -256,6 +256,42 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_tinctures(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var results := {}
+	for id in ["smokeVial", "tarnishDraught", "ironwoodSap", "quickwickOil", "brineFlask", "scorchPowder"]:
+		var options := _options(deck, "rookery")
+		options.potions = [id]
+		var state: Dictionary = rules.start(options)
+		state.player.hp = 40
+		var hand_before: int = state.piles.hand.size()
+		var ok: bool = rules.dispatch(state, {"type": "potion", "slot": 0}).ok and state.potions[0] == null
+		results[id] = [ok, state, hand_before]
+	var smoke: Dictionary = results.smokeVial[1]
+	_check("Smoke Vial gives every enemy 2 Weak without a target", results.smokeVial[0]
+		and smoke.enemies.all(func(enemy): return enemy.status.weak == 2))
+	var tarnish: Dictionary = results.tarnishDraught[1]
+	_check("Tarnish Draught gives every enemy 2 Vulnerable", results.tarnishDraught[0]
+		and tarnish.enemies.all(func(enemy): return enemy.status.vulnerable == 2))
+	var sap: Dictionary = results.ironwoodSap[1]
+	_check("Ironwood Sap gives 1 Strength and 1 Dexterity", results.ironwoodSap[0]
+		and sap.player.status.strength == 1 and sap.player.status.dexterity == 1)
+	var oil: Dictionary = results.quickwickOil[1]
+	_check("Quickwick Oil draws 3", results.quickwickOil[0] and oil.piles.hand.size() == results.quickwickOil[2] + 3)
+	var brine: Dictionary = results.brineFlask[1]
+	_check("Brine Flask gives 6 Block and heals 4", results.brineFlask[0] and brine.player.block == 6 and brine.player.hp == 44)
+	var powder: Dictionary = results.scorchPowder[1]
+	_check("Scorch Powder gives every enemy 4 Scorch", results.scorchPowder[0]
+		and powder.enemies.all(func(enemy): return enemy.status.scorch == 4))
+	rules.dispatch(powder, {"type": "end"})
+	_check("Scorch Powder burns each enemy for 4 at the end of its turn", powder.enemies[0].hp == 18
+		and powder.enemies[0].status.scorch == 3)
+	var belt_options := _options(deck, "rookery")
+	belt_options.potions = ["smokeVial", "tarnishDraught", "scorchPowder"]
+	var belt: Dictionary = rules.start(belt_options)
+	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
+
 func _verify_tinker_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "copperSplinter", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1487,6 +1523,7 @@ func _initialize() -> void:
 	_verify_curio_relics(rules)
 	_verify_chandler_relics(rules)
 	_verify_tinker_relics(rules)
+	_verify_tinctures(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

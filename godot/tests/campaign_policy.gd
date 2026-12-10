@@ -340,6 +340,12 @@ func potion_value(id: String, visible: Dictionary) -> float:
 		"hushExtract": return 4.7 if visible.hp <= 36 else 3.9
 		"seambreakSolvent": return 4.2 if visible.act != 1 else 3.5
 		"verdigrisOil": return 4.1
+		"smokeVial": return 4.6 if visible.hp <= 36 else 4.0
+		"tarnishDraught": return 4.3
+		"ironwoodSap": return 4.4
+		"quickwickOil": return 4.0
+		"brineFlask": return 4.6 if visible.hp <= 36 else 3.8
+		"scorchPowder": return 4.5 if visible.act < 2 else 4.0
 	return 0.0
 
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
