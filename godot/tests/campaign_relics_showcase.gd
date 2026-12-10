@@ -4,6 +4,7 @@ extends SceneTree
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Run = preload("res://scripts/act_run.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
+const PICKUPS := ["stoutThread", "sealedPurse", "grindersGift", "deepSash", "crateOfVials", "warmLadle"]
 const RELICS := ["tollPurse", "roadsideCairn", "beddingRoll", "whetstoneKit", "pilgrimsFlask", "bountyLedger"]
 
 func _initialize() -> void:
@@ -39,6 +40,19 @@ func _play() -> void:
 	screen.ledger_path = screen.save_path + ".ledger"
 	root.add_child(screen)
 	await process_frame
+	if "--pickups" in OS.get_cmdline_user_args():
+		for id in PICKUPS:
+			var run := _staged("treasure")
+			run.state.relics = []
+			run.state.offers = {"relic": id, "gold_if_no_relic": 25}
+			await _show(screen, run)
+			run.claim_treasure()
+			await _show(screen, run)
+			if not screen.room_description.text.contains(screen.relics[id].name):
+				push_error("A pickup was missing from the room text: " + id)
+			print(screen.room_description.text.replace("\n", " "))
+		quit()
+		return
 	var paid := {}
 	for kind in ["shop", "event", "rest", "rest", "elite"]:
 		var run := _staged(kind)

@@ -1,5 +1,25 @@
 # Validation
 
+## December 10, 2026 — Satchel relics
+
+- Campaign version 87 adds six relics that act once when taken, for 120 of the 150-relic target. All five ways of gaining a relic now use one shared rule.
+- The campaign relic suite passes 29 checks, 12 of them new. They cover exact results for all six relics, a full potion belt, a fully upgraded deck, a boss cache, unchanged campaign RNG, a fight that uses the added potion slot, and exact journal restore of naturally earned relics in both v86 and v87.
+- 577 combat checks, 142 act checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 880 slice checks and the campaign screen checks passed. The act checks confirm that v87 changes no map, RNG, potion pool or encounter.
+- An independent read-only review played 1,000 natural campaigns with a save round trip and found no mismatch and no game defect. Its four low-severity notes were addressed: a pickup with nothing to do now says "no effect", the Short belt oath reads "Begin with two potion slots", and two tests now check what their labels claim.
+- On seeds 19200–19223 and holdout 19300–19323, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. Two report gates failed and are left as recorded: in the holdout, no campaign acquired Sealed Purse or Grinder's Gift. Both were acquired and worked in the main sample. Clears went from 195 to 201 of 768 (main 97 → 102, holdout 98 → 99). Human balance remains open. The "no effect" text and oath wording were added after these runs and change no outcome.
+
+| Relic | Merchant offers / buys (main + holdout) | Campaigns acquired | Campaigns with an effect |
+|---|---:|---:|---:|
+| Stout Thread | 13 / 5 | 8 | 8 |
+| Sealed Purse | 7 / 0 | 5 | 5 |
+| Grinder’s Gift | 2 / 1 | 2 | 2 |
+| Deep Sash | 4 / 2 | 7 | 7 |
+| Crate of Vials | 4 / 0 | 15 | 15 |
+| Warm Ladle | 3 / 1 | 10 | 10 |
+
+- The recording opens each relic from a staged strongbox and shows its result. [Pickup relic recording](dist/Bellwrought-Satchel-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Wayfarer relics
 
 - Campaign version 86 adds six relics that give gold or healing between fights, for 114 of the 150-relic target. They fire in the campaign rules, never in combat, and the room text names each payout.

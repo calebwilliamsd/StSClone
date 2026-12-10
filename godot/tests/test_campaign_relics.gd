@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_verify_rest()
 	_verify_victories()
 	_verify_notes()
+	_verify_pickups()
 	print("Campaign relic checks: %d total, %d failed" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -109,6 +110,65 @@ func _verify_victories() -> void:
 	combat.player.hp = 0
 	_check("a defeat heals nothing", lost.finish_combat(combat).ok and lost.state.hp == 0 and lost.state.result == "defeat")
 
+# Buys one relic from a merchant stocked with it, through the real shop action.
+func _buy(id: String, hp := 30) -> RefCounted:
+	var run := _enter("shop", [], hp)
+	run.state.gold = 200
+	run.state.offers.relic = {"id": id, "price": 100}
+	return run if run.shop_action("buy_relic").ok and run.state.relics == [id] else null
+
+func _verify_pickups() -> void:
+	var plain := _enter("shop", [])
+	var rng: int = plain.state.rng
+	var thread := _buy("stoutThread")
+	_check("Stout Thread raises maximum and current HP by 8", thread.state.hp == 38
+		and thread.state.maxHp == plain.state.maxHp + 8 and thread.state.gold == 100)
+	_check("Sealed Purse pays 90 gold once", _buy("sealedPurse").state.gold == 190)
+	var ladle := _buy("warmLadle")
+	_check("Warm Ladle heals 24 and stops at maximum HP", ladle.state.hp == 54
+		and _buy("warmLadle", plain.state.maxHp - 5).state.hp == plain.state.maxHp)
+	var sash := _buy("deepSash")
+	_check("Deep Sash adds one empty potion slot", sash.state.potions.size() == plain.state.potions.size() + 1
+		and sash.state.potions.count(null) == sash.state.potions.size())
+	sash.state.potions.fill("sparkVial")
+	var last_slot: int = sash.state.potions.size() - 1
+	sash.shop_action("leave")
+	sash.continue_route()
+	while sash._rooms[sash.legal_rooms()[0]].kind not in ["fight", "elite", "boss"]:
+		sash.enter(sash.legal_rooms()[0])
+		sash.state.phase = "route"
+	sash.enter(sash.legal_rooms()[0])
+	var rules := Rules.new()
+	var fight: Dictionary = rules.start(sash.combat_options())
+	_check("combat uses and returns the potion in the added slot", rules.dispatch(fight, {"type": "potion", "slot": last_slot, "target": 0}).ok
+		and fight.potions.size() == last_slot + 1 and fight.potions[last_slot] == null)
+	fight.result = "victory"
+	_check("the campaign accepts a fight with the larger belt", sash.finish_combat(fight).ok and sash.state.potions[last_slot] == null)
+	var gift := _buy("grindersGift")
+	var upgraded: Array = gift.state.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false))
+	_check("Grinder's Gift upgrades exactly two cards and names them", upgraded.size() == 2
+		and gift.state.deck.size() == plain.state.deck.size() and gift.state.relicNotes[-1].names.size() == 2)
+	var crate := _buy("crateOfVials")
+	_check("Crate of Vials fills two empty slots", crate.state.potions.count(null) == crate.state.potions.size() - 2
+		and crate.state.relicNotes[-1].names.size() == 2)
+	_check("random pickups spend no campaign RNG", gift.state.rng == rng and crate.state.rng == rng)
+	var full := _enter("shop", [])
+	full.state.potions.fill("sparkVial")
+	full._gain_relic("crateOfVials")
+	var finished := _enter("shop", [])
+	finished.state.deck = [{"card": "bellHammer", "upgraded": true}]
+	finished._gain_relic("grindersGift")
+	_check("a full belt and a finished deck gain nothing, lose nothing and say so", full.state.relicNotes[-1].kind == "none"
+		and full.state.potions.all(func(id): return id == "sparkVial") and finished.state.relicNotes[-1].kind == "none"
+		and not full.state.has("relicGains") and not finished.state.has("relicGains")
+		and finished.state.deck.size() == 1)
+	var boss := _enter("shop", [])
+	boss.state.phase = "boss_reward"
+	boss.state.relicNotes = [{"id": "pilgrimsFlask", "kind": "heal", "amount": 2}]
+	boss.state.offers = {"relic": "stoutThread", "heal": 0}
+	_check("a boss cache applies its pickup and replaces the earlier note", boss.choose_boss_reward("cache").ok
+		and boss.state.maxHp == plain.state.maxHp + 8 and boss.state.relicNotes.map(func(note): return note.id) == ["stoutThread"])
+
 func _clear_room(run: RefCounted) -> bool:
 	match run.state.phase:
 		"combat":
@@ -142,16 +202,18 @@ func _verify_notes() -> void:
 	_check("the note clears on entering the next room", run.enter(run.legal_rooms()[0]).ok and not run.state.has("relicNotes")
 		and run.state.relicGains == {"tollPurse": 1})
 	# A run that earns its relic normally must come back from its journal with the same gains.
-	var restored_ok := false
+	for version in [Content.WAYFARER_RELICS_VERSION, Content.SATCHEL_RELICS_VERSION]:
+		_check("a v%d journal restores an earned relic's payouts exactly" % version, _restores_earned_relic(version))
+	var plain := _enter("shop", [])
+	_check("runs without campaign relics gain no extra state", not plain.state.has("relicNotes") and not plain.state.has("relicGains"))
+
+func _restores_earned_relic(version: int) -> bool:
 	for seed in range(120):
-		var played := Run.new(seed)
+		var played := Run.new(seed, [], 3, 0, version)
 		while played.state.result == null and not played.legal_rooms().is_empty() and not played.state.has("relicGains"):
 			if not played.enter(played.legal_rooms()[0]).ok or not _clear_room(played):
 				break
 		if played.state.has("relicGains"):
 			var restored := Snapshot.restore(Snapshot.take(played))
-			restored_ok = restored.ok and restored.run.state == played.state and restored.run.journal == played.journal
-			break
-	_check("a journal restores an earned relic's payouts exactly", restored_ok)
-	var plain := _enter("shop", [])
-	_check("runs without campaign relics gain no extra state", not plain.state.has("relicNotes") and not plain.state.has("relicGains"))
+			return restored.ok and restored.run.state == played.state and restored.run.journal == played.journal
+	return false

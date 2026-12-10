@@ -32,8 +32,10 @@ const WARD_RELICS_VERSION := 83
 const RIVAL_RELICS_VERSION := 84
 const POCKET_RELICS_VERSION := 85
 const WAYFARER_RELICS_VERSION := 86
-# These fire in the campaign rather than in combat, every time, and only give gold or healing.
-const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite"]
+const SATCHEL_RELICS_VERSION := 87
+# These fire in the campaign rather than in combat. All but "pickup" fire every time and only give gold or healing.
+const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite", "pickup"]
+const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -876,6 +878,42 @@ static func relics() -> Dictionary:
 			"description": "Whenever you defeat an elite encounter, gain 40 more gold.",
 			"introduced_in": WAYFARER_RELICS_VERSION, "trigger": "win_elite",
 			"effects": [{"kind": "gold", "amount": 40}]
+		},
+		"stoutThread": {
+			"name": "Stout Thread",
+			"description": "When you take this, gain 8 maximum HP and 8 HP.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "max_hp", "amount": 8}]
+		},
+		"sealedPurse": {
+			"name": "Sealed Purse",
+			"description": "When you take this, gain 90 gold.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "gold", "amount": 90}]
+		},
+		"grindersGift": {
+			"name": "Grinder's Gift",
+			"description": "When you take this, upgrade 2 random cards in your deck.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "upgrade", "amount": 2}]
+		},
+		"deepSash": {
+			"name": "Deep Sash",
+			"description": "When you take this, gain 1 potion slot.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "potion_slot", "amount": 1}]
+		},
+		"crateOfVials": {
+			"name": "Crate of Vials",
+			"description": "When you take this, fill up to 2 empty potion slots with random potions.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "potion", "amount": 2}]
+		},
+		"warmLadle": {
+			"name": "Warm Ladle",
+			"description": "When you take this, heal 24 HP.",
+			"introduced_in": SATCHEL_RELICS_VERSION, "trigger": "pickup",
+			"effects": [{"kind": "heal", "amount": 24}]
 		}
 	}
 

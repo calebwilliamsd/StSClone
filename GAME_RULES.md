@@ -561,6 +561,19 @@ Campaign version 86 adds six relics that pay out in the campaign instead of in c
 | Pilgrim’s Flask | Heal 2 HP after each fight won in the three acts. The optional Underworks trial ends the run, so it pays nothing there. |
 | Bounty Ledger | Gain 40 more gold for defeating an elite encounter. An elite that awards the Ledger does not also pay it. |
 
+## Satchel relics
+
+Campaign version 87 adds six relics that act once, at the moment you take them, for 120 relics in all. Version 86 and older journals keep their original pools. This applies to every source: elites, boss caches, treasure, merchants and events. Random upgrades and potions roll from the room's seed, so they do not change later rewards. If a relic finds nothing to heal, fill or upgrade, the room text says it had no effect.
+
+| Relic | Effect on pickup |
+|---|---|
+| Stout Thread | Gain 8 maximum HP and 8 HP. |
+| Sealed Purse | Gain 90 gold. |
+| Grinder’s Gift | Upgrade 2 random cards that are not yet upgraded. |
+| Deep Sash | Gain 1 potion slot, also under the Short belt oath. |
+| Crate of Vials | Fill up to 2 empty potion slots with random potions. |
+| Warm Ladle | Heal 24 HP, up to your maximum. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

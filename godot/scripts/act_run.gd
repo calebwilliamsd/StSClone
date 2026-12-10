@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.WAYFARER_RELICS_VERSION
+const VERSION := Content.SATCHEL_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -29,6 +29,7 @@ const SHOP_RELIC_COST := 110
 const ENCOUNTER_SALT := 0xc2b2ae35
 const BOSS_SALT := 0x106ba703
 const SHUFFLE_SALT := 0x27d4eb2f
+const PICKUP_SALT := 0x5a7c00
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
 const TRIAL_SHUFFLE_SALT := 0xe88961cb
@@ -337,12 +338,65 @@ func _campaign_relics(trigger: String) -> void:
 				state.gold += amount
 			_note_relic(id, effect.kind, amount)
 
-func _note_relic(id: String, kind: String, amount: int) -> void:
+func _gain_relic(id: String) -> void:
+	state.relics.append(id)
+	if _relics[id].trigger != "pickup":
+		return
+	for effect in _relics[id].effects:
+		var amount: int = effect.amount
+		match effect.kind:
+			"gold":
+				state.gold += amount
+			"heal":
+				amount = mini(amount, state.maxHp - state.hp)
+				state.hp += amount
+			"max_hp":
+				state.maxHp += amount
+				state.hp += amount
+			"potion_slot":
+				for _slot in range(amount):
+					state.potions.append(null)
+			"upgrade", "potion":
+				_pickup_random(id, effect.kind, amount)
+				continue
+		_note_relic(id, effect.kind, amount)
+	# Say so when a pickup found nothing to heal, fill or upgrade.
+	if not state.get("relicNotes", []).any(func(note): return note.id == id):
+		state["relicNotes"] = state.get("relicNotes", [])
+		state.relicNotes.append({"id": id, "kind": "none", "amount": 0})
+
+# Random pickups roll from the room's seed, so they never shift the campaign's reward rolls.
+func _pickup_random(id: String, kind: String, count: int) -> void:
+	var names: Array[String] = []
+	for step in range(count):
+		var roll := _room_roll(_rooms[state.current], PICKUP_SALT + step)
+		if kind == "upgrade":
+			var open := _upgradable_indices()
+			if open.is_empty():
+				break
+			var index: int = open[roll % open.size()]
+			var card := _card_id(state.deck[index])
+			state.deck[index] = {"card": card, "upgraded": true}
+			names.append(_cards[card].name)
+		else:
+			var slot: int = state.potions.find(null)
+			if slot < 0:
+				break
+			var pool := _potion_pool()
+			var potion: String = pool[roll % pool.size()]
+			state.potions[slot] = potion
+			names.append(_potions[potion].name)
+	_note_relic(id, kind, names.size(), names)
+
+func _note_relic(id: String, kind: String, amount: int, names: Array[String] = []) -> void:
 	if amount <= 0:
 		return
 	if not state.has("relicNotes"):
 		state["relicNotes"] = []
-	state.relicNotes.append({"id": id, "kind": kind, "amount": amount})
+	var note := {"id": id, "kind": kind, "amount": amount}
+	if not names.is_empty():
+		note["names"] = names
+	state.relicNotes.append(note)
 	if not state.has("relicGains"):
 		state["relicGains"] = {}
 	state.relicGains[id] = state.relicGains.get(id, 0) + 1
@@ -651,7 +705,7 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 	if elite:
 		relic = _relic_offer()
 		if relic != null:
-			state["relics"].append(relic)
+			_gain_relic(relic)
 	state["offers"] = {
 		"cards": _reward_cards(elite),
 		"gold_gained": gain, "relic_gained": relic
@@ -683,6 +737,8 @@ func choose_trial(enter: bool) -> Dictionary:
 func choose_boss_reward(choice: String) -> Dictionary:
 	if state.phase != "boss_reward":
 		return _fail("No passage reward is open.")
+	if choice == "cache" or (choice == "heal" and state.offers.heal > 0):
+		state.erase("relicNotes")
 	match choice:
 		"heal":
 			if state.offers.heal == 0:
@@ -692,7 +748,7 @@ func choose_boss_reward(choice: String) -> Dictionary:
 			if state.offers.relic == null:
 				state.gold += 35
 			else:
-				state.relics.append(state.offers.relic)
+				_gain_relic(state.offers.relic)
 		_:
 			return _fail("Unknown passage reward.")
 	state.offers = {}
@@ -821,7 +877,7 @@ func _choose_regional_event(action: String, selection_index: int) -> Dictionary:
 		if reward.has("card"):
 			state.deck.append({"card": reward.card, "upgraded": true} if reward.get("upgraded", false) else reward.card)
 		if reward.has("relic"):
-			state.relics.append(reward.relic)
+			_gain_relic(reward.relic)
 		if reward.has("potion"):
 			state.potions[state.potions.find(null)] = reward.potion
 		_room_done()
@@ -867,7 +923,7 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 			if state.gold < offer.price:
 				return _fail("Not enough gold.")
 			state.gold -= offer.price
-			state.relics.append(offer.id)
+			_gain_relic(offer.id)
 			state.offers.relic = null
 		"remove":
 			if not state["offers"]["removable_indices"].has(index):
@@ -894,7 +950,7 @@ func claim_treasure() -> Dictionary:
 	if relic == null:
 		state["gold"] += state["offers"]["gold_if_no_relic"]
 	else:
-		state["relics"].append(relic)
+		_gain_relic(relic)
 	_room_done()
 	return _record("treasure")
 

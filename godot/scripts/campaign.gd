@@ -184,7 +184,7 @@ const OATHS := [
 	{"name": "Dry lantern", "text": "Rest restores 4 less HP.", "rules": {"rest_penalty": 4}},
 	{"name": "Honed edges", "text": "Enemy attacks deal 1 more damage per hit.", "rules": {"attack_bonus": 1}},
 	{"name": "Empty purse", "text": "Begin with 24 less gold.", "rules": {"gold_penalty": 24}},
-	{"name": "Short belt", "text": "Carry up to two potions.", "since": OATH_EXPANSION_VERSION,
+	{"name": "Short belt", "text": "Begin with two potion slots.", "since": OATH_EXPANSION_VERSION,
 		"rules": {"potion_slots": 2}},
 	{"name": "Thin offerings", "text": "Normal fights offer two cards. Elites offer three.", "since": OATH_EXPANSION_VERSION,
 		"rules": {"fight_reward_cards": 2}},

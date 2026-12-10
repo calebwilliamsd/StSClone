@@ -718,6 +718,16 @@ func _describe_card(id: String, upgraded := false) -> String:
 		details += "\n" + " · ".join(tags)
 	return details
 
+func _note_text(note: Dictionary) -> String:
+	match note.kind:
+		"gold": return "+%d gold" % note.amount
+		"none": return "no effect"
+		"max_hp": return "+%d maximum HP" % note.amount
+		"potion_slot": return "+%d potion slot" % note.amount
+		"upgrade": return "upgraded " + " and ".join(note.names)
+		"potion": return "found " + " and ".join(note.names)
+	return "+%d HP" % note.amount
+
 func _render_room() -> void:
 	_clear(room_actions)
 	var state: Dictionary = run.state
@@ -894,7 +904,7 @@ func _render_room() -> void:
 		"dead":
 			phase_heading.text = "The bell falls silent"
 			room_description.text = "Your run ended in %s after %d cleared rooms." % [region.name, state.roomsCleared]
-	# A gain belongs to the room that paid it, so it is gone once the route or the next act shows.
-	if state.result == null and state.phase not in ["route", "act_break"]:
+	# A gain belongs to the room that paid it, so it is gone once the route shows.
+	if state.result == null and state.phase != "route":
 		for note in state.get("relicNotes", []):
-			room_description.text += "\n%s: +%d %s." % [relics[note.id].name, note.amount, "gold" if note.kind == "gold" else "HP"]
+			room_description.text += "\n%s: %s." % [relics[note.id].name, _note_text(note)]

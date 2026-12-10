@@ -415,6 +415,12 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"stoutThread": return 4.8
+		"sealedPurse": return 3.2
+		"grindersGift": return 4.9
+		"deepSash": return 4.0 - visible.act * 0.4
+		"crateOfVials": return 2.4 + 1.1 * mini(2, visible.potions.count(null))
+		"warmLadle": return 2.0 + mini(24, visible.maxHp - visible.hp) * 0.13
 		"tollPurse", "roadsideCairn", "beddingRoll", "whetstoneKit", "pilgrimsFlask", "bountyLedger":
 			# These pay out over the rooms still ahead, so they fade as the campaign runs down.
 			return {"tollPurse": 4.0, "roadsideCairn": 3.8, "beddingRoll": 4.1, "whetstoneKit": 4.0,

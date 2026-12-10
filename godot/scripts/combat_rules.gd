@@ -52,11 +52,12 @@ func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
 func _natural(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT and value >= 0
 
-func _valid_campaign_effects(effects: Variant) -> bool:
+func _valid_campaign_effects(effects: Variant, trigger: String) -> bool:
 	if not effects is Array or effects.is_empty():
 		return false
+	var kinds: Array = Content.PICKUP_EFFECTS if trigger == "pickup" else ["gold", "heal"]
 	for effect in effects:
-		if not effect is Dictionary or effect.get("kind") not in ["gold", "heal"] \
+		if not effect is Dictionary or effect.get("kind") not in kinds \
 				or not _natural(effect.get("amount")) or effect.amount == 0:
 			return false
 	return true
@@ -289,7 +290,7 @@ func validate_content() -> String:
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
-				or not (_valid_campaign_effects(relic.get("effects")) if relic.trigger in Content.CAMPAIGN_RELIC_TRIGGERS
+				or not (_valid_campaign_effects(relic.get("effects"), relic.trigger) if relic.trigger in Content.CAMPAIGN_RELIC_TRIGGERS
 					else _valid_item_effects(relic.get("effects"))):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:

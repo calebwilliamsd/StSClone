@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--satchel-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(19200, 24, Content.SATCHEL_RELICS_VERSION)
+	if "--satchel-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(19300, 24, Content.SATCHEL_RELICS_VERSION)
 	if "--wayfarer-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(19000, 24, Content.WAYFARER_RELICS_VERSION)
 	if "--wayfarer-relics-holdout" in OS.get_cmdline_user_args():
@@ -4073,6 +4077,20 @@ func _verify_tideglass_rotation() -> void:
 	var wayfarer_relics := Run.new(60, [], 3, 0, Content.WAYFARER_RELICS_VERSION)._available_relics()
 	_check("the v86 wayfarer relics join only the relic pool", wayfarer_stable
 		and wayfarer_relics.size() == pocket_relics.size() + 6 and pocket_relics.all(func(id): return wayfarer_relics.has(id)))
+	var satchel_stable := true
+	for seed in range(660, 690):
+		var before := Run.new(seed, [], 3, 0, Content.WAYFARER_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.SATCHEL_RELICS_VERSION)
+		satchel_stable = satchel_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				satchel_stable = satchel_stable and after._encounter(slot) == before._encounter(slot)
+	var satchel_relics := Run.new(60, [], 3, 0, Content.SATCHEL_RELICS_VERSION)._available_relics()
+	_check("the v87 satchel relics join only the relic pool", satchel_stable
+		and satchel_relics.size() == wayfarer_relics.size() + 6 and wayfarer_relics.all(func(id): return satchel_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)
