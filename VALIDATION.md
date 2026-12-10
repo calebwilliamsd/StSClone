@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Lamplighter relics
+
+- Campaign version 75 adds six shared relics for a total of 48 of the 150-relic target, using existing triggers. All 514 combat checks passed, including 5 new checks: Soapstone's opening Poison on every enemy, Lamplighter's Pole's extra Energy on turn three, Oilcloth's 7-card hand on turn four, Molten Gasket triggering Wick Trimmer's Block and Lamp Oil's heal, and a kill with another enemy standing triggering Chain Link's Block and draw. The 130 default act checks passed, including a check that v75 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Lamplighter and Harbor showcases still win.
+- An independent read-only review found no defects and traced each test value to the rules. Its two cleanups were applied: a redundant term was removed from the Energy test, and the Chain Link lab note now says it needs a foe left standing.
+- The first 16-seed reports had three per-sample coverage misses (a Final measure group with no new relic acquired, Chain Link never in a main-sample shop, Lamp Oil never in a holdout shop), so the reports were widened to 24 seeds and three low policy values were raised slightly. On seeds 16800–16823 and holdout 16900–16923, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was acquired and triggered in both samples. **One holdout check still fails:** Lamp Oil was never stocked by a holdout merchant, though it was stocked twice in the main sample and acquired in 21 campaigns through other rewards. This is recorded as a coverage shortfall, not hidden. Clears went from 198 to 207 of 768 (main 94 → 103, holdout 104 → 104). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Wick Trimmer | 24 / 5 | 124 / 114 | 41 |
+| Lamp Oil | 2 / 0 | 139 / 135 | 21 |
+| Lamplighter’s Pole | 22 / 6 | 146 / 146 | 26 |
+| Oilcloth | 18 / 0 | 60 / 47 | 14 |
+| Soapstone | 6 / 1 | 120 / 120 | 30 |
+| Chain Link | 10 / 6 | 125 / 71 | 21 |
+
+- The seed 50 native showcase, starting at 70 of 80 HP against a Bell Escort with 10 opening Block, won on turn four with 70 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Lamplighter-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Harbor relics
 
 - Campaign version 74 adds six shared relics for a total of 42 of the 150-relic target, using existing triggers. All 509 combat checks passed, including 6 new checks: Slate Charm waiting for turn two, then giving every living enemy 1 Weak; Harbor Bell's Strength on turn four; Latchkey removing 3 enemy Block to trigger Tallow Seal's Energy and Lantern Wick's draw; an upgraded Bell Hammer triggering Tide Quill; and Mooring Hook's Strength after a potion. The 129 default act checks passed, including a check that v74 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Harbor and Shipwright showcases still win.

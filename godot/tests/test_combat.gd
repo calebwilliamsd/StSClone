@@ -394,6 +394,37 @@ func _verify_tinctures(rules: RefCounted) -> void:
 	var belt: Dictionary = rules.start(belt_options)
 	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
 
+func _verify_lamplighter_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["soapstone", "lamplightersPole", "oilcloth"]
+	var state: Dictionary = rules.start(options)
+	_check("Soapstone gives every enemy 2 Poison to open the fight", state.relicUsed.soapstone
+		and state.enemies.all(func(enemy): return enemy.status.poison == 2))
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	rules.dispatch(state, end)
+	_check("Lamplighter's Pole gives 1 more Energy on turn three", state.result == null and state.turn == 3
+		and state.energy == rules.START_ENERGY + 1 and state.relicUsed.lamplightersPole and not state.relicUsed.oilcloth)
+	rules.dispatch(state, end)
+	_check("Oilcloth draws 2 more on turn four", state.result == null and state.turn == 4
+		and state.piles.hand.size() == 7 and state.relicUsed.oilcloth)
+	var skill_options := _options(["moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket", "moltenGasket"], "rookery", 42, 50)
+	skill_options.maxHp = 64
+	skill_options.relics = ["wickTrimmer", "lampOil"]
+	var skill: Dictionary = rules.start(skill_options)
+	_check("Molten Gasket triggers Wick Trimmer and Lamp Oil", _play(rules, skill, "moltenGasket")
+		and skill.player.block == 14 and skill.player.hp == 53 and skill.relicUsed.wickTrimmer and skill.relicUsed.lampOil)
+	var kill_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer"], "rookery")
+	kill_options.relics = ["chainLink"]
+	var kill: Dictionary = rules.start(kill_options)
+	kill.enemies[0].hp = 1
+	_check("a kill with another enemy standing triggers Chain Link", _play(rules, kill, "bellHammer", 0)
+		and kill.player.block == 5 and kill.piles.hand.size() == 5 and kill.relicUsed.chainLink)
+
 func _verify_harbor_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1696,6 +1727,7 @@ func _initialize() -> void:
 	_verify_tinker_relics(rules)
 	_verify_shipwright_relics(rules)
 	_verify_harbor_relics(rules)
+	_verify_lamplighter_relics(rules)
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)

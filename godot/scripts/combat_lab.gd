@@ -45,7 +45,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"tallowSeal": "+1 Energy after breaking Block",
 	"mooringHook": "+1 Strength after potion",
 	"tideQuill": "Draw 1 after an upgrade",
-	"slateCharm": "Every enemy gains 1 Weak"
+	"slateCharm": "Every enemy gains 1 Weak",
+	"wickTrimmer": "+6 Block from an Exhaust card",
+	"lampOil": "Heal 3 after a Skill",
+	"lamplightersPole": "+1 Energy on turn 3",
+	"oilcloth": "Draw 2 on turn 4",
+	"soapstone": "Every enemy gains 2 Poison",
+	"chainLink": "+5 Block, draw 1 after a kill with a foe left"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -98,6 +104,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Shipwright Relics", "relics": ["saltedLedger", "keelPlank", "gallowsChalk", "chimeworkSpring", "rivetPouch", "ashCirclet"]},
 	{"key": "guildrelics", "label": "Bellkeeper · Harbor Relics", "deck": GUILD_DECK, "relics": ["lanternWick", "harborBell", "tallowSeal", "mooringHook", "tideQuill", "slateCharm"],
 		"potions": ["sparkVial"], "enemyStartBlock": 6},
+	{"key": "pressure", "label": "Bellkeeper · Lamplighter Relics", "relics": ["wickTrimmer", "lampOil", "lamplightersPole", "oilcloth", "soapstone", "chainLink"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

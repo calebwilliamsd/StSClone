@@ -20,6 +20,7 @@ const ELIXIRS_VERSION := 71
 const RESERVE_DRAUGHTS_VERSION := 72
 const SHIPWRIGHT_RELICS_VERSION := 73
 const HARBOR_RELICS_VERSION := 74
+const LAMPLIGHTER_RELICS_VERSION := 75
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -430,6 +431,42 @@ static func relics() -> Dictionary:
 			"description": "At the start of your second turn, give every enemy 1 Weak.",
 			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "turn_two",
 			"effects": [{"kind": "area_status", "status": "weak", "amount": 1}]
+		},
+		"wickTrimmer": {
+			"name": "Wick Trimmer",
+			"description": "Gain 6 Block after the first card you play that Exhausts each combat.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "first_played_exhaust",
+			"effects": [_block(6)]
+		},
+		"lampOil": {
+			"name": "Lamp Oil",
+			"description": "Heal 3 HP after the first Skill you play each combat.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "first_played_skill",
+			"effects": [{"kind": "heal", "amount": 3}]
+		},
+		"lamplightersPole": {
+			"name": "Lamplighter's Pole",
+			"description": "Gain 1 Energy at the start of your third turn.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"oilcloth": {
+			"name": "Oilcloth",
+			"description": "Draw 2 cards at the start of your fourth turn.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "turn_four",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"soapstone": {
+			"name": "Soapstone",
+			"description": "At the start of each fight, give every enemy 2 Poison.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 2}]
+		},
+		"chainLink": {
+			"name": "Chain Link",
+			"description": "The first time a card you play defeats an enemy while another still stands, gain 5 Block and draw 1 card.",
+			"introduced_in": LAMPLIGHTER_RELICS_VERSION, "trigger": "first_partial_kill",
+			"effects": [_block(5), {"kind": "draw", "amount": 1}]
 		}
 	}
 

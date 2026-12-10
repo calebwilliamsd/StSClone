@@ -383,6 +383,19 @@ Campaign version 74 adds six more shared relics to the same pools, for 42 in all
 | Tide Quill | Draw 1 after the first upgraded card you play. |
 | Slate Charm | At the start of player turn two, every living enemy gains 1 Weak. |
 
+## Lamplighter relics
+
+Campaign version 75 adds six more shared relics to the same pools, for 48 in all. Version 74 and older journals keep their original pools. Each Lamplighter relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Wick Trimmer | Gain 6 Block after the first played card that Exhausts. |
+| Lamp Oil | Heal 3 HP after the first Skill you play. Healing never exceeds maximum HP. |
+| Lamplighter’s Pole | Gain 1 Energy at the start of player turn three. |
+| Oilcloth | Draw 2 at the start of player turn four. The hand limit still applies. |
+| Soapstone | At the start of each fight, every enemy gains 2 Poison. Enemy Poison ticks at the start of that enemy's turn. |
+| Chain Link | The first time a played card defeats an enemy while another still stands, gain 5 Block, then draw 1. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

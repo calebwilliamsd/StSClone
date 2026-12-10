@@ -52,6 +52,7 @@ var elixirs := false
 var reserve_draughts := false
 var shipwright_relics := false
 var harbor_relics := false
+var lamplighter_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -125,6 +126,7 @@ func _initialize() -> void:
 	reserve_draughts = "--reserve-draughts" in OS.get_cmdline_user_args()
 	shipwright_relics = "--shipwright-relics" in OS.get_cmdline_user_args()
 	harbor_relics = "--harbor-relics" in OS.get_cmdline_user_args()
+	lamplighter_relics = "--lamplighter-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -211,6 +213,9 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if lamplighter_relics:
+		options = {"seed": 50, "encounter": "bell_escort", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
+			"regionName": "The Lamp Stair", "deck": Content.deck_presets().pressure, "relics": ["wickTrimmer", "lampOil", "lamplightersPole", "oilcloth", "soapstone", "chainLink"]}
 	if harbor_relics:
 		options = {"seed": 46, "encounter": "sexton", "regionName": "The Tideworks", "hp": 80,
 			"deck": screen.GUILD_DECK, "relics": ["lanternWick", "harborBell", "tallowSeal", "mooringHook", "tideQuill", "slateCharm"],
@@ -536,6 +541,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif lamplighter_relics:
+		if not await _play_lamplighter_relics_showcase():
+			push_error("Lamplighter relics showcase missed a relic trigger or victory.")
 			quit(1)
 			return
 	elif harbor_relics:
@@ -2606,6 +2616,17 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_lamplighter_relics_showcase() -> bool:
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id)
+	print("Lamplighter relics fired: %s. Victory on turn %d with %d HP." % [fired, screen.combat.turn, screen.combat.player.hp])
+	return ["wickTrimmer", "lampOil", "lamplightersPole", "oilcloth", "soapstone", "chainLink"].all(func(id): return fired.has(id))
 
 func _play_harbor_relics_showcase() -> bool:
 	for relic in screen.rules.view(screen.combat).relics:

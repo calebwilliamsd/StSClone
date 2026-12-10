@@ -582,6 +582,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		score += 1.2
 	if card.type == "power" and _relic_ready(visible, "chimeworkSpring"):
 		score += 1.8
+	if card.get("exhaust", false) and _relic_ready(visible, "wickTrimmer"):
+		score += 0.8
+	if card.type == "skill" and _relic_ready(visible, "lampOil") and visible.player.hp < visible.player.maxHp:
+		score += 0.6
 	if card.get("exhaust", false) and _relic_ready(visible, "cinderTongs") and hand_space > 0 and draw_available > 0:
 		adds_to_hand = true
 		score += 1.0
