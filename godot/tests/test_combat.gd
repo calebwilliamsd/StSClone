@@ -933,6 +933,29 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_kiln_colossus(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.KILN_COLOSSUS)
+	var open: Dictionary = rules.start(options)
+	var shown: Dictionary = rules.view(open).enemies[0]
+	_check("the Kiln Colossus shows an unspent molten core of 12 Block and 2 Strength",
+		shown.molten == 12 and shown.molten_strength == 2 and not shown.molten_spent)
+	var state: Dictionary = rules.start(options)
+	var colossus: Dictionary = state.enemies[0]
+	rules._damage(state, colossus, 35, 0, false, state.player.name)
+	_check("damage leaving it above half does not crack the core", not colossus.molten_spent and colossus.block == 0)
+	rules._damage(state, colossus, 2, 0, false, state.player.name)
+	_check("reaching half HP gives 12 Block and 2 Strength once",
+		colossus.molten_spent and colossus.block == 12 and colossus.status.strength == 2
+		and state.events.any(func(event): return event.kind == "molten"))
+	colossus.block = 0
+	rules._damage(state, colossus, 10, 0, false, state.player.name)
+	_check("the core cracks only once", colossus.block == 0 and colossus.status.strength == 2)
+	var killed: Dictionary = rules.start(options)
+	rules._damage(killed, killed.enemies[0], 200, 0, false, killed.player.name)
+	_check("a killing blow does not crack the core", not killed.enemies[0].molten_spent)
+	var invalid := Rules.new({}, {"broken": [{"name": "Glass", "hp": 12, "molten": 0, "molten_strength": 1, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a zero molten core fails validation", "molten core" in invalid.validation_error)
+
 func _verify_drowned_anchorite(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.DROWNED_ANCHORITE)
 	var open: Dictionary = rules.start(options)
@@ -1342,6 +1365,7 @@ func _initialize() -> void:
 	_verify_reflux_smelter(rules)
 	_verify_silent_verger(rules)
 	_verify_drowned_anchorite(rules)
+	_verify_kiln_colossus(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)

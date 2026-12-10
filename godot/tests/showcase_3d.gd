@@ -65,6 +65,7 @@ var barnacle_hulk := false
 var reflux_smelter := false
 var silent_verger := false
 var drowned_anchorite := false
+var kiln_colossus := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -127,6 +128,7 @@ func _initialize() -> void:
 	reflux_smelter = "--reflux-smelter" in OS.get_cmdline_user_args()
 	silent_verger = "--silent-verger" in OS.get_cmdline_user_args()
 	drowned_anchorite = "--drowned-anchorite" in OS.get_cmdline_user_args()
+	kiln_colossus = "--kiln-colossus" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -219,6 +221,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if kiln_colossus:
+		options = {"seed": 18, "encounter": Campaign.KILN_COLOSSUS, "regionName": "The Kilnward",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if drowned_anchorite:
 		options = {"seed": 17, "encounter": Campaign.DROWNED_ANCHORITE, "regionName": "The Tideworks",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -494,6 +499,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif kiln_colossus:
+		if not await _play_kiln_colossus_showcase():
+			push_error("Kiln Colossus showcase missed the molten core warning or victory.")
 			quit(1)
 			return
 	elif drowned_anchorite:
@@ -1994,6 +2004,17 @@ func _play_slagwright_showcase() -> bool:
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
 	return true
+
+func _play_kiln_colossus_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["KilnColossus"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("When first brought to half HP or less"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var cracked: Array = screen.combat.events.filter(func(event): return event.kind == "molten")
+	print("Kiln Colossus: %d molten cores. Victory on turn %d with %d HP." % [cracked.size(), screen.combat.turn, screen.combat.player.hp])
+	return cracked.size() == 1
 
 func _play_drowned_anchorite_showcase() -> bool:
 	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["DrownedAnchorite"] \

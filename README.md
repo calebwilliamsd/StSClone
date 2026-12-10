@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Drowned-Anchorite-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Drowned-Anchorite-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Kiln-Colossus-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Kiln-Colossus-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -115,6 +115,8 @@ Choose **Reflux Smelter**, **Iron Ward** and seed 14 in the 3D combat demo. Ever
 Choose **Silent Verger**, **Iron Ward** and seed 16 in the 3D combat demo. Every Skill you play gives the Verger 3 Block, so lean on Attacks. The fight is recorded in `dist/Bellwrought-Silent-Verger.mp4`. New campaigns can meet the Verger as a Mute Belfry elite.
 
 Choose **Drowned Anchorite**, **Iron Ward** and seed 17 in the 3D combat demo. The Anchorite loses at most 18 HP each round, so spread damage across turns instead of saving it for one burst. The fight is recorded in `dist/Bellwrought-Drowned-Anchorite.mp4`. New campaigns can meet the Anchorite as a Tideworks elite.
+
+Choose **Kiln Colossus**, **Iron Ward** and seed 18 in the 3D combat demo. The first time it drops to half HP it gains 12 Block and 2 Strength, so try to push it past half with your last blow of a turn. The fight is recorded in `dist/Bellwrought-Kiln-Colossus.mp4`. New campaigns can meet the Colossus as a Kilnward elite.
 
 Choose **Casting Crew**, **Guard Break** and seed 3 in the 3D combat demo. Play Close Shutters. Hot Rivet's Scorch forecast falls from 3 to 2. On the next turn, the Skimmer forecasts 3 Block for both enemies by spending your remaining Scorch. The full fight is recorded in `dist/Bellwrought-Casting-Crew.mp4`. The crew can appear in ordinary Kilnward rooms on floors four and six.
 
@@ -232,8 +234,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Drowned-Anchorite-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Drowned-Anchorite-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Kiln-Colossus-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Kiln-Colossus-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

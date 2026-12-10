@@ -861,6 +861,10 @@ func _initialize() -> void:
 		_report_tower_clock(13600, 32)
 	if "--tower-clock-holdout" in OS.get_cmdline_user_args():
 		_report_tower_clock(13700, 16)
+	if "--kiln-colossus-matrix" in OS.get_cmdline_user_args():
+		_report_kiln_colossus(14600, 64)
+	if "--kiln-colossus-holdout" in OS.get_cmdline_user_args():
+		_report_kiln_colossus(14700, 24)
 	if "--drowned-anchorite-matrix" in OS.get_cmdline_user_args():
 		_report_drowned_anchorite(14400, 48)
 	if "--drowned-anchorite-holdout" in OS.get_cmdline_user_args():
@@ -2361,6 +2365,65 @@ func _report_tower_clock(first_seed: int, count: int) -> void:
 		print("Tower Clock %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
 			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "clock": elite[1], "shared_rewards": shared_rewards})])
 
+func _report_kiln_colossus(first_seed: int, count: int) -> void:
+	var versions := [Campaign.KILN_COLOSSUS_VERSION - 1, Campaign.KILN_COLOSSUS_VERSION]
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"clears": 0, "boss_arrivals": 0, "boss_hp": 0}, {"clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0},
+			{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0}]
+		var pairs := 0
+		var shared_rewards := 0
+		var reward_gold := 0
+		var reward_relics := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "route_preference_act": 1, "track_fights": true, "track_fight_act": 1}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in range(versions.size()):
+					var played := _run_visible_act(seed, [], false, false, 2, difficulty, false, versions[variant], config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].clears += int(run.state.result == "victory")
+					acts[variant].boss_arrivals += int(played.boss_entry_hp >= 0)
+					acts[variant].boss_hp += maxi(0, played.boss_entry_hp)
+					outcomes.append(played.fight_samples)
+				for room in outcomes[1]:
+					var warden: Dictionary = outcomes[1][room]
+					if warden.options.encounter != Campaign.KILN_COLOSSUS:
+						continue
+					var sexton: Dictionary = outcomes[0].get(room, {})
+					if sexton.is_empty() or not sexton.options.encounter in ["kiln_elite", Campaign.SLAGWRIGHT, Campaign.BELLOWS_TWINS, Campaign.REFLUX_SMELTER] \
+							or sexton.options.merged({"encounter": Campaign.KILN_COLOSSUS}, true) != warden.options:
+						matched_entry = false
+						break
+					pairs += 1
+					var matched := [sexton, warden]
+					for variant in range(matched.size()):
+						var sample: Dictionary = matched[variant]
+						for key in ["turns", "hp_lost", "potions_used"]:
+							elite[variant][key] += sample[key]
+						elite[variant].defeats += int(sample.defeat)
+					if not sexton.defeat and not warden.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and sexton.reward == warden.reward
+						reward_gold += warden.reward.gold_gained
+						reward_relics += int(warden.reward.relic_gained != null)
+					# Later fights may start with different HP or inventory after this encounter.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Kiln Colossus comparison replays and restores every run" % oath, exact)
+		_check("%s Kiln Colossus compares the first substitution with identical entry state and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Kiln Colossus %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "colossus": elite[1], "shared_rewards": shared_rewards})])
+
 func _report_reflux_smelter(first_seed: int, count: int) -> void:
 	var versions := [Campaign.REFLUX_SMELTER_VERSION - 1, Campaign.REFLUX_SMELTER_VERSION]
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
@@ -3529,6 +3592,20 @@ func _verify_tideglass_rotation() -> void:
 					anchorites_stable = anchorites_stable and act == 0 and slot.kind == "elite" and after._encounter(slot) == Campaign.DROWNED_ANCHORITE
 					anchorites_found += 1
 	_check("the Drowned Anchorite replaces only Tideworks elites from v63", anchorites_stable and anchorites_found > 0)
+	var colossi_found := 0
+	var colossi_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.DROWNED_ANCHORITE_VERSION)
+		var after := Run.new(seed, [], 3, 0, Campaign.KILN_COLOSSUS_VERSION)
+		colossi_stable = colossi_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				if slot.kind in ["fight", "elite", "boss"] and after._encounter(slot) != before._encounter(slot):
+					colossi_stable = colossi_stable and act == 1 and slot.kind == "elite" and after._encounter(slot) == Campaign.KILN_COLOSSUS
+					colossi_found += 1
+	_check("the Kiln Colossus replaces only Kilnward elites from v64", colossi_stable and colossi_found > 0)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

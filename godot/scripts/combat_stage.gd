@@ -35,6 +35,7 @@ const BarnacleHulkModels = preload("res://scripts/barnacle_hulk_models.gd")
 const RefluxSmelterModels = preload("res://scripts/reflux_smelter_models.gd")
 const SilentVergerModels = preload("res://scripts/silent_verger_models.gd")
 const DrownedAnchoriteModels = preload("res://scripts/drowned_anchorite_models.gd")
+const KilnColossusModels = preload("res://scripts/kiln_colossus_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -75,6 +76,7 @@ const ACCRETE_LIGHT := Color("#e8e2d0")
 const REFLUX_LIGHT := Color("#cfe6ee")
 const CENSER_SMOKE := Color("#b9b4ac")
 const MOORING_GLOW := Color("#7fe0d0")
+const MOLTEN_GLOW := Color("#ff7a2a")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -431,6 +433,8 @@ func _show_region(encounter: String) -> void:
 		_show_quiet_chapel()
 	elif encounter == Campaign.DROWNED_ANCHORITE:
 		_show_sunken_mooring()
+	elif encounter == Campaign.KILN_COLOSSUS:
+		_show_kiln_mouth()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -603,6 +607,24 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_kiln_mouth() -> void:
+	fill_light.light_color = Color("#c07a4a")
+	rim_light.light_color = Color("#ffd8a8")
+	vault_environment.fog_light_color = Color("#2e1a10")
+	var brick := _stone("#6a3a28", 0.30)
+	var molten := _material(Color("#ff7a2a"), 0.0, 2.2)
+	var iron := _material(Color("#3f3d3b"), 0.7, 0.0)
+	# The open mouth of a great kiln: a brick arch around a glowing firebox,
+	# stacks of fired bricks and an iron rake leaning against the wall.
+	_box(region_details, Vector3(6.4, 2.8, 0.6), Vector3(0.3, 1.4, -6.0), brick)
+	_box(region_details, Vector3(1.6, 1.2, 0.05), Vector3(0.3, 0.8, -5.68), molten)
+	_box(region_details, Vector3(2.0, 0.3, 0.3), Vector3(0.3, 1.55, -5.6), brick)
+	for stack in range(3):
+		_box(region_details, Vector3(0.6, 0.4 + stack * 0.2, 0.4), Vector3(-2.4 + stack * 0.7, 0.2 + stack * 0.1, -5.2), brick)
+	_box(region_details, Vector3(0.05, 2.0, 0.05), Vector3(2.6, 1.0, -5.5), iron, Vector3(0, 0, 0.25))
+	var glow := _lamp(Vector3(0.3, 0.9, -5.2), Color("#ff7a2a"), 1.6, 4.5)
+	glow.reparent(region_details)
 
 func _show_sunken_mooring() -> void:
 	fill_light.light_color = Color("#6f9a96")
@@ -1385,6 +1407,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_smelter := encounter == Campaign.REFLUX_SMELTER
 		var is_verger := encounter == Campaign.SILENT_VERGER
 		var is_anchorite := encounter == Campaign.DROWNED_ANCHORITE
+		var is_colossus := encounter == Campaign.KILN_COLOSSUS
 		var is_captain := encounter == Campaign.WRECK_CREW and index == 2
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
@@ -1425,6 +1448,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = DirgeMournersModels.mourner(index)
+		elif is_colossus:
+			unit = KilnColossusModels.colossus()
 		elif is_anchorite:
 			unit = DrownedAnchoriteModels.anchorite()
 		elif is_verger:
@@ -1525,6 +1550,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_colossus:
+			x = 2.42
+			depth = -0.10
+			height = 2.50
 		elif is_anchorite:
 			x = 2.62
 			depth = -0.10
@@ -2239,6 +2268,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"molten":
+				var cracked := _actor_named(event.actor)
+				if cracked != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_molten.bind(cracked, int(event.block), int(event.strength)))
 			"moored":
 				var chained := _actor_named(event.actor)
 				if chained != null:
@@ -3472,6 +3505,23 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_molten(colossus: Node3D, block: int, strength: int) -> void:
+	if not is_instance_valid(colossus) or home[colossus].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var heat := _material(MOLTEN_GLOW, 0.0, 2.4)
+	var tween := effect.create_tween().set_parallel()
+	# Molten light floods out through the cracked courses in rising rings.
+	for index in range(5):
+		var ring := _ring(effect, 0.3, 0.05, colossus.position + Vector3(0, 0.7 + index * 0.3, 0), heat)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.scale = Vector3.ONE * 0.6
+		tween.tween_property(ring, "scale", Vector3.ONE * 2.6, 0.45).set_delay(index * 0.06)
+		tween.tween_property(ring, "scale", Vector3.ZERO, 0.2).set_delay(0.5 + index * 0.06)
+	_float_caption(effect, tween, "+%d Block  +%d Strength" % [block, strength], MOLTEN_GLOW, colossus.position + Vector3(0, 2.9, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_moorings(anchorite: Node3D, amount: int) -> void:
 	if not is_instance_valid(anchorite) or home[anchorite].dead:

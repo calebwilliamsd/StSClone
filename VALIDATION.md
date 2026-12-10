@@ -1,5 +1,22 @@
 # Validation
 
+## December 10, 2026 — Kiln Colossus
+
+- Campaign version 64 adds the Kiln Colossus to one fifth of Kilnward elite rooms, the fourteenth of 15 elite encounters. All 436 combat checks passed, including 6 molten-core checks: the panel values, damage above half not cracking the core, reaching half giving 12 Block and 2 Strength, the core cracking only once, a killing blow skipping it, and validation of a zero core. The 119 default act checks passed, including a check that v64 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Kiln Colossus, Reflux Smelter and Bellows Twins showcases still win.
+- An independent read-only review confirmed that the new Block absorbs the remaining hits of the same card, that the core is rebuilt exactly when a save replays its commands, that Strength gained this way triggers nothing else, and that earlier comparisons keep their pinned versions. It found no defects. A core cracked by Poison or Scorch on the enemy's turn lands after its Block reset, so that Block lasts through the player's next turn; a core cracked by an attack protects only for the rest of that turn. The test policy does not simulate the core's Block, which affects only the balance samples.
+- The first tuning (84 HP, 16 Block and 3 Strength) cost 5 to 8 HP more per fight than the elites it replaces. Matched two-act runs for the final 72-HP tuning used seeds 14600–14663 and holdout seeds 14700–14723 across all four characters, compared against the original Kilnward elite, the Slagwright, the Bellows Twins or the Reflux Smelter in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Colossus | Total turns | Two-act clears, v63 → v64 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 44 | 329 → 265 | 208 → 239 | 233/256 → 234/256 |
+| Pilgrim | holdout | 30 | 238 → 191 | 154 → 158 | 88/96 → 88/96 |
+| Final measure | main | 29 | 330 → 337 | 177 → 176 | 70/256 → 68/256 |
+| Final measure | holdout | 18 | 202 → 207 | 114 → 118 | 18/96 → 19/96 |
+
+- At Final measure three matched fights against the Colossus were lost against two on the main sample, and two against one on the holdout. The Colossus is about 1.5 HP easier per Pilgrim fight and even at Final measure; human balance remains open.
+- The seed 18 native showcase with the Iron Ward deck won on turn six with 59 HP after the core cracked once. The recording at 1440×900 and 60 FPS shows the new rig at the kiln mouth, the molten rings flooding up its body and the defeat. [Full encounter recording](dist/Bellwrought-Kiln-Colossus.mp4)
+- A genuine v64 route on seed 14602 entered the Kiln Colossus and autosaved on turn two at 25 HP. The exported game pack restored that save exactly, won after the core cracked and granted the reward. The same decisions saved as version 63 restored to the original Bellows Twins fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Drowned Anchorite
 
 - Campaign version 63 adds the Drowned Anchorite to one fifth of Tideworks elite rooms, the thirteenth of 15 elite encounters. All 430 combat checks passed, including 6 Moorings checks: the panel values, a 15-damage hit landing in full, the next hit stopping at the 18 limit and logging 7 held back, Poison past the limit being held back, the limit resetting at the start of the player's turn, and validation of a limit under 4. The 118 default act checks passed, including a check that v63 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Drowned Anchorite, Barnacle Hulk and Wreck Crew showcases still win.

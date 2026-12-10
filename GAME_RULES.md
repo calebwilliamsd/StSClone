@@ -64,6 +64,12 @@ Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two poti
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
+## The Kiln Colossus
+
+Starting in version 64, one fifth of Kilnward elite rooms roll the Kiln Colossus, checked before the Reflux Smelter, Bellows Twins and Slagwright rolls. The Colossus has 72 HP and cycles an 11-damage attack, two 5-damage hits, 8 Block and a 13-damage attack.
+
+The Colossus has a molten core. The first time any damage brings it to half its HP or less without killing it, it at once gains 12 Block and 2 Strength. The core cracks only once. A blow that kills it outright skips the core. The panel shows the core and whether it is spent. The encounter uses the same seeded elite reward table.
+
 ## The Reflux Smelter
 
 Starting in version 61, one quarter of Kilnward elite rooms roll the Reflux Smelter, checked before the Bellows Twins and Slagwright rolls. The Smelter has 76 HP and cycles a 13-damage attack, 12 Block, two 6-damage hits and 2 Strength.

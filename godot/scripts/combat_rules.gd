@@ -165,6 +165,9 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("molten") and (not _natural(enemy.molten) or enemy.molten == 0
+					or not _natural(enemy.get("molten_strength"))):
+				return "A molten core requires positive Block and a Strength amount: " + str(id)
 			if enemy.has("moorings") and (not _natural(enemy.moorings) or enemy.moorings < 4):
 				return "Moorings require a limit of at least 4: " + str(id)
 			if enemy.has("censer") and (not _natural(enemy.censer) or enemy.censer == 0):
@@ -399,6 +402,14 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		var broken: Array = defender.gate_seals.filter(func(seal): return defender.hp <= seal and hp_before > seal)
 		if not broken.is_empty():
 			_log(state, "gate_seal_break", {"actor": defender.name, "target": target_index, "seals": broken})
+	if loss > 0 and defender.has("molten") and not defender.molten_spent and defender.hp > 0 \
+			and defender.hp * 2 <= int(defender.maxHp):
+		# Cracked to half, the Colossus's molten core floods its shell once: Block and Strength.
+		defender.molten_spent = true
+		_log(state, "molten", {"actor": defender.name, "target": target_index,
+			"block": defender.molten, "strength": defender.molten_strength})
+		_gain_block(state, defender, int(defender.molten))
+		_give_status(state, defender, "strength", int(defender.molten_strength))
 	if accreting and defender.hp > 0:
 		# A weak hit leaves more barnacles behind: the Hulk gains Block after it lands.
 		_log(state, "accrete", {"actor": defender.name, "target": target_index, "amount": defender.accrete})
@@ -1404,6 +1415,10 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("molten"):
+			actor["molten"] = enemy.molten
+			actor["molten_strength"] = enemy.molten_strength
+			actor["molten_spent"] = false
 		if enemy.has("moorings"):
 			actor["moorings"] = enemy.moorings
 			actor["moored_taken"] = 0
@@ -1694,6 +1709,10 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("molten"):
+			shown["molten"] = enemy.molten
+			shown["molten_strength"] = enemy.molten_strength
+			shown["molten_spent"] = enemy.molten_spent
 		if enemy.has("moorings"):
 			shown["moorings"] = enemy.moorings
 			shown["moored_taken"] = enemy.moored_taken

@@ -520,6 +520,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# Cracking a Colossus to half HP without killing it floods it with Block and Strength.
+	for index in range(enemies.size()):
+		var colossus: Dictionary = visible.enemies[index]
+		if colossus.has("molten") and not colossus.molten_spent and colossus.hp > 0 and int(colossus.hp) * 2 > int(colossus.maxHp) \
+				and enemies[index].hp > 0 and int(enemies[index].hp) * 2 <= int(colossus.maxHp):
+			score -= float(colossus.molten) * 0.3 + float(colossus.molten_strength) * 1.2
 	# Damage past an Anchorite's Moorings this turn is lost, so it is not worth counting.
 	for index in range(enemies.size()):
 		var anchorite: Dictionary = visible.enemies[index]
