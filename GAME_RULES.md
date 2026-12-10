@@ -172,6 +172,12 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## The Drowned Anchorite
+
+Starting in version 63, one fifth of Tideworks elite rooms roll the Drowned Anchorite, checked before the Barnacle Hulk, Wreck Crew, Sexton of Glass and Lockwarden rolls. The Anchorite has 80 HP and cycles a 13-damage attack, 10 Block, three 4-damage hits and 2 Strength.
+
+The Anchorite has Moorings 18. It loses at most 18 HP between the start of one of your turns and the next, from every source including Poison; damage past that is held back and lost. Block it absorbs does not count toward the limit. The panel shows the limit and how much is left this round. The encounter uses the same seeded elite reward table.
+
 ## The Barnacle Hulk
 
 Starting in version 60, one quarter of Tideworks elite rooms roll the Barnacle Hulk, checked before the Wreck Crew, Sexton of Glass and Lockwarden rolls. The Hulk has 72 HP and cycles a 12-damage attack, 11 Block, three 4-damage hits and 2 Strength.

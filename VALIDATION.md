@@ -1,5 +1,22 @@
 # Validation
 
+## December 10, 2026 — Drowned Anchorite
+
+- Campaign version 63 adds the Drowned Anchorite to one fifth of Tideworks elite rooms, the thirteenth of 15 elite encounters. All 430 combat checks passed, including 6 Moorings checks: the panel values, a 15-damage hit landing in full, the next hit stopping at the 18 limit and logging 7 held back, Poison past the limit being held back, the limit resetting at the start of the player's turn, and validation of a limit under 4. The 118 default act checks passed, including a check that v63 changes only Tideworks elites. 22 save checks and 880 slice checks passed, and the Carillon, Drowned Anchorite, Barnacle Hulk and Wreck Crew showcases still win.
+- An independent read-only review confirmed that every way an enemy loses HP passes through the cap, that nothing reads the damage from before the cap, that a capped hit can never kill, that the round's tally is rebuilt exactly when a save replays its commands, and that earlier comparisons keep their pinned versions. It found no defects. It noted that the test policy still awards its kill bonus, and scores Cinder Salts, Poison and Scorch, without the cap; that affects only the balance samples.
+- The first tuning (80 HP, 12-damage attack, two 5-damage hits) cost about 3.5 HP less per Final measure fight than the elites it replaces, and the second (84 HP, three 5-damage hits) about 6 HP more. Matched first-act runs for the final tuning used seeds 14400–14447 and holdout seeds 14500–14539 across all four characters, compared against the Sexton of Glass, Lockwarden, Wreck Crew or Barnacle Hulk in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Anchorite | Total turns | Act clears, v62 → v63 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 36 | 269 → 365 | 215 → 259 | 171/192 → 168/192 |
+| Pilgrim | holdout | 21 | 150 → 169 | 110 → 141 | 150/160 → 149/160 |
+| Final measure | main | 36 | 556 → 575 | 265 → 296 | 88/190 → 86/190 |
+| Final measure | holdout | 24 | 363 → 340 | 166 → 189 | 77/158 → 75/158 |
+
+- One matched Final measure fight was lost on each side. The Anchorite is about 1 to 3 HP harder per Pilgrim fight, even at Final measure, and takes about one more turn; human balance remains open.
+- The seed 17 native showcase with the Iron Ward deck won on turn six with 64 HP after three Moorings holds. The recording at 1440×900 and 60 FPS shows the new rig at the flooded mooring, the chain flaring when damage is held back and the defeat. [Full encounter recording](dist/Bellwrought-Drowned-Anchorite.mp4)
+- A genuine v63 route on seed 14403 entered the Drowned Anchorite and autosaved on turn two at 49 HP. The exported game pack restored that save exactly, won after two Moorings holds and granted the reward. The same decisions saved as version 62 restored to the original Lockwarden fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 9, 2026 — Silent Verger
 
 - Campaign version 62 adds the Silent Verger to one quarter of Mute Belfry elite rooms, the twelfth of 15 elite encounters. All 424 combat checks passed, including 6 Censer checks: the panel value, a Skill giving 3 Block, a second Skill stacking 3 more, an Attack giving none, a fallen Verger gaining none, and validation of a zero Censer. The 117 default act checks passed, including a check that v62 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Silent Verger, Tower Clock and Reflux Smelter showcases still win.

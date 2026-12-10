@@ -64,6 +64,7 @@ var tower_clock := false
 var barnacle_hulk := false
 var reflux_smelter := false
 var silent_verger := false
+var drowned_anchorite := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -125,6 +126,7 @@ func _initialize() -> void:
 	barnacle_hulk = "--barnacle-hulk" in OS.get_cmdline_user_args()
 	reflux_smelter = "--reflux-smelter" in OS.get_cmdline_user_args()
 	silent_verger = "--silent-verger" in OS.get_cmdline_user_args()
+	drowned_anchorite = "--drowned-anchorite" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -217,6 +219,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if drowned_anchorite:
+		options = {"seed": 17, "encounter": Campaign.DROWNED_ANCHORITE, "regionName": "The Tideworks",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if silent_verger:
 		options = {"seed": 16, "encounter": Campaign.SILENT_VERGER, "regionName": "The Mute Belfry",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -489,6 +494,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif drowned_anchorite:
+		if not await _play_drowned_anchorite_showcase():
+			push_error("Drowned Anchorite showcase missed the Moorings warning or victory.")
 			quit(1)
 			return
 	elif silent_verger:
@@ -1983,6 +1993,17 @@ func _play_slagwright_showcase() -> bool:
 	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
+	return true
+
+func _play_drowned_anchorite_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["DrownedAnchorite"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("loses at most 18 HP between"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var held: Array = screen.combat.events.filter(func(event): return event.kind == "moored")
+	print("Drowned Anchorite: %d Moorings holds. Victory on turn %d with %d HP." % [held.size(), screen.combat.turn, screen.combat.player.hp])
 	return true
 
 func _play_silent_verger_showcase() -> bool:

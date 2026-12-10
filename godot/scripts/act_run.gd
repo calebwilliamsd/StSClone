@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.SILENT_VERGER_VERSION
+const VERSION := Campaign.DROWNED_ANCHORITE_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -54,6 +54,7 @@ const TOWER_CLOCK_SALT := 0x51c7a2e3
 const BARNACLE_HULK_SALT := 0x7e2b49d1
 const REFLUX_SMELTER_SALT := 0x1a6fd357
 const SILENT_VERGER_SALT := 0x5c93e0b7
+const DROWNED_ANCHORITE_SALT := 0x2d84b6f1
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -158,6 +159,8 @@ func _encounter(room: Dictionary) -> String:
 		"boss":
 			return boss_encounter()
 		"elite":
+			if state.act == 0 and state.version >= Campaign.DROWNED_ANCHORITE_VERSION and _room_roll(room, DROWNED_ANCHORITE_SALT) % 5 == 0:
+				return Campaign.DROWNED_ANCHORITE
 			if state.act == 0 and state.version >= Campaign.BARNACLE_HULK_VERSION and _room_roll(room, BARNACLE_HULK_SALT) % 4 == 0:
 				return Campaign.BARNACLE_HULK
 			if state.act == 0 and state.version >= Campaign.WRECK_CREW_VERSION and _room_roll(room, WRECK_CREW_SALT) % 3 == 0:

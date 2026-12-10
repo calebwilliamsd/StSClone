@@ -34,6 +34,7 @@ const TowerClockModels = preload("res://scripts/tower_clock_models.gd")
 const BarnacleHulkModels = preload("res://scripts/barnacle_hulk_models.gd")
 const RefluxSmelterModels = preload("res://scripts/reflux_smelter_models.gd")
 const SilentVergerModels = preload("res://scripts/silent_verger_models.gd")
+const DrownedAnchoriteModels = preload("res://scripts/drowned_anchorite_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
 const StoneShader = preload("res://shaders/vault_stone.gdshader")
@@ -73,6 +74,7 @@ const MIDNIGHT_LIGHT := Color("#ffe6a0")
 const ACCRETE_LIGHT := Color("#e8e2d0")
 const REFLUX_LIGHT := Color("#cfe6ee")
 const CENSER_SMOKE := Color("#b9b4ac")
+const MOORING_GLOW := Color("#7fe0d0")
 const HOUND_SPOTS := [Vector3(1.35, 0.018, 0.20), Vector3(2.60, 0.018, -0.22), Vector3(3.80, 0.018, -0.62)]
 const MIMIC_COLORS := {"attack": Color("#ff6a52"), "skill": Color("#6fb6ff"), "power": Color("#ffd36a"), "": Color("#b8c4c8")}
 const MANTLE_LIGHT := Color("#ff8a3c")
@@ -427,6 +429,8 @@ func _show_region(encounter: String) -> void:
 		_show_glass_works()
 	elif encounter == Campaign.SILENT_VERGER:
 		_show_quiet_chapel()
+	elif encounter == Campaign.DROWNED_ANCHORITE:
+		_show_sunken_mooring()
 	elif encounter == Campaign.SLAGWRIGHT:
 		_show_slag_foundry()
 	elif encounter == Campaign.MOURNING_HARP:
@@ -599,6 +603,21 @@ func _show_lock_gate() -> void:
 		guide_lamp.reparent(region_details)
 	_box(region_details, Vector3(5.26, 0.15, 0.64), Vector3(0, 0.068, -5.85), channel)
 	_box(region_details, Vector3(5.16, 0.029, 0.06), Vector3(0, 0.151, -5.64), glint)
+
+func _show_sunken_mooring() -> void:
+	fill_light.light_color = Color("#6f9a96")
+	rim_light.light_color = Color("#d8f0ea")
+	vault_environment.fog_light_color = Color("#16262a")
+	var stone := _stone("#3e4a4c", 0.30)
+	var iron := _material(Color("#3f3d3b"), 0.7, 0.0)
+	var water := _material(Color("#1f4a4c"), 0.2, 0.2)
+	# A flooded mooring basin: a quay wall with iron bollards and rings,
+	# slack chains dropping into still green water.
+	_box(region_details, Vector3(6.4, 2.4, 0.6), Vector3(0.3, 1.2, -6.0), stone)
+	for bollard in range(4):
+		_box(region_details, Vector3(0.3, 0.5, 0.3), Vector3(-2.0 + bollard * 1.5, 2.65, -5.9), iron)
+		_box(region_details, Vector3(0.05, 1.6, 0.05), Vector3(-2.0 + bollard * 1.5, 1.6, -5.6), iron, Vector3(0, 0, 0.12 * ((bollard % 2) * 2 - 1)))
+	_box(region_details, Vector3(5.0, 0.04, 1.2), Vector3(0.3, 0.03, -5.0), water)
 
 func _show_quiet_chapel() -> void:
 	fill_light.light_color = Color("#8f8aa0")
@@ -1365,6 +1384,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_hulk := encounter == Campaign.BARNACLE_HULK
 		var is_smelter := encounter == Campaign.REFLUX_SMELTER
 		var is_verger := encounter == Campaign.SILENT_VERGER
+		var is_anchorite := encounter == Campaign.DROWNED_ANCHORITE
 		var is_captain := encounter == Campaign.WRECK_CREW and index == 2
 		var is_tender := encounter == Campaign.EMBER_HUSKS and index == 2
 		var is_darter := encounter == Campaign.REEF_SHELLBACKS and index == 1
@@ -1405,6 +1425,8 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = DirgeMournersModels.mourner(index)
+		elif is_anchorite:
+			unit = DrownedAnchoriteModels.anchorite()
 		elif is_verger:
 			unit = SilentVergerModels.verger()
 		elif is_smelter:
@@ -1503,6 +1525,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			x = 3.60
 			depth = -0.48
 			height = 2.72
+		elif is_anchorite:
+			x = 2.62
+			depth = -0.10
+			height = 2.30
 		elif is_verger:
 			x = 2.42
 			depth = -0.10
@@ -2213,6 +2239,10 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				echo = event
 			"requiem_strike":
 				requiem = event
+			"moored":
+				var chained := _actor_named(event.actor)
+				if chained != null:
+					_schedule_visual(packets.size() * HIT_SPACING, revision, _show_moorings.bind(chained, int(event.amount)))
 			"censer":
 				var swinging := _actor_named(event.actor)
 				if swinging != null:
@@ -3442,6 +3472,25 @@ func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	impact_light.position = from
 	impact_light.light_color = SLAG_CAST_LIGHT
 	impact_light.light_energy = 2.2 + 0.5 * layers
+
+func _show_moorings(anchorite: Node3D, amount: int) -> void:
+	if not is_instance_valid(anchorite) or home[anchorite].dead:
+		return
+	var effect := Node3D.new()
+	effects.add_child(effect)
+	var shine := _material(MOORING_GLOW, 0.0, 1.8)
+	var tween := effect.create_tween().set_parallel()
+	# The chain to the anchor pulls taut: a line of glowing links flares and fades.
+	var from := anchorite.position + Vector3(-0.85, 1.4, 0.1)
+	var to := anchorite.position + Vector3(-0.30, 1.0, 0.1)
+	for index in range(6):
+		var link := _ring(effect, 0.07, 0.02, from.lerp(to, index / 5.0), shine)
+		link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		link.scale = Vector3.ZERO
+		tween.tween_property(link, "scale", Vector3.ONE * 1.4, 0.18).set_delay(index * 0.04)
+		tween.tween_property(link, "scale", Vector3.ZERO, 0.25).set_delay(0.45 + index * 0.04)
+	_float_caption(effect, tween, "%d held" % amount, MOORING_GLOW, anchorite.position + Vector3(0, 2.6, 0))
+	tween.chain().tween_callback(effect.queue_free)
 
 func _show_censer(verger: Node3D, amount: int) -> void:
 	if not is_instance_valid(verger) or home[verger].dead:

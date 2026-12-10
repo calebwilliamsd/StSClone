@@ -520,6 +520,15 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# Damage past an Anchorite's Moorings this turn is lost, so it is not worth counting.
+	for index in range(enemies.size()):
+		var anchorite: Dictionary = visible.enemies[index]
+		if anchorite.has("moorings") and anchorite.hp > 0:
+			var slack: int = maxi(0, int(anchorite.moorings) - int(anchorite.moored_taken))
+			var drop: int = int(anchorite.hp) - maxi(0, int(enemies[index].hp))
+			if drop > slack:
+				score -= float(drop - slack) * 0.9
+				enemies[index].hp = int(anchorite.hp) - slack
 	# A Skill makes every living Censer gain Block.
 	if card.type == "skill":
 		for index in range(enemies.size()):

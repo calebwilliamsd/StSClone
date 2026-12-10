@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("moorings") and (not _natural(enemy.moorings) or enemy.moorings < 4):
+				return "Moorings require a limit of at least 4: " + str(id)
 			if enemy.has("censer") and (not _natural(enemy.censer) or enemy.censer == 0):
 				return "A censer requires positive Block: " + str(id)
 			if enemy.has("reflux") and (not _natural(enemy.reflux) or enemy.reflux == 0):
@@ -372,6 +374,12 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		defender.glaze.layers -= 1
 	var absorbed: int = 0 if bypass_block else mini(int(defender["block"]), amount)
 	var loss: int = mini(int(defender["hp"]), amount - absorbed)
+	var moored := 0
+	if target_index >= 0 and defender.has("moorings"):
+		# Moorings cap the HP it can lose between the start of one player turn and the next.
+		moored = maxi(0, loss - maxi(0, int(defender.moorings) - int(defender.moored_taken)))
+		loss -= moored
+		defender.moored_taken += loss
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
 	var hit := {
@@ -381,7 +389,11 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		hit["glazed"] = glazed
 	if shelled > 0:
 		hit["shelled"] = shelled
+	if moored > 0:
+		hit["moored"] = moored
 	_log(state, "damage", hit)
+	if moored > 0:
+		_log(state, "moored", {"actor": defender.name, "target": target_index, "amount": moored})
 	if loss > 0 and defender.has("gate_seals"):
 		var hp_before: int = defender.hp + loss
 		var broken: Array = defender.gate_seals.filter(func(seal): return defender.hp <= seal and hp_before > seal)
@@ -524,6 +536,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			enemy.requiem_mark = enemy.hp
 		if enemy.has("stoke"):
 			enemy.struck = false
+		if enemy.has("moorings"):
+			enemy.moored_taken = 0
 	_apply_opening_powers(state, retained_count)
 	if state.get("lull", 0) > 0:
 		var lulled := mini(int(state.lull), draw_count - 1)
@@ -1390,6 +1404,9 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("moorings"):
+			actor["moorings"] = enemy.moorings
+			actor["moored_taken"] = 0
 		if enemy.has("censer"):
 			actor["censer"] = enemy.censer
 		if enemy.has("reflux"):
@@ -1677,6 +1694,9 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("moorings"):
+			shown["moorings"] = enemy.moorings
+			shown["moored_taken"] = enemy.moored_taken
 		if enemy.has("censer"):
 			shown["censer"] = enemy.censer
 		if enemy.has("reflux"):

@@ -933,6 +933,27 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_drowned_anchorite(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.DROWNED_ANCHORITE)
+	var open: Dictionary = rules.start(options)
+	_check("the Drowned Anchorite shows Moorings 18 with 18 left",
+		rules.view(open).enemies[0].moorings == 18 and rules.view(open).enemies[0].moored_taken == 0)
+	var state: Dictionary = rules.start(options)
+	var anchorite: Dictionary = state.enemies[0]
+	var full: int = anchorite.hp
+	rules._damage(state, anchorite, 15, 0, false, state.player.name)
+	_check("a hit under the limit lands in full", anchorite.hp == full - 15)
+	rules._damage(state, anchorite, 10, 0, false, state.player.name)
+	_check("the next hit stops at the limit of 18 and logs the rest held back",
+		anchorite.hp == full - 18 and state.events.any(func(event): return event.kind == "moored" and event.amount == 7))
+	rules._damage(state, anchorite, 6, 0, true, "")
+	_check("Poison past the limit is held back too", anchorite.hp == full - 18)
+	rules._start_player(state)
+	rules._damage(state, anchorite, 5, 0, false, state.player.name)
+	_check("the limit resets at the start of the player's turn", anchorite.hp == full - 23)
+	var invalid := Rules.new({}, {"broken": [{"name": "Glass", "hp": 12, "moorings": 2, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("Moorings under 4 fail validation", "Moorings" in invalid.validation_error)
+
 func _verify_silent_verger(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.SILENT_VERGER)
 	var open: Dictionary = rules.start(options)
@@ -1320,6 +1341,7 @@ func _initialize() -> void:
 	_verify_barnacle_hulk(rules)
 	_verify_reflux_smelter(rules)
 	_verify_silent_verger(rules)
+	_verify_drowned_anchorite(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)
