@@ -1,5 +1,37 @@
 # Validation
 
+## December 10, 2026 — Brink relics and the half-HP trigger
+
+- Campaign version 82 adds a first-time-at-half-HP relic trigger and six shared relics, for 90 of the 150-relic target.
+  - It is noted only when an unused relic waits for it.
+  - It resolves after the draining command, after an enemy's whole turn, or at combat start if the hero begins there.
+  - Draw and Energy effects are rejected.
+- All 556 combat checks passed, including 7 new checks:
+  - The relics wait above half HP.
+  - Falling to half during the enemy turn triggers all six, with more HP than an identical relic-free fight, 2 Strength and 2 Dexterity. Every living enemy gets Weak and Vulnerable, and the enemy whose hit caused it keeps both at 2.
+  - Starting at 30 of 64 gives Splinted Shield's Block at once.
+  - Paying Crown the Clapper's HP down to half triggers Blood Oath during the card.
+  - A Tower Clock Midnight strike that halves HP resolves the relics before the card's command returns.
+  - Validation rejects a drawing half-HP relic.
+- The 137 default act checks passed, including a check that v82 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Brink, Mill and Keeper showcases still win.
+- An independent read-only review found one defect, now fixed. A Tower Clock's Midnight strike, which lands outside the action queue after a card, could leave the half-HP flag pending when the command returned. The relics would then fire late, on the next card or after the next enemy's move.
+  - Every command now flushes pending relic triggers before returning, and clears them if the fight has ended.
+  - The review also found that relics fired mid-way through the attacking enemy's turn shortened that enemy's new Weak and Vulnerable by one. Enemy-caused half-HP triggers now wait until that enemy's turn is complete.
+  - GAME_RULES describes the timing, including that Block gained then only protects against enemies still to act.
+- After the fixes, on seeds 18200–18223 and holdout 18300–18323, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly, and every new relic was acquired and triggered in both samples. All report gates passed. Clears went from 216 to 214 of 768 (main 113 → 104, holdout 103 → 110). The clears were unchanged by the timing fix, and Hollow Bell gained one trigger. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Last Candle | 2 / 1 | 72 / 22 | 16 |
+| Splinted Shield | 6 / 0 | 61 / 35 | 10 |
+| Blood Oath | 9 / 4 | 88 / 20 | 22 |
+| Hollow Bell | 6 / 0 | 84 / 21 | 13 |
+| Rusted Nail | 5 / 1 | 43 / 14 | 6 |
+| Tar Cloak | 11 / 4 | 106 / 21 | 15 |
+
+- The seed 66 native showcase, starting at 44 of 80 HP against a Bell Escort with 10 opening Block, won on turn three with 42 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Brink-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Mill relics and the reshuffle trigger
 
 - Campaign version 81 adds a first-reshuffle relic trigger and six shared relics that use it, for 84 of the 150-relic target. A reshuffle is noted only when an unused relic is waiting for it. The relics resolve once the draw finishes: at turn start after the normal draw, or during a card after its effects drain. No command returns with the pending flag still set.

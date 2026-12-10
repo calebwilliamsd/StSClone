@@ -27,6 +27,7 @@ const WEIR_RELICS_VERSION := 78
 const WATCH_RELICS_VERSION := 79
 const KEEPER_RELICS_VERSION := 80
 const MILL_RELICS_VERSION := 81
+const BRINK_RELICS_VERSION := 82
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -689,6 +690,42 @@ static func relics() -> Dictionary:
 			"description": "The first time your discard pile is shuffled into your draw pile each combat, heal 4 HP.",
 			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
 			"effects": [{"kind": "heal", "amount": 4}]
+		},
+		"lastCandle": {
+			"name": "Last Candle",
+			"description": "The first time you are at or below half HP each combat, heal 6 HP.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [{"kind": "heal", "amount": 6}]
+		},
+		"splintedShield": {
+			"name": "Splinted Shield",
+			"description": "The first time you are at or below half HP each combat, gain 10 Block.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [_block(10)]
+		},
+		"bloodOath": {
+			"name": "Blood Oath",
+			"description": "The first time you are at or below half HP each combat, gain 2 Strength.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [{"kind": "strength", "amount": 2}]
+		},
+		"hollowBell": {
+			"name": "Hollow Bell",
+			"description": "The first time you are at or below half HP each combat, give every enemy 2 Weak.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 2}]
+		},
+		"rustedNail": {
+			"name": "Rusted Nail",
+			"description": "The first time you are at or below half HP each combat, give every enemy 2 Vulnerable.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 2}]
+		},
+		"tarCloak": {
+			"name": "Tar Cloak",
+			"description": "The first time you are at or below half HP each combat, gain 2 Dexterity.",
+			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
+			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 2}]
 		}
 	}
 

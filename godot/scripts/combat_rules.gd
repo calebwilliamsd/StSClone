@@ -275,8 +275,8 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle"] \
-				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound"] and typeof(relic.get("effects")) == TYPE_ARRAY
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied"] \
+				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
@@ -371,9 +371,15 @@ func _relic_waiting(state: Dictionary, trigger: String) -> bool:
 	return state.relics.any(func(id): return not state.relicUsed[id] and relic_definitions[id].trigger == trigger)
 
 func _flush_reshuffle(state: Dictionary) -> void:
-	if state.get("reshufflePending", false) and not state["resolving"]:
+	if state["resolving"]:
+		return
+	if state.get("reshufflePending", false):
 		state.erase("reshufflePending")
 		_trigger_relics(state, "first_reshuffle")
+	# During enemy turns the half-HP trigger waits until that enemy's turn is over.
+	if state.get("bloodiedPending", false) and not state.get("enemyPhase", false):
+		state.erase("bloodiedPending")
+		_trigger_relics(state, "first_bloodied")
 
 func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
 	var event := {"kind": kind}
@@ -409,6 +415,10 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		defender.moored_taken += loss
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
+	if loss > 0 and is_same(defender, state.player) and defender.hp > 0 and defender.hp * 2 <= int(defender.maxHp) \
+			and _relic_waiting(state, "first_bloodied"):
+		# Resolved after the current queue drains, like a reshuffle.
+		state["bloodiedPending"] = true
 	var hit := {
 		"actor": defender["name"], "target": target_index, "amount": loss,
 		"absorbed": absorbed, "source": source}
@@ -562,6 +572,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.cardsPlayedThisTurn = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
+	_flush_reshuffle(state)
 	if state["result"] != null:
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
@@ -1347,6 +1358,7 @@ func _end_turn(state: Dictionary) -> void:
 	if state.has("echoHits"):
 		state.echoPhase = true
 		state.echoHits = state.enemies.map(func(_enemy): return -1)
+	state["enemyPhase"] = true
 	for index in range(state["enemies"].size()):
 		if state["result"] != null:
 			break
@@ -1354,6 +1366,10 @@ func _end_turn(state: Dictionary) -> void:
 		_enemy_turn(state, index, hand_size)
 		if state.result == null and state.player.hp < hp_before:
 			_trigger_relics(state, "first_enemy_wound")
+		if state.result == null and state.get("bloodiedPending", false):
+			state.erase("bloodiedPending")
+			_trigger_relics(state, "first_bloodied")
+	state.erase("enemyPhase")
 	if state.has("echoHits"):
 		state.echoPhase = false
 	if state["result"] == null:
@@ -1525,6 +1541,8 @@ func start(options: Dictionary) -> Dictionary:
 		_give_status(state, state.player, "weak", opening_weak)
 	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")
+	if state.player.hp * 2 <= int(state.player.maxHp):
+		_trigger_relics(state, "first_bloodied")
 	return state
 
 func rejection(state: Dictionary, command: Dictionary) -> Variant:
@@ -1587,6 +1605,12 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			_use_potion(state, accepted)
 		_:
 			_play(state, accepted)
+	# Damage outside the queue, such as a Tower Clock striking at Midnight, resolves before the command returns.
+	if state.result == null:
+		_flush_reshuffle(state)
+	else:
+		state.erase("reshufflePending")
+		state.erase("bloodiedPending")
 	return {"ok": true}
 
 func replay(options: Dictionary, commands: Array) -> Dictionary:

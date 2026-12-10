@@ -478,6 +478,24 @@ Campaign version 81 adds a reshuffle trigger and six shared relics that use it, 
 | Silt Sieve | Every living enemy gains 3 Poison. |
 | Loom Shuttle | Heal 4 HP. |
 
+## Brink relics
+
+Campaign version 82 adds a half-HP trigger and six shared relics that use it, for 90 relics in all. Version 81 and older journals keep their original pools. Each Brink relic triggers once per combat, the first time you are at or below half your maximum HP and still alive.
+
+- If you start a fight at or below half HP, they resolve right after combat-start relics.
+- If a card, potion or Tower Clock strike drops you there, they resolve before that command finishes.
+- If an enemy drops you there, they resolve after that enemy's whole turn, including the countdown of its statuses. Block gained then protects only against enemies still to act. Enemies still to act will count their new Weak or Vulnerable down by one at the end of their own turn, as usual.
+- They may not draw cards or give Energy.
+
+| Relic | Effect |
+|---|---|
+| Last Candle | Heal 6 HP. |
+| Splinted Shield | Gain 10 Block. |
+| Blood Oath | Gain 2 Strength. |
+| Hollow Bell | Every living enemy gains 2 Weak. |
+| Rusted Nail | Every living enemy gains 2 Vulnerable. |
+| Tar Cloak | Gain 2 Dexterity. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

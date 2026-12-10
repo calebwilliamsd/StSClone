@@ -87,7 +87,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"millwheel": "+7 Block on the first reshuffle",
 	"spindle": "+1 Strength on the first reshuffle",
 	"siltSieve": "Every enemy gains 3 Poison",
-	"loomShuttle": "Heal 4 on the first reshuffle"
+	"loomShuttle": "Heal 4 on the first reshuffle",
+	"lastCandle": "Heal 6 at half HP",
+	"splintedShield": "+10 Block at half HP",
+	"bloodOath": "+2 Strength at half HP",
+	"hollowBell": "Every enemy gains 2 Weak",
+	"rustedNail": "Every enemy gains 2 Vulnerable",
+	"tarCloak": "+2 Dexterity at half HP"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -154,6 +160,7 @@ const LAB_DECKS := [
 		"potions": ["sparkVial"], "enemyStartBlock": 12},
 	{"key": "pressure", "label": "Bellkeeper · Keeper Relics", "relics": ["bankedEmber", "misersPurse", "slackTide", "grudgeKnot", "bruiseSalve", "shellPlate"]},
 	{"key": "pressure", "label": "Bellkeeper · Mill Relics", "relics": ["deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle"]},
+	{"key": "pressure", "label": "Bellkeeper · Brink Relics", "relics": ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

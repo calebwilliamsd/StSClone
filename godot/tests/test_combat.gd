@@ -410,6 +410,53 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_brink_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var end := {"type": "end"}
+	var plain_options := _options(deck, "rookery", 42, 34)
+	plain_options.maxHp = 64
+	var plain: Dictionary = rules.start(plain_options)
+	rules.dispatch(plain, end)
+	var options := _options(deck, "rookery", 42, 34)
+	options.maxHp = 64
+	options.relics = ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]
+	var state: Dictionary = rules.start(options)
+	_check("Brink relics wait above half HP", state.relics.all(func(id): return not state.relicUsed[id]))
+	rules.dispatch(state, end)
+	_check("falling to half HP during the enemy turn triggers all six Brink relics", plain.player.hp * 2 <= 64
+		and state.turn == 2 and state.relics.all(func(id): return state.relicUsed[id]) and not state.has("bloodiedPending"))
+	_check("the Brink relics heal, give Strength and Dexterity, and leave every living enemy Vulnerable",
+		state.player.hp > plain.player.hp and state.player.status.strength == 2 and state.player.status.dexterity == 2
+		and state.enemies.all(func(enemy): return enemy.hp <= 0 or (enemy.status.vulnerable >= 1 and enemy.status.weak >= 1))
+		and state.enemies[0].status.vulnerable == 2 and state.enemies[0].status.weak == 2)
+	var low_options := _options(deck, "rookery", 42, 30)
+	low_options.maxHp = 64
+	low_options.relics = ["splintedShield"]
+	var low: Dictionary = rules.start(low_options)
+	_check("starting a fight at half HP or below triggers Splinted Shield at once", low.relicUsed.splintedShield
+		and low.player.block == 10)
+	var cost_options := _options(["crownTheClapper", "closeShutters", "closeShutters", "closeShutters", "closeShutters"],
+		"corroded", 42, 35)
+	cost_options.maxHp = 64
+	cost_options.relics = ["bloodOath"]
+	var cost: Dictionary = rules.start(cost_options)
+	_check("paying Crown the Clapper's HP down to half triggers Blood Oath during the card", _play(rules, cost, "crownTheClapper")
+		and cost.player.hp == 31 and cost.relicUsed.bloodOath and cost.player.status.strength == 5)
+	var clock_options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "markTheSeam"],
+		"tower_clock", 42, 40)
+	clock_options.maxHp = 64
+	clock_options.relics = ["splintedShield", "bloodOath"]
+	var clock: Dictionary = rules.start(clock_options)
+	clock.enemies[0].hour = 11
+	_check("a Midnight strike that halves HP resolves Brink relics before the card's command returns",
+		_play(rules, clock, "closeShutters") and clock.player.hp * 2 <= 64 and not clock.has("bloodiedPending")
+		and clock.relicUsed.splintedShield and clock.relicUsed.bloodOath and clock.player.status.strength == 2)
+	var bad := Rules.new({}, {}, {"badCandle": {"name": "Bad Candle", "description": "x", "trigger": "first_bloodied",
+		"effects": [{"kind": "draw", "amount": 1}]}})
+	_check("half-HP relics may not draw", "Invalid relic" in bad.validation_error)
+
 func _verify_mill_relics(rules: RefCounted) -> void:
 	var thin := ["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"]
 	var end := {"type": "end"}
@@ -1985,6 +2032,7 @@ func _initialize() -> void:
 	_verify_watch_relics(rules)
 	_verify_keeper_relics(rules)
 	_verify_mill_relics(rules)
+	_verify_brink_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

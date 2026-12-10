@@ -415,6 +415,11 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak":
+			# Insurance for long or close fights; worth a little more once the campaign has drawn blood.
+			var brink_base: float = {"lastCandle": 3.8, "splintedShield": 3.6, "bloodOath": 3.8,
+				"hollowBell": 3.6, "rustedNail": 3.6, "tarCloak": 3.6}[id]
+			return brink_base + (0.3 if visible.hp * 2 <= visible.maxHp else 0.0)
 		"deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle":
 			# A first reshuffle comes sooner in a thin deck.
 			var base: float = {"deckhandsGlove": 4.0, "turnstone": 4.2, "millwheel": 3.8, "spindle": 4.0,

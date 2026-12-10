@@ -59,6 +59,7 @@ var weir_relics := false
 var watch_relics := false
 var keeper_relics := false
 var mill_relics := false
+var brink_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -139,6 +140,7 @@ func _initialize() -> void:
 	watch_relics = "--watch-relics" in OS.get_cmdline_user_args()
 	keeper_relics = "--keeper-relics" in OS.get_cmdline_user_args()
 	mill_relics = "--mill-relics" in OS.get_cmdline_user_args()
+	brink_relics = "--brink-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -225,6 +227,9 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if brink_relics:
+		options = {"seed": 66, "encounter": "bell_escort", "hp": 44, "maxHp": 80, "enemyStartBlock": 10,
+			"regionName": "The Brink", "deck": Content.deck_presets().pressure, "relics": ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]}
 	if mill_relics:
 		options = {"seed": 64, "encounter": "bell_escort", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
 			"regionName": "The Millrace", "deck": Content.deck_presets().pressure, "relics": ["deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle"]}
@@ -574,6 +579,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif brink_relics:
+		if not await _play_brink_relics_showcase():
+			push_error("Brink relics showcase missed the half-HP trigger or victory.")
 			quit(1)
 			return
 	elif mill_relics:
@@ -2679,6 +2689,17 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_brink_relics_showcase() -> bool:
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired: Array = screen.combat.events.filter(func(event): return event.kind == "relic").map(func(event): return event.id)
+	print("Brink relics fired: %s. Victory on turn %d with %d HP." % [fired, screen.combat.turn, screen.combat.player.hp])
+	return ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"].all(func(id): return fired.has(id))
 
 func _play_mill_relics_showcase() -> bool:
 	for relic in screen.rules.view(screen.combat).relics:
