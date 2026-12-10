@@ -419,6 +419,19 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			# Flat values: every deck starts with enough Block to stop a light enemy turn.
 			return {"breakwaterBell": 3.9, "harborLog": 4.0, "unbowedCrest": 3.9, "answeringHammer": 4.0,
 				"openedGuard": 3.9, "seasonedPlanks": 3.8}[id]
+		"beadAbacus": return 4.0
+		"waterClock": return 4.1
+		"strikersCount", "knottedCord", "ashPips", "scoredTablet":
+			# Worth more the larger the share of the deck it counts.
+			var counted := 0
+			for entry in visible.deck:
+				var card: Dictionary = cards[entry if entry is String else entry.card]
+				match id:
+					"strikersCount": counted += int(card.type == "attack")
+					"knottedCord": counted += int(card.type == "skill")
+					"ashPips": counted += int(card.get("exhaust", false))
+					"scoredTablet": counted += int(entry is Dictionary and entry.get("upgraded", false))
+			return 3.2 + 1.8 * counted / maxf(1.0, visible.deck.size())
 		"stoutThread": return 4.8
 		"sealedPurse": return 3.2
 		"grindersGift": return 4.9

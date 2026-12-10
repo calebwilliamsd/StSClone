@@ -400,7 +400,7 @@ func _verify_distinct_relics() -> void:
 	var relics: Dictionary = Content.relics()
 	for id in relics:
 		var shape: Array = relics[id].get("effects", []).map(func(effect): return "%s:%s" % [effect.get("kind", ""), effect.get("status", "")])
-		var key := "%s|%s" % [relics[id].get("trigger", ""), shape]
+		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("counts", ""), shape]
 		# Two pairs shipped in v73 and v76 before this check counted amounts as the same design.
 		# They stay as they are so saved runs keep their rules; nothing new may join them.
 		if seen.has(key) and not ["spareRatchet=saltedLedger", "sextonsCoin=surveyorsRope"].has("%s=%s" % [seen[key], id]):
@@ -428,6 +428,84 @@ func _verify_wayfarer_relics(rules: RefCounted) -> void:
 	_check("campaign relics may only give gold or healing, and combat relics may not give gold", rejected
 		and "Invalid relic" in Rules.new({}, {}, {"badGold": {"name": "Bad Gold", "description": "x",
 			"trigger": "combat_start", "effects": [{"kind": "gold", "amount": 5}]}}).validation_error)
+
+func _verify_abacus_relics(rules: RefCounted) -> void:
+	var attacks := []
+	attacks.resize(20)
+	attacks.fill("copperSplinter")
+	var options := _options(attacks, "sexton", 42, 60)
+	options.maxHp = 64
+	options.relics = ["strikersCount", "knottedCord", "beadAbacus", "ashPips", "scoredTablet", "waterClock"]
+	var state: Dictionary = rules.start(options)
+	var progress := func(id: String) -> String:
+		return rules.view(state).relics.filter(func(relic): return relic.id == id)[0].progress
+	_check("Abacus relics start empty and show their counts", progress.call("strikersCount") == "0/5"
+		and progress.call("beadAbacus") == "0/8" and progress.call("waterClock") == "1/3")
+	# Copper Splinter is a 0-cost Attack for 3 that Exhausts.
+	_play(rules, state, "copperSplinter")
+	_check("Ash Pips waits for a second Exhaust", state.player.block == 0 and progress.call("ashPips") == "1/2")
+	_play(rules, state, "copperSplinter")
+	_check("Ash Pips gives 5 Block on the second Exhaust and starts over", state.player.block == 5 and progress.call("ashPips") == "0/2")
+	_play(rules, state, "copperSplinter")
+	_play(rules, state, "copperSplinter")
+	_check("Ash Pips pays again on the fourth Exhaust", state.player.block == 10 and state.player.status.strength == 0)
+	_play(rules, state, "copperSplinter")
+	_check("Striker's Count gives 1 Strength after the fifth Attack", state.player.status.strength == 1
+		and state.enemies[0].hp == 74 - 15 and not state.relicUsed.strikersCount)
+	rules.dispatch(state, {"type": "end"})
+	_play(rules, state, "copperSplinter")
+	_play(rules, state, "copperSplinter")
+	var energy: int = state.energy
+	_play(rules, state, "copperSplinter")
+	_check("Bead Abacus counts across turns and gives 1 Energy on the eighth card", state.energy == energy + 1
+		and progress.call("beadAbacus") == "0/8")
+	_play(rules, state, "copperSplinter")
+	_play(rules, state, "copperSplinter")
+	_check("Striker's Count pays again on the tenth Attack", state.player.status.strength == 2)
+	var before: int = state.enemies[0].hp
+	rules.dispatch(state, {"type": "end"})
+	_check("Water Clock deals 6 to every enemy as turn three begins", state.turn == 3 and state.enemies[0].hp == before - 6)
+	_check("a fight with tally relics replays exactly", rules.replay(options, state.commands) == state)
+	var skills := []
+	skills.resize(20)
+	skills.fill({"card": "closeShutters", "upgraded": true})
+	var defence := options.duplicate(true)
+	defence.deck = skills
+	defence.relics = ["knottedCord", "scoredTablet"]
+	var guard: Dictionary = rules.start(defence)
+	_play(rules, guard, "closeShutters")
+	_check("Scored Tablet waits for a second upgraded card", guard.piles.hand.size() == 4)
+	_play(rules, guard, "closeShutters")
+	_check("Scored Tablet draws 1 on the second upgraded card", guard.piles.hand.size() == 4
+		and guard.player.status.dexterity == 0)
+	_play(rules, guard, "closeShutters")
+	rules.dispatch(guard, {"type": "end"})
+	for _index in range(2):
+		_play(rules, guard, "closeShutters")
+	_check("Knotted Cord gives 1 Dexterity after the fifth Skill", guard.player.status.dexterity == 1 and guard.player.block == 18)
+	var last: Dictionary = rules.start({"seed": 42, "encounter": "sexton", "deck": attacks, "hp": 60, "maxHp": 64, "relics": ["waterClock"]})
+	rules.dispatch(last, {"type": "end"})
+	last.enemies[0].hp = 6
+	rules.dispatch(last, {"type": "end"})
+	_check("Water Clock can win the fight as the turn begins", last.result == "victory" and last.turn == 3)
+	var husk_options := _options(attacks, "ember_husks", 42, 4)
+	husk_options.maxHp = 64
+	husk_options.relics = ["waterClock"]
+	var husks: Dictionary = rules.start(husk_options)
+	husks.player.block = 99
+	rules.dispatch(husks, {"type": "end"})
+	husks.player.block = 99
+	for enemy in husks.enemies:
+		if enemy.has("burst"):
+			enemy.hp = 6
+			enemy.block = 0
+	rules.dispatch(husks, {"type": "end"})
+	_check("a Husk burst from Water Clock can defeat an unblocked hero", husks.turn == 3 and husks.result == "defeat")
+	for bad in [{"counts": "gold", "every": 3}, {"counts": "attack", "every": 1}, {"counts": "attack"}]:
+		var definition: Dictionary = {"name": "Bad Count", "description": "x", "trigger": "tally", "effects": [{"kind": "draw", "amount": 1}]}
+		definition.merge(bad)
+		_check("a tally relic with %s fails validation" % [bad], "Invalid relic" in Rules.new({}, {}, {"badCount": definition}, {}).validation_error)
+	_check("fights without a tally relic keep no tallies", not rules.start(_options(attacks, "sexton", 42, 60)).has("tallies"))
 
 func _verify_breakwater_relics(rules: RefCounted) -> void:
 	var deck := []
@@ -2247,6 +2325,7 @@ func _initialize() -> void:
 	_verify_rival_relics(rules)
 	_verify_pocket_relics(rules)
 	_verify_breakwater_relics(rules)
+	_verify_abacus_relics(rules)
 	_verify_wayfarer_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)

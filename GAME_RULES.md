@@ -587,6 +587,21 @@ Campaign version 88 adds six relics that reward a full block, for 126 relics in 
 | Opened Guard | Give every enemy 2 Vulnerable. |
 | Seasoned Planks | Gain 1 Dexterity. |
 
+## Abacus relics
+
+Campaign version 89 adds six relics that count, for 132 relics in all. Version 88 and older journals keep their original pools. Each counts for the whole fight, pays out every time its count fills, and then starts over, so it is never spent. Counts begin at 0 each fight. The relic list shows progress such as "Striker's Count (3/5)". When you hold more than six relics, the collapsed list still shows up to five counts in progress.
+
+A card counts after its own effects resolve. The card that wins the fight triggers no payout. Cards that Exhaust without being played do not count for Ash Pips.
+
+| Relic | Counts | Payout |
+|---|---|---|
+| Striker’s Count | Every fifth Attack | Gain 1 Strength. |
+| Knotted Cord | Every fifth Skill | Gain 1 Dexterity. |
+| Bead Abacus | Every eighth card | Gain 1 Energy. |
+| Ash Pips | Every second played card that Exhausts | Gain 5 Block. |
+| Scored Tablet | Every second upgraded card | Draw 1 card. |
+| Water Clock | Every third turn | Deal 6 damage to every enemy as the turn starts, before Omens. A Husk it kills bursts against your HP. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

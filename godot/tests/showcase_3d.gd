@@ -64,6 +64,7 @@ var ward_relics := false
 var rival_relics := false
 var pocket_relics := false
 var breakwater_relics := false
+var abacus_relics := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -149,6 +150,7 @@ func _initialize() -> void:
 	rival_relics = "--rival-relics" in OS.get_cmdline_user_args()
 	pocket_relics = "--pocket-relics" in OS.get_cmdline_user_args()
 	breakwater_relics = "--breakwater-relics" in OS.get_cmdline_user_args()
+	abacus_relics = "--abacus-relics" in OS.get_cmdline_user_args()
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -235,6 +237,12 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if abacus_relics:
+		options = {"seed": 77, "encounter": "sexton", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
+			"regionName": "The Counting House", "deck": ["bellHammer", {"card": "bellHammer", "upgraded": true}, "closeShutters",
+				{"card": "closeShutters", "upgraded": true}, "closeShutters", {"card": "copperSplinter", "upgraded": true},
+				{"card": "copperSplinter", "upgraded": true}, "copperSplinter", "copperSplinter", {"card": "closeShutters", "upgraded": true}, "closeShutters"],
+			"relics": ["strikersCount", "knottedCord", "beadAbacus", "ashPips", "scoredTablet", "waterClock"]}
 	if breakwater_relics:
 		options = {"seed": 74, "encounter": "bell_escort", "hp": 70, "maxHp": 80, "enemyStartBlock": 10,
 			"regionName": "The Breakwater", "deck": Content.deck_presets().pressure + ["closeShutters", "closeShutters"], "relics": ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]}
@@ -599,6 +607,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif abacus_relics:
+		if not await _play_abacus_relics_showcase():
+			push_error("Abacus relics showcase missed a count or victory.")
 			quit(1)
 			return
 	elif breakwater_relics:
@@ -2198,7 +2211,9 @@ func _play_meridian_showcase() -> bool:
 
 func _play_slagwright_showcase() -> bool:
 	var panel := func(): return screen.enemy_row.get_child(0).accessibility_name
-	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["Slagwright"] 			or not panel.call().contains("Gain 6 Block and 3 Mantle") 			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["Slagwright"] \
+			or not panel.call().contains("Gain 6 Block and 3 Mantle") \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
 		return false
 	var hammer: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Bell Hammer")[0]
 	screen._on_card_pressed(hammer.uid)
@@ -2212,12 +2227,14 @@ func _play_slagwright_showcase() -> bool:
 	if screen.stage.target_marks.any(func(mark): return mark.visible) or not screen.combat.commands.is_empty():
 		return false
 	# Before the first Pour, attacks cost nothing extra.
-	if not await _play_named("Bell Hammer") or screen.combat.player.status.scorch != 0 			or not await _play_named("Close Shutters"):
+	if not await _play_named("Bell Hammer") or screen.combat.player.status.scorch != 0 \
+			or not await _play_named("Close Shutters"):
 		return false
 	await _beat(0.6)
 	screen.end_button.pressed.emit()
 	await _beat(1.35)
-	if screen.combat.enemies[0].mantle != 3 or screen.combat.enemies[0].block != 6 			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 3:
+	if screen.combat.enemies[0].mantle != 3 or screen.combat.enemies[0].block != 6 \
+			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 3:
 		return false
 	var weight: Dictionary = screen.rules.view(screen.combat).hand.filter(func(card): return card.name == "Hanging Weight")[0]
 	screen._on_card_pressed(weight.uid)
@@ -2226,7 +2243,8 @@ func _play_slagwright_showcase() -> bool:
 		return false
 	screen._on_enemy_pressed(0)
 	await _beat(0.75)
-	if screen.combat.enemies[0].mantle != 2 or screen.combat.player.status.scorch != 1 			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 2:
+	if screen.combat.enemies[0].mantle != 2 or screen.combat.player.status.scorch != 1 \
+			or screen.stage.mantle_layers.filter(func(layer): return layer.visible).size() != 2:
 		return false
 	if not await _play_named("Ratchet Step") or screen.combat.enemies[0].mantle != 1 or screen.combat.player.status.scorch != 2:
 		return false
@@ -2235,7 +2253,8 @@ func _play_slagwright_showcase() -> bool:
 	await _beat(1.3)
 	if not panel.call().contains("Slag Cast  ·  12 damage"):
 		return false
-	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) 			or screen.combat.result != "victory":
+	if not await _play_tactical_showcase(["pour_mantle", "mantle_shed", "slag_cast_strike", "death"]) \
+			or screen.combat.result != "victory":
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
 	return true
@@ -2395,7 +2414,8 @@ func _play_slag_hounds_showcase() -> bool:
 	return true
 
 func _play_mimic_pool_showcase() -> bool:
-	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["BrineMimic", "KelpLurker"] 			or not screen.enemy_row.get_child(0).accessibility_name.contains("Copying nothing yet"):
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["BrineMimic", "KelpLurker"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("Copying nothing yet"):
 		return false
 	await _beat(0.8)
 	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
@@ -2458,7 +2478,9 @@ func _play_hush_abbess_showcase() -> bool:
 	return true
 
 func _play_knell_echoes_showcase() -> bool:
-	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["RopeToller", "EchoShade"] 			or not screen.enemy_row.get_child(1).accessibility_name.contains("Repeats one hit") 			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["RopeToller", "EchoShade"] \
+			or not screen.enemy_row.get_child(1).accessibility_name.contains("Repeats one hit") \
+			or screen.hand_scroll.get_global_rect().end.y > screen.get_global_rect().end.y:
 		return false
 	await _beat(0.8)
 	if not await _play_tactical_showcase(["echo_strike", "death"]) or screen.combat.result != "victory":
@@ -2729,6 +2751,21 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_abacus_relics_showcase() -> bool:
+	for relic in screen.rules.view(screen.combat).relics:
+		if not screen.relic_label.tooltip_text.contains(relic.description):
+			return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var relics: Dictionary = Content.relics()
+	var paid := {}
+	for id in screen.combat.tallies:
+		@warning_ignore("integer_division")
+		paid[id] = screen.combat.tallies[id] / int(relics[id].every)
+	print("Abacus relics paid: %s. Victory on turn %d with %d HP." % [paid, screen.combat.turn, screen.combat.player.hp])
+	return paid.values().all(func(count): return count > 0) and paid.values().any(func(count): return count > 1)
 
 func _play_breakwater_relics_showcase() -> bool:
 	for relic in screen.rules.view(screen.combat).relics:

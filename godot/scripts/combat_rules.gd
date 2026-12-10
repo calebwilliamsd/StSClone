@@ -285,7 +285,9 @@ func validate_content() -> String:
 				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally"] \
+				or (relic.trigger == "tally" and (relic.get("counts") not in Content.TALLY_COUNTS
+					or not _natural(relic.get("every")) or relic.every < 2)) \
 				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
@@ -635,8 +637,10 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.erase("cleanRoundPending")
 		_trigger_relics(state, "first_clean_round")
 		_settle_after_relics(state)
-		if state.result != null:
-			return
+	_count_tally(state, "turn")
+	_settle_after_relics(state)
+	if state.result != null:
+		return
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
 	if state.turn == 4 and rising_strength > 0:
 		for enemy in state.enemies:
@@ -1125,6 +1129,20 @@ func _trigger_relics(state: Dictionary, trigger: String) -> void:
 		_log(state, "relic", {"id": id})
 		_queue_item_effects(state, relic_definitions[id]["effects"], id)
 
+# Tally relics are never spent: each counts for the whole fight and pays at every multiple.
+func _count_tally(state: Dictionary, kind: String) -> void:
+	for id in state.get("tallies", {}):
+		# A decided fight has nothing left to pay for.
+		if state.player.hp == 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+			return
+		var definition: Dictionary = relic_definitions[id]
+		if definition.counts != kind:
+			continue
+		state.tallies[id] += 1
+		if state.tallies[id] % definition.every == 0:
+			_log(state, "relic", {"id": id})
+			_queue_item_effects(state, definition.effects, id)
+
 func _use_potion(state: Dictionary, command: Dictionary) -> void:
 	var slot: int = command.slot
 	var id: String = state["potions"][slot]
@@ -1207,6 +1225,12 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		state.turnCards += 1
 		if state.turnCards == 4:
 			_trigger_relics(state, "fourth_card_turn")
+	_count_tally(state, card.type)
+	if destination == "exhaust":
+		_count_tally(state, "exhaust")
+	if instance.upgraded:
+		_count_tally(state, "upgraded")
+	_count_tally(state, "card")
 	_settle(state)
 	if state.result == null:
 		_advance_clocks(state)
@@ -1540,6 +1564,10 @@ func start(options: Dictionary) -> Dictionary:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
 			state["turnCards"] = 0
+		elif relic_definitions[id].trigger == "tally":
+			if not state.has("tallies"):
+				state["tallies"] = {}
+			state.tallies[id] = 0
 	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
 		var actor := _actor(enemy["name"], enemy["hp"])
@@ -1737,6 +1765,8 @@ func view(state: Dictionary) -> Dictionary:
 		})
 		if definition["trigger"] == "fourth_card_turn" and not state["relicUsed"][id]:
 			relics[-1]["progress"] = "%d/4" % mini(4, state.turnCards)
+		elif definition["trigger"] == "tally":
+			relics[-1]["progress"] = "%d/%d" % [state.tallies[id] % int(definition.every), definition.every]
 	var potions := []
 	for id in state["potions"]:
 		if id == null:

@@ -277,7 +277,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				for id in relic_samples:
 					if combat.relicUsed.has(id):
 						relic_samples[id][2] += 1
-						relic_samples[id][3] += int(combat.relicUsed[id])
+						relic_samples[id][3] += int(combat.relicUsed[id]
+							or combat.get("tallies", {}).get(id, 0) >= Content.relics()[id].get("every", 1 << 30))
 				if not potion_samples.is_empty():
 					for id in options.potions:
 						if potion_samples.has(id):
@@ -847,6 +848,12 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--abacus-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(19600, 24, Content.ABACUS_RELICS_VERSION)
+	if "--abacus-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(19700, 24, Content.ABACUS_RELICS_VERSION)
+	if "--abacus-relics-second-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(19800, 24, Content.ABACUS_RELICS_VERSION)
 	if "--breakwater-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(19400, 24, Content.BREAKWATER_RELICS_VERSION)
 	if "--breakwater-relics-holdout" in OS.get_cmdline_user_args():
@@ -1830,7 +1837,8 @@ func _report_ember_husks(first_seed: int, count: int) -> void:
 					if husks.options.encounter != Campaign.EMBER_HUSKS:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter == Campaign.EMBER_HUSKS 							or original.options.merged({"encounter": Campaign.EMBER_HUSKS}, true) != husks.options:
+					if original.is_empty() or original.options.encounter == Campaign.EMBER_HUSKS \
+							or original.options.merged({"encounter": Campaign.EMBER_HUSKS}, true) != husks.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -1891,7 +1899,8 @@ func _report_slag_hounds(first_seed: int, count: int) -> void:
 					if hounds.options.encounter != Campaign.SLAG_HOUNDS:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter == Campaign.SLAG_HOUNDS 							or original.options.merged({"encounter": Campaign.SLAG_HOUNDS}, true) != hounds.options:
+					if original.is_empty() or original.options.encounter == Campaign.SLAG_HOUNDS \
+							or original.options.merged({"encounter": Campaign.SLAG_HOUNDS}, true) != hounds.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -1953,7 +1962,8 @@ func _report_kiln_sappers(first_seed: int, count: int) -> void:
 					if sappers.options.encounter != Campaign.KILN_SAPPERS:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter not in ["kiln_sentries", "kiln_choir"] 							or original.options.merged({"encounter": Campaign.KILN_SAPPERS}, true) != sappers.options:
+					if original.is_empty() or original.options.encounter not in ["kiln_sentries", "kiln_choir"] \
+							or original.options.merged({"encounter": Campaign.KILN_SAPPERS}, true) != sappers.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -2015,7 +2025,8 @@ func _report_dirge_mourners(first_seed: int, count: int) -> void:
 					if dirge.options.encounter != Campaign.DIRGE_MOURNERS:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter == Campaign.DIRGE_MOURNERS 							or original.options.merged({"encounter": Campaign.DIRGE_MOURNERS}, true) != dirge.options:
+					if original.is_empty() or original.options.encounter == Campaign.DIRGE_MOURNERS \
+							or original.options.merged({"encounter": Campaign.DIRGE_MOURNERS}, true) != dirge.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -2076,7 +2087,8 @@ func _report_lantern_wake(first_seed: int, count: int) -> void:
 					if wake.options.encounter != Campaign.LANTERN_WAKE:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter == Campaign.LANTERN_WAKE 							or original.options.merged({"encounter": Campaign.LANTERN_WAKE}, true) != wake.options:
+					if original.is_empty() or original.options.encounter == Campaign.LANTERN_WAKE \
+							or original.options.merged({"encounter": Campaign.LANTERN_WAKE}, true) != wake.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -2138,7 +2150,8 @@ func _report_vesper_thieves(first_seed: int, count: int) -> void:
 					if thieves.options.encounter != Campaign.VESPER_THIEVES:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter not in ["hollow_watch", "hollow_procession"] 							or original.options.merged({"encounter": Campaign.VESPER_THIEVES}, true) != thieves.options:
+					if original.is_empty() or original.options.encounter not in ["hollow_watch", "hollow_procession"] \
+							or original.options.merged({"encounter": Campaign.VESPER_THIEVES}, true) != thieves.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -2200,7 +2213,8 @@ func _report_knell_echoes(first_seed: int, count: int) -> void:
 					if echoes.options.encounter != Campaign.KNELL_ECHOES:
 						continue
 					var original: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if original.is_empty() or original.options.encounter not in ["hollow_watch", "hollow_procession"] 							or original.options.merged({"encounter": Campaign.KNELL_ECHOES}, true) != echoes.options:
+					if original.is_empty() or original.options.encounter not in ["hollow_watch", "hollow_procession"] \
+							or original.options.merged({"encounter": Campaign.KNELL_ECHOES}, true) != echoes.options:
 						matched_entry = false
 						break
 					var id: String = original.options.encounter
@@ -2261,7 +2275,8 @@ func _report_slagwright(first_seed: int, count: int) -> void:
 					if wright.options.encounter != Campaign.SLAGWRIGHT:
 						continue
 					var deacon: Dictionary = outcomes[0].fight_samples.get(room, {})
-					if deacon.is_empty() or deacon.options.encounter != "kiln_elite" 							or deacon.options.merged({"encounter": Campaign.SLAGWRIGHT}, true) != wright.options:
+					if deacon.is_empty() or deacon.options.encounter != "kiln_elite" \
+							or deacon.options.merged({"encounter": Campaign.SLAGWRIGHT}, true) != wright.options:
 						matched_entry = false
 						break
 					pairs += 1
@@ -4109,6 +4124,20 @@ func _verify_tideglass_rotation() -> void:
 	var breakwater_relics := Run.new(60, [], 3, 0, Content.BREAKWATER_RELICS_VERSION)._available_relics()
 	_check("the v88 breakwater relics join only the relic pool", breakwater_stable
 		and breakwater_relics.size() == satchel_relics.size() + 6 and satchel_relics.all(func(id): return breakwater_relics.has(id)))
+	var abacus_stable := true
+	for seed in range(720, 750):
+		var before := Run.new(seed, [], 3, 0, Content.BREAKWATER_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.ABACUS_RELICS_VERSION)
+		abacus_stable = abacus_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				abacus_stable = abacus_stable and after._encounter(slot) == before._encounter(slot)
+	var abacus_relics := Run.new(60, [], 3, 0, Content.ABACUS_RELICS_VERSION)._available_relics()
+	_check("the v89 abacus relics join only the relic pool", abacus_stable
+		and abacus_relics.size() == breakwater_relics.size() + 6 and breakwater_relics.all(func(id): return abacus_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

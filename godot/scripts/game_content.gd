@@ -34,8 +34,11 @@ const POCKET_RELICS_VERSION := 85
 const WAYFARER_RELICS_VERSION := 86
 const SATCHEL_RELICS_VERSION := 87
 const BREAKWATER_RELICS_VERSION := 88
+const ABACUS_RELICS_VERSION := 89
 # These fire in the campaign rather than in combat. All but "pickup" fire every time and only give gold or healing.
 const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite", "pickup"]
+# What a "tally" relic can count. It pays out each time its count reaches another multiple of "every".
+const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn"]
 const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
 const APOTHECARY_VERSION := 39
 
@@ -951,6 +954,42 @@ static func relics() -> Dictionary:
 			"description": "The first time your Block stops all damage from the enemies' turn each combat, gain 1 Dexterity on your next turn.",
 			"introduced_in": BREAKWATER_RELICS_VERSION, "trigger": "first_clean_round",
 			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 1}]
+		},
+		"strikersCount": {
+			"name": "Striker's Count",
+			"description": "Every fifth Attack you play in a combat, gain 1 Strength.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "attack", "every": 5,
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"knottedCord": {
+			"name": "Knotted Cord",
+			"description": "Every fifth Skill you play in a combat, gain 1 Dexterity.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "skill", "every": 5,
+			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 1}]
+		},
+		"beadAbacus": {
+			"name": "Bead Abacus",
+			"description": "Every eighth card you play in a combat, gain 1 Energy.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "card", "every": 8,
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"ashPips": {
+			"name": "Ash Pips",
+			"description": "Every second card you play that Exhausts in a combat, gain 5 Block.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "exhaust", "every": 2,
+			"effects": [_block(5)]
+		},
+		"scoredTablet": {
+			"name": "Scored Tablet",
+			"description": "Every second upgraded card you play in a combat, draw 1 card.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "upgraded", "every": 2,
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"waterClock": {
+			"name": "Water Clock",
+			"description": "At the start of every third turn in a combat, deal 6 damage to every enemy.",
+			"introduced_in": ABACUS_RELICS_VERSION, "trigger": "tally", "counts": "turn", "every": 3,
+			"effects": [{"kind": "blast", "amount": 6}]
 		}
 	}
 

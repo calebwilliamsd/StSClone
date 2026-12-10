@@ -117,7 +117,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"unbowedCrest": "+1 Strength after a full block",
 	"answeringHammer": "8 damage to all after a full block",
 	"openedGuard": "2 Vulnerable to all after a full block",
-	"seasonedPlanks": "+1 Dexterity after a full block"
+	"seasonedPlanks": "+1 Dexterity after a full block",
+	"strikersCount": "+1 Strength on a fifth Attack",
+	"knottedCord": "+1 Dexterity on a fifth Skill",
+	"beadAbacus": "+1 Energy on an eighth card",
+	"ashPips": "+5 Block on a second Exhaust",
+	"scoredTablet": "Draw 1 on a second upgraded card",
+	"waterClock": "6 damage to all every third turn"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -189,6 +195,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Rival Relics", "relics": ["hushWeight", "dampingCloth", "rivalsMark", "steadyHand", "challengeCoin", "mendersThread"]},
 	{"key": "pressure", "label": "Bellkeeper · Pocket Relics", "relics": ["liningPocket", "secondBellows", "openPalm", "emptyScabbard", "lastEmber", "quietTithe"]},
 	{"key": "pressure", "label": "Bellkeeper · Breakwater Relics", "relics": ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]},
+	{"key": "pressure", "label": "Bellkeeper · Abacus Relics", "relics": ["strikersCount", "knottedCord", "beadAbacus", "ashPips", "scoredTablet", "waterClock"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -626,6 +633,7 @@ func _render() -> void:
 	var relic_details: Array[String] = []
 	var relic_prefix := "RELIC  " if relics.size() == 1 else ""
 	var spent_relics := 0
+	var counting: Array[String] = []
 	for relic in relics:
 		var note := " (spent)" if relic.used else (" (%s)" % relic.progress if relic.has("progress") else "")
 		var name_and_status: String = relic.name + note
@@ -633,7 +641,10 @@ func _render() -> void:
 		relic_details.append("%s — %s" % [name_and_status, relic.description])
 		if relic.used:
 			spent_relics += 1
-	relic_label.text = "RELICS  %d  ·  %d spent" % [relics.size(), spent_relics] \
+		elif relic.has("progress"):
+			counting.append(name_and_status)
+	# A long list collapses to a summary, but counts in progress stay visible because they guide play.
+	relic_label.text = "\n".join(["RELICS  %d  ·  %d spent" % [relics.size(), spent_relics]] + counting.slice(0, 5)) \
 		if relics.size() > 6 else "\n".join(relic_lines)
 	relic_label.tooltip_text = "\n".join(relic_details)
 	relic_label.accessibility_name = relic_label.text + ". " + relic_label.tooltip_text

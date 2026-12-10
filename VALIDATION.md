@@ -1,5 +1,27 @@
 # Validation
 
+## December 10, 2026 — Abacus relics
+
+- Campaign version 89 adds six relics that count Attacks, Skills, cards, Exhausts, upgraded cards or turns and pay out each time the count fills, for 132 of the 150-relic target.
+- 604 combat checks, 144 act checks, 29 campaign relic checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 880 slice checks and the campaign screen checks passed. The 18 new combat checks cover every count and payout, repeat payouts, counting across turns, exact replay, winning and losing on Water Clock, and rejected malformed definitions.
+- An independent read-only review compared 1,104 random fights before and after the change, without these relics, and found identical results. The same fights with all six relics replayed exactly. It found no serious defect. Its notes were addressed: counts stay visible when the relic list collapses, and a decided fight no longer logs payouts.
+- The review found a player-driven infinite turn with Bead Abacus, Scored Tablet and a very thin, fully upgraded Glasswright deck. The specification allows earned infinites, so it stays. The review used an earlier Scored Tablet (every fourth upgraded card, draw 2). The final version (every second, draw 1) draws at the same rate.
+- Scored Tablet was retuned because it triggered in only 3 of 37 fights at every fourth card and 4 of 37 at every third. The final version triggered in 13 of 50 across three samples. Upgraded cards are rare in bot decks.
+- With the final rules, seeds 19600–19623, 19700–19723 and 19800–19823 played 1,152 matched campaigns. All used legal actions, reproduced every simulated combat and restored the terminal save exactly. One report gate failed and is left as recorded: in the second sample, Scored Tablet was carried in one fight and did not trigger.
+- Clears rose in all three samples: 103 → 113, 97 → 108 and 101 → 108, or 301 → 329 of 1,152. The third sample was added to check the first two. These relics may make runs slightly easier. Nothing was weakened on bot results alone, and human balance remains open.
+
+| Relic | Merchant offers / buys (three samples) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Striker’s Count | 12 / 8 | 155 / 144 | 27 |
+| Knotted Cord | 9 / 4 | 57 / 35 | 12 |
+| Bead Abacus | 10 / 1 | 116 / 109 | 22 |
+| Ash Pips | 3 / 0 | 55 / 47 | 8 |
+| Scored Tablet | 23 / 0 | 50 / 13 | 10 |
+| Water Clock | 5 / 1 | 59 / 58 | 13 |
+
+- The seeded recording pays out all six relics, three of them more than once, and wins on turn 6. [Counting relic recording](dist/Bellwrought-Abacus-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Breakwater relics
 
 - Campaign version 88 adds a full-block trigger and six relics, for 126 of the 150-relic target. They trigger once per fight when Block stops all damage from the enemies' turn, and pay out on the next turn.
