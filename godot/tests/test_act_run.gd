@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--harbor-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(16600, 16, Content.HARBOR_RELICS_VERSION)
+	if "--harbor-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(16700, 16, Content.HARBOR_RELICS_VERSION)
 	if "--shipwright-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(16400, 16, Content.SHIPWRIGHT_RELICS_VERSION)
 	if "--shipwright-relics-holdout" in OS.get_cmdline_user_args():
@@ -3828,6 +3832,20 @@ func _verify_tideglass_rotation() -> void:
 	var shipwright_relics := Run.new(60, [], 3, 0, Content.SHIPWRIGHT_RELICS_VERSION)._available_relics()
 	_check("the v73 shipwright relics join only the relic pool", shipwright_stable
 		and shipwright_relics.size() == reserve_relics.size() + 6 and reserve_relics.all(func(id): return shipwright_relics.has(id)))
+	var harbor_stable := true
+	for seed in range(270, 300):
+		var before := Run.new(seed, [], 3, 0, Content.SHIPWRIGHT_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.HARBOR_RELICS_VERSION)
+		harbor_stable = harbor_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				harbor_stable = harbor_stable and after._encounter(slot) == before._encounter(slot)
+	var harbor_relics := Run.new(60, [], 3, 0, Content.HARBOR_RELICS_VERSION)._available_relics()
+	_check("the v74 harbor relics join only the relic pool", harbor_stable
+		and harbor_relics.size() == shipwright_relics.size() + 6 and shipwright_relics.all(func(id): return harbor_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -19,6 +19,7 @@ const DISTILLATES_VERSION := 70
 const ELIXIRS_VERSION := 71
 const RESERVE_DRAUGHTS_VERSION := 72
 const SHIPWRIGHT_RELICS_VERSION := 73
+const HARBOR_RELICS_VERSION := 74
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -393,6 +394,42 @@ static func relics() -> Dictionary:
 			"description": "At the start of your third turn, give every enemy 3 Scorch.",
 			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "turn_three",
 			"effects": [{"kind": "area_status", "status": "scorch", "amount": 3}]
+		},
+		"lanternWick": {
+			"name": "Lantern Wick",
+			"description": "Draw 1 card after the first card with Retain you play each combat.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "first_played_retain",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"harborBell": {
+			"name": "Harbor Bell",
+			"description": "Gain 1 Strength at the start of your fourth turn.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "turn_four",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"tallowSeal": {
+			"name": "Tallow Seal",
+			"description": "Gain 1 Energy the first time a card you play removes an enemy's last Block each combat.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "first_block_break",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"mooringHook": {
+			"name": "Mooring Hook",
+			"description": "Gain 1 Strength after the first potion you use each combat.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "first_potion",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"tideQuill": {
+			"name": "Tide Quill",
+			"description": "Draw 1 card after the first upgraded card you play each combat.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "first_upgraded_card",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"slateCharm": {
+			"name": "Slate Charm",
+			"description": "At the start of your second turn, give every enemy 1 Weak.",
+			"introduced_in": HARBOR_RELICS_VERSION, "trigger": "turn_two",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 1}]
 		}
 	}
 

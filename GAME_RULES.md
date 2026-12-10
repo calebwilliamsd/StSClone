@@ -370,6 +370,19 @@ Campaign version 73 adds six more shared relics to the same pools, for 36 in all
 | Rivet Pouch | After the first Attack you play finishes resolving, every living enemy gains 1 Vulnerable. |
 | Ash Circlet | At the start of player turn three, every living enemy gains 3 Scorch. Enemy Scorch burns at the start of that enemy's turn. |
 
+## Harbor relics
+
+Campaign version 74 adds six more shared relics to the same pools, for 42 in all. Version 73 and older journals keep their original pools. Each Harbor relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Lantern Wick | Draw 1 after the first played card with Retain, alongside Night Glass. |
+| Harbor Bell | Gain 1 Strength at the start of player turn four, after the normal draw and before Omens resolve. |
+| Tallow Seal | Gain 1 Energy after the first played card removes the last point of an enemy's Block, as Fracture Gauge judges it. |
+| Mooring Hook | Gain 1 Strength after the first successfully used potion finishes resolving. |
+| Tide Quill | Draw 1 after the first upgraded card you play. |
+| Slate Charm | At the start of player turn two, every living enemy gains 1 Weak. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

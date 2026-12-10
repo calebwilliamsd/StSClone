@@ -394,6 +394,44 @@ func _verify_tinctures(rules: RefCounted) -> void:
 	var belt: Dictionary = rules.start(belt_options)
 	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
 
+func _verify_harbor_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["slateCharm", "harborBell"]
+	var state: Dictionary = rules.start(options)
+	_check("Slate Charm waits for turn two", state.enemies.all(func(enemy): return enemy.status.weak == 0))
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Slate Charm gives every living enemy 1 Weak on turn two", state.turn == 2 and state.relicUsed.slateCharm
+		and state.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.weak == 1))
+	rules.dispatch(state, end)
+	rules.dispatch(state, end)
+	_check("Harbor Bell gives 1 Strength on turn four", state.result == null and state.turn == 4
+		and state.player.status.strength == 1 and state.relicUsed.harborBell)
+	var play_options := _options(["latchkey", {"card": "bellHammer", "upgraded": true}, "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "rookery")
+	play_options.relics = ["lanternWick", "tideQuill", "tallowSeal", "mooringHook"]
+	play_options.potions = ["wardglass"]
+	play_options.openingHandSize = 2
+	var play: Dictionary = rules.start(play_options)
+	play.enemies[0].block = 3
+	var energy_before: int = play.energy
+	_check("Latchkey breaks the Block and triggers Lantern Wick and Tallow Seal", _play(rules, play, "latchkey", 0)
+		and play.relicUsed.lanternWick and play.relicUsed.tallowSeal and play.energy == energy_before + 1
+		and play.piles.hand.size() == 2)
+	var hand_before: int = play.piles.hand.size()
+	var upgraded_uid := -1
+	for item in play.piles.hand:
+		if item.get("upgraded", false):
+			upgraded_uid = item.uid
+	_check("an upgraded card triggers Tide Quill", upgraded_uid >= 0
+		and rules.dispatch(play, {"type": "play", "uid": upgraded_uid, "target": 1}).ok
+		and play.relicUsed.tideQuill and play.piles.hand.size() == hand_before)
+	_check("Mooring Hook gives 1 Strength after the first potion", rules.dispatch(play, {"type": "potion", "slot": 0}).ok
+		and play.player.status.strength == 1 and play.relicUsed.mooringHook)
+
 func _verify_shipwright_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1657,6 +1695,7 @@ func _initialize() -> void:
 	_verify_chandler_relics(rules)
 	_verify_tinker_relics(rules)
 	_verify_shipwright_relics(rules)
+	_verify_harbor_relics(rules)
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)

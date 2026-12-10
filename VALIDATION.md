@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Harbor relics
+
+- Campaign version 74 adds six shared relics for a total of 42 of the 150-relic target, using existing triggers. All 509 combat checks passed, including 6 new checks: Slate Charm waiting for turn two, then giving every living enemy 1 Weak; Harbor Bell's Strength on turn four; Latchkey removing 3 enemy Block to trigger Tallow Seal's Energy and Lantern Wick's draw; an upgraded Bell Hammer triggering Tide Quill; and Mooring Hook's Strength after a potion. The 129 default act checks passed, including a check that v74 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Harbor and Shipwright showcases still win.
+- An independent read-only review found no defects. It traced every test value to the rules, confirmed that relics sharing a trigger all fire, that hand cards expose their upgrade flag to the policy, and that deck counts handle both plain and upgraded entries. It suggested matching Tallow Seal's wording to Fracture Gauge's "removes an enemy's last Block", which was done.
+- All 256 matched campaigns on seeds 16600–16615 and 256 on holdout seeds 16700–16715, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was offered, carried, triggered and acquired. Clears fell from 147 to 140 of 512: Pilgrim from 121/128 to 113/128, mostly Glasswright and Mothbinder, and Final measure from 26/128 to 27/128. Different relic picks reshuffle later rewards, and no single relic stands out, but the drop is recorded rather than explained away. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Lantern Wick | 8 / 2 | 70 / 63 | 15 |
+| Harbor Bell | 17 / 0 | 46 / 38 | 13 |
+| Tallow Seal | 15 / 5 | 106 / 58 | 22 |
+| Mooring Hook | 12 / 0 | 95 / 39 | 18 |
+| Tide Quill | 10 / 0 | 109 / 41 | 18 |
+| Slate Charm | 5 / 2 | 88 / 88 | 19 |
+
+- The seed 46 native showcase with 80 HP beat the Sexton of Glass on turn five with 80 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Harbor-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Shipwright relics
 
 - Campaign version 73 adds six shared relics for a total of 36 of the 150-relic target, using existing triggers. All 503 combat checks passed, including 5 new checks: Salted Ledger's 7-card opening hand, Keel Plank's 8 Block on turn two, Ash Circlet's 3 Scorch on every living enemy on turn three, a first-Attack kill triggering both Gallows Chalk's Strength and Rivet Pouch's Vulnerable on the surviving enemy, and Chimework Spring refunding 1 Energy after the first Power. The 128 default act checks passed, including a check that v73 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Shipwright, Tinker and Reserve Draughts showcases still win.

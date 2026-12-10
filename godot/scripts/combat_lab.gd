@@ -39,7 +39,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"gallowsChalk": "+1 Strength after a kill",
 	"chimeworkSpring": "+1 Energy from a Power",
 	"rivetPouch": "Every enemy gains 1 Vulnerable",
-	"ashCirclet": "Every enemy gains 3 Scorch"
+	"ashCirclet": "Every enemy gains 3 Scorch",
+	"lanternWick": "Draw 1 after a Retain card",
+	"harborBell": "+1 Strength on turn 4",
+	"tallowSeal": "+1 Energy after breaking Block",
+	"mooringHook": "+1 Strength after potion",
+	"tideQuill": "Draw 1 after an upgrade",
+	"slateCharm": "Every enemy gains 1 Weak"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -90,6 +96,8 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Reserve Draughts II", "relics": ["copperLatch"],
 		"potions": ["wardensBalm", "fogInk", "emberwine", "brokenSeal", "glassflyVenom", "pewterDraught"]},
 	{"key": "pressure", "label": "Bellkeeper · Shipwright Relics", "relics": ["saltedLedger", "keelPlank", "gallowsChalk", "chimeworkSpring", "rivetPouch", "ashCirclet"]},
+	{"key": "guildrelics", "label": "Bellkeeper · Harbor Relics", "deck": GUILD_DECK, "relics": ["lanternWick", "harborBell", "tallowSeal", "mooringHook", "tideQuill", "slateCharm"],
+		"potions": ["sparkVial"], "enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
