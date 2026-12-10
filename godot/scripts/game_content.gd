@@ -26,6 +26,7 @@ const FERRY_RELICS_VERSION := 77
 const WEIR_RELICS_VERSION := 78
 const WATCH_RELICS_VERSION := 79
 const KEEPER_RELICS_VERSION := 80
+const MILL_RELICS_VERSION := 81
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -652,6 +653,42 @@ static func relics() -> Dictionary:
 			"description": "The first time an enemy's turn costs you HP each combat, gain 6 Block.",
 			"introduced_in": KEEPER_RELICS_VERSION, "trigger": "first_enemy_wound",
 			"effects": [_block(6)]
+		},
+		"deckhandsGlove": {
+			"name": "Deckhand's Glove",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, draw 2 cards.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"turnstone": {
+			"name": "Turnstone",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, gain 1 Energy.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"millwheel": {
+			"name": "Millwheel",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, gain 7 Block.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [_block(7)]
+		},
+		"spindle": {
+			"name": "Spindle",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, gain 1 Strength.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"siltSieve": {
+			"name": "Silt Sieve",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, give every enemy 3 Poison.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 3}]
+		},
+		"loomShuttle": {
+			"name": "Loom Shuttle",
+			"description": "The first time your discard pile is shuffled into your draw pile each combat, heal 4 HP.",
+			"introduced_in": MILL_RELICS_VERSION, "trigger": "first_reshuffle",
+			"effects": [{"kind": "heal", "amount": 4}]
 		}
 	}
 

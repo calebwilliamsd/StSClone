@@ -1,5 +1,35 @@
 # Validation
 
+## December 10, 2026 — Mill relics and the reshuffle trigger
+
+- Campaign version 81 adds a first-reshuffle relic trigger and six shared relics that use it, for 84 of the 150-relic target. A reshuffle is noted only when an unused relic is waiting for it. The relics resolve once the draw finishes: at turn start after the normal draw, or during a card after its effects drain. No command returns with the pending flag still set.
+- All 549 combat checks passed, including 4 new checks:
+  - The Mill relics wait through turn one.
+  - A thin six-card deck reshuffles on turn two and triggers all six. The checks cover hand size, the extra Energy, 7 Block, 1 Strength, 3 Poison on each living enemy, and 4 more HP than an identical relic-free fight.
+  - A deck whose draw pile still has cards does not reshuffle.
+  - A reshuffle inside Ratchet Step's draw triggers Spindle mid-turn and leaves no pending flag.
+- The 136 default act checks passed, including a check that v81 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed.
+- An independent read-only review traced all four draw call sites and found no defects:
+  - Every pending reshuffle is flushed before a command returns, so the flag cannot reach a save or the view.
+  - Turnstone's Energy survives the turn-start refill.
+  - A second reshuffle from Deckhand's Glove never fires a relic twice.
+  - Relics fired after a winning blow are harmless.
+  - Older versions never set the flag.
+  - It noted that the thin-deck test's 6-card hand comes from one card drawn plus the remaining pile, which is still the correct expectation.
+- On seeds 18000–18023 and holdout 18100–18123, all 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly, and every new relic was acquired and triggered in both samples, with all report gates passing. Clears went from 198 to 203 of 768 (main 96 → 102, holdout 102 → 101). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Deckhand’s Glove | 9 / 4 | 54 / 43 | 11 |
+| Turnstone | 7 / 4 | 53 / 47 | 10 |
+| Millwheel | 10 / 6 | 63 / 52 | 14 |
+| Spindle | 5 / 4 | 97 / 63 | 20 |
+| Silt Sieve | 7 / 3 | 104 / 85 | 12 |
+| Loom Shuttle | 11 / 4 | 62 / 56 | 12 |
+
+- The seed 64 native showcase, starting at 70 of 80 HP against a Bell Escort with 10 opening Block, won on turn four with 69 HP after all six relics fired on the turn-three reshuffle. [Full encounter recording](dist/Bellwrought-Mill-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Keeper relics and two new relic triggers
 
 - Campaign version 80 adds two relic triggers to the combat rules and six shared relics that use them, for 78 of the 150-relic target. **Unspent Energy** fires when a turn ends with Energy left, before Vigils, discards and enemy turns. **Enemy wound** fires after an enemy's turn if it cost the player HP, before the next enemy acts. Validation rejects draw and Energy effects for both, since they would be lost before the next turn.

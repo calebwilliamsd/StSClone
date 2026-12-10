@@ -410,6 +410,39 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_mill_relics(rules: RefCounted) -> void:
+	var thin := ["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"]
+	var end := {"type": "end"}
+	var plain: Dictionary = rules.start(_options(thin, "rookery", 42, 50))
+	_play(rules, plain, "bellHammer", 1)
+	rules.dispatch(plain, end)
+	var options := _options(thin, "rookery", 42, 50)
+	options.maxHp = 64
+	options.relics = ["deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle"]
+	var state: Dictionary = rules.start(options)
+	_check("Mill relics wait for the first reshuffle", state.relics.all(func(id): return not state.relicUsed[id]))
+	_play(rules, state, "bellHammer", 1)
+	rules.dispatch(state, end)
+	_check("the turn-two reshuffle triggers all six Mill relics", state.turn == 2
+		and state.relics.all(func(id): return state.relicUsed[id]) and not state.has("reshufflePending"))
+	_check("the Mill relics draw, give Energy, Block, Strength and Poison, and heal", state.piles.hand.size() == 6
+		and state.energy == rules.START_ENERGY + 1 and state.player.block == 7 and state.player.status.strength == 1
+		and state.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.poison == 3)
+		and state.player.hp == plain.player.hp + 4)
+	var deep_options := _options(["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"], "rookery", 42, 64)
+	deep_options.relics = ["millwheel"]
+	var deep: Dictionary = rules.start(deep_options)
+	rules.dispatch(deep, end)
+	_check("a draw pile that still has cards does not reshuffle", deep.turn == 2 and not deep.relicUsed.millwheel)
+	var mid_options := _options(["ratchetStep", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "rookery")
+	mid_options.relics = ["spindle"]
+	mid_options.openingHandSize = 6
+	var mid: Dictionary = rules.start(mid_options)
+	_check("a reshuffle inside Ratchet Step's draw triggers Spindle during the turn", mid.piles.draw.is_empty()
+		and _play(rules, mid, "bellHammer", 1) and _play(rules, mid, "ratchetStep", 1) and mid.turn == 1
+		and mid.relicUsed.spindle and mid.player.status.strength == 1 and not mid.has("reshufflePending"))
+
 func _verify_keeper_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1951,6 +1984,7 @@ func _initialize() -> void:
 	_verify_weir_relics(rules)
 	_verify_watch_relics(rules)
 	_verify_keeper_relics(rules)
+	_verify_mill_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

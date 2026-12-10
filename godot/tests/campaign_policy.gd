@@ -415,6 +415,11 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle":
+			# A first reshuffle comes sooner in a thin deck.
+			var base: float = {"deckhandsGlove": 4.0, "turnstone": 4.2, "millwheel": 3.8, "spindle": 4.0,
+				"siltSieve": 3.8, "loomShuttle": 3.4}[id]
+			return base + clampf((18 - visible.deck.size()) * 0.05, -0.6, 0.4)
 		"misersPurse":
 			return 3.8
 		"slackTide":

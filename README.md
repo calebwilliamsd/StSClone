@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Keeper-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Keeper-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Mill-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Mill-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -99,6 +99,8 @@ Six Weir relics follow. Choose **Bell Escort**, **Bellkeeper · Weir Relics** an
 Six Watch relics follow. Choose **Kiln Choir**, **Bellkeeper · Watch Relics** and seed 7 to see Salve Cork after Spark Vial, Patience Stone and Burnisher after an upgraded Latchkey, Ragged Banner after the first kill, Hearth Brick after Rivercoat and Watch Glass on turn three. The showcase adds Rivercoat and an upgraded Latchkey to the guild deck, starts the hero at 70 of 80 HP and gives the enemies 12 opening Block, and is recorded in `dist/Bellwrought-Watch-Relics.mp4`.
 
 Six Keeper relics use two new triggers. Choose **Bell Escort**, **Bellkeeper · Keeper Relics** and seed 62, end a turn with Energy left for Banked Ember, Miser's Purse and Slack Tide, and take a hit for Grudge Knot, Bruise Salve and Shell Plate. The showcase starts the hero at 70 of 80 HP with 10 enemy opening Block and is recorded in `dist/Bellwrought-Keeper-Relics.mp4`.
+
+Six Mill relics fire on the first reshuffle of the draw pile. Choose **Bell Escort**, **Bellkeeper · Mill Relics** and seed 64; the thirteen-card pressure deck runs out on turn three and all six relics fire together. The showcase starts the hero at 70 of 80 HP with 10 enemy opening Block and is recorded in `dist/Bellwrought-Mill-Relics.mp4`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -266,8 +268,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Keeper-Relics-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Keeper-Relics-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Mill-Relics-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Mill-Relics-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

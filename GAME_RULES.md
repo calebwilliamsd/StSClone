@@ -465,6 +465,19 @@ Campaign version 80 adds two relic triggers and six shared relics that use them,
 | Bruise Salve | The first time an enemy's turn costs you HP, heal 4 HP. |
 | Shell Plate | The first time an enemy's turn costs you HP, gain 6 Block. |
 
+## Mill relics
+
+Campaign version 81 adds a reshuffle trigger and six shared relics that use it, for 84 relics in all. Version 80 and older journals keep their original pools. A reshuffle happens when you must draw from an empty draw pile and your discard pile is shuffled into it. These relics resolve once the draw that caused it has finished: at the start of a turn, after that turn's normal draw; during a card, after the card's effects finish. Each triggers once per combat.
+
+| Relic | Effect on the first reshuffle |
+|---|---|
+| Deckhand’s Glove | Draw 2. |
+| Turnstone | Gain 1 Energy. |
+| Millwheel | Gain 7 Block. |
+| Spindle | Gain 1 Strength. |
+| Silt Sieve | Every living enemy gains 3 Poison. |
+| Loom Shuttle | Heal 4 HP. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

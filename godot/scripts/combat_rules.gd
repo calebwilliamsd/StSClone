@@ -275,7 +275,7 @@ func validate_content() -> String:
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle"] \
 				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
@@ -362,7 +362,18 @@ func _draw(state: Dictionary, count: int) -> void:
 			draw.append_array(discard)
 			discard.clear()
 			_shuffle(draw, state["rng"])
+			if _relic_waiting(state, "first_reshuffle"):
+				# Resolved once the current draw finishes, so a draw inside a card never nests the queue.
+				state["reshufflePending"] = true
 		hand.append(draw.pop_back())
+
+func _relic_waiting(state: Dictionary, trigger: String) -> bool:
+	return state.relics.any(func(id): return not state.relicUsed[id] and relic_definitions[id].trigger == trigger)
+
+func _flush_reshuffle(state: Dictionary) -> void:
+	if state.get("reshufflePending", false) and not state["resolving"]:
+		state.erase("reshufflePending")
+		_trigger_relics(state, "first_reshuffle")
 
 func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
 	var event := {"kind": kind}
@@ -571,6 +582,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
 	_log(state, "turn", {"turn": state["turn"]})
+	_flush_reshuffle(state)
 	if state["turn"] == 2:
 		_trigger_relics(state, "turn_two")
 	if state["turn"] == 3:
@@ -1040,6 +1052,7 @@ func _drain_action_queue(state: Dictionary) -> void:
 					_resolve_omen(state)
 					_settle(state)
 	state["resolving"] = false
+	_flush_reshuffle(state)
 
 func _trigger_relics(state: Dictionary, trigger: String) -> void:
 	if state["player"]["hp"] == 0:
