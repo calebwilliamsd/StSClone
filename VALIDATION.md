@@ -2,6 +2,43 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Character relics
+
+- Campaign version 91 adds three relics for each character, built on that character's own mechanic. This completes the 150-relic target.
+- 654 combat checks, 148 act checks, 38 campaign relic checks, 22 save checks, 161 oath checks, 18 Kilnward event checks, 63 Glasswright, 58 Mothbinder and 61 Starreader checks, 880 slice checks and the campaign screen checks passed. New checks cover every effect, exact replay, rejected malformed definitions and refused relics of another character.
+- An independent read-only review found two real problems, both fixed and tested:
+  - Older break relics no longer counted a break caused by another relic in the same play. This changed 43 of 2,400 random fights on version 90 and older content, so some saved fights could have failed to restore. After the fix, the same 2,400 fights end exactly as they did before this change.
+  - Furnace Roll allowed an endless turn with Tear the Clapper+, Courier's Fold+ and Bead Abacus. It now pays at most once each turn.
+- The first run of the report left each new relic in very few campaigns, and two were never acquired in the main sample. A character's own relics are now four times as likely to be drawn. The tables below use the final rules.
+- Seeds 20100–20147 and holdout 20200–20247 played 1,536 matched campaigns, 768 on each version. All report gates passed: every run used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every relic was acquired and triggered in both samples.
+- Clears went from 409 to 412 of 768 (main 209 → 214, holdout 200 → 198). Glasswright is the one to watch: it fell from 84 to 78 of 192, with a rise at Pilgrim in the main sample and a fall in the holdout. The sample is too small to separate that from chance. Human balance remains open.
+
+| Character | Version 90 clears | Version 91 clears |
+|---|---:|---:|
+| Bellkeeper | 114 of 192 | 110 of 192 |
+| Glasswright | 84 of 192 | 78 of 192 |
+| Mothbinder | 110 of 192 | 116 of 192 |
+| Starreader | 101 of 192 | 108 of 192 |
+
+| Relic | Campaigns acquired (main + holdout) | Fights carried | Fights triggered |
+|---|---:|---:|---:|
+| Cracked Tongue | 14 | 66 | 23 |
+| Furnace Roll | 17 | 98 | 93 |
+| Cinder Apron | 23 | 139 | 136 |
+| Slow Kiln | 9 | 53 | 53 |
+| Annealing Fork | 19 | 80 | 76 |
+| Crucible Lid | 9 | 53 | 39 |
+| Silk Bobbin | 21 | 120 | 108 |
+| Wing Dust | 14 | 94 | 92 |
+| Twin Spool | 12 | 61 | 61 |
+| Star Chart | 18 | 89 | 89 |
+| Folded Almanac | 18 | 102 | 102 |
+| Second Sight | 15 | 53 | 21 |
+
+- Cracked Tongue and Second Sight trigger in well under half of the fights that carry them, because they need a deck that breaks Block or Unseals.
+- The recording shows one seeded fight per character with all three relics triggering. [Character relic recording](dist/Bellwrought-Character-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Bargain relics
 
 - Campaign version 90 adds six relics that pair an effect with a cost, for 138 of the 150-relic target. Each act boss offers one as a third choice. The passage buttons now show each relic's full text instead of a tooltip.

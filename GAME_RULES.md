@@ -619,6 +619,27 @@ Costs apply before the first turn and do not count as gaining Weak or enemies ga
 
 If you are at full health and every card is upgraded, a rest site now lets you move on.
 
+## Character relics
+
+Campaign version 91 adds three relics for each character, for 150 relics in all. Only that character can find them. From version 91, each of a character's own relics is four times as likely to be drawn as a shared relic. Version 90 and older journals keep their original odds.
+
+| Character | Relic | Effect |
+|---|---|---|
+| Bellkeeper | Cracked Tongue | Each card you play that removes an enemy's last Block also deals 4 damage to every enemy. |
+| Bellkeeper | Furnace Roll | Every third card you play that Exhausts in a combat, gain 1 Energy, at most once each turn. |
+| Bellkeeper | Cinder Apron | At the start of each turn, gain 1 Block for each card in your Exhaust pile, up to 6. |
+| Glasswright | Slow Kiln | At the start of each turn, gain 1 Heat. |
+| Glasswright | Annealing Fork | Every fourth Heat you spend in a combat, draw 1 card. |
+| Glasswright | Crucible Lid | Whenever you end your turn with 4 or more Heat, gain 5 Block. |
+| Mothbinder | Silk Bobbin | Every third card that Follows in a combat, gain 1 Energy. |
+| Mothbinder | Wing Dust | Every second card that Follows in a combat, give every enemy 2 Poison. |
+| Mothbinder | Twin Spool | Each turn starts as if you had just played a Skill, so the first card can Follow. |
+| Starreader | Star Chart | Whenever one of your Omens resolves, gain 3 Block. |
+| Starreader | Folded Almanac | Start each fight with an Omen set: gain 1 Energy and draw 1 card. |
+| Starreader | Second Sight | Whenever you Unseal an Omen, draw 1 card. |
+
+Cracked Tongue pays once per card, even if the card breaks several enemies. A card with several Follow effects counts once. When several Omens resolve at the start of a turn, Star Chart pays after the last one. The Omen set by Folded Almanac does not count as setting your first Omen for Dawn Compass.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

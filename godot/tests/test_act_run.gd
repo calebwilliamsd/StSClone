@@ -279,9 +279,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 				for id in relic_samples:
 					if combat.relicUsed.has(id):
 						relic_samples[id][2] += 1
-						relic_samples[id][3] += int(combat.relicUsed[id]
-							or combat.get("tallies", {}).get(id, 0) >= Content.relics()[id].get("every", 1 << 30)
-							or Content.relics()[id].trigger == "each_turn")
+						relic_samples[id][3] += int(combat.events.any(func(event): return event.kind == "relic" and event.id == id))
 				if not potion_samples.is_empty():
 					for id in options.potions:
 						if potion_samples.has(id):
@@ -856,6 +854,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--vocation-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(20100, 48, Content.VOCATION_RELICS_VERSION)
+	if "--vocation-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(20200, 48, Content.VOCATION_RELICS_VERSION)
 	if "--bargain-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(19900, 24, Content.BARGAIN_RELICS_VERSION)
 	if "--bargain-relics-holdout" in OS.get_cmdline_user_args():
@@ -4163,6 +4165,33 @@ func _verify_tideglass_rotation() -> void:
 			for slot in after._rooms.values():
 				bargain_stable = bargain_stable and after._encounter(slot) == before._encounter(slot)
 	_check("the v90 bargain relics join no ordinary relic pool", bargain_stable)
+	var vocation_stable := true
+	for seed in range(780, 800):
+		for character in Characters.IDS:
+			var before := Run.new(seed, [], 3, 0, Content.BARGAIN_RELICS_VERSION, character)
+			var after := Run.new(seed, [], 3, 0, Content.VOCATION_RELICS_VERSION, character)
+			var shared := before._available_relics()
+			var joined: Array = after._available_relics().filter(func(id): return not shared.has(id))
+			vocation_stable = vocation_stable and before.state.map == after.state.map \
+				and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool() \
+				and joined.size() == 3 and joined.all(func(id): return Content.relics()[id].character == character) \
+				and after._available_relics().size() == shared.size() + 3
+			for act in [0, 1, 2]:
+				before.state.act = act
+				after.state.act = act
+				for slot in after._rooms.values():
+					vocation_stable = vocation_stable and after._encounter(slot) == before._encounter(slot)
+	_check("the v91 relics add exactly three to each character's own pool", vocation_stable)
+	var own_offers := 0
+	var other_offers := 0
+	var sampler := Run.new(800, [], 3, 0, Content.VOCATION_RELICS_VERSION, Characters.MOTHBINDER)
+	for _index in range(4000):
+		var offered: Dictionary = Content.relics()[sampler._relic_offer()]
+		own_offers += int(offered.get("character", "") == Characters.MOTHBINDER)
+		other_offers += int(offered.get("character", Characters.MOTHBINDER) != Characters.MOTHBINDER)
+	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
+	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
+	_check("the relic list reaches the 150 target", Content.relics().size() == 150)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

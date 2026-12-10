@@ -127,7 +127,19 @@ const GUILD_RELIC_FEEDBACK := {
 	"overwoundSpring": "+1 Energy each turn",
 	"bottomlessSatchel": "Draw 1 more each turn",
 	"glassHeart": "+3 Strength to start the fight",
-	"leadenAnchor": "+10 Block and +2 Dexterity"
+	"leadenAnchor": "+10 Block and +2 Dexterity",
+	"crackedTongue": "4 damage to all on a break",
+	"furnaceRoll": "+1 Energy on a third Exhaust",
+	"cinderApron": "Block from your Exhaust pile",
+	"slowKiln": "+1 Heat each turn",
+	"annealingFork": "Draw 1 on a fourth Heat spent",
+	"crucibleLid": "+5 Block for banked Heat",
+	"silkBobbin": "+1 Energy on a third Follow",
+	"wingDust": "2 Poison to all on a second Follow",
+	"twinSpool": "Ready to Follow a Skill",
+	"starChart": "+3 Block as an Omen resolves",
+	"foldedAlmanac": "An Omen is already set",
+	"secondSight": "Draw 1 for Unsealing"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -201,6 +213,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Breakwater Relics", "relics": ["breakwaterBell", "harborLog", "unbowedCrest", "answeringHammer", "openedGuard", "seasonedPlanks"]},
 	{"key": "pressure", "label": "Bellkeeper · Abacus Relics", "relics": ["strikersCount", "knottedCord", "beadAbacus", "ashPips", "scoredTablet", "waterClock"]},
 	{"key": "pressure", "label": "Bellkeeper · Bargain Relics", "relics": ["overwoundSpring", "bottomlessSatchel", "glassHeart", "leadenAnchor"]},
+	{"key": "cinderwork", "label": "Bellkeeper · Own Relics", "relics": ["crackedTongue", "furnaceRoll", "cinderApron"], "enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -214,6 +227,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible"]},
 	{"key": "kilnreserve", "label": "Glasswright · Kiln Reserve", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "kilnreserve", "label": "Glasswright · Own Relics", "character": Characters.GLASSWRIGHT,
+		"relics": ["slowKiln", "annealingFork", "crucibleLid"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -224,6 +239,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Silken Rhythm", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "silkenrhythm", "label": "Mothbinder · Own Relics", "character": Characters.MOTHBINDER,
+		"relics": ["silkBobbin", "wingDust", "twinSpool"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
@@ -235,7 +252,9 @@ const LAB_DECKS := [
 	{"key": "skyturn", "label": "Starreader · Skyturn", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "astralvigil", "label": "Starreader · Astral Vigil", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]}
+		"relics": ["dawnCompass"]},
+	{"key": "astralvigil", "label": "Starreader · Own Relics", "character": Characters.STARREADER,
+		"relics": ["starChart", "foldedAlmanac", "secondSight"]}
 ]
 
 var rules

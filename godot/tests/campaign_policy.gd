@@ -432,6 +432,11 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 					"ashPips": counted += int(card.get("exhaust", false))
 					"scoredTablet": counted += int(entry is Dictionary and entry.get("upgraded", false))
 			return 3.2 + 1.8 * counted / maxf(1.0, visible.deck.size())
+		"crackedTongue", "furnaceRoll", "cinderApron", "slowKiln", "annealingFork", "crucibleLid", "silkBobbin", "wingDust", "twinSpool", "starChart", "foldedAlmanac", "secondSight":
+			# Built around the character's own mechanic, so every deck of that character uses them.
+			return {"crackedTongue": 4.2, "furnaceRoll": 4.0, "cinderApron": 4.2, "slowKiln": 4.6, "annealingFork": 4.2,
+				"crucibleLid": 4.0, "silkBobbin": 4.4, "wingDust": 4.3, "twinSpool": 4.2, "starChart": 4.4,
+				"foldedAlmanac": 4.2, "secondSight": 4.0}[id]
 		"stoutThread": return 4.8
 		"sealedPurse": return 3.2
 		"grindersGift": return 4.9

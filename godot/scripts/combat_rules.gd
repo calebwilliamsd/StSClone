@@ -75,6 +75,20 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			return false
 		if effect.get("kind") in ["energy", "draw", "block", "heal", "heat", "strength", "blast", "cleanse", "sap"]:
 			continue
+		if not potion and effect.get("kind") == "exhaust_pile_block":
+			if not _natural(effect.get("limit")) or effect.limit == 0:
+				return false
+			continue
+		if not potion and effect.get("kind") == "prime_follow":
+			if effect.get("card_type") not in ["attack", "skill"]:
+				return false
+			continue
+		if not potion and effect.get("kind") == "set_omen":
+			var statuses: Array = _actor("", 1).status.keys()
+			if not _valid_card_effect({"kind": "omen", "effects": effect.get("effects")}, statuses) \
+					or _needs_target(effect.effects, ""):
+				return false
+			continue
 		if effect.get("kind") == "area_status":
 			if not _actor("", 1).status.has(effect.get("status")):
 				return false
@@ -290,11 +304,13 @@ func validate_content() -> String:
 				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally", "each_turn"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally", "each_turn", "turn_end_heat"] \
+				or (relic.trigger == "turn_end_heat" and (not _natural(relic.get("at_least")) or relic.at_least < 1)) \
 				or not _valid_relic_cost(relic.get("cost", {}), relic.get("bargain", false)) \
 				or (relic.trigger == "tally" and (relic.get("counts") not in Content.TALLY_COUNTS
-					or not _natural(relic.get("every")) or relic.every < 2)) \
-				or (relic.get("trigger") in ["turn_end_energy", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
+					or not _natural(relic.get("every")) or relic.every < 1)) \
+				or (relic.has("once_per_turn") and (relic.trigger != "tally" or typeof(relic.once_per_turn) != TYPE_BOOL)) \
+				or (relic.get("trigger") in ["turn_end_energy", "turn_end_heat", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
 					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
@@ -635,6 +651,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_flush_relic_triggers(state)
 	for id in state.relics:
 		if relic_definitions[id].trigger == "each_turn":
+			if relic_definitions[id].effects.all(func(effect): return _pays_nothing(state, effect)):
+				continue
 			_log(state, "relic", {"id": id})
 			_queue_item_effects(state, relic_definitions[id].effects, id)
 	if state["turn"] == 2:
@@ -658,7 +676,9 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	if not state.get("omens", []).is_empty():
 		for _omen in state.omens:
 			state.actionQueue.append({"type": "resolve_omen"})
+		var first_omen: int = state.events.size()
 		_drain_action_queue(state)
+		_count_tally(state, "omen", _events_since(state, first_omen, "omen_resolve").size())
 
 func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 	var player: Dictionary = state.player
@@ -1080,6 +1100,16 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, t
 			_give_status(state, state["player"], "strength", effect["amount"])
 		"heal", "heat", "status", "strip_block", "area_status":
 			_card_effect(state, effect, target)
+		"exhaust_pile_block":
+			_gain_block(state, state.player, mini(effect.limit, effect.amount * state.piles.exhaust.size()))
+		"prime_follow":
+			# Only before the first card of a turn; a real play always replaces it.
+			if state.get("lastCardType", "none") == "":
+				state.lastCardType = effect.card_type
+		"set_omen":
+			if state.has("omens"):
+				state.omens.append({"target": -1, "effects": effect.effects.duplicate(true)})
+				_log(state, "omen_set", {"actor": state.player.name, "target": -1})
 		"sap":
 			for enemy in state.enemies:
 				var sapped := mini(int(effect.amount), maxi(0, int(enemy.status.strength)))
@@ -1140,18 +1170,49 @@ func _trigger_relics(state: Dictionary, trigger: String) -> void:
 		_queue_item_effects(state, relic_definitions[id]["effects"], id)
 
 # Tally relics are never spent: each counts for the whole fight and pays at every multiple.
-func _count_tally(state: Dictionary, kind: String) -> void:
+func _count_tally(state: Dictionary, kind: String, amount := 1) -> void:
 	for id in state.get("tallies", {}):
-		# A decided fight has nothing left to pay for.
-		if state.player.hp == 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
-			return
 		var definition: Dictionary = relic_definitions[id]
 		if definition.counts != kind:
 			continue
-		state.tallies[id] += 1
-		if state.tallies[id] % definition.every == 0:
-			_log(state, "relic", {"id": id})
-			_queue_item_effects(state, definition.effects, id)
+		for _step in range(amount):
+			# A decided fight has nothing left to pay for.
+			if state.player.hp == 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+				return
+			state.tallies[id] += 1
+			if state.tallies[id] % definition.every == 0:
+				if definition.get("once_per_turn", false):
+					if state.tallyPaidTurn.get(id, 0) == state.turn:
+						continue
+					state.tallyPaidTurn[id] = state.turn
+				_log(state, "relic", {"id": id})
+				_queue_item_effects(state, definition.effects, id)
+
+func _pays_nothing(state: Dictionary, effect: Dictionary) -> bool:
+	match effect.kind:
+		"exhaust_pile_block":
+			return state.piles.exhaust.is_empty()
+		"heat":
+			return state.player.get("heat", 0) >= Characters.HEAT_LIMIT
+	return false
+
+func _events_since(state: Dictionary, first: int, kind: String) -> Array:
+	return state.events.slice(first).filter(func(event): return event.kind == kind)
+
+# Each character's own mechanic leaves events behind, so one play can count more than once.
+func _count_vocation(state: Dictionary, played: Array, broke: bool) -> void:
+	if not state.has("tallies"):
+		return
+	if broke:
+		_count_tally(state, "break")
+	var spent := 0
+	for event in played:
+		spent += int(event.amount) if event.kind in ["temper", "quench"] else 0
+	_count_tally(state, "heat_spent", spent)
+	_count_tally(state, "follow", int(played.any(func(event): return event.kind == "follow")))
+	var resolved := played.filter(func(event): return event.kind == "omen_resolve").size()
+	_count_tally(state, "omen", resolved)
+	_count_tally(state, "unseal", resolved)
 
 func _use_potion(state: Dictionary, command: Dictionary) -> void:
 	var slot: int = command.slot
@@ -1199,6 +1260,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
+	var played: Array = state.events.slice(first_effect)
+	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
 	state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
@@ -1225,6 +1288,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_trigger_relics(state, "first_upgraded_card")
 	if card.get("retain", false):
 		_trigger_relics(state, "first_played_retain")
+	# Checked again here: a break caused by an earlier relic in this play has always counted.
 	if _play_removed_last_enemy_block(state, first_effect):
 		_trigger_relics(state, "first_block_break")
 	if _play_emitted_event(state, first_effect, "death") and state.enemies.any(func(enemy): return enemy.hp > 0):
@@ -1240,6 +1304,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_count_tally(state, "exhaust")
 	if instance.upgraded:
 		_count_tally(state, "upgraded")
+	_count_vocation(state, played, broke)
 	_count_tally(state, "card")
 	_settle(state)
 	if state.result == null:
@@ -1427,6 +1492,10 @@ func _end_turn(state: Dictionary) -> void:
 	# Draw and Energy are rejected for these triggers, since both would be lost at once.
 	if state["energy"] > 0:
 		_trigger_relics(state, "turn_end_energy")
+	for id in state.relics:
+		if relic_definitions[id].trigger == "turn_end_heat" and state.player.get("heat", 0) >= relic_definitions[id].at_least:
+			_log(state, "relic", {"id": id})
+			_queue_item_effects(state, relic_definitions[id].effects, id)
 	_keep_vigils(state)
 	# Vigil Strength comes from the hero's own end of turn, so its relics resolve before any enemy acts.
 	_flush_deferred(state)
@@ -1578,6 +1647,8 @@ func start(options: Dictionary) -> Dictionary:
 			if not state.has("tallies"):
 				state["tallies"] = {}
 			state.tallies[id] = 0
+			if relic_definitions[id].get("once_per_turn", false):
+				state["tallyPaidTurn"] = {}
 	var opening_block: int = options.get("enemyStartBlock", 0)
 	for enemy in fights[encounter]:
 		var actor := _actor(enemy["name"], enemy["hp"])
@@ -1793,7 +1864,7 @@ func view(state: Dictionary) -> Dictionary:
 		})
 		if definition["trigger"] == "fourth_card_turn" and not state["relicUsed"][id]:
 			relics[-1]["progress"] = "%d/4" % mini(4, state.turnCards)
-		elif definition["trigger"] == "tally":
+		elif definition["trigger"] == "tally" and definition.every > 1:
 			relics[-1]["progress"] = "%d/%d" % [state.tallies[id] % int(definition.every), definition.every]
 	var potions := []
 	for id in state["potions"]:

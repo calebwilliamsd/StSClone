@@ -66,6 +66,7 @@ var pocket_relics := false
 var breakwater_relics := false
 var abacus_relics := false
 var bargain_relics := false
+var vocation_character := ""
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -153,6 +154,9 @@ func _initialize() -> void:
 	breakwater_relics = "--breakwater-relics" in OS.get_cmdline_user_args()
 	abacus_relics = "--abacus-relics" in OS.get_cmdline_user_args()
 	bargain_relics = "--bargain-relics" in OS.get_cmdline_user_args()
+	for character in Characters.IDS:
+		if "--vocation-" + character in OS.get_cmdline_user_args():
+			vocation_character = character
 	apothecary = "--apothecary" in OS.get_cmdline_user_args()
 	tideglass_patrol = "--tideglass-patrol" in OS.get_cmdline_user_args()
 	lockwarden = "--lockwarden" in OS.get_cmdline_user_args()
@@ -239,6 +243,15 @@ func _play_showcase() -> void:
 		options["regionName"] = "The Tideworks"
 		options["deck"] = Content.deck_presets().cinderwork
 		options["relics"] = ["copperLatch"]
+	if vocation_character != "":
+		var unsealers := ["starShatter", "starShatter"] if vocation_character == Characters.STARREADER else []
+		var relics: Dictionary = Content.relics()
+		options = {"seed": 74, "encounter": "bell_escort", "hp": 56, "maxHp": 60, "enemyStartBlock": 6,
+			"regionName": "The Guild Hall", "deck": Content.starting_deck(vocation_character) + unsealers, "character": vocation_character,
+			"relics": []}
+		for id in relics:
+			if relics[id].get("introduced_in", 0) == Content.VOCATION_RELICS_VERSION and relics[id].character == vocation_character:
+				options.relics.append(id)
 	if bargain_relics:
 		options = {"seed": 74, "encounter": "rookery", "hp": 70, "maxHp": 80,
 			"regionName": "The Pawned Belfry", "deck": Content.deck_presets().pressure,
@@ -613,6 +626,11 @@ func _play_showcase() -> void:
 	elif astral_vigil:
 		if not await _play_astral_vigil_showcase():
 			push_error("Astral Vigil showcase missed queued Block, newest Unseal, natural guard, or victory.")
+			quit(1)
+			return
+	elif vocation_character != "":
+		if not await _play_vocation_relics_showcase():
+			push_error("Character relics showcase missed a relic or victory.")
 			quit(1)
 			return
 	elif bargain_relics:
@@ -2762,6 +2780,17 @@ func _play_apothecary_showcase() -> bool:
 		return false
 	print("Apothecary: Escape kept the bottle, Solvent broke Double Toll, Salts hit 7 HP, all six bottles resolved, victory on turn 4.")
 	return true
+
+func _play_vocation_relics_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var fired := {}
+	for event in screen.combat.events:
+		if event.kind == "relic":
+			fired[event.id] = fired.get(event.id, 0) + 1
+	print("%s relics fired: %s. Victory on turn %d with %d HP." % [vocation_character, fired, screen.combat.turn, screen.combat.player.hp])
+	return screen.combat.relics.size() == 3 and fired.size() == 3
 
 func _play_bargain_relics_showcase() -> bool:
 	var opening: Dictionary = screen.combat

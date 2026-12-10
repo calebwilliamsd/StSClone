@@ -36,12 +36,13 @@ const SATCHEL_RELICS_VERSION := 87
 const BREAKWATER_RELICS_VERSION := 88
 const ABACUS_RELICS_VERSION := 89
 const BARGAIN_RELICS_VERSION := 90
+const VOCATION_RELICS_VERSION := 91
 # These fire in the campaign rather than in combat. All but "pickup" fire every time and only give gold or healing.
 const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "rest_upgrade", "win_fight", "win_elite", "pickup"]
 # Bargain relics pair an effect with a "cost". Only a boss passage offers them, where they can be refused.
 const RELIC_COSTS := ["enemy_strength", "fight_hp", "fight_weak", "max_hp", "rest_heal", "all_gold"]
 # What a "tally" relic can count. It pays out each time its count reaches another multiple of "every".
-const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn"]
+const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn", "break", "heat_spent", "follow", "omen", "unseal"]
 const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
 const APOTHECARY_VERSION := 39
 
@@ -1035,6 +1036,90 @@ static func relics() -> Dictionary:
 			"introduced_in": BARGAIN_RELICS_VERSION, "bargain": true,
 			"trigger": "pickup", "cost": {"all_gold": 1},
 			"effects": [{"kind": "upgrade", "amount": 4}]
+		},
+		"crackedTongue": {
+			"name": "Cracked Tongue",
+			"description": "Each card you play that removes an enemy's last Block also deals 4 damage to every enemy.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.BELLKEEPER,
+			"trigger": "tally", "counts": "break", "every": 1,
+			"effects": [{"kind": "blast", "amount": 4}]
+		},
+		"furnaceRoll": {
+			"name": "Furnace Roll",
+			"description": "Every third card you play that Exhausts in a combat, gain 1 Energy, at most once each turn.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.BELLKEEPER,
+			"trigger": "tally", "counts": "exhaust", "every": 3, "once_per_turn": true,
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"cinderApron": {
+			"name": "Cinder Apron",
+			"description": "At the start of each turn, gain 1 Block for each card in your Exhaust pile, up to 6.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.BELLKEEPER,
+			"trigger": "each_turn",
+			"effects": [{"kind": "exhaust_pile_block", "amount": 1, "limit": 6}]
+		},
+		"slowKiln": {
+			"name": "Slow Kiln",
+			"description": "At the start of each turn, gain 1 Heat.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.GLASSWRIGHT,
+			"trigger": "each_turn",
+			"effects": [{"kind": "heat", "amount": 1}]
+		},
+		"annealingFork": {
+			"name": "Annealing Fork",
+			"description": "Every fourth Heat you spend in a combat, draw 1 card.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.GLASSWRIGHT,
+			"trigger": "tally", "counts": "heat_spent", "every": 4,
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"crucibleLid": {
+			"name": "Crucible Lid",
+			"description": "Whenever you end your turn with 4 or more Heat, gain 5 Block.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.GLASSWRIGHT,
+			"trigger": "turn_end_heat", "at_least": 4,
+			"effects": [_block(5)]
+		},
+		"silkBobbin": {
+			"name": "Silk Bobbin",
+			"description": "Every third card that Follows in a combat, gain 1 Energy.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.MOTHBINDER,
+			"trigger": "tally", "counts": "follow", "every": 3,
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"wingDust": {
+			"name": "Wing Dust",
+			"description": "Every second card that Follows in a combat, give every enemy 2 Poison.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.MOTHBINDER,
+			"trigger": "tally", "counts": "follow", "every": 2,
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 2}]
+		},
+		"twinSpool": {
+			"name": "Twin Spool",
+			"description": "Each turn starts as if you had just played a Skill, so the first card can Follow.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.MOTHBINDER,
+			"trigger": "each_turn",
+			"effects": [{"kind": "prime_follow", "amount": 1, "card_type": "skill"}]
+		},
+		"starChart": {
+			"name": "Star Chart",
+			"description": "Whenever one of your Omens resolves, gain 3 Block.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.STARREADER,
+			"trigger": "tally", "counts": "omen", "every": 1,
+			"effects": [_block(3)]
+		},
+		"foldedAlmanac": {
+			"name": "Folded Almanac",
+			"description": "Start each fight with an Omen set: gain 1 Energy and draw 1 card.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.STARREADER,
+			"trigger": "combat_start",
+			"effects": [{"kind": "set_omen", "amount": 1, "effects": [{"kind": "energy", "amount": 1}, {"kind": "draw", "amount": 1}]}]
+		},
+		"secondSight": {
+			"name": "Second Sight",
+			"description": "Whenever you Unseal an Omen, draw 1 card.",
+			"introduced_in": VOCATION_RELICS_VERSION, "character": Characters.STARREADER,
+			"trigger": "tally", "counts": "unseal", "every": 1,
+			"effects": [{"kind": "draw", "amount": 1}]
 		}
 	}
 

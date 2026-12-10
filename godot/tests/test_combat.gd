@@ -429,6 +429,133 @@ func _verify_wayfarer_relics(rules: RefCounted) -> void:
 		and "Invalid relic" in Rules.new({}, {}, {"badGold": {"name": "Bad Gold", "description": "x",
 			"trigger": "combat_start", "effects": [{"kind": "gold", "amount": 5}]}}).validation_error)
 
+func _verify_vocation_relics(rules: RefCounted) -> void:
+	var begin := func(character: String, relics: Array, deck: Array, encounter := "sexton") -> Dictionary:
+		var options := _options(deck, encounter, 42, 50)
+		options.maxHp = 60
+		options.character = character
+		options.relics = relics
+		return rules.start(options)
+	var fill := func(card: String, count := 20) -> Array:
+		var deck := []
+		deck.resize(count)
+		deck.fill(card)
+		return deck
+	var keeper := Characters.BELLKEEPER
+	var tongue: Dictionary = begin.call(keeper, ["crackedTongue"], fill.call("bellHammer"), "rookery")
+	tongue.enemies[0].block = 7
+	tongue.enemies[1].block = 2
+	_play(rules, tongue, "bellHammer", 0)
+	_check("Cracked Tongue hits every enemy for 4 when Block breaks", tongue.enemies[0].hp == 22 - 4
+		and tongue.enemies[1].hp == 27 - 2 and tongue.enemies[1].block == 0)
+	_play(rules, tongue, "bellHammer", 0)
+	_check("Cracked Tongue ignores hits on an unguarded enemy", tongue.enemies[1].hp == 25 and tongue.enemies[0].hp == 18 - 7)
+	var roll: Dictionary = begin.call(keeper, ["furnaceRoll", "cinderApron"], fill.call("copperSplinter"))
+	_check("Cinder Apron gives nothing while the Exhaust pile is empty", roll.player.block == 0)
+	for _index in range(3):
+		_play(rules, roll, "copperSplinter")
+	_check("Furnace Roll gives 1 Energy on the third Exhaust", roll.energy == 4)
+	roll.player.block = 99
+	rules.dispatch(roll, {"type": "end"})
+	_check("Cinder Apron gives 1 Block per exhausted card", roll.turn == 2 and roll.player.block == 3)
+	for _index in range(5):
+		_play(rules, roll, "copperSplinter")
+	roll.piles.hand.append({"uid": 9001, "card": "copperSplinter", "upgraded": false})
+	_play(rules, roll, "copperSplinter")
+	_check("Furnace Roll pays once in a turn, even on the sixth and ninth Exhaust", roll.tallies.furnaceRoll == 9 and roll.energy == 4)
+	roll.piles.exhaust.pop_back()
+	roll.player.block = 99
+	rules.dispatch(roll, {"type": "end"})
+	_check("Cinder Apron stops at 6 Block", roll.piles.exhaust.size() == 8 and roll.player.block == 6)
+	var glass := Characters.GLASSWRIGHT
+	var kiln: Dictionary = begin.call(glass, ["slowKiln", "annealingFork", "crucibleLid"], fill.call("glassKilnTap"))
+	_check("Slow Kiln gives 1 Heat as the fight starts", kiln.player.heat == 1)
+	kiln.player.heat = 6
+	var hand: int = kiln.piles.hand.size()
+	_play(rules, kiln, "glassKilnTap")
+	_check("Annealing Fork counts Heat, not cards", kiln.player.heat == 4 and kiln.piles.hand.size() == hand - 1)
+	_play(rules, kiln, "glassKilnTap")
+	_check("Annealing Fork draws 1 on the fourth Heat spent", kiln.player.heat == 2 and kiln.piles.hand.size() == hand - 1)
+	var cold: Dictionary = kiln.duplicate(true)
+	cold.player.heat = 3
+	kiln.player.heat = 4
+	for fight in [cold, kiln]:
+		fight.enemies[0].move = 1
+		rules.dispatch(fight, {"type": "end"})
+	_check("Crucible Lid blocks 5 at 4 Heat and nothing at 3", kiln.player.hp == cold.player.hp + 5)
+	_check("Slow Kiln gives 1 Heat each turn", kiln.player.heat == 5 and cold.player.heat == 4)
+	var moth := Characters.MOTHBINDER
+	var spool: Dictionary = begin.call(moth, ["twinSpool", "silkBobbin", "wingDust"], fill.call("mothStitch"))
+	_check("Twin Spool starts each turn after a Skill", rules.view(spool).last_card_type == "skill")
+	_play(rules, spool, "mothStitch")
+	_check("Twin Spool lets the first Attack Follow, then the real card counts", spool.enemies[0].hp == 74 - 11
+		and rules.view(spool).last_card_type == "attack" and spool.tallies.silkBobbin == 1)
+	rules.dispatch(spool, {"type": "end"})
+	_play(rules, spool, "mothStitch")
+	_check("Wing Dust gives 2 Poison on the second Follow", spool.enemies[0].status.poison == 2)
+	rules.dispatch(spool, {"type": "end"})
+	var energy: int = spool.energy
+	_play(rules, spool, "mothStitch")
+	_check("Silk Bobbin gives 1 Energy on the third Follow", spool.energy == energy and spool.tallies.silkBobbin == 3)
+	var star := Characters.STARREADER
+	var chart: Dictionary = begin.call(star, ["starChart", "foldedAlmanac", "secondSight"], fill.call("starShelter"))
+	_check("Folded Almanac starts the fight with one untargeted Omen", chart.omens.size() == 1 and chart.omens[0].target == -1
+		and chart.energy == 3 and chart.piles.hand.size() == 5)
+	_play(rules, chart, "starShelter")
+	chart.player.block = 99
+	rules.dispatch(chart, {"type": "end"})
+	_check("Star Chart gives 3 Block for each of two Omens, and the Almanac pays Energy and a card", chart.omens.is_empty()
+		and chart.player.block == 6 + 3 + 3 and chart.energy == 4 and chart.piles.hand.size() == 6)
+	var opener := ""
+	var cards: Dictionary = Content.cards()
+	for id in cards:
+		if cards[id].type == "attack" and cards[id].effects.any(func(effect): return effect.kind == "unseal"):
+			opener = id
+			break
+	var sight: Dictionary = begin.call(star, ["starChart", "foldedAlmanac", "secondSight"], fill.call(opener))
+	_play(rules, sight, opener)
+	_check("Second Sight draws 1 when an Omen is Unsealed", sight.omens.is_empty() and sight.player.block == 3
+		and sight.piles.hand.size() == 4 + 1 + 1 and sight.relicUsed.secondSight == false)
+	_play(rules, sight, opener)
+	_check("Unsealing with no Omen set pays nothing", sight.player.block == 3 and sight.tallies.secondSight == 1)
+	_check("every-time relics show no counter", rules.view(sight).relics.all(func(relic): return not relic.has("progress")))
+	for owner in [keeper, moth, star]:
+		_check("a relic of another character is refused for %s" % owner,
+			"different character" in rules.setup_error({"seed": 1, "encounter": "sexton", "deck": Content.starting_deck(owner), "character": owner,
+				"relics": ["slowKiln"]}))
+	var sight_options := _options(fill.call(opener), "sexton", 42, 50)
+	sight_options.maxHp = 60
+	sight_options.character = star
+	sight_options.relics = ["starChart", "foldedAlmanac", "secondSight"]
+	var late := Rules.new({}, {}, {
+		"lateBlast": {"name": "Late Blast", "description": "x", "trigger": "first_played_attack", "effects": [{"kind": "blast", "amount": 6}]},
+		"breakPay": {"name": "Break Pay", "description": "x", "trigger": "first_block_break", "effects": [{"kind": "energy", "amount": 1}]}}, {})
+	var late_options := _options(fill.call("bellHammer"), "sexton", 42, 50)
+	late_options.relics = ["lateBlast", "breakPay"]
+	var chained: Dictionary = late.start(late_options)
+	chained.enemies[0].block = 10
+	_play(late, chained, "bellHammer")
+	_check("older break relics still count a break caused by a relic in the same play",
+		chained.enemies[0].block == 0 and chained.relicUsed.breakPay and chained.energy == 3)
+	var full: Dictionary = begin.call(glass, ["slowKiln"], fill.call("glassApron"))
+	full.player.heat = 6
+	var shown: int = full.events.filter(func(event): return event.kind == "relic").size()
+	rules.dispatch(full, {"type": "end"})
+	_check("Slow Kiln stays quiet at full Heat", full.player.heat == 6
+		and full.events.filter(func(event): return event.kind == "relic").size() == shown)
+	for bad in [{"trigger": "combat_start", "effects": [{"kind": "set_omen", "amount": 1, "effects": []}]},
+			{"trigger": "combat_start", "effects": [{"kind": "set_omen", "amount": 1, "effects": [{"kind": "attack", "amount": 4}]}]},
+			{"trigger": "each_turn", "effects": [{"kind": "prime_follow", "amount": 1, "card_type": "power"}]},
+			{"trigger": "each_turn", "effects": [{"kind": "exhaust_pile_block", "amount": 1, "limit": 0}]},
+			{"trigger": "turn_end_heat", "effects": [{"kind": "block", "amount": 5}]},
+			{"trigger": "turn_end_heat", "at_least": 4, "effects": [{"kind": "energy", "amount": 1}]},
+			{"trigger": "each_turn", "once_per_turn": true, "effects": [{"kind": "draw", "amount": 1}]}]:
+		var definition := {"name": "Bad Own", "description": "x"}
+		definition.merge(bad)
+		_check("a character relic defined as %s fails validation" % [bad],
+			"Invalid relic" in Rules.new({}, {}, {"badOwn": definition}, {}).validation_error)
+	_check("a fight with character relics replays exactly", rules.replay(sight_options, sight.commands) == sight)
+
 func _verify_bargain_relics(rules: RefCounted) -> void:
 	var deck := []
 	deck.resize(20)
@@ -566,7 +693,7 @@ func _verify_abacus_relics(rules: RefCounted) -> void:
 			enemy.block = 0
 	rules.dispatch(husks, {"type": "end"})
 	_check("a Husk burst from Water Clock can defeat an unblocked hero", husks.turn == 3 and husks.result == "defeat")
-	for bad in [{"counts": "gold", "every": 3}, {"counts": "attack", "every": 1}, {"counts": "attack"}]:
+	for bad in [{"counts": "gold", "every": 3}, {"counts": "attack", "every": 0}, {"counts": "attack"}]:
 		var definition: Dictionary = {"name": "Bad Count", "description": "x", "trigger": "tally", "effects": [{"kind": "draw", "amount": 1}]}
 		definition.merge(bad)
 		_check("a tally relic with %s fails validation" % [bad], "Invalid relic" in Rules.new({}, {}, {"badCount": definition}, {}).validation_error)
@@ -2392,6 +2519,7 @@ func _initialize() -> void:
 	_verify_breakwater_relics(rules)
 	_verify_abacus_relics(rules)
 	_verify_bargain_relics(rules)
+	_verify_vocation_relics(rules)
 	_verify_wayfarer_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)

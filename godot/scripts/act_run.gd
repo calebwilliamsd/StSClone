@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Content.BARGAIN_RELICS_VERSION
+const VERSION := Content.VOCATION_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -31,6 +31,7 @@ const BOSS_SALT := 0x106ba703
 const SHUFFLE_SALT := 0x27d4eb2f
 const PICKUP_SALT := 0x5a7c00
 const BARGAIN_SALT := 0x6e41d9b3
+const OWN_RELIC_WEIGHT := 4
 const POTION_DROP_SALT := 0x5841da7b
 const POTION_TYPE_SALT := 0xb624fe79
 const TRIAL_SHUFFLE_SALT := 0xe88961cb
@@ -429,6 +430,12 @@ func _append_note(note: Dictionary) -> void:
 
 func _relic_offer() -> Variant:
 	var pool := _available_relics()
+	if state.version >= Content.VOCATION_RELICS_VERSION:
+		# A character's own relics are three among well over a hundred, so each is drawn four times as often.
+		for id in pool.duplicate():
+			if _relics[id].has("character"):
+				for _copy in range(OWN_RELIC_WEIGHT - 1):
+					pool.append(id)
 	if pool.is_empty():
 		return null
 	return pool[_random() % pool.size()]
