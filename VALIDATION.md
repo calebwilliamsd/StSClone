@@ -1,5 +1,22 @@
 # Validation
 
+## December 10, 2026 — Belfry Watchman
+
+- Campaign version 65 adds the Belfry Watchman to one fifth of Mute Belfry elite rooms, completing all 15 elite encounters. All 443 combat checks passed, including 7 Vigil checks: the panel value, 3 unspent Energy giving 6 Strength, no Energy giving none, a fallen Watchman gaining none, a real end-turn command applying the Vigil and matching the Energy left, and validation of a zero Vigil. The 120 default act checks passed, including a check that v65 changes only Mute Belfry elites. 22 save checks and 880 slice checks passed, and the Carillon, Belfry Watchman, Silent Verger and Tower Clock showcases still win.
+- An independent read-only review confirmed that ending the turn is the only path to the Vigil, that it cannot fire after the fight ends, that the Energy read is the true unspent amount (nothing carries Energy over, and no card can drive it negative), that the end-turn presentation reaches the new lantern effect, and that earlier comparisons keep their pinned versions. It found no defects. It noted that the test policy's spending bonus only cancels its usual cost penalty, so the bot can still end a turn with Energy left, and that it may drink the Spark Vial and then leave the Energy unspent; both affect only the balance samples.
+- The first tuning (76 HP, 12- and 14-damage attacks) cost about 3 HP more per Pilgrim fight than the elites it replaces. Matched three-act runs for the final 70-HP tuning used seeds 14800–14863 and holdout seeds 14900–14931 across all four characters, compared against the original Mute Belfry elite, the Hush Abbess, the Tower Clock or the Silent Verger in the same room with identical decks, HP and shuffle seeds.
+
+| Oath | Sample | Matched elites | Total HP lost, original → Watchman | Total turns | Three-act clears, v64 → v65 |
+|---|---|---:|---:|---:|---:|
+| Pilgrim | main | 61 | 343 → 459 | 292 → 273 | 215/256 → 218/256 |
+| Pilgrim | holdout | 21 | 182 → 139 | 99 → 92 | 112/128 → 113/128 |
+| Final measure | main | 18 | 142 → 158 | 98 → 90 | 41/256 → 41/256 |
+| Final measure | holdout | 4 | 59 → 62 | 34 → 25 | 20/128 → 20/128 |
+
+- Two matched Final measure fights against the Watchman were lost on the main sample, against none against the originals; act clears were unchanged or higher. The Watchman is about 2 HP harder per Pilgrim fight on the main sample and 2 HP easier on the holdout. Final measure samples are small because few runs reach the third act. Human balance remains open.
+- The seed 20 native showcase with the Iron Ward deck won on turn six with 53 HP after one Vigil. The recording at 1440×900 and 60 FPS shows the new rig in the watch gallery, the lantern flaring with the Strength it gained and the defeat. [Full encounter recording](dist/Bellwrought-Belfry-Watchman.mp4)
+- A genuine v65 route on seed 14819 entered the Belfry Watchman and autosaved on turn two at 58 HP. The exported game pack restored that save exactly, won without leaving Energy unspent and granted the reward. The same decisions saved as version 64 restored to the original Mute Belfry elite fight. These checks used separate test save files. The ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Kiln Colossus
 
 - Campaign version 64 adds the Kiln Colossus to one fifth of Kilnward elite rooms, the fourteenth of 15 elite encounters. All 436 combat checks passed, including 6 molten-core checks: the panel values, damage above half not cracking the core, reaching half giving 12 Block and 2 Strength, the core cracking only once, a killing blow skipping it, and validation of a zero core. The 119 default act checks passed, including a check that v64 changes only Kilnward elites. 22 save checks and 880 slice checks passed, and the Carillon, Kiln Colossus, Reflux Smelter and Bellows Twins showcases still win.

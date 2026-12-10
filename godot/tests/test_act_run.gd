@@ -861,6 +861,10 @@ func _initialize() -> void:
 		_report_tower_clock(13600, 32)
 	if "--tower-clock-holdout" in OS.get_cmdline_user_args():
 		_report_tower_clock(13700, 16)
+	if "--belfry-watchman-matrix" in OS.get_cmdline_user_args():
+		_report_belfry_watchman(14800, 64)
+	if "--belfry-watchman-holdout" in OS.get_cmdline_user_args():
+		_report_belfry_watchman(14900, 32)
 	if "--kiln-colossus-matrix" in OS.get_cmdline_user_args():
 		_report_kiln_colossus(14600, 64)
 	if "--kiln-colossus-holdout" in OS.get_cmdline_user_args():
@@ -2247,6 +2251,65 @@ func _report_casting_crew(first_seed: int, count: int) -> void:
 		print("Casting Crew %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
 			JSON.stringify({"acts": acts, "matches": fights, "first_kills": first_kills, "shared_rewards": shared_rewards})])
 
+func _report_belfry_watchman(first_seed: int, count: int) -> void:
+	var versions := [Campaign.BELFRY_WATCHMAN_VERSION - 1, Campaign.BELFRY_WATCHMAN_VERSION]
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var acts := [{"clears": 0, "boss_arrivals": 0, "boss_hp": 0}, {"clears": 0, "boss_arrivals": 0, "boss_hp": 0}]
+		var elite := [{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0},
+			{"turns": 0, "hp_lost": 0, "defeats": 0, "potions_used": 0}]
+		var pairs := 0
+		var shared_rewards := 0
+		var reward_gold := 0
+		var reward_relics := 0
+		var exact := true
+		var matched_entry := true
+		var matched_rewards := true
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true,
+				"repeat_shop_purchases": true, "route_preference": "elite", "route_preference_act": 2, "track_fights": true, "track_fight_act": 2}
+			for seed in range(first_seed, first_seed + count):
+				var outcomes := []
+				for variant in range(versions.size()):
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, versions[variant], config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok \
+						and restored.run.state == run.state and restored.run.journal == run.journal \
+						and run.state.result in ["victory", "defeat"]
+					acts[variant].clears += int(run.state.result == "victory")
+					acts[variant].boss_arrivals += int(played.boss_entry_hp >= 0)
+					acts[variant].boss_hp += maxi(0, played.boss_entry_hp)
+					outcomes.append(played.fight_samples)
+				for room in outcomes[1]:
+					var warden: Dictionary = outcomes[1][room]
+					if warden.options.encounter != Campaign.BELFRY_WATCHMAN:
+						continue
+					var sexton: Dictionary = outcomes[0].get(room, {})
+					if sexton.is_empty() or not sexton.options.encounter in ["hollow_elite", Campaign.HUSH_ABBESS, Campaign.TOWER_CLOCK, Campaign.SILENT_VERGER] \
+							or sexton.options.merged({"encounter": Campaign.BELFRY_WATCHMAN}, true) != warden.options:
+						matched_entry = false
+						break
+					pairs += 1
+					var matched := [sexton, warden]
+					for variant in range(matched.size()):
+						var sample: Dictionary = matched[variant]
+						for key in ["turns", "hp_lost", "potions_used"]:
+							elite[variant][key] += sample[key]
+						elite[variant].defeats += int(sample.defeat)
+					if not sexton.defeat and not warden.defeat:
+						shared_rewards += 1
+						matched_rewards = matched_rewards and sexton.reward == warden.reward
+						reward_gold += warden.reward.gold_gained
+						reward_relics += int(warden.reward.relic_gained != null)
+					# Later fights may start with different HP or inventory after this encounter.
+					break
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Belfry Watchman comparison replays and restores every run" % oath, exact)
+		_check("%s Belfry Watchman compares the first substitution with identical entry state and elite rewards" % oath,
+			matched_entry and matched_rewards and pairs > 0 and shared_rewards > 0)
+		print("Belfry Watchman %s %d–%d: %s" % [oath, first_seed, first_seed + count - 1,
+			JSON.stringify({"acts": acts, "pairs": pairs, "original": elite[0], "watchman": elite[1], "shared_rewards": shared_rewards})])
+
 func _report_silent_verger(first_seed: int, count: int) -> void:
 	var versions := [Campaign.SILENT_VERGER_VERSION - 1, Campaign.SILENT_VERGER_VERSION]
 	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
@@ -3606,6 +3669,20 @@ func _verify_tideglass_rotation() -> void:
 					colossi_stable = colossi_stable and act == 1 and slot.kind == "elite" and after._encounter(slot) == Campaign.KILN_COLOSSUS
 					colossi_found += 1
 	_check("the Kiln Colossus replaces only Kilnward elites from v64", colossi_stable and colossi_found > 0)
+	var watchmen_found := 0
+	var watchmen_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Campaign.KILN_COLOSSUS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Campaign.BELFRY_WATCHMAN_VERSION)
+		watchmen_stable = watchmen_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				if slot.kind in ["fight", "elite", "boss"] and after._encounter(slot) != before._encounter(slot):
+					watchmen_stable = watchmen_stable and act == 2 and slot.kind == "elite" and after._encounter(slot) == Campaign.BELFRY_WATCHMAN
+					watchmen_found += 1
+	_check("the Belfry Watchman replaces only Mute Belfry elites from v65", watchmen_stable and watchmen_found > 0)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

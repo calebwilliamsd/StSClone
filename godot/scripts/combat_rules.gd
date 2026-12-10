@@ -165,6 +165,8 @@ func validate_content() -> String:
 					or not _natural(enemy.get("hp")) or enemy["hp"] == 0 \
 					or typeof(enemy.get("moves")) != TYPE_ARRAY or enemy["moves"].is_empty():
 				return "Invalid enemy: " + str(id)
+			if enemy.has("vigil") and (not _natural(enemy.vigil) or enemy.vigil == 0):
+				return "A vigil requires positive Strength: " + str(id)
 			if enemy.has("molten") and (not _natural(enemy.molten) or enemy.molten == 0
 					or not _natural(enemy.get("molten_strength"))):
 				return "A molten core requires positive Block and a Strength amount: " + str(id)
@@ -1120,6 +1122,18 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
 
+# Energy left unspent when the player ends the turn feeds every living vigil Strength.
+func _keep_vigils(state: Dictionary) -> void:
+	var unspent: int = int(state.energy)
+	if unspent <= 0:
+		return
+	for index in range(state.enemies.size()):
+		var watchman: Dictionary = state.enemies[index]
+		if watchman.hp <= 0 or not watchman.has("vigil"):
+			continue
+		_log(state, "vigil", {"actor": watchman.name, "target": index, "energy": unspent, "amount": unspent * int(watchman.vigil)})
+		_give_status(state, watchman, "strength", unspent * int(watchman.vigil))
+
 # Each Skill the player plays makes every living censer gain its Block.
 func _swing_censers(state: Dictionary) -> void:
 	for index in range(state.enemies.size()):
@@ -1276,6 +1290,7 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 
 func _end_turn(state: Dictionary) -> void:
+	_keep_vigils(state)
 	_tick_duration(state["player"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
@@ -1415,6 +1430,8 @@ func start(options: Dictionary) -> Dictionary:
 			actor["burst"] = enemy.burst
 		if enemy.has("grief"):
 			actor["grief"] = enemy.grief
+		if enemy.has("vigil"):
+			actor["vigil"] = enemy.vigil
 		if enemy.has("molten"):
 			actor["molten"] = enemy.molten
 			actor["molten_strength"] = enemy.molten_strength
@@ -1709,6 +1726,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["burst"] = enemy.burst
 		if enemy.has("grief"):
 			shown["grief"] = enemy.grief
+		if enemy.has("vigil"):
+			shown["vigil"] = enemy.vigil
 		if enemy.has("molten"):
 			shown["molten"] = enemy.molten
 			shown["molten_strength"] = enemy.molten_strength

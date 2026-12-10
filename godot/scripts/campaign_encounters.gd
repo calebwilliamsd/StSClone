@@ -9,6 +9,9 @@ static func encounters() -> Dictionary:
 			{"kind": "pour_mantle", "amount": 6, "mantle": 3}, _move("attack", 7, 2),
 			{"kind": "slag_cast", "amount": 8, "per_mantle": 4}
 		])],
+		Campaign.BELFRY_WATCHMAN: [_enemy(Campaign.BELFRY_WATCHMAN_NAME, 70, [
+			_move("attack", 11), _move("block", 10), _move("attack", 4, 3), _move("attack", 13)
+		]).merged({"vigil": 2})],
 		Campaign.KILN_COLOSSUS: [_enemy(Campaign.KILN_COLOSSUS_NAME, 72, [
 			_move("attack", 11), _move("attack", 5, 2), _move("block", 8), _move("attack", 13)
 		]).merged({"molten": 12, "molten_strength": 2})],

@@ -66,6 +66,7 @@ var reflux_smelter := false
 var silent_verger := false
 var drowned_anchorite := false
 var kiln_colossus := false
+var belfry_watchman := false
 var slagwright := false
 var duet := false
 var sluiceheart := false
@@ -129,6 +130,7 @@ func _initialize() -> void:
 	silent_verger = "--silent-verger" in OS.get_cmdline_user_args()
 	drowned_anchorite = "--drowned-anchorite" in OS.get_cmdline_user_args()
 	kiln_colossus = "--kiln-colossus" in OS.get_cmdline_user_args()
+	belfry_watchman = "--belfry-watchman" in OS.get_cmdline_user_args()
 	slagwright = "--slagwright" in OS.get_cmdline_user_args()
 	duet = "--duet" in OS.get_cmdline_user_args()
 	sluiceheart = "--sluiceheart" in OS.get_cmdline_user_args()
@@ -221,6 +223,9 @@ func _play_showcase() -> void:
 	if slagwright:
 		options = {"seed": 3, "encounter": Campaign.SLAGWRIGHT, "regionName": "Kilnward",
 			"deck": Content.deck_presets().pressure, "relics": ["copperLatch", "spareRatchet"]}
+	if belfry_watchman:
+		options = {"seed": 20, "encounter": Campaign.BELFRY_WATCHMAN, "regionName": "The Mute Belfry",
+			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
 	if kiln_colossus:
 		options = {"seed": 18, "encounter": Campaign.KILN_COLOSSUS, "regionName": "The Kilnward",
 			"deck": Content.deck_presets().bulwark, "relics": ["copperLatch", "spareRatchet"]}
@@ -499,6 +504,11 @@ func _play_showcase() -> void:
 	elif slagwright:
 		if not await _play_slagwright_showcase():
 			push_error("Slagwright showcase missed targeting, the Mantle trade, the Cast forecast, or victory.")
+			quit(1)
+			return
+	elif belfry_watchman:
+		if not await _play_belfry_watchman_showcase():
+			push_error("Belfry Watchman showcase missed the Vigil warning or victory.")
 			quit(1)
 			return
 	elif kiln_colossus:
@@ -2004,6 +2014,17 @@ func _play_slagwright_showcase() -> bool:
 		return false
 	print("Slagwright: two hits shed two Mantle layers for 2 Scorch and cut Slag Cast from 20 to 12.")
 	return true
+
+func _play_belfry_watchman_showcase() -> bool:
+	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["BelfryWatchman"] \
+			or not screen.enemy_row.get_child(0).accessibility_name.contains("for each Energy you left unspent"):
+		return false
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var kept: Array = screen.combat.events.filter(func(event): return event.kind == "vigil")
+	print("Belfry Watchman: %d Vigils. Victory on turn %d with %d HP." % [kept.size(), screen.combat.turn, screen.combat.player.hp])
+	return not kept.is_empty()
 
 func _play_kiln_colossus_showcase() -> bool:
 	if screen.stage.opponents.map(func(actor): return str(actor.name)) != ["KilnColossus"] \

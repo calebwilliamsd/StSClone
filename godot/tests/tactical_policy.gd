@@ -520,6 +520,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var grieving: Variant = enemies[index].intent
 			if enemies[index].hp > 0 and enemies[index].has("grief") and grieving != null and grieving.kind in DIRECT_ATTACKS:
 				grieving.amount += mourned * int(enemies[index].grief)
+	# Energy spent now cannot feed a Watchman's Vigil at the end of the turn.
+	for index in range(enemies.size()):
+		if visible.enemies[index].has("vigil") and enemies[index].hp > 0 and card.cost > 0:
+			score += float(visible.enemies[index].vigil) * card.cost * 0.8
 	# Cracking a Colossus to half HP without killing it floods it with Block and Strength.
 	for index in range(enemies.size()):
 		var colossus: Dictionary = visible.enemies[index]

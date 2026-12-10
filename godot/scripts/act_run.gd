@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.KILN_COLOSSUS_VERSION
+const VERSION := Campaign.BELFRY_WATCHMAN_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -56,6 +56,7 @@ const REFLUX_SMELTER_SALT := 0x1a6fd357
 const SILENT_VERGER_SALT := 0x5c93e0b7
 const DROWNED_ANCHORITE_SALT := 0x2d84b6f1
 const KILN_COLOSSUS_SALT := 0x6be1a2c5
+const BELFRY_WATCHMAN_SALT := 0x39d7f40b
 
 var state: Dictionary
 var journal: Array[Dictionary] = []
@@ -176,6 +177,8 @@ func _encounter(room: Dictionary) -> String:
 				return Campaign.BELLOWS_TWINS
 			if state.act == 1 and state.version >= Campaign.SLAGWRIGHT_VERSION and _room_roll(room, ELITE_SALT) % 2 == 0:
 				return Campaign.SLAGWRIGHT
+			if state.act == 2 and state.version >= Campaign.BELFRY_WATCHMAN_VERSION and _room_roll(room, BELFRY_WATCHMAN_SALT) % 5 == 0:
+				return Campaign.BELFRY_WATCHMAN
 			if state.act == 2 and state.version >= Campaign.SILENT_VERGER_VERSION and _room_roll(room, SILENT_VERGER_SALT) % 4 == 0:
 				return Campaign.SILENT_VERGER
 			if state.act == 2 and state.version >= Campaign.TOWER_CLOCK_VERSION and _room_roll(room, TOWER_CLOCK_SALT) % 3 == 0:

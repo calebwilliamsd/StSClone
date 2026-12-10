@@ -26,12 +26,12 @@ const GUILD_DECK := [
 const ENCOUNTER_KEYS := ["corroded", "rookery", "sexton", "carillon", "bell_escort",
 	"carillon_trial", "furnace_cantor", "hollow_crown", Campaign.TRIAL_ENCOUNTER, Campaign.DUET_ENCOUNTER,
 	Campaign.SLUICEHEART, Campaign.KILN_MATRON, Campaign.MOURNING_HARP, Campaign.SALTCOIL, Campaign.DROSS_SAINT,
-	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS, Campaign.WRECK_CREW, Campaign.BELLOWS_TWINS, Campaign.TOWER_CLOCK, Campaign.BARNACLE_HULK, Campaign.REFLUX_SMELTER, Campaign.SILENT_VERGER, Campaign.DROWNED_ANCHORITE, Campaign.KILN_COLOSSUS]
+	Campaign.LAST_WITNESS, "kiln_choir", Campaign.TIDEGLASS_PATROL, Campaign.LOCKWARDEN, Campaign.CASTING_CREW, Campaign.SLAGWRIGHT, Campaign.KNELL_ECHOES, Campaign.HUSH_ABBESS, Campaign.BRINE_LEECHES, Campaign.KILN_SAPPERS, Campaign.VESPER_THIEVES, Campaign.MIMIC_POOL, Campaign.SLAG_HOUNDS, Campaign.LANTERN_WAKE, Campaign.REEF_SHELLBACKS, Campaign.EMBER_HUSKS, Campaign.DIRGE_MOURNERS, Campaign.WRECK_CREW, Campaign.BELLOWS_TWINS, Campaign.TOWER_CLOCK, Campaign.BARNACLE_HULK, Campaign.REFLUX_SMELTER, Campaign.SILENT_VERGER, Campaign.DROWNED_ANCHORITE, Campaign.KILN_COLOSSUS, Campaign.BELFRY_WATCHMAN]
 const ENCOUNTER_NAMES := ["Corroded Beadle", "Rookery", "Sexton of Glass", "The Drowned Carillon", "Bell Escort",
 	"Carillon · Campaign", "Furnace Cantor", "Hollow Crown", Campaign.TRIAL_BOSS, Campaign.DUET_NAME,
 	Campaign.SLUICEHEART_NAME, Campaign.KILN_MATRON_NAME, Campaign.MOURNING_HARP_NAME, Campaign.SALTCOIL_NAME,
 	Campaign.DROSS_SAINT_NAME, Campaign.LAST_WITNESS_NAME, "Kiln Choir", Campaign.TIDEGLASS_PATROL_NAME,
-	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME, Campaign.WRECK_CREW_NAME, Campaign.BELLOWS_TWINS_NAME, Campaign.TOWER_CLOCK_NAME, Campaign.BARNACLE_HULK_NAME, Campaign.REFLUX_SMELTER_NAME, Campaign.SILENT_VERGER_NAME, Campaign.DROWNED_ANCHORITE_NAME, Campaign.KILN_COLOSSUS_NAME]
+	Campaign.LOCKWARDEN_NAME, Campaign.CASTING_CREW_NAME, Campaign.SLAGWRIGHT_NAME, Campaign.KNELL_ECHOES_NAME, Campaign.HUSH_ABBESS_NAME, Campaign.BRINE_LEECHES_NAME, Campaign.KILN_SAPPERS_NAME, Campaign.VESPER_THIEVES_NAME, Campaign.MIMIC_POOL_NAME, Campaign.SLAG_HOUNDS_NAME, Campaign.LANTERN_WAKE_NAME, Campaign.REEF_SHELLBACKS_NAME, Campaign.EMBER_HUSKS_NAME, Campaign.DIRGE_MOURNERS_NAME, Campaign.WRECK_CREW_NAME, Campaign.BELLOWS_TWINS_NAME, Campaign.TOWER_CLOCK_NAME, Campaign.BARNACLE_HULK_NAME, Campaign.REFLUX_SMELTER_NAME, Campaign.SILENT_VERGER_NAME, Campaign.DROWNED_ANCHORITE_NAME, Campaign.KILN_COLOSSUS_NAME, Campaign.BELFRY_WATCHMAN_NAME]
 const LAB_DECKS := [
 	{"key": "starter", "label": "Starter", "relics": ["copperLatch"]},
 	{"key": "pressure", "label": "Guard Break", "relics": ["copperLatch", "spareRatchet"]},
@@ -218,6 +218,7 @@ func _build_interface() -> void:
 			Campaign.SILENT_VERGER: encounter_name = Campaign.SILENT_VERGER_NAME
 			Campaign.DROWNED_ANCHORITE: encounter_name = Campaign.DROWNED_ANCHORITE_NAME
 			Campaign.KILN_COLOSSUS: encounter_name = Campaign.KILN_COLOSSUS_NAME
+			Campaign.BELFRY_WATCHMAN: encounter_name = Campaign.BELFRY_WATCHMAN_NAME
 		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
 			19, Color("#e2d9c8")))
 	var filler := Control.new()
@@ -670,6 +671,8 @@ func _render() -> void:
 			lines.append("Slag Cast  ·  %d Mantle spent" % event.mantle)
 		elif event.kind == "muster" and event.raised != "":
 			lines.append("Muster  ·  The %s raises the %s" % [event.actor, event.raised])
+		elif event.kind == "vigil":
+			lines.append("Vigil  ·  The %s gains %d Strength from %d unspent Energy" % [event.actor, event.amount, event.energy])
 		elif event.kind == "molten":
 			lines.append("Molten core  ·  The %s gains %d Block and %d Strength" % [event.actor, event.block, event.strength])
 		elif event.kind == "moored":
@@ -817,6 +820,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	if enemy.get("mantle", 0) > 0:
 		heading_text += "   ·   %d Mantle" % enemy.mantle
 		panel.tooltip_text = "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left."
+		panel.accessibility_name += " " + panel.tooltip_text
+	if enemy.has("vigil"):
+		heading_text += "   ·   Vigil %d" % enemy.vigil
+		panel.tooltip_text = "When you end your turn, it gains %d Strength for each Energy you left unspent." % enemy.vigil
 		panel.accessibility_name += " " + panel.tooltip_text
 	if enemy.has("molten"):
 		heading_text += "   ·   Molten core %s" % ("spent" if enemy.molten_spent else "%d/%d" % [enemy.molten, enemy.molten_strength])

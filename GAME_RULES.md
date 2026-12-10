@@ -88,6 +88,12 @@ Starting in version 45, half of Kilnward elite rooms roll the Slagwright in plac
 
 Pour Mantle grants 6 Block and sets the Mantle to 3. Each hit from a player attack that deals at least 1 damage before Block and leaves the Slagwright standing sheds one Mantle and gives the player 1 Scorch, including hits absorbed by Block. A lethal hit sheds nothing. Poison, Scorch and potion damage do not shed. Slag Cast deals 8 damage plus 4 for each remaining Mantle before modifiers, then spends the Mantle. The intent and the aiming forecast show the Mantle shed, the Scorch gained and the resulting Slag Cast.
 
+## The Belfry Watchman
+
+Starting in version 65, one fifth of Mute Belfry elite rooms roll the Belfry Watchman, checked before the Silent Verger, Tower Clock and Hush Abbess rolls. The Watchman has 70 HP and cycles an 11-damage attack, 10 Block, three 4-damage hits and a 13-damage attack.
+
+The Watchman has Vigil 2. When you end your turn, it gains 2 Strength for each Energy you left unspent, before Retain, Ethereal and its own move resolve. Spending all your Energy gives it nothing. The panel shows the Vigil value. The encounter uses the same seeded elite reward table.
+
 ## The Silent Verger
 
 Starting in version 62, one quarter of Mute Belfry elite rooms roll the Silent Verger, checked before the Tower Clock and Hush Abbess rolls. The Verger has 78 HP and cycles a 13-damage attack, three 4-damage hits, 10 Block and 2 Strength.

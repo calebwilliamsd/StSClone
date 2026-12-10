@@ -933,6 +933,31 @@ func _verify_vesper_thieves(rules: RefCounted) -> void:
 		rules.view(later).enemies[0].intent.kind == "attack" and rules.dispatch(later, end).ok
 		and later.player.hp == hp_before - 1 and later.enemies[0].block == 0)
 
+func _verify_belfry_watchman(rules: RefCounted) -> void:
+	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.BELFRY_WATCHMAN)
+	var open: Dictionary = rules.start(options)
+	_check("the Belfry Watchman shows Vigil 2", rules.view(open).enemies[0].vigil == 2)
+	var idle: Dictionary = rules.start(options)
+	idle.energy = 3
+	rules._keep_vigils(idle)
+	_check("ending a turn with 3 Energy unspent gives it 6 Strength",
+		idle.enemies[0].status.strength == 6 and idle.events.any(func(event): return event.kind == "vigil" and event.energy == 3))
+	var spent: Dictionary = rules.start(options)
+	spent.energy = 0
+	rules._keep_vigils(spent)
+	_check("ending a turn with no Energy left gives it none", spent.enemies[0].status.strength == 0)
+	var fallen: Dictionary = rules.start(options)
+	fallen.enemies[0].hp = 0
+	rules._keep_vigils(fallen)
+	_check("a fallen Watchman gains no Strength", fallen.enemies[0].status.strength == 0)
+	var ended: Dictionary = rules.start(options)
+	var energy_left: int = ended.energy
+	_check("ending the turn through the rules applies the Vigil",
+		rules.dispatch(ended, {"type": "end"}).ok)
+	_check("its Strength matches the Energy that was left", ended.enemies[0].status.strength == energy_left * 2)
+	var invalid := Rules.new({}, {"broken": [{"name": "Glass", "hp": 12, "vigil": 0, "moves": [{"kind": "attack", "amount": 3}]}]})
+	_check("a zero vigil fails validation", "vigil" in invalid.validation_error)
+
 func _verify_kiln_colossus(rules: RefCounted) -> void:
 	var options := _options(["copperSplinter", "copperSplinter", "closeShutters", "closeShutters", "closeShutters"], Campaign.KILN_COLOSSUS)
 	var open: Dictionary = rules.start(options)
@@ -1366,6 +1391,7 @@ func _initialize() -> void:
 	_verify_silent_verger(rules)
 	_verify_drowned_anchorite(rules)
 	_verify_kiln_colossus(rules)
+	_verify_belfry_watchman(rules)
 
 	var kiln_options := _options(["closeShutters"], "furnace_cantor")
 	var kiln := rules.start(kiln_options)
