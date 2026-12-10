@@ -496,6 +496,24 @@ Campaign version 82 adds a half-HP trigger and six shared relics that use it, fo
 | Rusted Nail | Every living enemy gains 2 Vulnerable. |
 | Tar Cloak | Gain 2 Dexterity. |
 
+## Ward relics
+
+Campaign version 83 adds a debuff trigger and six shared relics that use it, for 96 relics in all. Version 82 and older journals keep their original pools. Each Ward relic triggers once per combat, the first time you gain Weak, Vulnerable, Poison or Scorch from any source. They resolve on the same schedule as Brink relics:
+- An enemy's debuff resolves them after that enemy's whole turn.
+- A debuff during a card or potion, such as Scorch from a Mantle, resolves them before that command finishes.
+- Weak you start a fight with resolves them before your first turn begins.
+
+They may not draw cards or give Energy. If Thorn Collar's damage defeats the last enemy, you win at once, before any Poison or Scorch on you ticks.
+
+| Relic | Effect |
+|---|---|
+| Salt Ward | Remove up to 2 of each of your Weak, Vulnerable, Poison and Scorch. |
+| Thorn Collar | Deal 6 damage to every enemy, through Block. |
+| Lead Lining | Gain 1 Dexterity. |
+| Spite Thorn | Gain 1 Strength. |
+| Bitter Root | Heal 5 HP. |
+| Gall Stone | Every living enemy gains 3 Poison. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

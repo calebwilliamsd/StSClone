@@ -1,5 +1,39 @@
 # Validation
 
+## December 10, 2026 — Ward relics and the debuff trigger
+
+- Campaign version 83 adds a first-debuff relic trigger and six shared relics, for 96 of the 150-relic target.
+  - The trigger fires on the first Weak, Vulnerable, Poison or Scorch the hero gains.
+  - It adds a new "cleanse" relic effect and allows the potion-only blast effect on relics.
+  - The pending trigger is deferred the same way as the half-HP trigger.
+- All 562 combat checks passed, including 6 new checks:
+  - The relics wait for a debuff.
+  - The Sexton's opening Vulnerable triggers all six after its turn. Salt Ward clears the Vulnerable, Bitter Root heals 5 against an identical relic-free fight, and the hero gains 1 Strength and 1 Dexterity. The Sexton takes 6 more damage and gains 3 Poison.
+  - Starting a fight with 3 Weak triggers Salt Ward at once, leaving 1.
+  - Thorn Collar killing the last enemy after its turn wins before the hero's Poison ticks.
+  - Validation rejects an Energy-giving debuff relic.
+- The 138 default act checks passed, including a check that v83 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Ward, Brink and Mill showcases still win.
+- An independent read-only review found one defect, now fixed. Thorn Collar is the first relic that deals damage. When it killed the last enemy between enemy turns, nothing declared the win until the hero's next turn began. A probe had the hero's own Poison then kill them, turning a won fight into a defeat. Every relic flush now settles the fight. The review also confirmed:
+  - Every way the hero gains a debuff sets the flag, and the flag is flushed before the command returns.
+  - Cleanse is not accepted on cards.
+  - Combat previews are no less accurate than before.
+- In the first report run, Thorn Collar was offered 8 times and never bought, and Salt Ward never triggered. I raised their campaign-bot values from 3.9 to 4.3 and from 3.4 to 3.8 respectively. After that change and the fix, on seeds 18400–18423 and holdout 18500–18523:
+  - All 768 matched campaigns used legal actions, reproduced every simulated combat and restored the terminal save exactly.
+  - Every new relic was acquired and triggered in both samples, and every report gate passed.
+  - Clears went from 224 to 223 of 768 (main 113 → 110, holdout 111 → 113). Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Salt Ward | 7 / 1 | 36 / 18 | 9 |
+| Thorn Collar | 12 / 6 | 46 / 22 | 7 |
+| Lead Lining | 2 / 0 | 97 / 36 | 16 |
+| Spite Thorn | 4 / 0 | 84 / 33 | 13 |
+| Bitter Root | 3 / 1 | 38 / 20 | 8 |
+| Gall Stone | 1 / 1 | 104 / 41 | 15 |
+
+- The seed 68 native showcase, starting at 70 of 80 HP against the Sexton, won on turn three with 71 HP after all six relics fired on the Sexton's opening Vulnerable. [Full encounter recording](dist/Bellwrought-Ward-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Brink relics and the half-HP trigger
 
 - Campaign version 82 adds a first-time-at-half-HP relic trigger and six shared relics, for 90 of the 150-relic target.

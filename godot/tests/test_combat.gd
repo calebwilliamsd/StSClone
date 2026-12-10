@@ -410,6 +410,44 @@ func _verify_distinct_relics() -> void:
 		print("Relics with the same trigger and effect kinds: %s" % [copies])
 	_check("no two relics share the same trigger and effect kinds", copies.is_empty())
 
+func _verify_ward_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var end := {"type": "end"}
+	var plain_options := _options(deck, "sexton", 42, 50)
+	plain_options.maxHp = 64
+	var plain: Dictionary = rules.start(plain_options)
+	rules.dispatch(plain, end)
+	var options := _options(deck, "sexton", 42, 50)
+	options.maxHp = 64
+	options.relics = ["saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone"]
+	var state: Dictionary = rules.start(options)
+	_check("Ward relics wait for the first debuff", state.relics.all(func(id): return not state.relicUsed[id]))
+	rules.dispatch(state, end)
+	_check("the Sexton's Vulnerable triggers all six Ward relics after its turn", plain.player.status.vulnerable == 2
+		and state.turn == 2 and state.relics.all(func(id): return state.relicUsed[id]) and not state.has("debuffPending"))
+	_check("the Ward relics shed the Vulnerable, heal, give Strength and Dexterity, and hit and poison the Sexton",
+		state.player.status.vulnerable == 0 and state.player.hp == plain.player.hp + 5
+		and state.player.status.strength == 1 and state.player.status.dexterity == 1
+		and state.enemies[0].hp == plain.enemies[0].hp - 6 and state.enemies[0].status.poison == 3)
+	var weak_options := _options(deck, "corroded", 42, 64)
+	weak_options.playerStartWeak = 3
+	weak_options.relics = ["saltWard"]
+	var weak: Dictionary = rules.start(weak_options)
+	_check("starting a fight Weak triggers Salt Ward at once and leaves the rest", weak.relicUsed.saltWard
+		and weak.player.status.weak == 1 and not weak.has("debuffPending"))
+	var last_options := _options(deck, "sexton", 42, 3)
+	last_options.relics = ["thornCollar"]
+	var last: Dictionary = rules.start(last_options)
+	last.enemies[0].hp = 6
+	last.player.status.poison = 3
+	rules.dispatch(last, end)
+	_check("Thorn Collar killing the last enemy after its turn wins before the hero's Poison ticks",
+		last.result == "victory" and last.turn == 1 and last.player.hp == 3)
+	var bad := Rules.new({}, {}, {"badWard": {"name": "Bad Ward", "description": "x", "trigger": "first_debuffed",
+		"effects": [{"kind": "energy", "amount": 1}]}})
+	_check("debuff relics may not give Energy", "Invalid relic" in bad.validation_error)
+
 func _verify_brink_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -2033,6 +2071,7 @@ func _initialize() -> void:
 	_verify_keeper_relics(rules)
 	_verify_mill_relics(rules)
 	_verify_brink_relics(rules)
+	_verify_ward_relics(rules)
 	_verify_distinct_relics()
 	_verify_tinctures(rules)
 	_verify_distillates(rules)

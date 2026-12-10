@@ -415,6 +415,10 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.8
 		"bankedEmber":
 			return 3.8
+		"saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone":
+			# Most fights include a debuffing enemy sooner or later.
+			return {"saltWard": 3.8, "thornCollar": 4.3, "leadLining": 3.6, "spiteThorn": 3.8,
+				"bitterRoot": 3.5, "gallStone": 3.8}[id]
 		"lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak":
 			# Insurance for long or close fights; worth a little more once the campaign has drawn blood.
 			var brink_base: float = {"lastCandle": 3.8, "splintedShield": 3.6, "bloodOath": 3.8,

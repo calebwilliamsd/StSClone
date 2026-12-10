@@ -93,7 +93,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"bloodOath": "+2 Strength at half HP",
 	"hollowBell": "Every enemy gains 2 Weak",
 	"rustedNail": "Every enemy gains 2 Vulnerable",
-	"tarCloak": "+2 Dexterity at half HP"
+	"tarCloak": "+2 Dexterity at half HP",
+	"saltWard": "Shed 2 of each debuff",
+	"thornCollar": "6 damage to all when debuffed",
+	"leadLining": "+1 Dexterity when debuffed",
+	"spiteThorn": "+1 Strength when debuffed",
+	"bitterRoot": "Heal 5 when debuffed",
+	"gallStone": "Every enemy gains 3 Poison"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -161,6 +167,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Keeper Relics", "relics": ["bankedEmber", "misersPurse", "slackTide", "grudgeKnot", "bruiseSalve", "shellPlate"]},
 	{"key": "pressure", "label": "Bellkeeper · Mill Relics", "relics": ["deckhandsGlove", "turnstone", "millwheel", "spindle", "siltSieve", "loomShuttle"]},
 	{"key": "pressure", "label": "Bellkeeper · Brink Relics", "relics": ["lastCandle", "splintedShield", "bloodOath", "hollowBell", "rustedNail", "tarCloak"]},
+	{"key": "pressure", "label": "Bellkeeper · Ward Relics", "relics": ["saltWard", "thornCollar", "leadLining", "spiteThorn", "bitterRoot", "gallStone"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
@@ -776,6 +783,8 @@ func _render() -> void:
 			lines.append("%s shattered" % ("Both gate seals" if event.seals.size() == 2 else "%d HP gate seal" % event.seals[0]))
 		elif event.kind == "gatefall_strike":
 			lines.append("Gatefall  ·  %d live seals" % event.seals)
+		elif event.kind == "cleanse":
+			lines.append("%s shed %d %s" % [rules.relic_definitions[event.source].name if rules.relic_definitions.has(event.source) else "You", event.amount, event.key.capitalize()])
 		elif event.kind == "mantle_shed":
 			lines.append("Mantle shed  ·  +1 Scorch to you  ·  %d left" % event.remaining)
 		elif event.kind == "pour_mantle":

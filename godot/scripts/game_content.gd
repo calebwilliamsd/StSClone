@@ -28,6 +28,7 @@ const WATCH_RELICS_VERSION := 79
 const KEEPER_RELICS_VERSION := 80
 const MILL_RELICS_VERSION := 81
 const BRINK_RELICS_VERSION := 82
+const WARD_RELICS_VERSION := 83
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -726,6 +727,42 @@ static func relics() -> Dictionary:
 			"description": "The first time you are at or below half HP each combat, gain 2 Dexterity.",
 			"introduced_in": BRINK_RELICS_VERSION, "trigger": "first_bloodied",
 			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 2}]
+		},
+		"saltWard": {
+			"name": "Salt Ward",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, remove up to 2 of each.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "cleanse", "amount": 2}]
+		},
+		"thornCollar": {
+			"name": "Thorn Collar",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, deal 6 damage to every enemy.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "blast", "amount": 6}]
+		},
+		"leadLining": {
+			"name": "Lead Lining",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, gain 1 Dexterity.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "status", "target": "self", "status": "dexterity", "amount": 1}]
+		},
+		"spiteThorn": {
+			"name": "Spite Thorn",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, gain 1 Strength.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"bitterRoot": {
+			"name": "Bitter Root",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, heal 5 HP.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "heal", "amount": 5}]
+		},
+		"gallStone": {
+			"name": "Gall Stone",
+			"description": "The first time you gain Weak, Vulnerable, Poison or Scorch each combat, give every enemy 3 Poison.",
+			"introduced_in": WARD_RELICS_VERSION, "trigger": "first_debuffed",
+			"effects": [{"kind": "area_status", "status": "poison", "amount": 3}]
 		}
 	}
 
