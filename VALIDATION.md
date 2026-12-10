@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Chandler relics
+
+- Campaign version 67 adds six shared relics for a total of 24 of the 150-relic target, with three new triggers (first played Skill, first kill by a played card, turn four) and self-only relic statuses. All 462 combat checks passed, including 9 new checks: Brass Thimble's opening Dexterity, Soot Lantern's Weak on every enemy, Mended Bellrope and Fourth Chime waiting and then healing 3 on turn three and giving 2 Energy on turn four, Ropewalk Knot ignoring Attacks and drawing 1 after the first Skill, Sexton's Coin healing 4 after a kill, and validation refusing a relic status aimed at an enemy. The 122 default act checks passed, including a check that v67 changes no map, RNG or encounter and only adds six relics to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Chandler, Curio and Guild relic and Belfry Watchman showcases still win.
+- An independent read-only review found no rule or save defects. It confirmed that a winning blow still triggers Sexton's Coin and the heal carries into the campaign, that Poison, dawn Omens and Clock deaths do not count, that Fourth Chime's Energy follows the turn's Energy reset, and that every relic source filters by version. Its three suggestions were applied: the Fourth Chime test now requires the fight to still be running, the test policy counts Ropewalk Knot's draw as adding to the hand, and it values Sexton's Coin kills only when the heal would restore HP. The matched reports were rerun after those policy changes with identical results.
+- All 256 matched campaigns on seeds 15200–15215 and 256 on holdout seeds 15300–15315, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was offered, carried, triggered and acquired. Clears changed from 51/64 to 55/64 (Pilgrim) and 9/64 to 11/64 (Final measure) on the main sample, and from 53/64 to 57/64 and 11/64 to 14/64 on the holdout, 124 to 137 in all. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Ropewalk Knot | 20 / 10 | 274 / 271 | 47 |
+| Sexton’s Coin | 11 / 3 | 192 / 167 | 38 |
+| Fourth Chime | 9 / 1 | 186 / 149 | 32 |
+| Brass Thimble | 16 / 9 | 230 / 230 | 43 |
+| Soot Lantern | 9 / 7 | 250 / 250 | 54 |
+| Mended Bellrope | 10 / 5 | 110 / 108 | 28 |
+
+- The seed 23 native showcase with the Chandler relics preset beat the Drowned Carillon on turn five with 62 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Chandler-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Curio relics
 
 - Campaign version 66 adds six shared relics for a total of 18 of the 150-relic target, with a new turn-two trigger and relic-only area statuses. All 453 combat checks passed, including 10 new checks: Lead Sounding's opening Block, Tarnished Pin's Vulnerable on every enemy, Tally Wheel waiting for turn two and then drawing 2 with an exact replay, Breach Wedge after a Block break, Ember Bead after the first Power only, Cork Float after the first potion only, Wick Coil and Cork Float firing together in held order, Tarnished Pin against the Reflux Smelter returning 1 Vulnerable, and validation of an unknown area status. The 121 default act checks passed, including a check that v66 changes no map, RNG or encounter and only adds the six relics to the pool. 22 save checks and 880 slice checks passed, and the Carillon, Curio relics, Guild relics and Belfry Watchman showcases still win.

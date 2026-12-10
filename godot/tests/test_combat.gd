@@ -256,6 +256,44 @@ func _verify_verdict(rules: RefCounted) -> void:
 		_play(rules, weakened, "bitterOil") and rules.view(weakened).enemies[0].intent.amount == 18
 		and rules.dispatch(weakened, {"type": "end"}).ok and weakened.player.hp == 46)
 
+func _verify_chandler_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "bellHammer", "closeShutters", "closeShutters", "bellHammer", "bellHammer",
+		"closeShutters", "bellHammer", "bellHammer", "closeShutters", "bellHammer", "bellHammer",
+		"closeShutters", "bellHammer", "bellHammer", "closeShutters", "bellHammer", "bellHammer"]
+	var options := _options(deck, "corroded", 42, 64)
+	options.relics = ["brassThimble", "sootLantern", "mendedBellrope", "fourthChime"]
+	var state: Dictionary = rules.start(options)
+	_check("Brass Thimble opens with 1 Dexterity", state.player.status.dexterity == 1 and state.relicUsed.brassThimble)
+	_check("Soot Lantern gives every enemy 1 Weak", state.enemies.all(func(enemy): return enemy.status.weak == 1))
+	state.player.hp = 50
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Mended Bellrope and Fourth Chime wait", not state.relicUsed.mendedBellrope and not state.relicUsed.fourthChime)
+	var hp_before: int = state.player.hp
+	rules.dispatch(state, end)
+	_check("Mended Bellrope heals 3 on turn three", state.turn == 3 and state.player.hp == mini(hp_before + 3, 64)
+		and state.relicUsed.mendedBellrope)
+	rules.dispatch(state, end)
+	_check("Fourth Chime gives 2 Energy on turn four", state.result == null and state.turn == 4 and state.energy == 5
+		and state.relicUsed.fourthChime)
+	var skill_options := _options(deck)
+	skill_options.relics = ["ropewalkKnot"]
+	var skill: Dictionary = rules.start(skill_options)
+	_check("Ropewalk Knot ignores Attacks", _play(rules, skill, "bellHammer") and not skill.relicUsed.ropewalkKnot)
+	var hand_before: int = skill.piles.hand.size()
+	_check("Ropewalk Knot draws 1 after the first Skill only", _play(rules, skill, "closeShutters")
+		and skill.relicUsed.ropewalkKnot and skill.piles.hand.size() == hand_before)
+	var kill_options := _options(deck)
+	kill_options.relics = ["sextonsCoin"]
+	var kill: Dictionary = rules.start(kill_options)
+	kill.player.hp = 40
+	kill.enemies[0].hp = 1
+	_check("Sexton's Coin heals 4 after the first kill", _play(rules, kill, "bellHammer", 0)
+		and kill.relicUsed.sextonsCoin and kill.player.hp == 44)
+	var invalid := Rules.new({}, {}, {"badThimble": {"name": "Bad", "description": "x", "trigger": "combat_start",
+		"effects": [{"kind": "status", "target": "enemy", "status": "weak", "amount": 1}]}})
+	_check("a relic status aimed at an enemy fails validation", "Invalid relic" in invalid.validation_error)
+
 func _verify_curio_relics(rules: RefCounted) -> void:
 	var opening_options := _options(["bellHammer", "bellHammer", "closeShutters", "closeShutters", "bellHammer", "bellHammer",
 		"closeShutters", "bellHammer", "bellHammer", "closeShutters", "bellHammer", "bellHammer"], "corroded")
@@ -1412,6 +1450,7 @@ func _initialize() -> void:
 	_verify_verdict(rules)
 	_verify_guild_relics(rules)
 	_verify_curio_relics(rules)
+	_verify_chandler_relics(rules)
 	_verify_apothecary(rules)
 	_verify_tideglass_patrol(rules)
 	_verify_lockwarden(rules)

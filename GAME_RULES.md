@@ -275,6 +275,19 @@ Campaign version 66 adds six more shared relics to the same pools, for 18 in all
 | Ember Bead | Gain 1 Strength after playing the first Power. |
 | Cork Float | Gain 6 Block after the first successfully used potion finishes resolving. |
 
+## Chandler relics
+
+Campaign version 67 adds six more shared relics to the same pools, for 24 in all. Version 66 and older journals keep their original pools. Each Chandler relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Ropewalk Knot | Draw 1 after the first Skill you play finishes resolving. Status and Curse cards do not count. |
+| Sexton’s Coin | Heal 4 HP the first time a card you play defeats an enemy, including the blow that wins the fight. Poison and other deaths outside your plays do not count. |
+| Fourth Chime | Gain 2 Energy at the start of player turn four, after the normal draw and before Omens resolve. |
+| Brass Thimble | Start each fight with 1 Dexterity. |
+| Soot Lantern | At the start of each fight, every living enemy gains 1 Weak. A Reflux Smelter returns 1 Weak to you. |
+| Mended Bellrope | Heal 3 HP at the start of player turn three. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

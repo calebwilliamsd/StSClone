@@ -440,6 +440,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		score += 2.8
 	if card.type == "power" and _relic_ready(visible, "emberBead"):
 		score += 2.4
+	if card.type == "skill" and _relic_ready(visible, "ropewalkKnot") and hand_space > 0 and draw_available > 0:
+		adds_to_hand = true
+		score += 1.2
+	for index in range(enemies.size() if _relic_ready(visible, "sextonsCoin") and visible.player.hp < visible.player.maxHp else 0):
+		if visible.enemies[index].hp > 0 and enemies[index].hp <= 0:
+			score += 0.8
+			break
 	if _relic_ready(visible, "fractureGauge") and hand_space > 0 and draw_available > 0:
 		for index in range(enemies.size()):
 			if visible.enemies[index].block > 0 and enemies[index].block == 0:

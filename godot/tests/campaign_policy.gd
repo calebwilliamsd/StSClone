@@ -303,6 +303,18 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return minf(5.2, 1.5 + powers * 1.8)
 		"corkFloat":
 			return 4.0 if visible.potions.any(func(potion): return potion != null) else 2.6
+		"ropewalkKnot":
+			return 4.3
+		"sextonsCoin":
+			return 4.5 if visible.hp < visible.maxHp - 10 else 3.6
+		"fourthChime":
+			return 4.2
+		"brassThimble":
+			return 5.0
+		"sootLantern":
+			return 4.6
+		"mendedBellrope":
+			return 4.0 if visible.hp < visible.maxHp - 8 else 3.0
 	return INF
 
 func potion_value(id: String, visible: Dictionary) -> float:

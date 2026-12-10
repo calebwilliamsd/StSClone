@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--chandler-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(15200, 16, Content.CHANDLER_RELICS_VERSION)
+	if "--chandler-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(15300, 16, Content.CHANDLER_RELICS_VERSION)
 	if "--curio-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(15000, 16, Content.CURIO_RELICS_VERSION)
 	if "--curio-relics-holdout" in OS.get_cmdline_user_args():
@@ -3700,6 +3704,20 @@ func _verify_tideglass_rotation() -> void:
 	var new_pool := Run.new(60, [], 3, 0, Content.CURIO_RELICS_VERSION)._available_relics()
 	_check("the v66 curio relics join only the relic pool", curios_stable and new_pool.size() == old_pool.size() + 6
 		and old_pool.all(func(id): return new_pool.has(id)))
+	var chandlers_stable := true
+	for seed in range(60, 90):
+		var before := Run.new(seed, [], 3, 0, Content.CURIO_RELICS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.CHANDLER_RELICS_VERSION)
+		chandlers_stable = chandlers_stable and before.state.map == after.state.map and before.state.rng == after.state.rng
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				chandlers_stable = chandlers_stable and after._encounter(slot) == before._encounter(slot)
+	var curio_pool := Run.new(60, [], 3, 0, Content.CURIO_RELICS_VERSION)._available_relics()
+	var chandler_pool := Run.new(60, [], 3, 0, Content.CHANDLER_RELICS_VERSION)._available_relics()
+	_check("the v67 chandler relics join only the relic pool", chandlers_stable
+		and chandler_pool.size() == curio_pool.size() + 6 and curio_pool.all(func(id): return chandler_pool.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

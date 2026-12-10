@@ -12,6 +12,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const GUILD_RELICS_VERSION := 38
 const CURIO_RELICS_VERSION := 66
+const CHANDLER_RELICS_VERSION := 67
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -278,6 +279,42 @@ static func relics() -> Dictionary:
 			"description": "Gain 6 Block after the first potion you use each combat.",
 			"introduced_in": CURIO_RELICS_VERSION, "trigger": "first_potion",
 			"effects": [_block(6)]
+		},
+		"ropewalkKnot": {
+			"name": "Ropewalk Knot",
+			"description": "Draw 1 card after the first Skill you play each combat.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "first_played_skill",
+			"effects": [{"kind": "draw", "amount": 1}]
+		},
+		"sextonsCoin": {
+			"name": "Sexton’s Coin",
+			"description": "Heal 4 HP the first time a card you play defeats an enemy each combat.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "first_kill",
+			"effects": [{"kind": "heal", "amount": 4}]
+		},
+		"fourthChime": {
+			"name": "Fourth Chime",
+			"description": "Gain 2 Energy at the start of your fourth turn.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "turn_four",
+			"effects": [{"kind": "energy", "amount": 2}]
+		},
+		"brassThimble": {
+			"name": "Brass Thimble",
+			"description": "Start each fight with 1 Dexterity.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [_status("self", "dexterity", 1)]
+		},
+		"sootLantern": {
+			"name": "Soot Lantern",
+			"description": "At the start of each fight, give every enemy 1 Weak.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [{"kind": "area_status", "status": "weak", "amount": 1}]
+		},
+		"mendedBellrope": {
+			"name": "Mended Bellrope",
+			"description": "Heal 3 HP at the start of your third turn.",
+			"introduced_in": CHANDLER_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [{"kind": "heal", "amount": 3}]
 		}
 	}
 

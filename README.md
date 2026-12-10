@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Curio-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Curio-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Chandler-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Chandler-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -69,6 +69,8 @@ New runs can collect a potion and choose one card from the same fight. Open **Po
 Choose **Kiln Choir**, **Bellkeeper · Guild Relics** and seed 3 in the 3D combat demo. Target the Choir's first enemy with Passage Wedge to clear its guard and draw a card. Play Cloudbrace+ for 4 extra Block and Fuse Coil for 1 extra Energy, then use Spark Vial to trigger Wick Coil. Third Bell grants Strength on turn three and Rout Standard refunds Energy when the first enemy falls. The full fight is recorded in `dist/Bellwrought-Guild-Relics.mp4`.
 
 Six Curio relics join the same pools in new runs. Choose **Sexton of Glass**, **Bellkeeper · Curio Relics** and seed 21 to open with Lead Sounding's Block and Tarnished Pin's Vulnerable, break the Sexton's guard for Breach Wedge, draw extra on turn two with Tally Wheel, and trigger Ember Bead and Cork Float with a Power and a potion. The fight is recorded in `dist/Bellwrought-Curio-Relics.mp4`.
+
+Six Chandler relics follow in new runs. Choose **The Drowned Carillon**, **Bellkeeper · Chandler Relics** and seed 23 to see Brass Thimble's Dexterity and Soot Lantern's Weak at the start, Ropewalk Knot after a Skill, Mended Bellrope and Fourth Chime on turns three and four, and Sexton's Coin on the kill. The fight is recorded in `dist/Bellwrought-Chandler-Relics.mp4`.
 
 Choose **Carillon · Campaign**, **Bellkeeper · Apothecary** and seed 3. End the first turn, then use Latchkey and Ratchet Step to reduce the Carillon's guard to 5 Block. Select **Seambreak Solvent** and target the boss to interrupt Double Toll. Use **Cinder Salts** for 7 damage. The full fight is recorded in `dist/Bellwrought-Apothecary.mp4`. New campaigns carry up to three potions on Pilgrim. The six-bottle belt is available in this demo.
 
@@ -238,8 +240,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Curio-Relics-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Curio-Relics-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Chandler-Relics-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Chandler-Relics-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

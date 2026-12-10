@@ -64,6 +64,10 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			if not _actor("", 1).status.has(effect.get("status")):
 				return false
 			continue
+		if not potion and effect.get("kind") == "status":
+			if effect.get("target") != "self" or not _actor("", 1).status.has(effect.get("status")):
+				return false
+			continue
 		if not potion:
 			return false
 		if effect.get("kind") in ["blast", "strip_block"]:
@@ -270,7 +274,8 @@ func validate_content() -> String:
 				or str(relic.get("description", "")).is_empty() \
 				or relic.get("trigger") not in ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
-					"first_partial_kill", "turn_two", "turn_three", "first_potion"] \
+					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
+					"first_kill", "turn_four"] \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
 				or not _valid_item_effects(relic.get("effects")):
@@ -568,6 +573,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		_trigger_relics(state, "turn_two")
 	if state["turn"] == 3:
 		_trigger_relics(state, "turn_three")
+	if state["turn"] == 4:
+		_trigger_relics(state, "turn_four")
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
 	if state.turn == 4 and rising_strength > 0:
 		for enemy in state.enemies:
@@ -1097,6 +1104,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_trigger_exhaust_strength(state)
 		"powers":
 			_trigger_relics(state, "first_played_power")
+	if card.type == "skill":
+		_trigger_relics(state, "first_played_skill")
 	if state.has("mimicType"):
 		state.mimicType = card.type
 	if state.has("lastCardType"):
@@ -1114,6 +1123,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_trigger_relics(state, "first_block_break")
 	if _play_emitted_event(state, first_effect, "death") and state.enemies.any(func(enemy): return enemy.hp > 0):
 		_trigger_relics(state, "first_partial_kill")
+	if _play_emitted_event(state, first_effect, "death"):
+		_trigger_relics(state, "first_kill")
 	_settle(state)
 	if state.result == null:
 		_advance_clocks(state)
