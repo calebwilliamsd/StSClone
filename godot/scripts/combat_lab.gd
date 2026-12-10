@@ -33,7 +33,13 @@ const GUILD_RELIC_FEEDBACK := {
 	"fogHorn": "+10 Block on turn 4",
 	"cinderTongs": "Draw 1 after an Exhaust",
 	"tatteredPennant": "+8 Block after a kill",
-	"pilgrimsCandle": "Draw 2 after a kill"
+	"pilgrimsCandle": "Draw 2 after a kill",
+	"saltedLedger": "Draw 2 to open the fight",
+	"keelPlank": "+8 Block on turn 2",
+	"gallowsChalk": "+1 Strength after a kill",
+	"chimeworkSpring": "+1 Energy from a Power",
+	"rivetPouch": "Every enemy gains 1 Vulnerable",
+	"ashCirclet": "Every enemy gains 3 Scorch"
 }
 const GUILD_DECK := [
 	"neutralPassageWedge", "neutralFuseCoil", {"card": "neutralCloudbrace", "upgraded": true},
@@ -83,6 +89,7 @@ const LAB_DECKS := [
 		"potions": ["pewterDraught", "emberwine", "bellowsTonic", "glassflyVenom", "ashenPhial", "brokenSeal"]},
 	{"key": "pressure", "label": "Bellkeeper · Reserve Draughts II", "relics": ["copperLatch"],
 		"potions": ["wardensBalm", "fogInk", "emberwine", "brokenSeal", "glassflyVenom", "pewterDraught"]},
+	{"key": "pressure", "label": "Bellkeeper · Shipwright Relics", "relics": ["saltedLedger", "keelPlank", "gallowsChalk", "chimeworkSpring", "rivetPouch", "ashCirclet"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},

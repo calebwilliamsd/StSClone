@@ -847,6 +847,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ASTRAL_VIGIL_REWARDS_VERSION, 8300, 24)
 	if "--guild-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(8600, 16)
+	if "--shipwright-relics-matrix" in OS.get_cmdline_user_args():
+		_report_guild_relics(16400, 16, Content.SHIPWRIGHT_RELICS_VERSION)
+	if "--shipwright-relics-holdout" in OS.get_cmdline_user_args():
+		_report_guild_relics(16500, 16, Content.SHIPWRIGHT_RELICS_VERSION)
 	if "--tinker-relics-matrix" in OS.get_cmdline_user_args():
 		_report_guild_relics(15400, 16, Content.TINKER_RELICS_VERSION)
 	if "--tinker-relics-holdout" in OS.get_cmdline_user_args():
@@ -3809,6 +3813,21 @@ func _verify_tideglass_rotation() -> void:
 	var reserve_pool := Run.new(60, [], 3, 0, Content.RESERVE_DRAUGHTS_VERSION)._potion_pool()
 	_check("the v72 reserve draughts complete the 35-potion pool", reserve_stable and reserve_pool.size() == 35
 		and reserve_pool.size() == elixir_pool.size() + 8 and elixir_pool.all(func(id): return reserve_pool.has(id)))
+	var shipwright_stable := true
+	for seed in range(240, 270):
+		var before := Run.new(seed, [], 3, 0, Content.RESERVE_DRAUGHTS_VERSION)
+		var after := Run.new(seed, [], 3, 0, Content.SHIPWRIGHT_RELICS_VERSION)
+		shipwright_stable = shipwright_stable and before.state.map == after.state.map \
+			and before.state.rng == after.state.rng and before._potion_pool() == after._potion_pool()
+		for act in [0, 1, 2]:
+			before.state.act = act
+			after.state.act = act
+			for slot in after._rooms.values():
+				shipwright_stable = shipwright_stable and after._encounter(slot) == before._encounter(slot)
+	var reserve_relics := Run.new(60, [], 3, 0, Content.RESERVE_DRAUGHTS_VERSION)._available_relics()
+	var shipwright_relics := Run.new(60, [], 3, 0, Content.SHIPWRIGHT_RELICS_VERSION)._available_relics()
+	_check("the v73 shipwright relics join only the relic pool", shipwright_stable
+		and shipwright_relics.size() == reserve_relics.size() + 6 and reserve_relics.all(func(id): return shipwright_relics.has(id)))
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

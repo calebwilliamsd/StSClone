@@ -18,6 +18,7 @@ const TINCTURES_VERSION := 69
 const DISTILLATES_VERSION := 70
 const ELIXIRS_VERSION := 71
 const RESERVE_DRAUGHTS_VERSION := 72
+const SHIPWRIGHT_RELICS_VERSION := 73
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -356,6 +357,42 @@ static func relics() -> Dictionary:
 			"description": "Draw 2 cards the first time a card you play defeats an enemy each combat.",
 			"introduced_in": TINKER_RELICS_VERSION, "trigger": "first_kill",
 			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"saltedLedger": {
+			"name": "Salted Ledger",
+			"description": "Draw 2 more cards at the start of each fight.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "combat_start",
+			"effects": [{"kind": "draw", "amount": 2}]
+		},
+		"keelPlank": {
+			"name": "Keel Plank",
+			"description": "Gain 8 Block at the start of your second turn.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "turn_two",
+			"effects": [_block(8)]
+		},
+		"gallowsChalk": {
+			"name": "Gallows Chalk",
+			"description": "Gain 1 Strength the first time a card you play defeats an enemy each combat.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "first_kill",
+			"effects": [{"kind": "strength", "amount": 1}]
+		},
+		"chimeworkSpring": {
+			"name": "Chimework Spring",
+			"description": "Gain 1 Energy after the first Power you play each combat.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "first_played_power",
+			"effects": [{"kind": "energy", "amount": 1}]
+		},
+		"rivetPouch": {
+			"name": "Rivet Pouch",
+			"description": "After the first Attack you play each combat, give every enemy 1 Vulnerable.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "first_played_attack",
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}]
+		},
+		"ashCirclet": {
+			"name": "Ash Circlet",
+			"description": "At the start of your third turn, give every enemy 3 Scorch.",
+			"introduced_in": SHIPWRIGHT_RELICS_VERSION, "trigger": "turn_three",
+			"effects": [{"kind": "area_status", "status": "scorch", "amount": 3}]
 		}
 	}
 

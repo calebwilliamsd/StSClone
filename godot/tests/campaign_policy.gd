@@ -327,6 +327,20 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.6
 		"pilgrimsCandle":
 			return 4.0
+		"saltedLedger":
+			return 4.8
+		"keelPlank":
+			return 4.0
+		"gallowsChalk":
+			return 3.8
+		"chimeworkSpring":
+			var powers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].type == "power").size()
+			return minf(4.6, 1.4 + powers * 1.6)
+		"rivetPouch":
+			return 4.4
+		"ashCirclet":
+			return 4.0
 	return INF
 
 func potion_value(id: String, visible: Dictionary) -> float:

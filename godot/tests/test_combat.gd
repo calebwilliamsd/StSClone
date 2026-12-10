@@ -394,6 +394,37 @@ func _verify_tinctures(rules: RefCounted) -> void:
 	var belt: Dictionary = rules.start(belt_options)
 	_check("area potions need no target", rules.view(belt).potions.all(func(potion): return potion.id != "" and not potion.get("target", false)))
 
+func _verify_shipwright_relics(rules: RefCounted) -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
+		"bellHammer", "closeShutters", "bellHammer", "closeShutters"]
+	var options := _options(deck, "rookery", 42, 64)
+	options.relics = ["saltedLedger", "keelPlank", "ashCirclet"]
+	var state: Dictionary = rules.start(options)
+	_check("Salted Ledger opens with 7 cards", state.piles.hand.size() == 7 and state.relicUsed.saltedLedger)
+	var end := {"type": "end"}
+	rules.dispatch(state, end)
+	_check("Keel Plank gives 8 Block on turn two", state.turn == 2 and state.player.block == 8 and state.relicUsed.keelPlank
+		and not state.relicUsed.ashCirclet)
+	rules.dispatch(state, end)
+	_check("Ash Circlet gives every living enemy 3 Scorch on turn three", state.result == null and state.turn == 3
+		and state.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.scorch == 3))
+	var attack_options := _options(["bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer",
+		"bellHammer", "bellHammer", "bellHammer"], "rookery")
+	attack_options.relics = ["rivetPouch", "gallowsChalk"]
+	var attack: Dictionary = rules.start(attack_options)
+	attack.enemies[0].hp = 1
+	_check("the first Attack's kill triggers Gallows Chalk and Rivet Pouch", _play(rules, attack, "bellHammer", 0)
+		and attack.player.status.strength == 1 and attack.enemies[1].status.vulnerable == 1
+		and attack.relicUsed.rivetPouch and attack.relicUsed.gallowsChalk)
+	var power_options := _options(["crownTheClapper", "closeShutters", "closeShutters", "closeShutters", "closeShutters"])
+	power_options.relics = ["chimeworkSpring"]
+	var power: Dictionary = rules.start(power_options)
+	var energy_before: int = power.energy
+	var cost: int = Content.cards().crownTheClapper.cost
+	_check("Chimework Spring refunds 1 Energy after the first Power", _play(rules, power, "crownTheClapper")
+		and power.energy == energy_before - cost + 1 and power.relicUsed.chimeworkSpring)
+
 func _verify_tinker_relics(rules: RefCounted) -> void:
 	var deck := ["bellHammer", "closeShutters", "copperSplinter", "bellHammer", "closeShutters",
 		"bellHammer", "closeShutters", "bellHammer", "closeShutters", "bellHammer", "closeShutters",
@@ -1625,6 +1656,7 @@ func _initialize() -> void:
 	_verify_curio_relics(rules)
 	_verify_chandler_relics(rules)
 	_verify_tinker_relics(rules)
+	_verify_shipwright_relics(rules)
 	_verify_tinctures(rules)
 	_verify_distillates(rules)
 	_verify_elixirs(rules)

@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Reserve-Draughts-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Reserve-Draughts-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Shipwright-Relics-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Shipwright-Relics-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -83,6 +83,8 @@ Six Distillates follow. Choose **Carillon · Campaign**, **Bellkeeper · Distill
 Six Elixirs follow. Choose **Carillon · Campaign**, **Bellkeeper · Elixirs** and seed 35 to see Bitter Nettle's Poison, Hearthsalt, Quiet Ink, Rattling Bomb, Shellwax and Cracklewine against the boss. The showcase starts the hero at 48 of 64 HP and is recorded in `dist/Bellwrought-Elixirs.mp4`.
 
 The last eight Reserve draughts complete the 35-potion pool. **Bellkeeper · Reserve Draughts II** against **Carillon · Campaign** on seed 36 uses Warden's Balm, Broken Seal, Glassfly Venom, Emberwine, Pewter Draught and Fog Ink. **Bellkeeper · Reserve Draughts** against the **Kiln Choir** on seed 37 adds Bellows Tonic and Ashen Phial. Both fights are joined in `dist/Bellwrought-Reserve-Draughts.mp4`.
+
+Six Shipwright relics follow. Choose **Bell Escort**, **Bellkeeper · Shipwright Relics** and seed 40 to open with Salted Ledger's extra cards, play a Power for Chimework Spring, an Attack for Rivet Pouch, then see Keel Plank, Ash Circlet and Gallows Chalk. The showcase adds Rivercoat to the deck, gives the hero 80 HP and the enemies 10 opening Block, and is recorded in `dist/Bellwrought-Shipwright-Relics.mp4`.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -250,8 +252,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Reserve-Draughts-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Reserve-Draughts-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Shipwright-Relics-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Shipwright-Relics-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

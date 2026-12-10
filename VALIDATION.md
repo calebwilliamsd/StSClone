@@ -1,5 +1,23 @@
 # Validation
 
+## December 10, 2026 — Shipwright relics
+
+- Campaign version 73 adds six shared relics for a total of 36 of the 150-relic target, using existing triggers. All 503 combat checks passed, including 5 new checks: Salted Ledger's 7-card opening hand, Keel Plank's 8 Block on turn two, Ash Circlet's 3 Scorch on every living enemy on turn three, a first-Attack kill triggering both Gallows Chalk's Strength and Rivet Pouch's Vulnerable on the surviving enemy, and Chimework Spring refunding 1 Energy after the first Power. The 128 default act checks passed, including a check that v73 changes no map, RNG, potion pool or encounter and only adds six relics. 22 save checks and 880 slice checks passed, and the Carillon, Shipwright, Tinker and Reserve Draughts showcases still win.
+- An independent read-only review found no defects. It confirmed that Salted Ledger's draw follows the opening hand and respects the hand limit, that Rivet Pouch is harmless after a winning blow, that Ash Circlet resolves before turn-three Omens, that relics sharing a trigger all fire, and that every relic source filters by version. The first report run exposed a test-policy error when valuing Chimework Spring; it was fixed to read deck entries the way Ember Bead does, and the reports were rerun.
+- All 256 matched campaigns on seeds 16400–16415 and 256 on holdout seeds 16500–16515, across all four characters at Pilgrim and Final measure, used legal actions, reproduced every simulated combat and restored the terminal save exactly. Every new relic was offered, carried, triggered and acquired. Clears changed from 59/64 to 60/64 (Pilgrim) and 11/64 to 13/64 (Final measure) on the main sample, and from 60/64 to 59/64 and 15/64 to 12/64 on the holdout, 145 to 144 in all. Human balance remains open.
+
+| Relic | Merchant offers / buys (main + holdout) | Fights carried / triggered | Campaigns acquired |
+|---|---:|---:|---:|
+| Salted Ledger | 11 / 4 | 99 / 99 | 20 |
+| Keel Plank | 17 / 3 | 93 / 93 | 28 |
+| Gallows Chalk | 14 / 3 | 194 / 175 | 34 |
+| Chimework Spring | 9 / 1 | 82 / 46 | 14 |
+| Rivet Pouch | 11 / 8 | 108 / 108 | 25 |
+| Ash Circlet | 14 / 7 | 128 / 122 | 31 |
+
+- The seed 40 native showcase with 80 HP, Rivercoat added and 10 enemy opening Block beat the Bell Escort on turn four with 76 HP after all six relics fired. [Full encounter recording](dist/Bellwrought-Shipwright-Relics.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices.
+
 ## December 10, 2026 — Reserve draughts complete the potion pool
 
 - Campaign version 72 adds the last eight potions, completing the 35-potion target. All 498 combat checks passed, including 8 new checks: Pewter Draught's 14 Block, Emberwine's 2 Energy, Bellows Tonic's Strength and Block, Glassfly Venom's Poison and Weak on only the chosen enemy, Ashen Phial's Scorch and Weak on every enemy, Warden's Balm's 10 HP and Dexterity, Broken Seal stripping 15 Block from the chosen enemy, and Fog Ink's Block and 2 draws. The 127 default act checks passed, including a check that v72 changes no map, RNG, relic pool or encounter and that the pool is exactly 35. 22 save checks and 880 slice checks passed, and the Carillon, Apothecary, Elixirs and Distillates showcases still win.

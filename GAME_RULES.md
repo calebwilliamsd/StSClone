@@ -357,6 +357,19 @@ Campaign version 68 adds six more shared relics to the same pools, for 30 in all
 | Tattered Pennant | Gain 8 Block the first time a played card defeats an enemy while another enemy still stands, as Rout Standard judges it. |
 | Pilgrim’s Candle | Draw 2 the first time a card you play defeats an enemy, including the last one. |
 
+## Shipwright relics
+
+Campaign version 73 adds six more shared relics to the same pools, for 36 in all. Version 72 and older journals keep their original pools. Each Shipwright relic triggers once per combat.
+
+| Relic | Effect |
+|---|---|
+| Salted Ledger | Draw 2 more cards at the start of each fight, after the opening hand. The hand limit still applies. |
+| Keel Plank | Gain 8 Block at the start of player turn two, after that turn's Block is cleared. |
+| Gallows Chalk | Gain 1 Strength the first time a card you play defeats an enemy. |
+| Chimework Spring | Gain 1 Energy after the first Power you play. |
+| Rivet Pouch | After the first Attack you play finishes resolving, every living enemy gains 1 Vulnerable. |
+| Ash Circlet | At the start of player turn three, every living enemy gains 3 Scorch. Enemy Scorch burns at the start of that enemy's turn. |
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
