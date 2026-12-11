@@ -552,7 +552,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes":
+				if effect.kind in ["attack_motes", "area_motes"]:
+					amount += Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0)))
+					score -= _motes_waiting(visible, effect) * 3.0
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -587,7 +590,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if spent > 0 and remaining_energy == 0 and enemies.any(
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
-				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"] else [effect_target]
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"] else [effect_target]
 				var strikes: int = effect.get("hits", 1)
 				if effect.kind == "attack_thread_hits":
 					strikes = 1 + mini(effect.limit, int(visible.get("follows", 0)))
@@ -635,6 +638,16 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
 			"block_thread":
 				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("follows", 0)) + int(player.status.dexterity))
+			"block_motes":
+				block_gain += maxi(0, amount + Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0))) + int(player.status.dexterity))
+				score -= _motes_waiting(visible, effect) * 3.0
+			"turn_mote":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (7.0 if longer_fight else 1.0)
+			"mote_blast":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var ready_motes: int = visible.hand.filter(func(other): return other.card == Rules.MOTE).size()
+				score += amount * enemies.filter(func(enemy): return enemy.hp > 0).size() * (ready_motes + (2.0 if longer_fight else 0.2))
 			"block_heat":
 				block_gain += maxi(0, amount + heat + int(player.status.dexterity))
 			"block_omens":
@@ -736,6 +749,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 							"vulnerable": score += amount * 2.1
 						weakened = weakened or effect.status == "weak"
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if card.card == Rules.MOTE:
+		for spark in visible.get("mote_blast", []):
+			score += _spark(enemies, spark)
 	if weakened:
 		block_gain += int(visible.get("weak_guard", 0))
 	if card.get("held", 0) > 0:
@@ -950,7 +966,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
 			var hits: int = 1
 			for effect in card.effects:
-				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"]:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"]:
 					hits = maxi(hits, int(effect.get("hits", 1)))
 			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
 				score -= float(hulk.accrete) * 0.6 * hits
@@ -961,7 +977,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
 			score += float(mini(int(clock.midnight), int(player.block) + block_gain) - mini(int(clock.midnight), int(player.block))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
-	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"])
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"])
 	for index in range(enemies.size() if damaging else 0):
 		var bellows: Dictionary = visible.enemies[index]
 		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \
@@ -1069,6 +1085,12 @@ static func _spark(enemies: Array, amount: int) -> float:
 		if enemy.hp > 0 and guarded and enemy.block == 0:
 			enemy.intent = {"kind": "recover", "amount": 0}
 	return score
+
+# Free Motes still in hand would raise this card if played first.
+static func _motes_waiting(visible: Dictionary, effect: Dictionary) -> int:
+	var played: int = visible.get("motes_played", 0)
+	var waiting: int = visible.hand.filter(func(other): return other.card == Rules.MOTE).size()
+	return Rules.exhaust_bonus(effect, played + waiting) - Rules.exhaust_bonus(effect, played)
 
 static func _insert_effects(steps: Array, start: int, effects: Array, target: int) -> void:
 	for index in range(effects.size()):

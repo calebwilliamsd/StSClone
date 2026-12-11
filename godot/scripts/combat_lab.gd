@@ -252,6 +252,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "duskveil", "label": "Mothbinder · Duskveil", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "dustwing", "label": "Mothbinder · Dustwing", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Own Relics", "character": Characters.MOTHBINDER,
 		"relics": ["silkBobbin", "wingDust", "twinSpool"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
@@ -1010,6 +1012,10 @@ func _render() -> void:
 			lines.append("%s  ·  Follow %d, +1 Energy and draw 1" % [event.source, event.follows])
 		elif event.kind == "burst_poison":
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
+		elif event.kind == "turn_mote":
+			lines.append("%s  ·  Create %d Dust Mote%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
+		elif event.kind == "mote_blast":
+			lines.append("%s  ·  %d damage to all from a Dust Mote" % [event.source, event.amount])
 		elif event.kind == "turn_poison":
 			lines.append("%s  ·  %d Poison to all" % [event.source, event.amount])
 		elif event.kind == "omen_set":
@@ -1225,7 +1231,14 @@ func _render_hand(current: Dictionary) -> void:
 			if ready == "Unseal" and current.has("unseal_blast"):
 				var bursts: Array = current.unseal_blast.map(func(hit): return "%d damage to all" % hit)
 				button.tooltip_text = "Powers after each Unseal: %s.\n" % ", ".join(bursts) + button.tooltip_text
+			if card.card == CombatRules.MOTE and current.has("mote_blast"):
+				button.tooltip_text = "Glittering Dust: %s.\n" % ", ".join(current.mote_blast.map(
+					func(hit): return "%d damage to all" % hit)) + button.tooltip_text
 			for effect in card.effects:
+				if effect.kind in ["attack_motes", "area_motes", "block_motes"]:
+					button.tooltip_text = "Dust Motes played this fight: %d. Bonus now: +%d %s.\n" % [
+						current.motes_played, CombatRules.exhaust_bonus(effect, current.motes_played),
+						"Block" if effect.kind == "block_motes" else "damage"] + button.tooltip_text
 				if effect.kind == "block_omens":
 					var pending: int = current.get("omens", []).size()
 					button.tooltip_text = "%d queued Omens: +%d Block now.\n" % [
@@ -1655,6 +1668,16 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage\nStrength counts %d times" % [amount, effect.bonus])
 			"smelt":
 				parts.append("Exhaust Splinters in hand\n+%d Block for each" % amount)
+			"attack_motes":
+				parts.append("Deal %d damage\n+%d per Mote played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"area_motes":
+				parts.append("Deal %d to all\n+%d per Mote played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"block_motes":
+				parts.append("Gain %d Block\n+%d per Mote played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"turn_mote":
+				parts.append("Each later turn:\nCreate %d Dust Mote%s" % [amount, "" if amount == 1 else "s"])
+			"mote_blast":
+				parts.append("When you play a Mote:\n%d damage to all" % amount)
 			"turn_splinter":
 				parts.append("Each later turn:\nCreate %d Copper Splinter%s" % [amount, "" if amount == 1 else "s"])
 			"splinter_power":
@@ -1778,6 +1801,12 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nWhile active, the numbered card that Follows each turn gives the reward once."
 	if card.effects.any(func(effect): return effect.kind == "turn_poison"):
 		detail += "\nAt the start of each later turn, before drawing."
+	if card.effects.any(func(effect): return effect.kind in ["attack_motes", "area_motes", "block_motes"]):
+		detail += "\nCounts every Dust Mote you have played this fight."
+	if card.effects.any(func(effect): return effect.kind == "turn_mote"):
+		detail += "\nAt the start of each later turn, before drawing."
+	if card.effects.any(func(effect): return effect.kind == "mote_blast"):
+		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
 	if card.effects.any(func(effect): return effect.kind == "create" and effect.card == "mothMote"):
 		detail += "\nDust Mote: 0-cost Skill. Gain 2 Block, apply 1 Poison, Exhaust."
 	if card.effects.any(func(effect): return effect.kind == "follow" and effect.effects.any(

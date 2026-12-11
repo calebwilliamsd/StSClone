@@ -21,6 +21,7 @@ const START_ENERGY := 3
 const MAX_SIPHON := 2
 const TURN_DRAW := 5
 const SPLINTER := "copperSplinter"
+const MOTE := "mothMote"
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
@@ -37,13 +38,14 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"alight", "attack_scorch", "scorch_hold", "dimmed", "weak_guard", "attack_drain",
 	"fulfilled", "attack_fulfilled", "omen_ward",
 	"attack_held", "block_held", "area_held", "wind", "held_guard", "turn_wind",
-	"set_block", "turn_set", "kept", "kept_blast", "attack_shatter"]
+	"set_block", "turn_set", "kept", "kept_blast", "attack_shatter",
+	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast"]
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
 	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
-	"turn_set", "kept_blast"]
+	"turn_set", "kept_blast", "turn_mote", "mote_blast"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn", "held_guard": "heldGuardTurn"}
@@ -189,10 +191,10 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount == 1
 		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
 				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward", "wind", "held_guard", "turn_wind", \
-				"turn_set", "kept_blast":
+				"turn_set", "kept_blast", "turn_mote", "mote_blast":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled", \
-				"attack_held", "block_held", "area_held":
+				"attack_held", "block_held", "area_held", "attack_motes", "area_motes", "block_motes":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "rechart", "dawn_echo", "scorch_hold":
@@ -412,7 +414,7 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
@@ -766,6 +768,10 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 				_log(state, "turn_splinter", {"actor": player.name, "source": card.name, "amount": effect.amount})
 				_card_effect(state, {"kind": "create", "card": SPLINTER, "amount": effect.amount}, -1)
 				continue
+			if effect.kind == "turn_mote":
+				_log(state, "turn_mote", {"actor": player.name, "source": card.name, "amount": effect.amount})
+				_card_effect(state, {"kind": "create", "card": MOTE, "amount": effect.amount}, -1)
+				continue
 			if effect.kind not in OPENING_GUARD_EFFECTS:
 				continue
 			var by_retain: bool = effect.kind == "retain_guard"
@@ -873,6 +879,15 @@ func _trigger_temper_blast(state: Dictionary) -> void:
 			if state.enemies[index].hp > 0 and state.player.hp > 0:
 				_hit_with_block(state, state.enemies[index], power.amount, index, state.player.name)
 
+func _trigger_mote_blast(state: Dictionary) -> void:
+	for power in _power_effects(state, "mote_blast"):
+		if state.player.hp <= 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+			return
+		_log(state, "mote_blast", {"actor": state.player.name, "source": power.source, "amount": power.amount})
+		for index in range(state.enemies.size()):
+			if state.enemies[index].hp > 0 and state.player.hp > 0:
+				_hit_with_block(state, state.enemies[index], power.amount, index, state.player.name)
+
 # Set lets that much Block last into the next turn. Set from cards is used up by the turn change.
 func _keep_set_block(state: Dictionary) -> void:
 	var held_over: int = state.get("setBlock", 0)
@@ -913,6 +928,10 @@ static func dawn_omens(visible: Dictionary) -> Array:
 		for _echo in range(visible.get("dawn_echo", 0)):
 			waiting.push_front(waiting[0])
 	return waiting
+
+# A Dust Mote always exhausts when played, so the Exhaust pile counts the ones played this fight.
+static func motes_played(exhaust: Array) -> int:
+	return exhaust.filter(func(item): return item.card == MOTE).size()
 
 static func exhaust_bonus(effect: Dictionary, exhausted: int) -> int:
 	return mini(effect.limit, effect.bonus * exhausted)
@@ -1027,6 +1046,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.enemies[enemy_index].status.scorch))
 		"attack_exhaust":
 			_strike(state, player, [enemy_index], amount + exhaust_bonus(effect, state.piles.exhaust.size()))
+		"attack_motes":
+			_strike(state, player, [enemy_index], amount + exhaust_bonus(effect, motes_played(state.piles.exhaust)))
+		"area_motes":
+			_strike(state, player, range(state.enemies.size()), amount + exhaust_bonus(effect, motes_played(state.piles.exhaust)))
+		"block_motes":
+			_gain_block(state, player, maxi(0, amount + exhaust_bonus(effect, motes_played(state.piles.exhaust)) + int(player.status.dexterity)))
 		"attack_heavy":
 			_strike(state, player, [enemy_index], heavy_damage(effect, player.status.strength))
 		"smelt":
@@ -1588,6 +1613,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	if _play_emitted_event(state, first_effect, "temper"):
 		_trigger_guard_powers(state, "temper_guard")
 		_trigger_temper_blast(state)
+	if instance.card == MOTE:
+		_trigger_mote_blast(state)
 	if broke:
 		_trigger_guard_powers(state, "break_guard")
 	if weakened:
@@ -2391,6 +2418,10 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
 		visible["follows"] = state.follows
+		visible["motes_played"] = motes_played(state.piles.exhaust)
+		var dust := _power_effects(state, "mote_blast").map(func(power): return power.amount)
+		if not dust.is_empty():
+			visible["mote_blast"] = dust
 		var rewards := _power_effects(state, "thread_reward").filter(func(power): return power.amount > state.follows)
 		if not rewards.is_empty():
 			visible["thread_rewards"] = rewards.map(func(power): return power.amount)

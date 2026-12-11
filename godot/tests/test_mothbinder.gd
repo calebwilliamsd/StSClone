@@ -9,6 +9,8 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
 
+const EXPECTED_CHECKS := 177
+
 var checks := 0
 var failures := 0
 
@@ -35,8 +37,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
-	_check("52 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 52 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	_check("60 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 60 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -109,8 +111,8 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and fifty eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 50
+	_check("campaign starts with the proper HP, relic and fifty-eight eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 58
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
@@ -149,7 +151,10 @@ func _exercise() -> void:
 	_verify_rhythm_campaign(Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.MOTHBINDER), rules)
 	_verify_long_thread(rules)
 	_verify_duskveil(rules)
+	_verify_dustwing(rules)
 	await _exercise_screen()
+	# A script error ends a section early without failing it, so the count is checked too.
+	_check("every Mothbinder check ran", checks == EXPECTED_CHECKS - 1)
 	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -594,6 +599,180 @@ func _verify_duskveil(rules: RefCounted) -> void:
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v97 campaign fight with Dimmed restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "dimmed"))
+
+func _verify_dustwing(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var cloud := _thread_fight(rules, ["mothPowderedNeedle", "mothDustShawl", "mothRisingCloud", "mothRisingCloud", "mothThickDust"])
+	cloud.energy = 9
+	cloud.enemies[0].hp = 99
+	_play(rules, cloud, "mothPowderedNeedle", 0)
+	_play(rules, cloud, "mothDustShawl")
+	_check("Powdered Needle and Dust Shawl hit for 6, block 6 and make a Mote each", cloud.enemies[0].hp == 93 and cloud.player.block == 6
+		and cloud.piles.hand.filter(func(item): return item.card == Rules.MOTE).size() == 2)
+	_play(rules, cloud, "mothRisingCloud", 0)
+	_check("Motes waiting in hand do not count", cloud.enemies[0].hp == 86 and rules.view(cloud).motes_played == 0)
+	_play(rules, cloud, Rules.MOTE, 0)
+	_play(rules, cloud, Rules.MOTE, 0)
+	_check("the view counts Motes played, not other Exhausted cards", rules.view(cloud).motes_played == 2
+		and Rules.motes_played([{"card": Rules.MOTE}, {"card": "mothFlicker"}]) == 1)
+	_check("Rising Cloud previews 2 more damage per Mote",
+		rules.preview(cloud, _hand(rules, cloud, "mothRisingCloud"), 0)[0].amount == 11)
+	_play(rules, cloud, "mothRisingCloud", 0)
+	_check("Rising Cloud deals 7 plus 4", cloud.enemies[0].hp == 75)
+	var guarded: int = cloud.player.block
+	cloud.player.status.dexterity = 2
+	_play(rules, cloud, "mothThickDust")
+	_check("Thick Dust gives 6 plus 4, with Dexterity once", cloud.player.block == guarded + 12)
+
+	for case in [["mothRisingCloud", false, 17, 0], ["mothRisingCloud", true, 23, 0], ["mothThickDust", false, 0, 14], ["mothThickDust", true, 0, 18],
+			["mothGreatFlight", false, 22, 0], ["mothGreatFlight", true, 29, 0]]:
+		var full := _thread_fight(rules, [{"card": case[0], "upgraded": case[1]}])
+		full.enemies[0].hp = 99
+		for index in range(20):
+			full.piles.exhaust.append({"uid": 900 + index, "card": Rules.MOTE, "upgraded": false})
+		_check("%s%s stops at its limit" % [case[0], "+" if case[1] else ""], _play(rules, full, case[0], 0)
+			and full.enemies[0].hp == 99 - case[2] and full.player.block == case[3])
+
+	var flight := _thread_fight(rules, ["mothGreatFlight"], "rookery")
+	var flock: Array = flight.enemies.map(func(enemy): return enemy.hp)
+	flight.piles.exhaust.append({"uid": 900, "card": Rules.MOTE, "upgraded": false})
+	_play(rules, flight, "mothGreatFlight")
+	_check("Great Flight deals 10 plus 2 to every enemy", range(2).all(func(index): return flight.enemies[index].hp == flock[index] - 12))
+
+	for upgraded in [false, true]:
+		var beat := _thread_fight(rules, [{"card": "mothWingbeat", "upgraded": upgraded}])
+		_play(rules, beat, "mothWingbeat")
+		_check("Wingbeat%s makes free Motes and Exhausts" % ("+" if upgraded else ""), beat.piles.hand.size() == (3 if upgraded else 2)
+			and beat.piles.exhaust.size() == 1 and rules.view(beat).motes_played == 0)
+
+	var nursery := _thread_fight(rules, ["mothNursery", {"card": "mothNursery", "upgraded": true}])
+	nursery.energy = 9
+	nursery.player.block = 99
+	_play(rules, nursery, "mothNursery")
+	_play(rules, nursery, "mothNursery")
+	_check("Moth Nursery makes 1 Mote when played, or 2 upgraded", nursery.piles.hand.size() == 3)
+	nursery.piles.hand = []
+	rules.dispatch(nursery, end)
+	_check("each Moth Nursery makes 1 Mote every later turn", nursery.piles.hand.filter(func(item): return item.card == Rules.MOTE).size() == 2
+		and nursery.events.filter(func(event): return event.kind == "turn_mote").size() == 2)
+
+	var glitter := _thread_fight(rules, ["mothGlitteringDust", {"card": "mothGlitteringDust", "upgraded": true}, "mothNick"], "rookery")
+	glitter.energy = 9
+	glitter.player.status.strength = 4
+	_play(rules, glitter, "mothGlitteringDust")
+	_play(rules, glitter, "mothGlitteringDust")
+	var before: Array = glitter.enemies.map(func(enemy): return enemy.hp)
+	_check("the view lists both Glittering Dusts", rules.view(glitter).mote_blast == [3, 5])
+	_play(rules, glitter, Rules.MOTE, 0)
+	_check("every copy hits every enemy after a Mote, without Strength", range(2).all(func(index): return glitter.enemies[index].hp == before[index] - 8))
+	_play(rules, glitter, "mothNick", 0)
+	_check("other cards do not trigger Glittering Dust", glitter.enemies[1].hp == before[1] - 8)
+	glitter.enemies[0].hp = 0
+	glitter.enemies[1].hp = 3
+	_play(rules, glitter, Rules.MOTE, 1)
+	_check("Glittering Dust can win the fight, and later copies stay silent", glitter.result == "victory"
+		and glitter.events.filter(func(event): return event.kind == "mote_blast").size() == 3)
+
+	var strong := _thread_fight(rules, ["mothRisingCloud", "mothGreatFlight"])
+	strong.energy = 9
+	strong.enemies[0].hp = 99
+	strong.piles.exhaust.append({"uid": 900, "card": Rules.MOTE, "upgraded": false})
+	strong.player.status.strength = 1
+	strong.enemies[0].status.vulnerable = 2
+	var aim: Dictionary = _hand(rules, strong, "mothRisingCloud")
+	_check("Rising Cloud needs a target and Great Flight does not", aim.target and not _hand(rules, strong, "mothGreatFlight").target
+		and not rules.dispatch(strong, {"type": "play", "uid": aim.uid, "target": -1}).ok)
+	_play(rules, strong, "mothRisingCloud", 0)
+	_check("Strength and Vulnerable apply to Rising Cloud once", strong.enemies[0].hp == 99 - 15)
+	_play(rules, strong, "mothGreatFlight")
+	_check("Strength and Vulnerable apply to Great Flight once", strong.enemies[0].hp == 99 - 15 - 19)
+
+	var twins := _thread_fight(rules, ["mothGlitteringDust", "mothGlitteringDust", "mothGlitteringDust"], Campaign.BELLOWS_TWINS)
+	twins.energy = 9
+	for enemy in twins.enemies:
+		enemy.block = 0
+	for _copy in range(3):
+		_play(rules, twins, "mothGlitteringDust")
+	var fires: Array = twins.enemies.map(func(enemy): return enemy.hp)
+	var begun: int = twins.events.size()
+	_play(rules, twins, Rules.MOTE, 0)
+	_check("three copies all hit, and count as damage from you", range(twins.enemies.size()).all(func(index):
+		return twins.enemies[index].hp == fires[index] - 9 and twins.enemies[index].struck))
+	var order: Array = twins.events.slice(begun).map(func(event): return event.kind)
+	_check("Glittering Dust hits after the Mote Exhausts", order.find("move") >= 0 and order.find("move") < order.find("mote_blast"))
+	var braced := _thread_fight(rules, ["mothGlitteringDust"], "carillon")
+	_play(rules, braced, "mothGlitteringDust")
+	for _turn in range(6):
+		if rules.view(braced).enemies[0].intent.kind == "charged_attack":
+			break
+		braced.player.block = 99
+		rules.dispatch(braced, {"type": "end"})
+	braced.enemies[0].block = 2
+	var charged: bool = rules.view(braced).enemies[0].intent.kind == "charged_attack"
+	_play(rules, braced, Rules.MOTE, 0)
+	_check("Glittering Dust can break a charged attack's Block", charged and braced.enemies[0].block == 0
+		and rules.view(braced).enemies[0].intent.kind != "charged_attack")
+	var clumsy := _thread_fight(rules, ["mothThickDust"])
+	clumsy.player.status.dexterity = -2
+	_play(rules, clumsy, "mothThickDust")
+	_check("lost Dexterity lowers Thick Dust", clumsy.player.block == 4)
+
+	var husks := _thread_fight(rules, ["mothGlitteringDust"], Campaign.EMBER_HUSKS)
+	_play(rules, husks, "mothGlitteringDust")
+	husks.player.block = 0
+	husks.player.hp = 3
+	for enemy in husks.enemies:
+		enemy.hp = 1
+	rules._trigger_mote_blast(husks)
+	_check("Glittering Dust stops when a burst defeats you", husks.player.hp == 0 and husks.enemies[-1].hp == 1)
+	husks.player.hp = 60
+	husks.enemies[-1].hp = 20
+	husks.enemies[-1].block = 2
+	rules._trigger_mote_blast(husks)
+	_check("enemy Block reduces Glittering Dust", husks.enemies[-1].block == 0 and husks.enemies[-1].hp == 19)
+
+	for case in [["mothPowderedNeedle", 29, 0, 1], ["mothDustShawl", 38, 9, 1], ["mothGlitteringDust", 38, 0, 1]]:
+		var better := _thread_fight(rules, [{"card": case[0], "upgraded": true}])
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and better.piles.hand.size() == case[3])
+	for bad in [["mothRisingCloud", {"kind": "attack_motes", "amount": 7, "bonus": 2}], ["mothGreatFlight", {"kind": "area_motes", "amount": 7, "bonus": 0, "limit": 4}],
+			["mothThickDust", {"kind": "block_motes", "amount": 0, "bonus": 2, "limit": 8}], ["mothNursery", {"kind": "turn_mote", "amount": 0}],
+			["mothGlitteringDust", {"kind": "mote_blast", "amount": 0}], ["mothDustShawl", {"kind": "mote_blast", "amount": 3}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.LEADWORK_REWARDS_VERSION, Characters.MOTHBINDER)
+	var current := Run.new(42, [], 3, 0, Characters.DUSTWING_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v102 adds exactly eight Mothbinder offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().dustwing)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.STARREADER]:
+		_check("v102 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.LEADWORK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.DUSTWING_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().dustwing, 3, 0, Characters.DUSTWING_REWARDS_VERSION, Characters.MOTHBINDER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.LEADWORK_REWARDS_VERSION
+	_check("v101 rejects a version 102 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v102 campaign fight with Dust Motes restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "play" and event.card == "Dust Mote"))
 
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)

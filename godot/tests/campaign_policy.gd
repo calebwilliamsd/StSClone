@@ -70,6 +70,11 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
+			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
+			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
+			"block_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * defensive + 2.0
+			"turn_mote": score += amount * (4.2 + minf(3.0, _mote_payoffs(visible.deck) * 0.8))
+			"mote_blast": score += amount * minf(4.0, 1.3 + _mote_sources(visible.deck) * 0.5)
 			"attack_heavy": score += (amount + effect.bonus * minf(3.0, _strength_sources(visible.deck) * 1.1)) * 0.56
 			"smelt": score += amount * minf(2.0, _splinter_sources(visible.deck) * 0.5) * defensive
 			"turn_splinter": score += amount * 5.2
@@ -164,7 +169,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					return cards[id].type == effect.card_type and not cards[id].get("exhaust", false)).size()
 				score += minf(3.1, 0.6 * matching)
 			"heal": score += amount * 0.9
-			"create": score += amount * 1.72
+			"create": score += amount * (1.72 + (minf(1.6, _mote_payoffs(visible.deck) * 0.4) if effect.card == Rules.MOTE else 0.0))
 			"energy": score += amount * 2.8
 			"draw": score += amount * 1.05
 			"heat": score += amount * 1.1
@@ -199,6 +204,14 @@ func _poison_cards(deck: Array) -> int:
 		return cards[id].effects.any(func(effect):
 			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind == "follow"
 				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
+
+func _mote_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return effect.kind == "turn_mote" or effect.get("card", "") == Rules.MOTE)).size()
+
+func _mote_payoffs(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return effect.kind in ["attack_motes", "area_motes", "block_motes", "mote_blast"])).size()
 
 func _scorch_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "scorch")).size()

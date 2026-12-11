@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Leadwork-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Leadwork-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Dustwing-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Dustwing-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -139,6 +139,8 @@ The Starreader's Kept Stars cards pay off on turns when an Omen has come true. `
 The Bellkeeper's Long Watch cards hit harder the longer you hold them. `dist/Bellwrought-Long-Watch-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Bellkeeper · Long Watch" deck in the combat lab.
 
 The Glasswright's Leadwork cards keep Block from one turn to the next and turn it into damage. `dist/Bellwrought-Leadwork-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Glasswright · Leadwork" deck in the combat lab.
+
+The Mothbinder's Dustwing cards create free Dust Motes and grow stronger as you play them. `dist/Bellwrought-Dustwing-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Mothbinder · Dustwing" deck in the combat lab.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
 
@@ -307,8 +309,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Leadwork-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Leadwork-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Dustwing-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Dustwing-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

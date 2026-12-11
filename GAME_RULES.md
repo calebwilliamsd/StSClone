@@ -820,6 +820,25 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Dustwing cards
+
+Campaign version 102 adds eight Mothbinder cards, for 60 of 75. Version 101 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Powdered Needle | Attack, common, 1 | Deal 6 damage. Create 1 Dust Mote. | 9 damage |
+| Dust Shawl | Skill, common, 1 | Gain 6 Block. Create 1 Dust Mote. | 9 Block |
+| Rising Cloud | Attack, common, 1 | Deal 7 damage, plus 2 per Mote played, up to 10 more. | 9 damage, up to 14 more |
+| Thick Dust | Skill, uncommon, 1 | Gain 6 Block, plus 2 per Mote played, up to 8 more. | 8 Block, up to 10 more |
+| Wingbeat | Skill, uncommon, 0, Exhaust | Create 2 Dust Motes. | 3 Motes |
+| Moth Nursery | Power, uncommon, 1 | Create 1 Dust Mote now and on each later turn. | 2 Motes now |
+| Great Flight | Attack, rare, 2 | Deal 10 damage to every enemy, plus 2 per Mote played, up to 12 more. | 13 damage, up to 16 more |
+| Glittering Dust | Power, rare, 1 | Create 1 Dust Mote. When you play a Mote, deal 3 damage to every enemy. | 5 damage |
+
+- A Dust Mote is a free Skill that gives 2 Block, applies 1 Poison and Exhausts. It exists only in combat.
+- "Per Mote played" counts every Mote you have played this fight. Motes still in your hand do not count.
+- Each copy of Glittering Dust answers every Mote after the Mote has resolved. Strength does not change the damage.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

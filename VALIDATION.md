@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Dustwing cards
+
+- Campaign version 102 adds eight Mothbinder cards, for 60 of 75. They create the existing Dust Motes or count the Motes played this fight.
+- 177 Mothbinder, 182 Glasswright, 188 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Starreader, 102 neutral card and 880 slice checks passed, along with the campaign screen checks. The Mothbinder suite now checks its own total too.
+- The independent review found no defects in the rules, saves or card text. It covered 700 random fights, 133 mid-fight restores and 64 campaigns at versions 92 to 101 that matched the previous commit. It found one bot mistake: bots often played the cards that count Motes before the free Motes in hand. That is fixed, and four checks were added for faults it showed the tests would miss.
+- The reviewer also worked out, by arithmetic rather than play, that the new cards do not make the known unlimited turn from version 92 easier to reach or sustain. That turn is still open.
+
+| Fresh seeds, final cards | v101 | v102 |
+|---|---:|---:|
+| Final measure, 230000–234199 | 1,343 of 4,200 (32.0%) | 1,440 of 4,200 (34.3%) |
+| Pilgrim, 230000–231399 | 1,287 of 1,400 (91.9%) | 1,298 of 1,400 (92.7%) |
+| Final measure before the bot fix, 210000–214199 | 1,373 of 4,200 | 1,443 of 4,200 |
+| Pilgrim before the bot fix, 210000–211399 | 1,286 of 1,400 | 1,290 of 1,400 |
+| Final measure with replay and save checks, 29000–29195 | 67 of 192 | 75 of 192 |
+| Pilgrim with replay and save checks, 29000–29195 | 172 of 192 | 176 of 192 |
+
+- The last two rows used legal actions, reproduced every simulated combat and restored the terminal save exactly. The Mothbinder was already among the strongest characters for bots and gains about 2 points, so its next batch should not add more. Human balance remains open.
+
+| Card | Reward offers (29000–29195) | Drafted |
+|---|---:|---:|
+| Powdered Needle | 244 | 77 |
+| Dust Shawl | 247 | 54 |
+| Rising Cloud | 261 | 175 |
+| Thick Dust | 123 | 66 |
+| Wingbeat | 118 | 56 |
+| Moth Nursery | 109 | 69 |
+| Great Flight | 55 | 53 |
+| Glittering Dust | 66 | 47 |
+
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Glittering Dust and Overwound Spring so that they all appear. [Dustwing recording](dist/Bellwrought-Dustwing-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 11, 2026 — Leadwork cards
 
 - Campaign version 101 adds eight Glasswright cards, for 60 of 75. Set keeps Block for the next turn, and two cards turn that Block into damage.

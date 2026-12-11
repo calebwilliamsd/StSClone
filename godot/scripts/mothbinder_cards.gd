@@ -24,6 +24,13 @@ static func _follow(after: String, effects: Array) -> Dictionary:
 static func _dimmed(effects: Array) -> Dictionary:
 	return {"kind": "dimmed", "effects": effects}
 
+static func _motes(amount: int) -> Dictionary:
+	return {"kind": "create", "card": "mothMote", "amount": amount}
+
+# Grows with the Dust Motes played so far in the fight.
+static func _per_mote(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
+	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
+
 static func cards() -> Dictionary:
 	return {
 		"mothNick": {
@@ -336,6 +343,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
 			"effects": [_effect("attack_drain", 12)],
 			"upgrade": {"effects": [_effect("attack_drain", 16)]}
+		},
+		"mothPowderedNeedle": {
+			"name": "Powdered Needle", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_hit(6), _motes(1)],
+			"upgrade": {"effects": [_hit(9), _motes(1)]}
+		},
+		"mothDustShawl": {
+			"name": "Dust Shawl", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _motes(1)],
+			"upgrade": {"effects": [_effect("block", 9), _motes(1)]}
+		},
+		"mothRisingCloud": {
+			"name": "Rising Cloud", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_per_mote("attack_motes", 7, 2, 10)],
+			"upgrade": {"effects": [_per_mote("attack_motes", 9, 2, 14)]}
+		},
+		"mothThickDust": {
+			"name": "Thick Dust", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_per_mote("block_motes", 6, 2, 8)],
+			"upgrade": {"effects": [_per_mote("block_motes", 8, 2, 10)]}
+		},
+		"mothWingbeat": {
+			"name": "Wingbeat", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_motes(2)],
+			"upgrade": {"effects": [_motes(3)]}
+		},
+		"mothNursery": {
+			"name": "Moth Nursery", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_motes(1), _effect("turn_mote", 1)],
+			"upgrade": {"effects": [_motes(2), _effect("turn_mote", 1)]}
+		},
+		"mothGreatFlight": {
+			"name": "Great Flight", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_per_mote("area_motes", 10, 2, 12)],
+			"upgrade": {"effects": [_per_mote("area_motes", 13, 2, 16)]}
+		},
+		"mothGlitteringDust": {
+			"name": "Glittering Dust", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
+			"effects": [_motes(1), _effect("mote_blast", 3)],
+			"upgrade": {"effects": [_motes(1), _effect("mote_blast", 5)]}
 		}
 	}
 
@@ -374,5 +429,9 @@ static func deck_presets() -> Dictionary:
 		"duskveil": [
 			"mothDuskCut", "mothMuffledStep", "mothLampSnuffer", "mothSmotheringDust", "mothDustCloak", "mothFlicker",
 			"mothEclipseWings", "mothDrainLamp", "mothNick", "mothScreen", "mothStitch", "mothGossamerGuard", "mothDarkVeil", "mothPinwheel"
+		],
+		"dustwing": [
+			"mothPowderedNeedle", "mothDustShawl", "mothRisingCloud", "mothThickDust", "mothWingbeat", "mothNursery",
+			"mothGreatFlight", "mothGlitteringDust", "mothSwarm", "mothStitch", "mothScreen", "mothTack", "mothPinwheel", "mothBriarPiercer"
 		]
 	}
