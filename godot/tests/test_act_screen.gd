@@ -136,6 +136,8 @@ func _exercise_screen() -> void:
 		return
 	if not await _exercise_glasswright(save_path):
 		return
+	if not await _exercise_old_cards(save_path):
+		return
 	if not await _exercise_oaths(save_path, ledger_path):
 		return
 	if not await _exercise_tideworks_events(save_path):
@@ -515,6 +517,44 @@ func _exercise_live_event_save(save_path: String) -> bool:
 	screen.queue_free()
 	Save.remove(save_path)
 	print("Act screen: live Silt Sieve route, autosave and exact event replay passed.")
+	return true
+
+# A fight saved by an older version must resume with the card values it was saved with.
+func _exercise_old_cards(save_path: String) -> bool:
+	const OLD := 99
+	var run := ActRun.new(42, ["deepToll", "deepToll", "deepToll", "deepToll", "deepToll"], 3, 0, OLD)
+	run.enter(run.legal_rooms()[0])
+	if run.state.phase != "combat" or not Save.write(Snapshot.take(run), save_path).ok:
+		push_error("FAIL: could not save an older fight")
+		quit(1)
+		return false
+	var screen := ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	await process_frame
+	var old_cards: Dictionary = Content.cards(OLD)
+	var resumed: bool = screen.battle != null and screen.run.state.version == OLD and screen.cards == old_cards 		and screen.battle.rules.definitions == old_cards and screen.battle.card_definitions == old_cards 		and "14" in screen._describe_card("deepToll")
+	screen.queue_free()
+	await process_frame
+	Save.remove(save_path)
+	screen = ActScene.instantiate()
+	screen.save_path = save_path
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	var current: bool = screen.run.state.version == ActRun.VERSION and screen.cards == Content.cards() 		and "18" in screen._describe_card("deepToll")
+	screen._enter_room(screen.run.legal_rooms()[0])
+	current = current and screen.battle != null and screen.battle.card_version == ActRun.VERSION
+	screen.queue_free()
+	await process_frame
+	Save.remove(save_path)
+	if not resumed or not current:
+		push_error("FAIL: card values follow the run's version. Resumed %s, new run %s" % [resumed, current])
+		quit(1)
+		return false
+	print("Act screen: an older fight resumes with its own card values, and a new run uses current ones, passed.")
 	return true
 
 func _exercise_oaths(save_path: String, ledger_path: String) -> bool:

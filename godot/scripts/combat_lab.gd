@@ -5,6 +5,7 @@ signal command_accepted(commands: Array)
 
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
+const CardRevisions = preload("res://scripts/card_revisions.gd")
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -274,6 +275,7 @@ const LAB_DECKS := [
 var rules
 var combat: Dictionary = {}
 var card_definitions: Dictionary = {}
+var card_version := CardRevisions.CURRENT
 var selected_uid := -1
 var selected_potion_slot := -1
 var busy := false
@@ -308,12 +310,13 @@ var stage_pointer: Control
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
-	rules = CombatRules.new()
-	card_definitions = GameContent.cards()
+	card_definitions = GameContent.cards(card_version)
+	rules = CombatRules.new(card_definitions)
 	_build_interface()
 	_start_fight()
 
-func prepare_encounter(options: Dictionary, restored: Dictionary = {}) -> void:
+func prepare_encounter(options: Dictionary, restored: Dictionary = {}, version := CardRevisions.CURRENT) -> void:
+	card_version = version
 	run_encounter = options.duplicate(true)
 	resumed_combat = restored.duplicate(true)
 

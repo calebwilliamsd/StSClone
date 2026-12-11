@@ -449,17 +449,18 @@ func _verify_long_thread(rules: RefCounted) -> void:
 	legacy.version = Characters.COLDFIRE_REWARDS_VERSION
 	_check("v92 rejects a version 93 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v93 campaign fight restores exactly", restored.ok and restored.combat == combat)
 
@@ -578,17 +579,18 @@ func _verify_duskveil(rules: RefCounted) -> void:
 	legacy.version = Characters.EMBERWORK_REWARDS_VERSION
 	_check("v96 rejects a version 97 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v97 campaign fight with Dimmed restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "dimmed"))

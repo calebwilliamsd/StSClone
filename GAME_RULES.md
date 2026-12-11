@@ -642,18 +642,18 @@ Cracked Tongue pays once per card, even if the card breaks several enemies. A ca
 
 ## Coldfire cards
 
-Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and older journals keep their original card pool.
+Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and older journals keep their original card pool. Version 100 raised several of their values, and the table shows the current ones. Version 92 to 99 journals keep the earlier values.
 
 | Card | Type, rarity, cost | Effect | Upgraded |
 |---|---|---|---|
-| Cold Chisel | Attack, common, 1 | Deal 7 damage. Cold: deal 5 more. | 9, then 7 |
-| Cold Start | Skill, common, 1 | Gain 6 Block. Cold: gain 2 Heat. | 8 Block, 3 Heat |
-| Radiant Shard | Attack, common, 1 | Deal 6 damage, plus 1 for each Heat you hold. | 9 damage |
-| Cooling Rack | Power, uncommon, 1 | Once each turn, after a card Tempers, gain 4 Block. | 6 Block |
+| Cold Chisel | Attack, common, 1 | Deal 8 damage. Cold: deal 6 more. | 10, then 8 |
+| Cold Start | Skill, common, 1 | Gain 9 Block. Cold: gain 2 Heat. | 12 Block, 3 Heat |
+| Radiant Shard | Attack, common, 1 | Deal 8 damage, plus 1 for each Heat you hold. | 11 damage |
+| Cooling Rack | Power, uncommon, 1 | Once each turn, after a card Tempers, gain 5 Block. | 8 Block |
 | Rekindle | Skill, uncommon, 0, Exhaust | Double your Heat and draw 1 card. | Gain 1 Heat first |
 | Frosted Screen | Skill, uncommon, 1 | Give every enemy 1 Weak and gain 5 Block. Cold: gain 4 more Block. | 7 and 5 Block |
-| Flashover | Attack, rare, 2 | Spend all Heat. Deal 5 damage to every enemy, plus 3 for each Heat spent. | 8 damage |
-| Shower of Sparks | Power, rare, 2 | Whenever a card Tempers, deal 4 damage to every enemy. | 6 damage |
+| Flashover | Attack, rare, 2 | Spend all Heat. Deal 8 damage to every enemy, plus 3 for each Heat spent. | 12 damage |
+| Shower of Sparks | Power, rare, 2 | Whenever a card Tempers, deal 5 damage to every enemy. | 7 damage |
 
 - **Cold** effects work only if you hold no Heat when they resolve. The check happens in the card's own order, so an earlier effect on the card can change it.
 - Flashover's spending is not a Temper, so it does not trigger Cooling Rack or Shower of Sparks. It does count for Annealing Fork.
@@ -704,17 +704,17 @@ Campaign version 94 adds eight Starreader cards, for 44 of 75. Version 93 and ol
 
 ## Copperwork cards
 
-Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. Version 94 and older journals keep their original card pool.
+Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. Version 94 and older journals keep their original card pool. Version 100 raised several of their values, and the table shows the current ones. Version 95 to 99 journals keep the earlier values.
 
 | Card | Type, rarity, cost | Effect | Upgraded |
 |---|---|---|---|
-| Shear Pin | Attack, common, 1 | Remove 4 Block from an enemy, then deal 7 damage. | 6 Block, 10 damage |
-| Patched Hull | Skill, common, 1 | Gain 6 Block and create 1 Copper Splinter. | 9 Block |
+| Shear Pin | Attack, common, 1 | Remove 5 Block from an enemy, then deal 8 damage. | 7 Block, 11 damage |
+| Patched Hull | Skill, common, 1 | Gain 7 Block and create 1 Copper Splinter. | 10 Block |
 | Scrap Hammer | Attack, common, 1 | Deal 7 damage, plus 1 for each card in your Exhaust pile, up to 10 more. | 9, up to 14 more |
 | Filings Hopper | Power, uncommon, 1 | Create 1 Copper Splinter at the start of each later turn. | Costs 0 |
 | Breaker's Rhythm | Power, uncommon, 1 | Gain 4 Block. The first time each turn that a card breaks an enemy's Block, gain 5 Block. | 5 and 8 Block |
-| Melt Down | Skill, uncommon, 1 | Gain 5 Block. Exhaust every Copper Splinter in your hand and gain 4 Block for each. | 7, plus 5 each |
-| Deep Toll | Attack, rare, 2 | Deal 14 damage. Strength counts 3 times. | 17 damage, 5 times |
+| Melt Down | Skill, uncommon, 1 | Gain 7 Block. Exhaust every Copper Splinter in your hand and gain 4 Block for each. | 9, plus 5 each |
+| Deep Toll | Attack, rare, 2 | Deal 18 damage. Strength counts 3 times. | 22 damage, 5 times |
 | Honed Copper | Power, rare, 1 | Copper Splinters deal 2 more damage. Create 2 Copper Splinters. | 3 more damage |
 
 - Filings Hopper creates its Splinter before you draw.

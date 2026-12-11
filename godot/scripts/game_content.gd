@@ -1,6 +1,7 @@
 class_name GameContent
 extends RefCounted
 
+const CardRevisions = preload("res://scripts/card_revisions.gd")
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
@@ -60,7 +61,8 @@ static func _block(amount: int) -> Dictionary:
 static func _status(target: String, key: String, amount: int) -> Dictionary:
 	return {"kind": "status", "target": target, "status": key, "amount": amount}
 
-static func cards() -> Dictionary:
+# Runs pass their campaign version so that they keep the card values they started with.
+static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 	var starter := {
 		"bellHammer": {"name": "Bell Hammer", "type": "attack", "cost": 1,
 			"effects": [_attack(7)], "upgrade": {"effects": [_attack(10)]}},
@@ -119,7 +121,7 @@ static func cards() -> Dictionary:
 		starreader[id]["character"] = Characters.STARREADER
 	starter.merge(starreader)
 	starter.merge(NeutralCards.cards())
-	return starter
+	return CardRevisions.apply(starter, version)
 
 static func deck_presets() -> Dictionary:
 	var presets := BellkeeperCards.deck_presets()

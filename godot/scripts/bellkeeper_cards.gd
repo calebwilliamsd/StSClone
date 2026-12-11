@@ -141,14 +141,14 @@ static func cards() -> Dictionary:
 		"shearPin": {
 			"name": "Shear Pin", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
-			"effects": [_effect("strip_block", 4), _effect("attack", 7)],
-			"upgrade": {"effects": [_effect("strip_block", 6), _effect("attack", 10)]}
+			"effects": [_effect("strip_block", 5), _effect("attack", 8)],
+			"upgrade": {"effects": [_effect("strip_block", 7), _effect("attack", 11)]}
 		},
 		"patchedHull": {
 			"name": "Patched Hull", "type": "skill", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _splinters(1)],
-			"upgrade": {"effects": [_effect("block", 9), _splinters(1)]}
+			"effects": [_effect("block", 7), _splinters(1)],
+			"upgrade": {"effects": [_effect("block", 10), _splinters(1)]}
 		},
 		"scrapHammer": {
 			"name": "Scrap Hammer", "type": "attack", "rarity": "common", "cost": 1,
@@ -171,14 +171,14 @@ static func cards() -> Dictionary:
 		"meltDown": {
 			"name": "Melt Down", "type": "skill", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
-			"effects": [_effect("block", 5), _effect("smelt", 4)],
-			"upgrade": {"effects": [_effect("block", 7), _effect("smelt", 5)]}
+			"effects": [_effect("block", 7), _effect("smelt", 4)],
+			"upgrade": {"effects": [_effect("block", 9), _effect("smelt", 5)]}
 		},
 		"deepToll": {
 			"name": "Deep Toll", "type": "attack", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
-			"effects": [{"kind": "attack_heavy", "amount": 14, "bonus": 3}],
-			"upgrade": {"effects": [{"kind": "attack_heavy", "amount": 17, "bonus": 5}]}
+			"effects": [{"kind": "attack_heavy", "amount": 18, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "attack_heavy", "amount": 22, "bonus": 5}]}
 		},
 		"honedCopper": {
 			"name": "Honed Copper", "type": "power", "rarity": "rare", "cost": 1,

@@ -210,8 +210,10 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		first_legal := false, act_count := 1, difficulty := 0, buy_supplies := false,
 		version := Run.VERSION, config := {}) -> Dictionary:
 	var run := Run.new(seed, deck, act_count, difficulty, version, config.get("character", Characters.BELLKEEPER))
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(version))
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
+	if planner != null:
+		planner.cards = Content.cards(version)
 	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
 	var preference_act: int = config.get("route_preference_act", -1)
 	var sampled_act: int = config.get("track_fight_act", -1)
@@ -858,6 +860,9 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--balance-fresh" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.CARD_BALANCE_VERSION, 28600, 96)
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.CARD_BALANCE_VERSION, 28700, 96)
 	if "--longwatch-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.LONG_WATCH_REWARDS_VERSION, 28200, 96)
 	if "--longwatch-tune" in OS.get_cmdline_user_args():
@@ -3198,7 +3203,7 @@ func _report_card_pool(character: String, current: int, first_seed: int, count: 
 							counts.bought_new += int(id in shop.picks)
 			var label := "%s v%d %s %d–%d" % [Characters.profile(character).label, version,
 				Campaign.oath(difficulty).name, first_seed, first_seed + count - 1]
-			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current)
+			_check(label + " legal and exactly restorable", exact and (counts.offered_new > 0) == (version == current and not added.is_empty())
 				and (version == current or counts.stocked_new == 0))
 			print(label, ": ", counts)
 			if version == current:

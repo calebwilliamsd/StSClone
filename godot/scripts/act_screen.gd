@@ -259,6 +259,7 @@ func _new_run() -> void:
 	oath_picker.select(difficulty)
 	var character: String = Characters.IDS[character_picker.selected]
 	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty, ActRun.VERSION, character)
+	cards = GameContent.cards(run.state.version)
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
@@ -277,6 +278,7 @@ func _resume_run() -> bool:
 		room_message.text = restored.reason
 		return true
 	run = restored.run
+	cards = GameContent.cards(run.state.version)
 	run_recovered = restored.recovered
 	attempt_id = str(restored.snapshot.get("attempt_id", ""))
 	seed_input.text = str(run.state.seed)
@@ -442,7 +444,7 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	battle = BattleScene.instantiate()
 	var options: Dictionary = run.combat_options()
 	options["regionName"] = Campaign.TRIAL_REGION if run.state.roomKind == "trial" else Campaign.act(run.state.act).name
-	battle.prepare_encounter(options, restored)
+	battle.prepare_encounter(options, restored, run.state.version)
 	battle.fight_finished.connect(_finish_battle)
 	battle.command_accepted.connect(_save_run)
 	map_layout.hide()

@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.LONG_WATCH_REWARDS_VERSION
+const VERSION := Characters.CARD_BALANCE_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -72,7 +72,7 @@ var _oath_rules: Dictionary
 
 func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		version: int = VERSION, character: String = Characters.BELLKEEPER) -> void:
-	_cards = Content.cards()
+	_cards = Content.cards(version)
 	_relics = Content.relics()
 	_potions = Content.potions()
 	_oath_rules = Campaign.oath_rules(difficulty)

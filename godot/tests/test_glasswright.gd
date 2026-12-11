@@ -330,20 +330,20 @@ func _warm(rules: RefCounted, deck: Array, heat: int, encounter := "corroded") -
 func _verify_coldfire(rules: RefCounted) -> void:
 	var chisel := _warm(rules, ["glassColdChisel"], 0)
 	_check("Cold Chisel previews and lands both hits with no Heat",
-		rules.preview(chisel, _hand(rules, chisel, "glassColdChisel"), 0).map(func(hit): return hit.amount) == [7, 5]
-		and _play(rules, chisel, "glassColdChisel", 0) and chisel.enemies[0].hp == 38 - 12)
+		rules.preview(chisel, _hand(rules, chisel, "glassColdChisel"), 0).map(func(hit): return hit.amount) == [8, 6]
+		and _play(rules, chisel, "glassColdChisel", 0) and chisel.enemies[0].hp == 38 - 14)
 	var warm_chisel := _warm(rules, ["glassColdChisel"], 1)
 	_check("Cold Chisel hits once while any Heat is held", _play(rules, warm_chisel, "glassColdChisel", 0)
-		and warm_chisel.enemies[0].hp == 31 and warm_chisel.player.heat == 1
+		and warm_chisel.enemies[0].hp == 30 and warm_chisel.player.heat == 1
 		and warm_chisel.events.all(func(event): return event.kind != "cold"))
 	var start := _warm(rules, ["glassColdStart", "glassColdStart"], 0)
 	_play(rules, start, "glassColdStart")
-	_check("Cold Start gives 6 Block and 2 Heat when Cold", start.player.block == 6 and start.player.heat == 2)
+	_check("Cold Start gives 9 Block and 2 Heat when Cold", start.player.block == 9 and start.player.heat == 2)
 	_play(rules, start, "glassColdStart")
-	_check("a second Cold Start gives only Block", start.player.block == 12 and start.player.heat == 2)
+	_check("a second Cold Start gives only Block", start.player.block == 18 and start.player.heat == 2)
 	var shard := _warm(rules, ["glassRadiantShard"], 6)
 	_check("Radiant Shard adds held Heat to damage and keeps it", _play(rules, shard, "glassRadiantShard", 0)
-		and shard.enemies[0].hp == 38 - 12 and shard.player.heat == 6)
+		and shard.enemies[0].hp == 38 - 14 and shard.player.heat == 6)
 	var kindle := _warm(rules, ["glassRekindle", "glassApron"], 2)
 	_check("Rekindle doubles Heat for no Energy and Exhausts", _play(rules, kindle, "glassRekindle")
 		and kindle.player.heat == 4 and kindle.energy == 3 and kindle.piles.exhaust.size() == 1)
@@ -358,12 +358,12 @@ func _verify_coldfire(rules: RefCounted) -> void:
 	_check("Frosted Screen weakens every enemy and gives 9 Block when Cold",
 		screen.player.block == 9 and screen.enemies.all(func(enemy): return enemy.status.weak == 1))
 	var flash := _warm(rules, ["glassFlashover"], 4, "rookery")
-	_check("Flashover spends all Heat for 17 damage to every enemy", _play(rules, flash, "glassFlashover")
-		and flash.player.heat == 0 and flash.enemies[0].hp == 22 - 17 and flash.enemies[1].hp == 27 - 17
+	_check("Flashover spends all Heat for 20 damage to every enemy", _play(rules, flash, "glassFlashover")
+		and flash.player.heat == 0 and flash.enemies[0].hp == 22 - 20 and flash.enemies[1].hp == 27 - 20
 		and flash.events.any(func(event): return event.kind == "vent" and event.amount == 4 and event.bonus == 12))
 	var cold_flash := _warm(rules, ["glassFlashover"], 0, "rookery")
 	_play(rules, cold_flash, "glassFlashover")
-	_check("Flashover without Heat deals its base damage", cold_flash.enemies[0].hp == 17
+	_check("Flashover without Heat deals its base damage", cold_flash.enemies[0].hp == 14
 		and cold_flash.events.all(func(event): return event.kind != "vent"))
 	var forked: Dictionary = rules.start(_options(["glassFlashover", "glassApron"]).merged({"relics": ["annealingFork"]}, true))
 	forked.player.heat = 4
@@ -375,17 +375,17 @@ func _verify_coldfire(rules: RefCounted) -> void:
 	_play(rules, powers, "glassCoolingRack")
 	_play(rules, powers, "glassSparkShower")
 	_check("Temper powers do nothing when played", powers.player.block == 0 and powers.enemies[0].hp == 22
-		and rules.view(powers).temper_guard == 4 and rules.view(powers).temper_blast == [4])
+		and rules.view(powers).temper_guard == 5 and rules.view(powers).temper_blast == [5])
 	rules.dispatch(powers, {"type": "end"})
 	powers.player.heat = 4
 	powers.player.block = 0
 	var hp: Array = powers.enemies.map(func(enemy): return enemy.hp + enemy.block)
 	_play(rules, powers, "glassKilnTap", 0)
-	_check("the first Temper gives 4 Block and 4 damage to every enemy", powers.player.block == 4
-		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 14 and powers.enemies[1].hp + powers.enemies[1].block == hp[1] - 4)
+	_check("the first Temper gives 5 Block and 5 damage to every enemy", powers.player.block == 5
+		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 15 and powers.enemies[1].hp + powers.enemies[1].block == hp[1] - 5)
 	_play(rules, powers, "glassKilnTap", 1)
-	_check("the second Temper deals damage again but gives no more Block", powers.player.block == 4
-		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 18 and not rules.view(powers).has("temper_guard"))
+	_check("the second Temper deals damage again but gives no more Block", powers.player.block == 5
+		and powers.enemies[0].hp + powers.enemies[0].block == hp[0] - 20 and not rules.view(powers).has("temper_guard"))
 	var stacked: Dictionary = rules.start(_options(["glassSparkShower", {"card": "glassSparkShower", "upgraded": true}, "glassKilnTap"], "rookery"))
 	stacked.energy = 9
 	_play(rules, stacked, "glassSparkShower")
@@ -406,7 +406,7 @@ func _verify_coldfire(rules: RefCounted) -> void:
 	_play(rules, late, "glassKilnTap", 0)
 	_play(rules, late, "glassCoolingRack")
 	_play(rules, late, "glassKilnTap", 0)
-	_check("Cooling Rack played after a Temper still answers the next one", late.player.block == 4)
+	_check("Cooling Rack played after a Temper still answers the next one", late.player.block == 5)
 	var husks: Dictionary = rules.start(_options(["glassSparkShower", "glassBafflePlate"], Campaign.EMBER_HUSKS).merged({"relics": []}, true))
 	husks.energy = 9
 	_play(rules, husks, "glassSparkShower")
@@ -440,17 +440,18 @@ func _verify_coldfire(rules: RefCounted) -> void:
 	legacy.version = Content.VOCATION_RELICS_VERSION
 	_check("v91 rejects a version 92 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(40):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v92 campaign fight restores exactly", restored.ok and restored.combat == combat)
 
@@ -575,17 +576,18 @@ func _verify_emberwork(rules: RefCounted) -> void:
 	legacy.version = Characters.COPPERWORK_REWARDS_VERSION
 	_check("v95 rejects a version 96 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v96 campaign fight with Alight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "alight"))

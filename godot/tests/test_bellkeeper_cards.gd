@@ -3,6 +3,7 @@ extends SceneTree
 const Rules = preload("res://scripts/combat_rules.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rewards = preload("res://scripts/bellkeeper_cards.gd")
+const CardRevisions = preload("res://scripts/card_revisions.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Run = preload("res://scripts/act_run.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
@@ -396,12 +397,58 @@ func _copper(deck: Array, encounter := "sexton") -> Dictionary:
 		enemy.maxHp = 60
 	return state
 
+func _amounts(effects: Array) -> Array:
+	var found := []
+	for effect in effects:
+		if effect.has("amount"):
+			found.append(effect.amount)
+		found.append_array(_amounts(effect.get("effects", [])))
+	return found
+
+func _test_card_revisions() -> void:
+	var before := Content.cards(Characters.LONG_WATCH_REWARDS_VERSION)
+	var after := Content.cards(Characters.CARD_BALANCE_VERSION)
+	_check("version 99 runs keep the old Deep Toll", before.deepToll.effects[0].amount == 14
+		and before.deepToll.upgrade.effects[0].amount == 17 and after.deepToll.effects[0].amount == 18
+		and after.deepToll.upgrade.effects[0].amount == 22)
+	var changed: Array = after.keys().filter(func(id): return before[id] != after[id])
+	_check("version 100 changes only ten cards: %s" % ", ".join(changed), changed.size() == 10 and before.keys() == after.keys())
+	for id in changed:
+		var old: Dictionary = before[id]
+		var same := old.merged({"effects": after[id].effects, "upgrade": after[id].upgrade}, true)
+		_check("%s changes only its effects" % old.name, same == after[id])
+	# Every number on the old cards, base then upgraded. A wrong one would break saves from version 92 to 99.
+	var printed := {"shearPin": [4, 7, 6, 10], "patchedHull": [6, 1, 9, 1], "meltDown": [5, 4, 7, 5], "deepToll": [14, 17],
+		"glassColdChisel": [7, 5, 9, 7], "glassColdStart": [6, 2, 8, 3], "glassRadiantShard": [6, 9],
+		"glassCoolingRack": [4, 6], "glassFlashover": [5, 8], "glassSparkShower": [4, 6]}
+	for id in printed:
+		_check("%s keeps its earlier values" % before[id].name,
+			_amounts(before[id].effects) + _amounts(before[id].upgrade.effects) == printed[id])
+	before.deepToll.effects[0].amount = 99
+	_check("old values cannot be edited through a copy",
+		Content.cards(Characters.LONG_WATCH_REWARDS_VERSION).deepToll.effects[0].amount == 14)
+	var history := [{"version": 9, "cards": {"a": {"amount": 2}}}, {"version": 5, "cards": {"a": {"amount": 1}}}]
+	for case in [[4, 1], [5, 2], [8, 2], [9, 3]]:
+		_check("version %d uses the value of its time" % case[0],
+			CardRevisions.apply({"a": {"amount": 3}}, case[0], history).a.amount == case[1])
+	for case in [[Characters.LONG_WATCH_REWARDS_VERSION, 14], [Characters.CARD_BALANCE_VERSION, 18]]:
+		var run := Run.new(42, ["deepToll", "deepToll", "deepToll", "deepToll", "deepToll"], 3, 0, case[0])
+		run.enter(run.legal_rooms()[0])
+		var era := Rules.new(Content.cards(case[0]))
+		var fight: Dictionary = era.start(run.combat_options())
+		var target: Dictionary = fight.enemies[0]
+		var total: int = target.hp + target.block
+		era.dispatch(fight, {"type": "play", "uid": fight.piles.hand[0].uid, "target": 0})
+		var restored := Snapshot.restore(Snapshot.take(run, fight.commands))
+		_check("a version %d save replays Deep Toll for %d" % case, restored.ok and restored.combat == fight
+			and total - fight.enemies[0].hp - fight.enemies[0].block == case[1])
+
 func _test_copperwork() -> void:
 	var pin := _copper(["shearPin"])
 	pin.enemies[0].block = 6
-	_check("Shear Pin removes 4 Block before dealing 7", _play(pin, "shearPin") and pin.enemies[0].block == 0 and pin.enemies[0].hp == 55)
+	_check("Shear Pin removes 5 Block before dealing 8", _play(pin, "shearPin") and pin.enemies[0].block == 0 and pin.enemies[0].hp == 53)
 	var hull := _copper(["patchedHull"])
-	_check("Patched Hull gives 6 Block and a Splinter", _play(hull, "patchedHull") and hull.player.block == 6
+	_check("Patched Hull gives 7 Block and a Splinter", _play(hull, "patchedHull") and hull.player.block == 7
 		and hull.piles.hand.map(func(item): return item.card) == ["copperSplinter"])
 
 	for case in [[0, false, 7], [4, false, 11], [14, false, 17], [14, true, 23], [20, true, 23]]:
@@ -416,21 +463,21 @@ func _test_copperwork() -> void:
 	toll.player.status.strength = 2
 	var uids: Array = toll.piles.hand.map(func(item): return item.uid)
 	var upgraded_first: bool = toll.piles.hand[0].upgraded
-	_check("Deep Toll previews its Strength", rules.preview(toll, toll.piles.hand[0], 0)[0].amount == (27 if upgraded_first else 20))
+	_check("Deep Toll previews its Strength", rules.preview(toll, toll.piles.hand[0], 0)[0].amount == (32 if upgraded_first else 24))
 	rules.dispatch(toll, {"type": "play", "uid": uids[0], "target": 0})
-	_check("Deep Toll counts Strength 3 times, or 5 when upgraded", toll.enemies[0].hp == 60 - (27 if upgraded_first else 20))
+	_check("Deep Toll counts Strength 3 times, or 5 when upgraded", toll.enemies[0].hp == 60 - (32 if upgraded_first else 24))
 	rules.dispatch(toll, {"type": "play", "uid": uids[1], "target": 0})
-	_check("both copies of Deep Toll deal 47 in total", toll.enemies[0].hp == 13)
+	_check("both copies of Deep Toll deal 56 in total", toll.enemies[0].hp == 4)
 
 	var melt := _copper(["meltDown", "bellHammer"])
 	for index in range(3):
 		melt.piles.hand.append({"card": "copperSplinter", "upgraded": false, "uid": 700 + index})
 	melt.player.status.dexterity = 1
 	_check("Melt Down Exhausts only the Splinters in hand for 4 Block each", _play(melt, "meltDown")
-		and melt.player.block == 6 + 12 and melt.piles.exhaust.size() == 3
+		and melt.player.block == 8 + 12 and melt.piles.exhaust.size() == 3
 		and melt.piles.hand.map(func(item): return item.card) == ["bellHammer"])
 	var plain := _copper(["meltDown"])
-	_check("Melt Down without Splinters is only Block", _play(plain, "meltDown") and plain.player.block == 5
+	_check("Melt Down without Splinters is only Block", _play(plain, "meltDown") and plain.player.block == 7
 		and plain.events.all(func(event): return event.kind != "smelt"))
 
 	var honed := _copper(["honedCopper", _copy("honedCopper", true)])
@@ -464,7 +511,7 @@ func _test_copperwork() -> void:
 	rules.dispatch(rhythm, {"type": "end"})
 	_check("Breaker's Rhythm is ready again next turn", rules.view(rhythm).break_guard == 5)
 
-	for case in [["shearPin", 0, 50], ["patchedHull", 9, 60], ["breakersRhythm", 5, 60], ["meltDown", 7 + 5, 60], ["filingsHopper", 0, 60]]:
+	for case in [["shearPin", 0, 49], ["patchedHull", 10, 60], ["breakersRhythm", 5, 60], ["meltDown", 9 + 5, 60], ["filingsHopper", 0, 60]]:
 		var better := _copper([_copy(case[0], true)])
 		if case[0] == "meltDown":
 			better.piles.hand.append({"card": "copperSplinter", "upgraded": true, "uid": 700})
@@ -518,17 +565,18 @@ func _test_copperwork() -> void:
 	legacy.version = Characters.OPEN_SKY_REWARDS_VERSION
 	_check("v94 rejects a version 95 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v95 campaign fight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["smelt", "turn_splinter", "break_guard"]))
@@ -674,18 +722,19 @@ func _test_long_watch() -> void:
 	legacy.version = Characters.KEPT_STARS_REWARDS_VERSION
 	_check("v98 rejects a version 99 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
+		for card in era.view(combat).hand:
 			if (not card.get("retain", false) or card.get("held", 0) > 0) \
-					and rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+					and era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v99 campaign fight with held cards restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["wind", "held_guard"]))
@@ -715,6 +764,7 @@ func _initialize() -> void:
 		_check(id + " preset starts with the complete deck and five cards in hand",
 			not demo.is_empty() and demo["nextUid"] == deck.size() + 1 and demo["piles"]["hand"].size() == 5)
 	_test_copperwork()
+	_test_card_revisions()
 	_test_long_watch()
 	_test_breach()
 	_test_ledger()

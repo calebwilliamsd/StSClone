@@ -228,26 +228,26 @@ static func cards() -> Dictionary:
 		"glassColdChisel": {
 			"name": "Cold Chisel", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [_hit(7), _cold([_hit(5)])],
-			"upgrade": {"effects": [_hit(9), _cold([_hit(7)])]}
+			"effects": [_hit(8), _cold([_hit(6)])],
+			"upgrade": {"effects": [_hit(10), _cold([_hit(8)])]}
 		},
 		"glassColdStart": {
 			"name": "Cold Start", "type": "skill", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _cold([_effect("heat", 2)])],
-			"upgrade": {"effects": [_effect("block", 8), _cold([_effect("heat", 3)])]}
+			"effects": [_effect("block", 9), _cold([_effect("heat", 2)])],
+			"upgrade": {"effects": [_effect("block", 12), _cold([_effect("heat", 3)])]}
 		},
 		"glassRadiantShard": {
 			"name": "Radiant Shard", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [_effect("attack_heat", 6)],
-			"upgrade": {"effects": [_effect("attack_heat", 9)]}
+			"effects": [_effect("attack_heat", 8)],
+			"upgrade": {"effects": [_effect("attack_heat", 11)]}
 		},
 		"glassCoolingRack": {
 			"name": "Cooling Rack", "type": "power", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [_effect("temper_guard", 4)],
-			"upgrade": {"effects": [_effect("temper_guard", 6)]}
+			"effects": [_effect("temper_guard", 5)],
+			"upgrade": {"effects": [_effect("temper_guard", 8)]}
 		},
 		"glassRekindle": {
 			"name": "Rekindle", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
@@ -264,14 +264,14 @@ static func cards() -> Dictionary:
 		"glassFlashover": {
 			"name": "Flashover", "type": "attack", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [{"kind": "area_vent", "amount": 5, "bonus": 3}],
-			"upgrade": {"effects": [{"kind": "area_vent", "amount": 8, "bonus": 3}]}
+			"effects": [{"kind": "area_vent", "amount": 8, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "area_vent", "amount": 12, "bonus": 3}]}
 		},
 		"glassSparkShower": {
 			"name": "Shower of Sparks", "type": "power", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
-			"effects": [_effect("temper_blast", 4)],
-			"upgrade": {"effects": [_effect("temper_blast", 6)]}
+			"effects": [_effect("temper_blast", 5)],
+			"upgrade": {"effects": [_effect("temper_blast", 7)]}
 		},
 		"glassEmberFlick": {
 			"name": "Ember Flick", "type": "attack", "rarity": "common", "cost": 1,

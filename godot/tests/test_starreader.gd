@@ -498,17 +498,18 @@ func _verify_open_sky(rules: RefCounted) -> void:
 	legacy.version = Characters.LONG_THREAD_REWARDS_VERSION
 	_check("v93 rejects a version 94 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v94 campaign fight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["omen_echo", "dawn_echo", "unseal_blast"]))
@@ -637,17 +638,18 @@ func _verify_kept_stars(rules: RefCounted) -> void:
 	legacy.version = Characters.DUSKVEIL_REWARDS_VERSION
 	_check("v97 rejects a version 98 card in its starter journal", not Snapshot.restore(legacy).ok)
 	campaign.enter(campaign.legal_rooms()[0])
-	var combat: Dictionary = rules.start(campaign.combat_options())
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
 	for _step in range(60):
 		if combat.result != null:
 			break
 		var played := false
-		for card in rules.view(combat).hand:
-			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
 				played = true
 				break
 		if not played:
-			rules.dispatch(combat, {"type": "end"})
+			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v98 campaign fight with Fulfilled restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "fulfilled"))

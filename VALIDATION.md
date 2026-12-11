@@ -2,6 +2,32 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Card balance pass
+
+- Campaign version 100 raises four Copperwork cards (Shear Pin, Patched Hull, Melt Down, Deep Toll) and six Coldfire cards (Cold Chisel, Cold Start, Radiant Shard, Cooling Rack, Flashover, Shower of Sparks). Their effects are otherwise unchanged.
+- Saves replay every fight, so a released card cannot simply be edited. `card_revisions.gd` keeps the earlier values, and runs, saves, battles and card text all use the values of the run's own version.
+- 188 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Glasswright, 131 Mothbinder, 131 Starreader, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- 768 further campaigns on seeds 28600–28795, at versions 99 and 100 and both difficulties, used legal actions, reproduced every simulated combat and restored the terminal save exactly. The first attempt reported four failures because the report expected version 100 to offer new cards. Its condition was corrected, and the rerun passed.
+- An independent read-only review found no defects. It saved 784 campaigns with the previous commit, at versions 92, 95, 98 and 99, and all of them restored to identical run and combat state here. 672 were mid-fight, and their remaining commands played through. It also listed two test gaps: only one card's earlier values were pinned, and nothing tested the campaign screen's versions. Both now have checks.
+
+| Fresh seeds from 160000, final values | v99 | v100 |
+|---|---:|---:|
+| Glasswright, Final measure | 500 of 4,200 (11.9%) | 580 of 4,200 (13.8%) |
+| Bellkeeper, Final measure | 1,102 of 4,200 (26.2%) | 1,151 of 4,200 (27.4%) |
+| Glasswright, Pilgrim | 1,569 of 2,100 (74.7%) | 1,598 of 2,100 (76.1%) |
+| Bellkeeper, Pilgrim | 2,003 of 2,100 (95.4%) | 2,002 of 2,100 (95.3%) |
+
+- The Glasswright gain on Final measure is clear. The other three changes are within noise.
+- Four earlier batches were measured again on Final measure. Three are below, with 2,800 seeds from 140000. Copperwork is in the next entry. All four lowered clears a little.
+
+| Batch | Before | After |
+|---|---:|---:|
+| Version 92, Glasswright Coldfire | 377 | 316 |
+| Version 93, Mothbinder Long Thread | 824 | 752 |
+| Version 94, Starreader Open Sky | 647 | 540 |
+
+- Removing one card at a time (2,100 seeds from 150000) showed no single cause. Raising Hungry Brood and Unspool, or making bots draft them less, moved Mothbinder clears by at most 12 of 2,100. Mothbinder and Starreader were left alone: on those seeds at version 99 they won 664 and 494, against 245 for the Glasswright. Human balance remains open.
+
 ## December 11, 2026 — Long Watch cards
 
 - Campaign version 99 adds eight Bellkeeper cards, for 52 of 75. Retain cards now count the turns they are held. Four cards grow with that count, and Wind speeds it up.
@@ -37,7 +63,7 @@
 | Version 95, Bellkeeper Copperwork | 1,044 of 4,200 | 903 of 4,200 |
 | Version 96, Glasswright Emberwork | 438 of 4,200 | 543 of 4,200 |
 
-- This corrects the Copperwork report below. Its 384 runs showed a small gain, but the batch lowered Final measure clears by about 3 points. The cause is open. Version 99 is back above version 94.
+- This corrects the Copperwork report below. Its 384 runs showed a small gain, but the batch lowered Final measure clears by about 3 points. Version 99 is back above version 94, and the balance pass above raises four Copperwork cards.
 - The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Long Watch and Overwound Spring so that they all appear. [Long Watch recording](dist/Bellwrought-Long-Watch-Cards.mp4)
 - The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
 

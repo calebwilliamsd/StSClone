@@ -3,6 +3,7 @@ extends RefCounted
 const Run = preload("res://scripts/act_run.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Campaign = preload("res://scripts/campaign.gd")
+const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
 
 static func take(run: RefCounted, combat_commands: Array = []) -> Dictionary:
@@ -36,7 +37,7 @@ static func restore(snapshot: Dictionary) -> Dictionary:
 		return _fail("Saved decisions are missing.")
 
 	var run := Run.new(snapshot.seed, deck, snapshot.act_count, snapshot.difficulty, version, character)
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(version))
 	for entry in entries:
 		var result := _apply(run, rules, entry)
 		if not result.ok:
@@ -59,7 +60,7 @@ static func _range(value: Variant, low: int, high: int) -> bool:
 static func _valid_deck(deck: Variant, character: String, version: int) -> bool:
 	if not deck is Array or deck.is_empty():
 		return false
-	var cards := preload("res://scripts/game_content.gd").cards()
+	var cards := Content.cards(version)
 	for entry in deck:
 		var id: Variant = entry if entry is String else entry.get("card") if entry is Dictionary else null
 		if not cards.has(id) or not Characters.can_use_card(cards[id], character) \
