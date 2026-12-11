@@ -722,6 +722,25 @@ Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. Version 94 and ol
 - Melted Splinters count as Exhausted cards, but they are not played. They do not trigger Tempered Bearing or relics that need a played card. Dexterity does not change the Block from each Splinter.
 - Honed Copper affects every Copper Splinter you play, and each copy adds to the bonus.
 
+## Emberwork cards
+
+Campaign version 96 adds eight Glasswright cards, for 52 of 75. Version 95 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Ember Flick | Attack, common, 1 | Deal 5 damage and apply 2 Scorch. | 8 damage |
+| Kiln Mitts | Skill, common, 1 | Gain 7 Block. Alight: gain 2 Heat. | 10 Block |
+| Soot Veil | Skill, common, 1 | Gain 6 Block and apply 2 Scorch to every enemy. | 9 Block |
+| Crackling Edge | Attack, uncommon, 1 | Alight: draw 1 card. Deal 8 damage. | 11 damage |
+| Slow Char | Skill, uncommon, 1 | Gain 4 Block and apply 3 Scorch. Temper 2: apply 2 more. | 6 Block, 4 Scorch |
+| Draw the Flame | Attack, uncommon, 1 | Deal 6 damage, plus 2 for each Scorch on the target. | 8, plus 3 each |
+| Everlit Kiln | Power, rare, 1 | Apply 2 Scorch to every enemy. Enemy Scorch no longer fades. | 4 Scorch |
+| Blowback | Attack, rare, 2 | Deal 9 damage to every enemy and apply 2 Scorch to each. Temper 3: apply 3 more. | 12 damage |
+
+- **Alight** effects work only if a living enemy has Scorch when they resolve. The check happens in the card's own order.
+- Draw the Flame leaves the Scorch in place. Strength, Weak and Vulnerable apply after the bonus.
+- While Everlit Kiln is active, enemy Scorch still burns each turn but does not fall by 1. Your own Scorch still fades. Extra copies only add their Scorch. Enemy panels mark the Scorch as held.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

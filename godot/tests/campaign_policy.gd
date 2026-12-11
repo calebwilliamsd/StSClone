@@ -92,7 +92,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"area": score += amount * effect.get("hits", 1)
 			"area_energy": score += amount + minf(1.0, effect.limit) * (effect.bonus - 1.9)
 			"area_status":
-				var value: float = {"weak": 2.2, "vulnerable": 1.9}.get(effect.status, 0.0)
+				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5}.get(effect.status, 0.0)
 				score += amount * value
 			"copy_poison": score += amount * 0.62
 			"attack_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * 0.56
@@ -107,6 +107,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"alight": score += _effect_value(effect.effects, visible) * clampf(0.25 + 0.2 * _scorch_cards(visible.deck), 0.25, 0.85)
+			"attack_scorch": score += (amount + effect.bonus * minf(4.5, 1.0 + 0.8 * _scorch_cards(visible.deck))) * 0.56
+			"scorch_hold": score += minf(9.0, 1.0 + 1.6 * _scorch_cards(visible.deck))
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
 			"attack_heat": score += (amount + maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))) * 0.56
 			"area_vent": score += amount + 2.6 * (effect.bonus - 0.6)
@@ -156,7 +159,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					score += 1.05 * minf(1.0, 1.4 / effect.draw_at)
 			"selfLoss": score -= amount * 0.85
 			"status":
-				var multiplier: float = {"poison": 1.55, "scorch": 1.55, "weak": 1.6, "vulnerable": 1.2,
+				var multiplier: float = {"poison": 1.55, "scorch": 1.2, "weak": 1.6, "vulnerable": 1.2,
 					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
 				score += amount * multiplier
 	return score
@@ -179,6 +182,15 @@ func _poison_cards(deck: Array) -> int:
 		return cards[id].effects.any(func(effect):
 			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind == "follow"
 				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
+
+func _scorch_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return _applies_scorch(cards[id].effects)).size()
+
+func _applies_scorch(effects: Array) -> bool:
+	for effect in effects:
+		if effect.get("status", "") == "scorch" or (effect.has("effects") and _applies_scorch(effect.effects)):
+			return true
+	return false
 
 func _temper_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

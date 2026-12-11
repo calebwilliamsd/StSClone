@@ -2240,7 +2240,8 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				var source := _actor_named(event.get("source", ""))
 				packets.append({"target": target, "source": source, "damage": event.amount,
 					"absorbed": event.absorbed, "broken": false, "death": false, "recoil": event.target == recoil_target,
-					"poison": event.target >= 0 and event.source.is_empty(), "glazed": event.get("glazed", 0),
+					"poison": event.target >= 0 and event.get("status", "") == "poison",
+					"scorch": event.target >= 0 and event.get("status", "") == "scorch", "glazed": event.get("glazed", 0),
 					"shelled": event.get("shelled", 0)})
 				if not undertow.is_empty() and event.target == -1 and event.get("source", "") == undertow.actor:
 					packets[-1]["undertow"] = undertow
@@ -3186,6 +3187,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		color = SHELL_LIGHT
 	if result.get("poison", false):
 		color = POISON_LIGHT
+	elif result.get("scorch", false):
+		color = SLAG_LIGHT
 	var material := _material(color, 0.0, 1.2)
 	var wave := _ring(effect, 0.9, 0.045, Vector3.UP * 0.15, material)
 	wave.scale = Vector3.ONE * 0.38
@@ -3204,6 +3207,8 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		caption = "−1 GLAZE" if result.damage == 0 else "%d HP  ·  −1 GLAZE" % result.damage
 	if result.get("poison", false):
 		caption += " POISON"
+	elif result.get("scorch", false):
+		caption += " SCORCH"
 	if shelled:
 		caption += "  ·  SHELL −%d" % result.shelled
 	if result.has("rivet_scorch"):

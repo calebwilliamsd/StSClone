@@ -463,6 +463,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
 				heat += gain
 				score += gain * 1.35
+			"alight":
+				if Rules.any_scorched(enemies):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"scorch_hold":
+				if not visible.get("scorch_hold", false):
+					for enemy in enemies:
+						if enemy.hp > 0:
+							score += minf(enemy.hp, 3.0 + enemy.status.scorch * 4.0) * 0.45
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -498,7 +506,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -536,6 +544,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
 						if effect.kind == "attack_poison":
 							bonus = mini(effect.bonus, enemy.status.poison)
+						if effect.kind == "attack_scorch":
+							bonus = int(effect.bonus) * int(enemy.status.scorch)
 						if effect.kind == "attack_own_block":
 							bonus = mini(effect.bonus, floori((player.block + block_gain) / 2.0))
 						var damage := _attack_damage(amount + bonus, player.status, enemy.status)
@@ -654,7 +664,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						if enemy.hp <= 0:
 							continue
 						match effect.status:
-							"poison", "scorch": score += mini(enemy.hp, amount * 2) * 0.75
+							"poison": score += mini(enemy.hp, amount * 2) * 0.75
+							"scorch":
+								# New stacks also keep the older ones burning for longer.
+								var burn: float = amount * (2.0 + 0.5 * mini(4, enemy.status.scorch) + (1.0 if visible.get("scorch_hold", false) else 0.0))
+								score += minf(enemy.hp, burn) * 0.75
 							"weak":
 								if enemy.status.weak == 0 and enemy.intent != null \
 										and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):

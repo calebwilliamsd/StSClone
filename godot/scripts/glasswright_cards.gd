@@ -22,6 +22,10 @@ static func _temper(heat: int, effects: Array) -> Dictionary:
 static func _cold(effects: Array) -> Dictionary:
 	return {"kind": "cold", "effects": effects}
 
+# Alight effects need at least one living enemy with Scorch when they resolve.
+static func _alight(effects: Array) -> Dictionary:
+	return {"kind": "alight", "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"glassScore": {
@@ -268,6 +272,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
 			"effects": [_effect("temper_blast", 4)],
 			"upgrade": {"effects": [_effect("temper_blast", 6)]}
+		},
+		"glassEmberFlick": {
+			"name": "Ember Flick", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_hit(5), _status("enemy", "scorch", 2)],
+			"upgrade": {"effects": [_hit(8), _status("enemy", "scorch", 2)]}
+		},
+		"glassCracklingEdge": {
+			"name": "Crackling Edge", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_alight([_effect("draw", 1)]), _hit(8)],
+			"upgrade": {"effects": [_alight([_effect("draw", 1)]), _hit(11)]}
+		},
+		"glassKilnMitts": {
+			"name": "Kiln Mitts", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _alight([_effect("heat", 2)])],
+			"upgrade": {"effects": [_effect("block", 10), _alight([_effect("heat", 2)])]}
+		},
+		"glassSootVeil": {
+			"name": "Soot Veil", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 6), {"kind": "area_status", "status": "scorch", "amount": 2}],
+			"upgrade": {"effects": [_effect("block", 9), {"kind": "area_status", "status": "scorch", "amount": 2}]}
+		},
+		"glassSlowChar": {
+			"name": "Slow Char", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _status("enemy", "scorch", 3), _temper(2, [_status("enemy", "scorch", 2)])],
+			"upgrade": {"effects": [_effect("block", 6), _status("enemy", "scorch", 4), _temper(2, [_status("enemy", "scorch", 2)])]}
+		},
+		"glassDrawFlame": {
+			"name": "Draw the Flame", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [{"kind": "attack_scorch", "amount": 6, "bonus": 2}],
+			"upgrade": {"effects": [{"kind": "attack_scorch", "amount": 8, "bonus": 3}]}
+		},
+		"glassEverlit": {
+			"name": "Everlit Kiln", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [{"kind": "area_status", "status": "scorch", "amount": 2}, _effect("scorch_hold", 1)],
+			"upgrade": {"effects": [{"kind": "area_status", "status": "scorch", "amount": 4}, _effect("scorch_hold", 1)]}
+		},
+		"glassBlowback": {
+			"name": "Blowback", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
+			"effects": [_effect("area", 9), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])],
+			"upgrade": {"effects": [_effect("area", 12), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])]}
 		}
 	}
 
@@ -308,5 +360,10 @@ static func deck_presets() -> Dictionary:
 			"glassColdChisel", "glassColdStart", "glassRadiantShard", "glassCoolingRack", "glassRekindle", "glassFrostedScreen",
 			"glassFlashover", "glassSparkShower", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
 			"glassStokeSleeve", "glassFurnaceJet"
+		],
+		"emberwork": [
+			"glassEmberFlick", "glassCracklingEdge", "glassKilnMitts", "glassSootVeil", "glassSlowChar", "glassDrawFlame",
+			"glassEverlit", "glassBlowback", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
+			"glassStokeSleeve", "glassPolish"
 		]
 	}

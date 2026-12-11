@@ -71,6 +71,7 @@ var coldfire := false
 var long_thread := false
 var open_sky := false
 var copperwork := false
+var emberwork := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -162,6 +163,7 @@ func _initialize() -> void:
 	long_thread = "--long-thread" in OS.get_cmdline_user_args()
 	open_sky = "--open-sky" in OS.get_cmdline_user_args()
 	copperwork = "--copperwork" in OS.get_cmdline_user_args()
+	emberwork = "--emberwork" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -255,6 +257,14 @@ func _play_showcase() -> void:
 		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
 			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
 				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
+	if emberwork:
+		options = {"seed": 3, "encounter": Campaign.DUET_ENCOUNTER, "hp": 56, "maxHp": 60, "regionName": "The Guild Hall",
+			"deck": ["glassEmberFlick", "glassCracklingEdge", "glassKilnMitts", "glassSootVeil", "glassSlowChar", "glassDrawFlame",
+				{"card": "glassEverlit", "upgraded": true}, "glassBlowback", "glassApron"],
+			"character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--seed="):
 				options.seed = int(argument.trim_prefix("--seed="))
@@ -670,6 +680,11 @@ func _play_showcase() -> void:
 	elif coldfire:
 		if not await _play_coldfire_showcase():
 			push_error("Coldfire showcase missed an effect or victory.")
+			quit(1)
+			return
+	elif emberwork:
+		if not await _play_emberwork_showcase():
+			push_error("Emberwork showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif copperwork:
@@ -2850,6 +2865,20 @@ func _play_coldfire_showcase() -> bool:
 			seen[event.kind] = seen.get(event.kind, 0) + 1
 	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
 	return seen.size() == 5
+
+func _play_emberwork_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind in ["alight", "scorch_hold"]:
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+		elif event.kind == "play" and event.card in ["Ember Flick", "Crackling Edge", "Kiln Mitts", "Soot Veil", "Slow Char",
+				"Draw the Flame", "Blowback"]:
+			seen[event.card] = seen.get(event.card, 0) + 1
+	print("Emberwork effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 9
 
 func _play_copperwork_showcase() -> bool:
 	await _beat(0.8)

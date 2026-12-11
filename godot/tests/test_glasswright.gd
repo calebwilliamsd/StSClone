@@ -35,8 +35,8 @@ func _initialize() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
-	_check("44 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
-		and glass_cards.size() == 44 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
+	_check("52 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
+		and glass_cards.size() == 52 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
 		not rules.setup_error(_options(["bellHammer"])).is_empty()
 		and not rules.setup_error({"seed": 42, "encounter": "corroded", "deck": ["bellHammer"],
@@ -126,6 +126,7 @@ func _initialize() -> void:
 	_verify_waterline(rules)
 	_verify_kiln_reserve(rules)
 	_verify_coldfire(rules)
+	_verify_emberwork(rules)
 	_verify_kiln_reserve_attacks(rules)
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
@@ -134,7 +135,7 @@ func _initialize() -> void:
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 42 and campaign._reward_pool().all(func(id): return id in glass_cards)
+		campaign._reward_pool().size() == 50 and campaign._reward_pool().all(func(id): return id in glass_cards)
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
@@ -452,6 +453,142 @@ func _verify_coldfire(rules: RefCounted) -> void:
 			rules.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v92 campaign fight restores exactly", restored.ok and restored.combat == combat)
+
+func _verify_emberwork(rules: RefCounted) -> void:
+	var flick := _warm(rules, ["glassEmberFlick", "glassCracklingEdge", "glassApron", "glassApron"], 0)
+	flick.energy = 9
+	flick.piles.draw = flick.piles.hand.filter(func(item): return item.card == "glassApron")
+	flick.piles.hand = flick.piles.hand.filter(func(item): return item.card != "glassApron")
+	var unlit: Dictionary = flick.duplicate(true)
+	_play(rules, unlit, "glassCracklingEdge", 0)
+	_check("Crackling Edge draws nothing when no enemy has Scorch", unlit.enemies[0].hp == 30 and unlit.piles.hand.size() == 1
+		and unlit.events.all(func(event): return event.kind != "alight"))
+	_check("Ember Flick hits for 5 and applies 2 Scorch", _play(rules, flick, "glassEmberFlick", 0)
+		and flick.enemies[0].hp == 33 and flick.enemies[0].status.scorch == 2)
+	_play(rules, flick, "glassCracklingEdge", 0)
+	_check("Crackling Edge draws 1 when an enemy has Scorch", flick.enemies[0].hp == 25 and flick.piles.hand.size() == 1)
+	var last_ember := _warm(rules, ["glassCracklingEdge", "glassApron"], 0, "rookery")
+	last_ember.piles.draw = last_ember.piles.hand.filter(func(item): return item.card == "glassApron")
+	last_ember.piles.hand = last_ember.piles.hand.filter(func(item): return item.card != "glassApron")
+	last_ember.enemies[0].hp = 5
+	last_ember.enemies[0].status.scorch = 3
+	_play(rules, last_ember, "glassCracklingEdge", 0)
+	_check("Crackling Edge still draws when it kills the only burning enemy", last_ember.enemies[0].hp == 0 and last_ember.piles.hand.size() == 1)
+	var embers: int = flick.enemies[0].hp
+	rules.dispatch(flick, {"type": "end"})
+	_check("a burn is reported as Scorch, not Poison", flick.events.filter(func(event): return event.get("status", "") == "scorch").size() == 1
+		and flick.events.all(func(event): return event.get("status", "") != "poison"))
+	_check("Scorch burns for its value and fades by 1", flick.enemies[0].hp == embers - 2 and flick.enemies[0].status.scorch == 1)
+
+	var mitts := _warm(rules, ["glassKilnMitts", "glassKilnMitts", "glassSootVeil"], 0, "rookery")
+	mitts.energy = 9
+	_play(rules, mitts, "glassKilnMitts")
+	_check("Kiln Mitts gives only Block with no Scorch in play", mitts.player.block == 7 and mitts.player.heat == 0)
+	_play(rules, mitts, "glassSootVeil")
+	_check("Soot Veil gives 6 Block and 2 Scorch to every enemy", mitts.player.block == 13
+		and mitts.enemies.all(func(enemy): return enemy.status.scorch == 2))
+	mitts.enemies[0].hp = 0
+	mitts.enemies[1].status.scorch = 0
+	_check("a fallen enemy's Scorch does not count for Alight", not Rules.any_scorched(mitts.enemies))
+	mitts.enemies[1].status.scorch = 1
+	_play(rules, mitts, "glassKilnMitts")
+	_check("Kiln Mitts gives 2 Heat when Alight", mitts.player.block == 20 and mitts.player.heat == 2)
+
+	var char_cold := _warm(rules, ["glassSlowChar"], 1)
+	_play(rules, char_cold, "glassSlowChar", 0)
+	var char_warm := _warm(rules, ["glassSlowChar"], 2)
+	_play(rules, char_warm, "glassSlowChar", 0)
+	_check("Slow Char gives 4 Block and 3 Scorch, or 5 after a Temper", char_cold.player.block == 4 and char_cold.enemies[0].status.scorch == 3 and char_cold.player.heat == 1
+		and char_warm.enemies[0].status.scorch == 5 and char_warm.player.heat == 0)
+
+	var flame := _warm(rules, ["glassDrawFlame", {"card": "glassDrawFlame", "upgraded": true}], 0)
+	flame.enemies[0].status.scorch = 4
+	_check("Draw the Flame previews 14 damage against 4 Scorch",
+		rules.preview(flame, flame.piles.hand.filter(func(item): return not item.upgraded)[0], 0)[0].amount == 14)
+	for item in flame.piles.hand.duplicate():
+		rules.dispatch(flame, {"type": "play", "uid": item.uid, "target": 0})
+	_check("Draw the Flame adds 2 per Scorch, or 3 upgraded, and leaves it there", flame.enemies[0].hp == 38 - 14 - 20
+		and flame.enemies[0].status.scorch == 4)
+
+	var sharp := _warm(rules, ["glassDrawFlame"], 0)
+	sharp.enemies[0].status.scorch = 3
+	sharp.enemies[0].status.vulnerable = 1
+	sharp.player.status.strength = 2
+	_check("Strength and Vulnerable apply after the Scorch bonus", _play(rules, sharp, "glassDrawFlame", 0) and sharp.enemies[0].hp == 38 - 21)
+
+	var furnace := _warm(rules, ["glassBlowback"], 3, "rookery")
+	_play(rules, furnace, "glassBlowback")
+	_check("Blowback hits every enemy for 9 and applies 5 Scorch with 3 Heat", furnace.enemies[0].hp == 13
+		and furnace.enemies[1].hp == 18 and furnace.enemies.all(func(enemy): return enemy.status.scorch == 5) and furnace.player.heat == 0)
+
+	for copies in [1, 2]:
+		var deck := []
+		for _copy in range(copies):
+			deck.append("glassEverlit")
+		var kiln := _warm(rules, deck, 0, "rookery")
+		kiln.energy = 9
+		for _copy in range(copies):
+			_play(rules, kiln, "glassEverlit")
+		kiln.player.block = 99
+		kiln.player.status.scorch = 3
+		var before: Array = kiln.enemies.map(func(enemy): return enemy.hp)
+		_check("the view reports Everlit Kiln", rules.view(kiln).scorch_hold)
+		rules.dispatch(kiln, {"type": "end"})
+		_check("Everlit Kiln x%d keeps enemy Scorch while yours fades" % copies, kiln.enemies[0].hp == before[0] - 2 * copies
+			and kiln.enemies.all(func(enemy): return enemy.status.scorch == 2 * copies) and kiln.player.status.scorch == 2)
+		kiln.enemies[0].hp = 1
+		kiln.enemies[1].hp = 1
+		rules.dispatch(kiln, {"type": "end"})
+		_check("held Scorch can win the fight", kiln.result == "victory")
+	var forged: Dictionary = rules.start(_options([{"card": "glassEverlit", "upgraded": true}]))
+	_check("Everlit Kiln+ applies 4 Scorch", _play(rules, forged, "glassEverlit") and forged.energy == 2 and forged.enemies[0].status.scorch == 4)
+	for case in [["glassEmberFlick", 30, 2, 0], ["glassCracklingEdge", 27, 0, 0], ["glassKilnMitts", 38, 0, 10],
+			["glassSootVeil", 38, 2, 9], ["glassSlowChar", 38, 4, 6], ["glassBlowback", 26, 2, 0]]:
+		var better := _warm(rules, [{"card": case[0], "upgraded": true}], 0)
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.enemies[0].status.scorch == case[2] and better.player.block == case[3])
+
+	var mirror: Dictionary = rules.start(_options(["glassSootVeil"]))
+	mirror.enemies[0]["reflux"] = 2
+	_play(rules, mirror, "glassSootVeil")
+	_check("a Reflux enemy returns the Scorch", mirror.player.status.scorch == 2)
+
+	for bad in [["glassCracklingEdge", {"kind": "alight", "effects": []}], ["glassDrawFlame", {"kind": "attack_scorch", "amount": 5, "bonus": 0}],
+			["glassEverlit", {"kind": "scorch_hold", "amount": 2}], ["glassKilnMitts", {"kind": "scorch_hold", "amount": 1}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.COPPERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var current := Run.new(42, [], 3, 0, Characters.EMBERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v96 adds exactly eight Glasswright offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().emberwork) and prior.initial_deck == current.initial_deck
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.MOTHBINDER, Characters.STARREADER]:
+		_check("v96 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.COPPERWORK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.EMBERWORK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().emberwork, 3, 0, Characters.EMBERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.COPPERWORK_REWARDS_VERSION
+	_check("v95 rejects a version 96 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v96 campaign fight with Alight restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "alight"))
 
 func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)

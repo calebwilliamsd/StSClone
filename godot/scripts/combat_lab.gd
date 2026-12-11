@@ -232,6 +232,8 @@ const LAB_DECKS := [
 		"relics": ["slowKiln", "annealingFork", "crucibleLid"]},
 	{"key": "coldfire", "label": "Glasswright · Coldfire", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "emberwork", "label": "Glasswright · Emberwork", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -955,6 +957,10 @@ func _render() -> void:
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "vent":
 			lines.append("Vented %d Heat  ·  +%d to all" % [event.amount, event.bonus])
+		elif event.kind == "alight":
+			lines.append("Alight  ·  An enemy has Scorch")
+		elif event.kind == "scorch_hold":
+			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
 		elif event.kind == "temper_guard":
@@ -1101,7 +1107,10 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	meter.max_value = enemy.maxHp
 	meter.value = enemy.hp
 	stack.add_child(meter)
-	var intent := _label(intent_text + _status_text(enemy.status), 17, accent)
+	var statuses := _status_text(enemy.status)
+	if enemy.status.scorch > 0 and not rules._power_effects(combat, "scorch_hold").is_empty():
+		statuses = statuses.replace("Scorch %d" % enemy.status.scorch, "Scorch %d (held)" % enemy.status.scorch)
+	var intent := _label(intent_text + statuses, 17, accent)
 	intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(intent)
@@ -1125,18 +1134,22 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Temper"
 		elif current.player.get("heat", -1) == 0 and card.effects.any(func(effect): return effect.kind == "cold"):
 			ready = "Cold"
+		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
+			ready = "Alight"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and CombatRules.follow_ready(effect.after, previous_type)):
 			ready = "Follow"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"]):
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight"])
 		button.configure(card, effect_text(card.effects, card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
 		if card.uid != selected_uid:
 			button.tooltip_text = _card_tooltip(card)
+			if current.get("scorch_hold", false):
+				button.tooltip_text = button.tooltip_text.replace("through Block, then falls by 1.", "through Block. Everlit Kiln keeps it from falling.")
 			if card.get("return_candidate", "") != "":
 				button.tooltip_text = "Can return now: %s\n" % card.return_candidate + button.tooltip_text
 			if card.get("exhaust_candidate", "") != "":
@@ -1145,8 +1158,7 @@ func _render_hand(current: Dictionary) -> void:
 				button.tooltip_text = "Tempered Bearing ready: +%d Strength after play.\n" % [
 					current.exhaust_strength] + button.tooltip_text
 			if current.get("break_guard", 0) > 0 and card.target and current.enemies.any(func(enemy): return enemy.hp > 0 and enemy.block > 0):
-				button.tooltip_text = "Breaker's Rhythm ready: +%d Block if this breaks Block.
-" % [
+				button.tooltip_text = "Breaker's Rhythm ready: +%d Block if this breaks Block.\n" % [
 					current.break_guard] + button.tooltip_text
 			if ready == "Follow" and current.get("follow_guard", 0) > 0:
 				button.tooltip_text = "Silken Rhythm ready: +%d Block after play.\n" % [
@@ -1227,6 +1239,12 @@ func _render_hand(current: Dictionary) -> void:
 		if card.uid == focused_uid and playable:
 			button.grab_focus()
 	hand_scroll.set_deferred("scroll_horizontal", horizontal_offset)
+
+func _applies_scorch(effects: Array) -> bool:
+	for effect in effects:
+		if effect.get("status", "") == "scorch" or (effect.has("effects") and _applies_scorch(effect.effects)):
+			return true
+	return false
 
 func _temper_ready(effects: Array, heat: int) -> bool:
 	for effect in effects:
@@ -1521,6 +1539,13 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"cold":
 				var chill := effect_text(effect.effects, definitions, compact)
 				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"alight":
+				var blaze := effect_text(effect.effects, definitions, compact)
+				parts.append("Alight (a foe has Scorch): %s" % blaze.replace("\n", ", "))
+			"attack_scorch":
+				parts.append("Deal %d damage\n+%d per Scorch on the target" % [amount, effect.bonus])
+			"scorch_hold":
+				parts.append("Enemy Scorch no longer fades")
 			"temper_guard":
 				parts.append("Once a turn, after you Temper:\nGain %d Block" % amount)
 			"temper_blast":
@@ -1677,6 +1702,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAt the listed Heat threshold, draw 1 after the Block gain.\nAn empty draw and discard pile yields no card."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "alight"):
+		detail += "\nAlight: This happens only if a living enemy has Scorch at that point."
+	if card.effects.any(func(effect): return effect.kind == "attack_scorch"):
+		detail += "\nCounts the target's Scorch and leaves it in place."
+	if card.effects.any(func(effect): return effect.kind == "scorch_hold"):
+		detail += "\nWhile active, Scorch on enemies still burns each turn but does not fall by 1. Extra copies change nothing. Your own Scorch still fades."
+	if _applies_scorch(card.effects) and not card.effects.any(func(effect): return effect.kind == "scorch_hold"):
+		detail += "\nScorch deals its value at the start of the enemy's turn, through Block, then falls by 1."
 	if card.effects.any(func(effect): return effect.kind == "attack_heat"):
 		detail += "\nAdds your current Heat to damage without spending it."
 	if card.effects.any(func(effect): return effect.kind == "area_vent"):

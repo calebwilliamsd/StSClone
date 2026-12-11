@@ -35,7 +35,7 @@ func _verify_cards() -> void:
 			if upgraded and not rules.definitions[id].has("upgrade"):
 				continue
 			var card: Dictionary = rules._card_of({"card": id, "upgraded": upgraded})
-			var compact: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold"])
+			var compact: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight"])
 			var button := CombatCard.new()
 			button.configure(card, Lab.effect_text(card.effects, rules.definitions, compact), true, false, true)
 			root.add_child(button)

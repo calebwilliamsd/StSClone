@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Emberwork cards
+
+- Campaign version 96 adds eight Glasswright cards, for 52 of 75. They add an Alight condition for a burning enemy, an attack that grows with Scorch, and a Power that stops enemy Scorch from fading.
+- 131 Glasswright, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 93 Mothbinder, 95 Starreader, 105 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- The first version raised Pilgrim clears but lowered Final measure clears from 24 to 18 of 192. Removing each new card in turn showed no single cause: the batch added slow damage and too little Block. Slow Char gained Block, and Soot Veil became common in place of Crackling Edge.
+- An independent read-only review found no rules bugs. 1,104 fights using version 95 and older content matched the previous commit exactly. In 644 fights with the new cards, every damage preview and replay matched.
+- After the review, Slow Char was trimmed, Everlit Kiln and Blowback were strengthened, and Crackling Edge now checks for Scorch before it hits. The Everlit Kiln tooltip was corrected, and enemy panels mark held Scorch.
+- The recording showed that Scorch burns on enemies were labelled "POISON". They now say "SCORCH". This also affected earlier Scorch cards, relics and potions. The fix adds a field to the damage event and changes no outcomes.
+
+| Seeds | Pilgrim, v95 → v96 | Final measure, v95 → v96 |
+|---|---:|---:|
+| Tuning seeds, before the review changes, 22800–22995 | 140 → 159 of 192 | 23 → 33 of 192 |
+| Fresh seeds, final cards, 23000–23195 | 145 → 155 of 192 | 24 → 24 of 192 |
+
+- On the fresh seeds, clears went from 169 to 179 of 384. The difference is small enough to be chance. Every run used legal actions, reproduced every simulated combat and restored the terminal save exactly. Human balance remains open.
+- The bot's value for Scorch changed in this batch, for both versions compared. Its version 95 and older results may differ slightly from earlier reports.
+
+| Card | Reward offers (23000–23195) | Drafted |
+|---|---:|---:|
+| Ember Flick | 241 | 78 |
+| Kiln Mitts | 203 | 56 |
+| Soot Veil | 251 | 186 |
+| Crackling Edge | 131 | 48 |
+| Slow Char | 133 | 101 |
+| Draw the Flame | 107 | 33 |
+| Everlit Kiln | 82 | 22 |
+| Blowback | 50 | 50 |
+
+- Bots drafted every Blowback they were offered, so it is worth watching in human play.
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Everlit Kiln and Overwound Spring so that they all appear. [Emberwork recording](dist/Bellwrought-Emberwork-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Combat screen polish
 
 - Card text was measured before the header had a width, so nearly every card shrank its text, and some crossed the trim at the bottom. All 414 card faces, base and upgraded, now stay above the trim. 357 use the full 16-point text, up from 1. All cards are now 174 units tall, as three of the four characters' cards already were.

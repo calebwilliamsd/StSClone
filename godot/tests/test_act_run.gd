@@ -858,6 +858,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--emberwork-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.EMBERWORK_REWARDS_VERSION, 22800, 96)
+	if "--emberwork-tune" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.EMBERWORK_REWARDS_VERSION, 22900, 96)
+	if "--emberwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.EMBERWORK_REWARDS_VERSION, 23000, 96)
+	if "--emberwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.EMBERWORK_REWARDS_VERSION, 23100, 96)
 	if "--copperwork-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.COPPERWORK_REWARDS_VERSION, 22400, 96)
 	if "--copperwork-tune" in OS.get_cmdline_user_args():
