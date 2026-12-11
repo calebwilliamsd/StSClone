@@ -858,6 +858,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--copperwork-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.COPPERWORK_REWARDS_VERSION, 22400, 96)
+	if "--copperwork-tune" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.COPPERWORK_REWARDS_VERSION, 22500, 96)
+	if "--copperwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.COPPERWORK_REWARDS_VERSION, 22600, 96)
+	if "--copperwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.COPPERWORK_REWARDS_VERSION, 22700, 96)
 	if "--open-sky-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.STARREADER, Characters.OPEN_SKY_REWARDS_VERSION, 22000, 96)
 	if "--open-sky-tune" in OS.get_cmdline_user_args():

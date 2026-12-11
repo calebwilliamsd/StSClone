@@ -366,7 +366,7 @@ func _test_cinder_maul() -> void:
 
 func _test_cinderwork_campaign() -> void:
 	var legacy := Run.new(42, [], 3, 0, Characters.LAST_LIGHT_REWARDS_VERSION)
-	var expanded := Run.new(42)
+	var expanded := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION)
 	var old_pool := legacy._reward_pool()
 	var new_pool := expanded._reward_pool()
 	_check("v34 adds six draftable Bellkeeper cards beside the same starter and neutral pool",
@@ -387,6 +387,152 @@ func _test_cinderwork_campaign() -> void:
 		normal_old.size() == normal_new.size() and elite_old[2] == elite_new[2]
 		and shop_old[2] == shop_new[2] and legacy.state.rng == expanded.state.rng)
 
+func _copper(deck: Array, encounter := "sexton") -> Dictionary:
+	var state := _start(deck, encounter)
+	state.energy = 12
+	for enemy in state.enemies:
+		enemy.block = 0
+		enemy.hp = 60
+		enemy.maxHp = 60
+	return state
+
+func _test_copperwork() -> void:
+	var pin := _copper(["shearPin"])
+	pin.enemies[0].block = 6
+	_check("Shear Pin removes 4 Block before dealing 7", _play(pin, "shearPin") and pin.enemies[0].block == 0 and pin.enemies[0].hp == 55)
+	var hull := _copper(["patchedHull"])
+	_check("Patched Hull gives 6 Block and a Splinter", _play(hull, "patchedHull") and hull.player.block == 6
+		and hull.piles.hand.map(func(item): return item.card) == ["copperSplinter"])
+
+	for case in [[0, false, 7], [4, false, 11], [14, false, 17], [14, true, 23], [20, true, 23]]:
+		var scrap := _copper([_copy("scrapHammer", case[1])])
+		for index in range(case[0]):
+			scrap.piles.exhaust.append({"card": "copperSplinter", "upgraded": false, "uid": 700 + index})
+		var forecast: Array = rules.preview(scrap, _find(scrap, "scrapHammer"), 0)
+		_check("Scrap Hammer deals %d with %d Exhausted cards" % [case[2], case[0]], forecast[0].amount == case[2]
+			and _play(scrap, "scrapHammer") and scrap.enemies[0].hp == 60 - case[2])
+
+	var toll := _copper(["deepToll", _copy("deepToll", true)])
+	toll.player.status.strength = 2
+	var uids: Array = toll.piles.hand.map(func(item): return item.uid)
+	var upgraded_first: bool = toll.piles.hand[0].upgraded
+	_check("Deep Toll previews its Strength", rules.preview(toll, toll.piles.hand[0], 0)[0].amount == (27 if upgraded_first else 20))
+	rules.dispatch(toll, {"type": "play", "uid": uids[0], "target": 0})
+	_check("Deep Toll counts Strength 3 times, or 5 when upgraded", toll.enemies[0].hp == 60 - (27 if upgraded_first else 20))
+	rules.dispatch(toll, {"type": "play", "uid": uids[1], "target": 0})
+	_check("both copies of Deep Toll deal 47 in total", toll.enemies[0].hp == 13)
+
+	var melt := _copper(["meltDown", "bellHammer"])
+	for index in range(3):
+		melt.piles.hand.append({"card": "copperSplinter", "upgraded": false, "uid": 700 + index})
+	melt.player.status.dexterity = 1
+	_check("Melt Down Exhausts only the Splinters in hand for 4 Block each", _play(melt, "meltDown")
+		and melt.player.block == 6 + 12 and melt.piles.exhaust.size() == 3
+		and melt.piles.hand.map(func(item): return item.card) == ["bellHammer"])
+	var plain := _copper(["meltDown"])
+	_check("Melt Down without Splinters is only Block", _play(plain, "meltDown") and plain.player.block == 5
+		and plain.events.all(func(event): return event.kind != "smelt"))
+
+	var honed := _copper(["honedCopper", _copy("honedCopper", true)])
+	_play(honed, "honedCopper")
+	_play(honed, "honedCopper")
+	var splinter := _find(honed, "copperSplinter")
+	_check("two Honed Coppers add 5 damage and the card shows it", honed.piles.hand.size() == 4 and splinter.effects[0].amount == 8
+		and rules.preview(honed, splinter, 0)[0].amount == 8 and _play(honed, "copperSplinter") and honed.enemies[0].hp == 52)
+	_check("the Splinter definition itself is unchanged", rules.definitions.copperSplinter.effects[0].amount == 3)
+
+	var hopper := _copper(["filingsHopper", "filingsHopper"])
+	_play(hopper, "filingsHopper")
+	_check("Filings Hopper waits for the next turn", hopper.piles.hand.size() == 1)
+	_play(hopper, "filingsHopper")
+	hopper.player.block = 99
+	rules.dispatch(hopper, {"type": "end"})
+	_check("each Filings Hopper creates a Splinter at the start of the turn",
+		hopper.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2)
+
+	var rhythm := _copper(["breakersRhythm", "shearPin", "shearPin", "bellHammer"])
+	_play(rhythm, "breakersRhythm")
+	_play(rhythm, "bellHammer")
+	_check("Breaker's Rhythm needs a break", rhythm.player.block == 4 and rules.view(rhythm).break_guard == 5)
+	rhythm.enemies[0].block = 5
+	_play(rhythm, "shearPin")
+	_check("the first break each turn gives 5 Block", rhythm.player.block == 9 and not rules.view(rhythm).has("break_guard"))
+	rhythm.enemies[0].block = 5
+	_play(rhythm, "shearPin")
+	_check("a second break the same turn gives nothing", rhythm.player.block == 9)
+	rhythm.player.block = 99
+	rules.dispatch(rhythm, {"type": "end"})
+	_check("Breaker's Rhythm is ready again next turn", rules.view(rhythm).break_guard == 5)
+
+	for case in [["shearPin", 0, 50], ["patchedHull", 9, 60], ["breakersRhythm", 5, 60], ["meltDown", 7 + 5, 60], ["filingsHopper", 0, 60]]:
+		var better := _copper([_copy(case[0], true)])
+		if case[0] == "meltDown":
+			better.piles.hand.append({"card": "copperSplinter", "upgraded": true, "uid": 700})
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.player.block == case[1]
+			and better.enemies[0].hp == case[2] and better.energy == (12 if case[0] == "filingsHopper" else 11)
+			and rules.view(better).get("break_guard", 0) == (8 if case[0] == "breakersRhythm" else 0))
+
+	var early := _copper(["filingsHopper"])
+	_play(early, "filingsHopper")
+	for index in range(5):
+		early.piles.draw.append({"card": "bellHammer", "upgraded": false, "uid": 700 + index})
+	early.player.block = 99
+	rules.dispatch(early, {"type": "end"})
+	_check("the Hopper's Splinter arrives before the draw", early.piles.hand.size() == 6 and early.piles.hand[0].card == "copperSplinter")
+
+	var quiet := _copper(["temperedBearing", "meltDown", "copperSplinter"])
+	_play(quiet, "temperedBearing")
+	_play(quiet, "meltDown")
+	_check("melting a Splinter does not trigger Tempered Bearing", quiet.piles.exhaust.size() == 1 and quiet.player.status.strength == 0)
+
+	var strip := _copper(["breakersRhythm", "breachPlate", "bellHammer"], "rookery")
+	_play(strip, "breakersRhythm")
+	strip.enemies[0].block = 5
+	_check("a break without damage counts", _play(strip, "breachPlate") and strip.player.block == 4 + 5 + 5)
+	var kill := _copper(["breakersRhythm", "bellHammer"], "rookery")
+	_play(kill, "breakersRhythm")
+	kill.enemies[0].block = 2
+	kill.enemies[0].hp = 3
+	_check("a killing blow through Block counts", _play(kill, "bellHammer") and kill.enemies[0].hp == 0 and kill.player.block == 9)
+
+	for bad in [["scrapHammer", {"kind": "attack_exhaust", "amount": 7, "bonus": 1}], ["deepToll", {"kind": "attack_heavy", "amount": 14, "bonus": 1}],
+			["meltDown", {"kind": "smelt", "amount": 0}], ["patchedHull", {"kind": "turn_splinter", "amount": 1}],
+			["patchedHull", {"kind": "splinter_power", "amount": 1}], ["patchedHull", {"kind": "break_guard", "amount": 1}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s is rejected" % bad[1].kind, Rules.new(definitions).validation_error.ends_with(bad[0]))
+
+	var prior := Run.new(42, [], 3, 0, Characters.OPEN_SKY_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.COPPERWORK_REWARDS_VERSION)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v95 adds exactly eight Bellkeeper offers", old_pool.size() == 32 and added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().copperwork)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v95 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.OPEN_SKY_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.COPPERWORK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().copperwork, 3, 0, Characters.COPPERWORK_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.OPEN_SKY_REWARDS_VERSION
+	_check("v94 rejects a version 95 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v95 campaign fight restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["smelt", "turn_splinter", "break_guard"]))
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -396,8 +542,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all twenty-two added cards are included in the thirty-six Bellkeeper definitions",
-		rewards.size() == 22 and bell_cards.size() == 36
+	_check("all thirty added cards are included in the forty-four Bellkeeper definitions",
+		rewards.size() == 30 and bell_cards.size() == 44
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -411,6 +557,7 @@ func _initialize() -> void:
 		var demo := _start(deck)
 		_check(id + " preset starts with the complete deck and five cards in hand",
 			not demo.is_empty() and demo["nextUid"] == deck.size() + 1 and demo["piles"]["hand"].size() == 5)
+	_test_copperwork()
 	_test_breach()
 	_test_ledger()
 	_test_exhaust_power()

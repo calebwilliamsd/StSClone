@@ -702,6 +702,26 @@ Campaign version 94 adds eight Starreader cards, for 44 of 75. Version 93 and ol
 - Broken Seal does not answer the Omen that it Unseals itself. Each copy answers every later Unseal, after that Omen's own effects. Strength does not change its damage.
 - Each copy of Second Dawn adds one more repeat of the same first Omen. A repeat is spent even if its target has died, and it does not trigger relics such as Star Chart again. Omens that you Unseal do not repeat.
 
+## Copperwork cards
+
+Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. Version 94 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Shear Pin | Attack, common, 1 | Remove 4 Block from an enemy, then deal 7 damage. | 6 Block, 10 damage |
+| Patched Hull | Skill, common, 1 | Gain 6 Block and create 1 Copper Splinter. | 9 Block |
+| Scrap Hammer | Attack, common, 1 | Deal 7 damage, plus 1 for each card in your Exhaust pile, up to 10 more. | 9, up to 14 more |
+| Filings Hopper | Power, uncommon, 1 | Create 1 Copper Splinter at the start of each later turn. | Costs 0 |
+| Breaker's Rhythm | Power, uncommon, 1 | Gain 4 Block. The first time each turn that a card breaks an enemy's Block, gain 5 Block. | 5 and 8 Block |
+| Melt Down | Skill, uncommon, 1 | Gain 5 Block. Exhaust every Copper Splinter in your hand and gain 4 Block for each. | 7, plus 5 each |
+| Deep Toll | Attack, rare, 2 | Deal 14 damage. Strength counts 3 times. | 17 damage, 5 times |
+| Honed Copper | Power, rare, 1 | Copper Splinters deal 2 more damage. Create 2 Copper Splinters. | 3 more damage |
+
+- Filings Hopper creates its Splinter before you draw.
+- Breaker's Rhythm needs the enemy to have no Block left once the card finishes. A killing blow through Block counts. Dexterity adds to the Block.
+- Melted Splinters count as Exhausted cards, but they are not played. They do not trigger Tempered Bearing or relics that need a played card. Dexterity does not change the Block from each Splinter.
+- Honed Copper affects every Copper Splinter you play, and each copy adds to the bonus.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

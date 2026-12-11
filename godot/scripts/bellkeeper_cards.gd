@@ -133,6 +133,54 @@ static func cards() -> Dictionary:
 			"retain": true, "exhaust": true,
 			"effects": [_effect("block", 4), _splinters(2)],
 			"upgrade": {"effects": [_effect("block", 6), _splinters(2)]}
+		},
+		"shearPin": {
+			"name": "Shear Pin", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("strip_block", 4), _effect("attack", 7)],
+			"upgrade": {"effects": [_effect("strip_block", 6), _effect("attack", 10)]}
+		},
+		"patchedHull": {
+			"name": "Patched Hull", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _splinters(1)],
+			"upgrade": {"effects": [_effect("block", 9), _splinters(1)]}
+		},
+		"scrapHammer": {
+			"name": "Scrap Hammer", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [{"kind": "attack_exhaust", "amount": 7, "bonus": 1, "limit": 10}],
+			"upgrade": {"effects": [{"kind": "attack_exhaust", "amount": 9, "bonus": 1, "limit": 14}]}
+		},
+		"filingsHopper": {
+			"name": "Filings Hopper", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("turn_splinter", 1)],
+			"upgrade": {"cost": 0, "effects": [_effect("turn_splinter", 1)]}
+		},
+		"breakersRhythm": {
+			"name": "Breaker's Rhythm", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("break_guard", 5)],
+			"upgrade": {"effects": [_effect("block", 5), _effect("break_guard", 8)]}
+		},
+		"meltDown": {
+			"name": "Melt Down", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _effect("smelt", 4)],
+			"upgrade": {"effects": [_effect("block", 7), _effect("smelt", 5)]}
+		},
+		"deepToll": {
+			"name": "Deep Toll", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [{"kind": "attack_heavy", "amount": 14, "bonus": 3}],
+			"upgrade": {"effects": [{"kind": "attack_heavy", "amount": 17, "bonus": 5}]}
+		},
+		"honedCopper": {
+			"name": "Honed Copper", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
+			"effects": [_effect("splinter_power", 2), _splinters(2)],
+			"upgrade": {"effects": [_effect("splinter_power", 3), _splinters(2)]}
 		}
 	}
 
@@ -151,5 +199,9 @@ static func deck_presets() -> Dictionary:
 		"cinderwork": [
 			"breachPlate", "bellowsRam", "ashLedger", "temperedBearing", "cinderMaul", "spareCasting", "wedgeStrike",
 			"closeShutters", "hangingWeight", "sootFilter", "castoffMantle", "tearTheClapper", "quietTheRoom", "bellHammer"
+		],
+		"copperwork": [
+			"shearPin", "patchedHull", "scrapHammer", "filingsHopper", "breakersRhythm", "meltDown", "deepToll", "honedCopper",
+			"tearTheClapper", "spareCasting", "crownTheClapper", "closeShutters", "bellHammer", "wedgeStrike"
 		]
 	}

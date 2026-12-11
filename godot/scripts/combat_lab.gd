@@ -215,6 +215,7 @@ const LAB_DECKS := [
 	{"key": "pressure", "label": "Bellkeeper · Bargain Relics", "relics": ["overwoundSpring", "bottomlessSatchel", "glassHeart", "leadenAnchor"]},
 	{"key": "cinderwork", "label": "Bellkeeper · Own Relics", "relics": ["crackedTongue", "furnaceRoll", "cinderApron"], "enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
+	{"key": "copperwork", "label": "Bellkeeper · Copperwork", "relics": ["copperLatch"], "enemyStartBlock": 6},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -935,6 +936,12 @@ func _render() -> void:
 			lines.append("Exhausted %s from discard" % event.card)
 		elif event.kind == "exhaust_strength":
 			lines.append("%s  ·  +%d Strength from Exhaust" % [event.source, event.amount])
+		elif event.kind == "break_guard":
+			lines.append("%s  ·  +%d Block after a break" % [event.source, event.amount])
+		elif event.kind == "smelt":
+			lines.append("Melted %d Copper Splinter%s" % [event.amount, "" if event.amount == 1 else "s"])
+		elif event.kind == "turn_splinter":
+			lines.append("%s  ·  +%d Copper Splinter" % [event.source, event.amount])
 		elif event.kind == "poison_copy":
 			lines.append("Copied %d Poison from %s to %d foe%s" % [
 				event.amount, event.actor, event.recipients, "" if event.recipients == 1 else "s"])
@@ -1137,6 +1144,10 @@ func _render_hand(current: Dictionary) -> void:
 			if card.get("exhaust", false) and current.get("exhaust_strength", 0) > 0:
 				button.tooltip_text = "Tempered Bearing ready: +%d Strength after play.\n" % [
 					current.exhaust_strength] + button.tooltip_text
+			if current.get("break_guard", 0) > 0 and card.target and current.enemies.any(func(enemy): return enemy.hp > 0 and enemy.block > 0):
+				button.tooltip_text = "Breaker's Rhythm ready: +%d Block if this breaks Block.
+" % [
+					current.break_guard] + button.tooltip_text
 			if ready == "Follow" and current.get("follow_guard", 0) > 0:
 				button.tooltip_text = "Silken Rhythm ready: +%d Block after play.\n" % [
 					current.follow_guard] + button.tooltip_text
@@ -1155,6 +1166,16 @@ func _render_hand(current: Dictionary) -> void:
 					var pending: int = current.get("omens", []).size()
 					button.tooltip_text = "%d queued Omens: +%d Block now.\n" % [
 						pending, mini(effect.limit, effect.bonus * pending)] + button.tooltip_text
+				elif effect.kind == "attack_exhaust":
+					button.tooltip_text = "Cards in Exhaust: %d. Bonus now: +%d damage.\n" % [
+						current.counts.exhaust, CombatRules.exhaust_bonus(effect, current.counts.exhaust)] + button.tooltip_text
+				elif effect.kind == "attack_heavy":
+					button.tooltip_text = "Your Strength adds %d damage now.\n" % [
+						current.player.status.strength * effect.bonus] + button.tooltip_text
+				elif effect.kind == "smelt":
+					var scraps: int = current.hand.filter(func(other): return other.card == CombatRules.SPLINTER).size()
+					button.tooltip_text = "Copper Splinters in hand: %d, for +%d Block.\n" % [
+						scraps, scraps * effect.amount] + button.tooltip_text
 				elif effect.kind in ["attack_omens", "area_omens"]:
 					var waiting: int = current.get("omens", []).size()
 					button.tooltip_text = "Omens waiting: %d. Bonus now: +%d damage.\n" % [
@@ -1394,7 +1415,7 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "follow_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#c6b2e5")
-		elif event.kind in ["queued_guard", "omen_guard"] and event.amount > 0:
+		elif event.kind in ["queued_guard", "omen_guard", "break_guard"] and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#bfc1ee")
 		elif event.kind == "omen_resolve" and event.get("latest", false):
@@ -1506,6 +1527,18 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Whenever you Temper:\nDeal %d to all" % amount)
 			"block_heat":
 				parts.append("Gain %d Block\n+1 per held Heat" % amount)
+			"attack_exhaust":
+				parts.append("Deal %d damage\n+%d per Exhausted card (max +%d)" % [amount, effect.bonus, effect.limit])
+			"attack_heavy":
+				parts.append("Deal %d damage\nStrength counts %d times" % [amount, effect.bonus])
+			"smelt":
+				parts.append("Exhaust Splinters in hand\n+%d Block for each" % amount)
+			"turn_splinter":
+				parts.append("Each later turn:\nCreate %d Copper Splinter%s" % [amount, "" if amount == 1 else "s"])
+			"splinter_power":
+				parts.append("Copper Splinters deal %d more" % amount)
+			"break_guard":
+				parts.append("First Block break each turn:\nGain %d Block" % amount)
 			"attack_omens":
 				parts.append("Deal %d damage\n+%d per Omen (max +%d)" % [amount, effect.bonus, effect.limit])
 			"area_omens":
@@ -1674,6 +1707,16 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nThe bonus follows the hit if it removes the target's last Block."
 	if card.effects.any(func(effect): return effect.kind == "exhaust_basic"):
 		detail += "\nBasics are Bell Hammer and Close Shutters.\nUpgraded copies count."
+	if card.effects.any(func(effect): return effect.kind == "attack_exhaust"):
+		detail += "\nCounts every card in your Exhaust pile when played."
+	if card.effects.any(func(effect): return effect.kind == "smelt"):
+		detail += "\nDexterity does not change the Block from Splinters. They are not played, so they do not trigger Powers or relics that need a played card."
+	if card.effects.any(func(effect): return effect.kind == "turn_splinter"):
+		detail += "\nAt the start of each later turn, before drawing."
+	if card.effects.any(func(effect): return effect.kind == "splinter_power"):
+		detail += "\nAffects every Copper Splinter you play, wherever it came from."
+	if card.effects.any(func(effect): return effect.kind == "break_guard"):
+		detail += "\nTriggers when a card you play leaves an enemy that had Block with none. It starts with the next card."
 	if card.effects.any(func(effect): return effect.kind == "exhaust_strength"):
 		detail += "\nWhile active, grants Strength after that card moves to Exhaust."
 	if card.effects.any(func(effect): return effect.kind == "area_energy"):

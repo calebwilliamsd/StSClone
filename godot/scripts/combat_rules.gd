@@ -20,6 +20,7 @@ const HAND_LIMIT := 10
 const START_ENERGY := 3
 const MAX_SIPHON := 2
 const TURN_DRAW := 5
+const SPLINTER := "copperSplinter"
 const UINT32_MASK := 0xffffffff
 const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
@@ -31,12 +32,14 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
 	"block_omens", "unseal_latest", "omen_guard", "cold", "attack_heat", "area_vent", "double_heat", "temper_guard", "temper_blast",
 	"attack_thread", "block_thread", "attack_thread_hits", "burst_poison", "thread_reward", "turn_poison",
-	"attack_omens", "area_omens", "echo_omen", "unseal_all", "unseal_blast", "dawn_echo"]
+	"attack_omens", "area_omens", "echo_omen", "unseal_all", "unseal_blast", "dawn_echo",
+	"attack_exhaust", "attack_heavy", "smelt", "turn_splinter", "splinter_power", "break_guard"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
-	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo"]
+	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
+	"turn_splinter", "splinter_power", "break_guard"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
-	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn"}
+	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn"}
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal"]
 
 var definitions: Dictionary
@@ -153,8 +156,10 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0
 		"double_heat":
 			return effect.amount == 1
-		"burst_poison":
+		"burst_poison", "smelt":
 			return effect.amount > 0
+		"attack_heavy":
+			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 1
 		"attack_thread", "block_thread":
 			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
 		"attack_thread_hits":
@@ -175,9 +180,10 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 					return _valid_card_effect(bonus, status_names, false) and bonus.kind in ["energy", "draw"] and bonus.amount > 0)
 		"exhaust_basic":
 			return effect.amount == 1
-		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast":
+		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
+				"turn_splinter", "splinter_power", "break_guard":
 			return allow_conditional and effect.amount > 0
-		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens":
+		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "rechart", "dawn_echo":
@@ -382,9 +388,22 @@ func _card_of(instance: Dictionary) -> Dictionary:
 	card["name"] = str(base["name"]) + "+"
 	return card
 
+# Honed Copper makes every Splinter hit harder while the Power is in play.
+func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
+	var card := _card_of(instance)
+	if instance.card != SPLINTER:
+		return card
+	var honed := 0
+	for power in _power_effects(state, "splinter_power"):
+		honed += power.amount
+	if honed > 0:
+		card = card.duplicate(true)
+		card.effects[0].amount += honed
+	return card
+
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
@@ -713,6 +732,10 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 					if enemy.hp > 0:
 						_give_status(state, enemy, "poison", effect.amount)
 				continue
+			if effect.kind == "turn_splinter":
+				_log(state, "turn_splinter", {"actor": player.name, "source": card.name, "amount": effect.amount})
+				_card_effect(state, {"kind": "create", "card": SPLINTER, "amount": effect.amount}, -1)
+				continue
 			if effect.kind not in OPENING_GUARD_EFFECTS:
 				continue
 			var by_retain: bool = effect.kind == "retain_guard"
@@ -828,6 +851,13 @@ static func dawn_omens(visible: Dictionary) -> Array:
 			waiting.push_front(waiting[0])
 	return waiting
 
+static func exhaust_bonus(effect: Dictionary, exhausted: int) -> int:
+	return mini(effect.limit, effect.bonus * exhausted)
+
+# Strength is added once by every hit, so only the extra copies are added here.
+static func heavy_damage(effect: Dictionary, strength: int) -> int:
+	return effect.amount + strength * (effect.bonus - 1)
+
 static func omen_bonus(effect: Dictionary, pending: int) -> int:
 	return mini(effect.limit, effect.bonus * pending)
 
@@ -886,6 +916,18 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				_hit_with_block(state, host, stacks * amount, enemy_index, player.name)
 		"attack_heat":
 			_strike(state, player, [enemy_index], amount + int(player.get("heat", 0)))
+		"attack_exhaust":
+			_strike(state, player, [enemy_index], amount + exhaust_bonus(effect, state.piles.exhaust.size()))
+		"attack_heavy":
+			_strike(state, player, [enemy_index], heavy_damage(effect, player.status.strength))
+		"smelt":
+			var hand: Array = state.piles.hand
+			var scraps := hand.filter(func(item): return item.card == SPLINTER)
+			if not scraps.is_empty():
+				state.piles.hand = hand.filter(func(item): return item.card != SPLINTER)
+				state.piles.exhaust.append_array(scraps)
+				_log(state, "smelt", {"actor": player.name, "amount": scraps.size()})
+				_gain_block(state, player, scraps.size() * amount)
 		"attack_omens":
 			_strike(state, player, [enemy_index], amount + omen_bonus(effect, state.get("omens", []).size()))
 		"area", "area_energy", "area_vent", "area_omens":
@@ -1354,7 +1396,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			index = cursor
 			break
 	var instance: Dictionary = hand.pop_at(index)
-	var card := _card_of(instance)
+	var card := _played_card(state, instance)
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
@@ -1407,6 +1449,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	if _play_emitted_event(state, first_effect, "temper"):
 		_trigger_guard_powers(state, "temper_guard")
 		_trigger_temper_blast(state)
+	if broke:
+		_trigger_guard_powers(state, "break_guard")
 	if instance.upgraded:
 		_trigger_relics(state, "first_upgraded_card")
 	if card.get("retain", false):
@@ -1962,7 +2006,7 @@ func _preview_hits(state: Dictionary, command: Dictionary) -> Array:
 func view(state: Dictionary) -> Dictionary:
 	var hand := []
 	for instance in state["piles"]["hand"]:
-		var card := _card_of(instance).duplicate(true)
+		var card := _played_card(state, instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
 		for effect in card.effects:
@@ -2151,6 +2195,11 @@ func view(state: Dictionary) -> Dictionary:
 		ready_strength += int(power.amount)
 	if ready_strength > 0:
 		visible["exhaust_strength"] = ready_strength
+	var break_guard := 0
+	for power in _ready_turn_powers(state, "break_guard"):
+		break_guard += maxi(0, power.amount + state.player.status.dexterity)
+	if break_guard > 0:
+		visible["break_guard"] = break_guard
 	if state.player.has("heat"):
 		var temper_block := 0
 		for power in _ready_turn_powers(state, "temper_guard"):

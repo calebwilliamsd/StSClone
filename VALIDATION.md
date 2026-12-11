@@ -2,6 +2,34 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Copperwork cards
+
+- Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. They add damage from Exhausted cards, an attack that counts Strength several times, a way to melt Copper Splinters into Block, and Powers that create Splinters, sharpen them and answer Block breaks.
+- 105 Bellkeeper, 654 combat, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 92 Glasswright, 93 Mothbinder, 95 Starreader, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- An independent read-only review found nothing serious. It compared 4,000 fights using version 94 and older content with the previous commit, and all matched. In 300 fights with the new cards, every damage preview matched and every replay was exact. It found no endless turn in the decks it tried.
+- After the review, Breaker's Rhythm gained a ready line and clearer wording, the bot's value for a melted Splinter was corrected, and tests were added for upgraded cards and edge cases. No card values changed.
+
+| Seeds | Pilgrim, v94 → v95 | Final measure, v94 → v95 |
+|---|---:|---:|
+| Before the review, 22400–22595 | 179 → 182 of 192 | 46 → 44 of 192 |
+| After the review, fresh seeds 22600–22795 | 178 → 180 of 192 | 41 → 44 of 192 |
+
+- On the fresh seeds, clears went from 219 to 224 of 384, which is level. Every run used legal actions, reproduced every simulated combat and restored the terminal save exactly. Human balance remains open.
+
+| Card | Reward offers (22600–22795) | Drafted |
+|---|---:|---:|
+| Shear Pin | 219 | 72 |
+| Patched Hull | 242 | 67 |
+| Scrap Hammer | 223 | 170 |
+| Filings Hopper | 225 | 83 |
+| Breaker's Rhythm | 205 | 139 |
+| Melt Down | 239 | 72 |
+| Deep Toll | 136 | 81 |
+| Honed Copper | 133 | 99 |
+
+- The recording shows a seeded fight with all the new effects. It uses a short deck and Overwound Spring so that they all appear. [Copperwork recording](dist/Bellwrought-Copperwork-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Open Sky cards
 
 - Campaign version 94 adds eight Starreader cards, for 44 of 75. They add damage that grows with waiting Omens, copied Omens, a way to Unseal every Omen, and Powers that answer Unseals and repeat the first Omen each turn.

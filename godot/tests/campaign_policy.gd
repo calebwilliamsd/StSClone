@@ -69,6 +69,12 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal": score += 1.85
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
+			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
+			"attack_heavy": score += (amount + effect.bonus * minf(3.0, _strength_sources(visible.deck) * 1.1)) * 0.56
+			"smelt": score += amount * minf(2.0, _splinter_sources(visible.deck) * 0.5) * defensive
+			"turn_splinter": score += amount * 5.2
+			"splinter_power": score += amount * minf(3.0, 0.5 + _splinter_sources(visible.deck) * 0.7)
+			"break_guard": score += amount * 0.8
 			"attack_omens": score += (amount + minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.28)) * 0.56
 			"area_omens": score += amount + minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.28)
 			"echo_omen": score += minf(3.2, _omen_cards(visible.deck) * 0.6)
@@ -178,6 +184,20 @@ func _temper_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind == "temper")).size()
+
+func _card_ids(deck: Array) -> Array:
+	return deck.map(func(entry): return entry if entry is String else entry.card)
+
+func _splinter_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return id == Rules.SPLINTER or cards[id].effects.any(
+		func(effect): return effect.kind == "turn_splinter" or effect.get("card", "") == Rules.SPLINTER)).size()
+
+func _exhaust_sources(deck: Array) -> int:
+	return _splinter_sources(deck) + _card_ids(deck).filter(func(id): return cards[id].get("exhaust", false)).size()
+
+func _strength_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return effect.kind == "exhaust_strength" or (effect.get("status", "") == "strength" and effect.target == "self"))).size()
 
 func _unseal_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

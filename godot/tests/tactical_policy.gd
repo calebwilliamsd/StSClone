@@ -498,10 +498,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
+				if effect.kind == "attack_exhaust":
+					amount += Rules.exhaust_bonus(effect, exhaust_count)
+				if effect.kind == "attack_heavy":
+					amount = Rules.heavy_damage(effect, int(player.status.strength))
 				if effect.kind in ["attack_omens", "area_omens"]:
 					amount += Rules.omen_bonus(effect, omens.size())
 				if effect.kind == "attack_thread":
@@ -566,6 +570,23 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				block_gain += maxi(0, amount + heat + int(player.status.dexterity))
 			"block_omens":
 				block_gain += maxi(0, amount + mini(effect.limit, effect.bonus * omens.size()) + int(player.status.dexterity))
+			"smelt":
+				# Each Splinter was free damage this turn or a later one.
+				for other in visible.hand:
+					if other.card == Rules.SPLINTER:
+						block_gain += amount
+						exhaust_count += 1
+						score -= maxf(0.0, (other.effects[0].amount + int(player.status.strength)) * 0.87)
+			"turn_splinter":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (7.5 if longer_fight else 1.0)
+			"splinter_power":
+				var scraps: int = visible.hand.filter(func(other): return other.card == Rules.SPLINTER).size()
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (scraps + (2.5 if longer_fight else 0.2))
+			"break_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += maxi(0, amount + int(player.status.dexterity)) * (0.9 if longer_fight else 0.2)
 			"exhaust_strength":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				var has_exhaust: bool = visible.hand.any(func(other): return other.get("exhaust", false) and other.cost <= remaining_energy)
@@ -641,6 +662,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 								score += amount * 1.5
 							"vulnerable": score += amount * 2.1
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if visible.get("break_guard", 0) > 0:
+		for index in range(enemies.size()):
+			if visible.enemies[index].hp > 0 and visible.enemies[index].block > 0 and enemies[index].block == 0:
+				block_gain += int(visible.break_guard)
+				break
 	if triggered_temper:
 		block_gain += int(visible.get("temper_guard", 0))
 		for spark in visible.get("temper_blast", []):

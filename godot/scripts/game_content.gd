@@ -68,7 +68,7 @@ static func cards() -> Dictionary:
 			"effects": [_attack(4), _block(4)], "upgrade": {"effects": [_attack(6), _block(6)]}},
 		"closeShutters": {"name": "Close Shutters", "type": "skill", "cost": 1,
 			"effects": [_block(6)], "upgrade": {"effects": [_block(9)]}},
-		"copperSplinter": {"name": "Copper Splinter", "type": "attack", "cost": 0,
+		"copperSplinter": {"name": "Copper Splinter", "plural": "Copper Splinters", "type": "attack", "cost": 0,
 			"exhaust": true, "effects": [_attack(3)], "upgrade": {"effects": [_attack(5)]}},
 		"tearTheClapper": {"name": "Tear the Clapper", "type": "skill", "cost": 1,
 			"effects": [{"kind": "create", "card": "copperSplinter", "amount": 3}],
