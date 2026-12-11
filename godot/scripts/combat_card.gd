@@ -2,8 +2,9 @@ extends Button
 
 const Characters = preload("res://scripts/characters.gd")
 const CARD_WIDTH := 148
-const CARD_HEIGHT := 164
-const EXTENDED_CARD_HEIGHT := 174
+const CARD_HEIGHT := 174
+# Keeps the last line of text above the trim at the bottom of the frame.
+const BOTTOM_MARGIN := 9
 const PALETTE := {
 	"attack": Color("#e69d7c"),
 	"skill": Color("#88cebd"),
@@ -31,8 +32,7 @@ func configure(definition: Dictionary, effect_text: String, available: bool, sel
 	reduce_motion = still
 
 func _ready() -> void:
-	var height := EXTENDED_CARD_HEIGHT if card.get("character", Characters.BELLKEEPER) != Characters.BELLKEEPER else CARD_HEIGHT
-	custom_minimum_size = Vector2(CARD_WIDTH, height)
+	custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not disabled else Control.CURSOR_ARROW
 	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
@@ -61,7 +61,7 @@ func _build_labels() -> void:
 	layout.offset_left = 9
 	layout.offset_right = -9
 	layout.offset_top = 4
-	layout.offset_bottom = -5
+	layout.offset_bottom = -BOTTOM_MARGIN
 	layout.add_theme_constant_override("separation", 2)
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(layout)
@@ -89,7 +89,8 @@ func _build_labels() -> void:
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false) and not (keyword == "retain" and retain_in_header):
 			tags.append(keyword.capitalize())
-	var room_for_text := custom_minimum_size.y - 9 - title_row.get_combined_minimum_size().y - 4
+	# The row has no width yet, so its own minimum size would count wrapped lines that never appear.
+	var room_for_text := CARD_HEIGHT - 4 - BOTTOM_MARGIN - maxf(_wrapped_height(energy), _wrapped_height(category)) - 4
 	if not tags.is_empty():
 		var footer := _line("  ·  ".join(tags), 14, ink.lightened(0.14))
 		layout.add_child(footer)

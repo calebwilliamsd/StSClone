@@ -46,6 +46,8 @@ const SILK_LIGHT := Color("#f2c485")
 const SIPHON_LIGHT := Color("#cf9bff")
 const POISON_LIGHT := Color("#b1d978")
 const OMEN_LIGHT := Color("#bba6ff")
+const CAPTION_SPACING := 0.32
+const CAPTION_SLOTS := 5
 const THREAD_LIGHT := Color("#93eed2")
 const FLOOD_LIGHT := Color("#6ee3ff")
 const GLAZE_LIGHT := Color("#f7cea4")
@@ -118,6 +120,7 @@ var hero_character := Characters.BELLKEEPER
 var crucible_light: OmniLight3D
 var omen_light: OmniLight3D
 var omen_count := 0
+var live_captions: Array = []
 var sluiceheart: Node3D
 var reservoir_light: OmniLight3D
 var pressure_charges := 0
@@ -4138,6 +4141,29 @@ func _ward_link_arrival(recipient: Node3D, amount: int, tint: Color) -> void:
 	impact_light.light_energy = 2.4
 	tween.chain().tween_callback(effect.queue_free)
 
+# Captions all rise at one steady speed, so a new one that starts clear stays clear.
+func _separate_caption(caption: Label3D) -> void:
+	var showing: Array = []
+	for other in live_captions:
+		if is_instance_valid(other) and other.is_inside_tree() and other.modulate.a > 0.2:
+			showing.append(other)
+	live_captions = showing
+	if not caption.is_inside_tree():
+		return
+	var start := caption.global_position
+	for slot in range(CAPTION_SLOTS):
+		var spot := start + Vector3.UP * CAPTION_SPACING * slot
+		var clear := true
+		for other in live_captions:
+			var gap: Vector3 = other.global_position - spot
+			if absf(gap.y) < CAPTION_SPACING * 0.95 and Vector2(gap.x, gap.z).length() < 1.0:
+				clear = false
+				break
+		if clear:
+			caption.global_position = spot
+			break
+	live_captions.append(caption)
+
 func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, position: Vector3) -> void:
 	var caption := Label3D.new()
 	caption.text = value
@@ -4149,7 +4175,8 @@ func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, p
 	caption.no_depth_test = true
 	caption.position = position
 	effect.add_child(caption)
-	tween.tween_property(caption, "position", caption.position + Vector3.UP * 0.55, 0.58)
+	_separate_caption(caption)
+	tween.tween_property(caption, "position", caption.position + Vector3.UP * 0.55, 0.58).set_trans(Tween.TRANS_LINEAR)
 	tween.tween_property(caption, "modulate:a", 0.0, 0.51).set_delay(0.11)
 	tween.tween_property(caption, "outline_modulate:a", 0.0, 0.51).set_delay(0.11)
 

@@ -2,6 +2,14 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Combat screen polish
+
+- Card text was measured before the header had a width, so nearly every card shrank its text, and some crossed the trim at the bottom. All 414 card faces, base and upgraded, now stay above the trim. 357 use the full 16-point text, up from 1. All cards are now 174 units tall, as three of the four characters' cards already were.
+- Floating labels that start together now stack instead of covering each other. A bot played eight fights quickly, with 40 labels. Overlapping frames went from 377 to 0, and no label left the view.
+- Before and after screenshots were checked at 1440×900 and 900×700 for cards, and at 1440×900 for labels.
+- `test_combat_display` adds 4 checks for both fixes. The 654 combat, 148 act, 22 save, 38 campaign relic, 18 Kilnward event, 161 oath, 92 Glasswright, 93 Mothbinder, 95 Starreader, 105 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- No rules, saves or card values changed. There was no independent review or new Windows build for this change. The next build will include it.
+
 ## December 10, 2026 — Copperwork cards
 
 - Campaign version 95 adds eight Bellkeeper cards, for 44 of 75. They add damage from Exhausted cards, an attack that counts Strength several times, a way to melt Copper Splinters into Block, and Powers that create Splinters, sharpen them and answer Block breaks.
@@ -58,7 +66,7 @@
 | Second Dawn | 67 | 25 |
 
 - Bots took Full Constellation and Open the Sky every time they were offered, so those are the two to watch.
-- Open item: several floating Block labels can overlap when Omens resolve together.
+- Several floating Block labels could overlap when Omens resolve together. This is fixed under "Combat screen polish".
 - The recording shows a seeded fight with all the new effects. It uses a short deck with an upgraded Second Dawn, and Overwound Spring, so that they all appear. [Open Sky recording](dist/Bellwrought-Open-Sky-Cards.mp4)
 - The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
 
