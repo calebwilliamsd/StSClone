@@ -92,7 +92,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"area": score += amount * effect.get("hits", 1)
 			"area_energy": score += amount + minf(1.0, effect.limit) * (effect.bonus - 1.9)
 			"area_status":
-				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5}.get(effect.status, 0.0)
+				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5, "poison": 1.9}.get(effect.status, 0.0)
 				score += amount * value
 			"copy_poison": score += amount * 0.62
 			"attack_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * 0.56
@@ -107,6 +107,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"dimmed": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.16 * _weak_cards(visible.deck), 0.3, 0.85)
+			"weak_guard": score += amount * (0.3 + minf(1.2, _weak_cards(visible.deck) * 0.22))
+			"attack_drain": score += amount * (0.56 + 0.75 * defensive)
 			"alight": score += _effect_value(effect.effects, visible) * clampf(0.25 + 0.2 * _scorch_cards(visible.deck), 0.25, 0.85)
 			"attack_scorch": score += (amount + effect.bonus * minf(4.5, 1.0 + 0.8 * _scorch_cards(visible.deck))) * 0.56
 			"scorch_hold": score += minf(9.0, 1.0 + 1.6 * _scorch_cards(visible.deck))
@@ -184,11 +187,15 @@ func _poison_cards(deck: Array) -> int:
 				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
 
 func _scorch_cards(deck: Array) -> int:
-	return _card_ids(deck).filter(func(id): return _applies_scorch(cards[id].effects)).size()
+	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "scorch")).size()
 
-func _applies_scorch(effects: Array) -> bool:
+func _weak_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "weak")).size()
+
+func _applies_status(effects: Array, status: String) -> bool:
 	for effect in effects:
-		if effect.get("status", "") == "scorch" or (effect.has("effects") and _applies_scorch(effect.effects)):
+		if (effect.get("status", "") == status and effect.get("target", "enemy") == "enemy") \
+				or (effect.has("effects") and _applies_status(effect.effects, status)):
 			return true
 	return false
 

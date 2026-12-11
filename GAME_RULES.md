@@ -741,6 +741,25 @@ Campaign version 96 adds eight Glasswright cards, for 52 of 75. Version 95 and o
 - Draw the Flame leaves the Scorch in place. Strength, Weak and Vulnerable apply after the bonus.
 - While Everlit Kiln is active, enemy Scorch still burns each turn but does not fall by 1. Your own Scorch still fades. Extra copies only add their Scorch. Enemy panels mark the Scorch as held.
 
+## Duskveil cards
+
+Campaign version 97 adds eight Mothbinder cards, for 52 of 75. Version 96 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Dusk Cut | Attack, common, 1 | Deal 6 damage and apply 1 Weak. | 9 damage |
+| Muffled Step | Skill, common, 1 | Gain 8 Block. Dimmed: gain 3 more. | 10 Block, then 4 |
+| Lamp Snuffer | Attack, common, 1 | Deal 7 damage. Dimmed: deal 4 more. | 9 damage, then 5 |
+| Smothering Dust | Skill, uncommon, 1 | Gain 4 Block. Apply 1 Weak and 2 Poison to every enemy. | 5 Block, 3 Poison |
+| Dust Cloak | Power, uncommon, 1 | Gain 4 Block. Once a turn, after you apply Weak, gain 4 Block. | 5 Block, then 6 |
+| Flicker | Skill, uncommon, 0 | Gain 4 Block. Dimmed: draw 2 cards. Exhaust. | 7 Block |
+| Eclipse Wings | Skill, rare, 2 | Gain 12 Block and apply 2 Weak to every enemy. Exhaust. | 16 Block, 3 Weak |
+| Drain the Lamp | Attack, rare, 2 | Deal 12 damage and gain Block equal to the HP lost. | 16 damage |
+
+- **Dimmed** effects work only if a living enemy is Weak when they resolve.
+- Dust Cloak triggers after the first card each turn that applies Weak to an enemy, starting with the next card. Every copy triggers together, and Dexterity applies. Weak from a relic or potion does not count.
+- Drain the Lamp counts only HP actually lost, so damage stopped by Block and damage beyond the enemy's last HP give nothing. Dexterity does not change the Block.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

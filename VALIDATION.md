@@ -2,6 +2,45 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Duskveil cards
+
+- Campaign version 97 adds eight Mothbinder cards, for 52 of 75. They add a Dimmed condition for a Weak enemy, a Power that gives Block after you apply Weak, and an attack that turns lost HP into Block.
+- 131 Mothbinder, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Glasswright, 95 Starreader, 105 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- In the first version bots rarely drafted three of the cards. Muffled Step, Smothering Dust and Flicker each gained 1 Block. The bot also gave Poison applied to every enemy too little value, which was corrected for both versions compared.
+- An independent read-only review found no blocking bugs. 1,104 fights using version 96 and older content matched the previous commit exactly. In 920 fights with the new cards, every damage preview and replay matched.
+- The review found Smothering Dust to be the strongest new card, so it went back to 4 Block. This is a precaution: the reviewer's test of a similar trim showed no clear effect. The review also found that Weak from a relic could trigger Dust Cloak. It no longer does.
+
+| Seeds | Pilgrim, v96 → v97 | Final measure, v96 → v97 |
+|---|---:|---:|
+| Tuning seeds, before the review changes, 23600–23795 | 176 → 178 of 192 | 51 → 71 of 192 |
+| Fresh seeds, final cards, 24000–24195 | 169 → 172 of 192 | 54 → 58 of 192 |
+
+- On the fresh seeds, clears went from 223 to 230 of 384, which is small enough to be chance. Every run in this table used legal actions, reproduced every simulated combat and restored the terminal save exactly. Human balance remains open.
+- A larger Final measure comparison with the final cards used fresh seeds 25000–26195, 1,152 runs for each version:
+
+| Mothbinder pool | Final measure clears |
+|---|---:|
+| v92, before Long Thread | 321 of 1,152 (27.9%) |
+| v96, with Long Thread | 297 of 1,152 (25.8%) |
+| v97, with Duskveil | 377 of 1,152 (32.7%) |
+
+- This closes the open balance item from version 93. The drop after Long Thread, reported as 52 to 34 of 192, was about 2 points here and may be chance. The rise from version 96 to 97 is larger than chance would explain. All three pools used the current bot, so these figures are not comparable with older reports.
+
+| Card | Reward offers (24000–24195) | Drafted |
+|---|---:|---:|
+| Dusk Cut | 283 | 41 |
+| Muffled Step | 230 | 61 |
+| Lamp Snuffer | 260 | 51 |
+| Smothering Dust | 123 | 113 |
+| Dust Cloak | 106 | 21 |
+| Flicker | 161 | 27 |
+| Eclipse Wings | 65 | 62 |
+| Drain the Lamp | 73 | 73 |
+
+- Bots drafted every Drain the Lamp and nearly every Smothering Dust and Eclipse Wings, so these are worth watching in human play.
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Dust Cloak and Overwound Spring so that they all appear. [Duskveil recording](dist/Bellwrought-Duskveil-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Emberwork cards
 
 - Campaign version 96 adds eight Glasswright cards, for 52 of 75. They add an Alight condition for a burning enemy, an attack that grows with Scorch, and a Power that stops enemy Scorch from fading.

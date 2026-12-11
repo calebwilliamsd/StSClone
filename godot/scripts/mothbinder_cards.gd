@@ -20,6 +20,10 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _follow(after: String, effects: Array) -> Dictionary:
 	return {"kind": "follow", "after": after, "effects": effects}
 
+# Dimmed effects need at least one living Weak enemy when they resolve.
+static func _dimmed(effects: Array) -> Dictionary:
+	return {"kind": "dimmed", "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"mothNick": {
@@ -284,6 +288,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
 			"effects": [_effect("turn_poison", 2)],
 			"upgrade": {"cost": 1, "effects": [_effect("turn_poison", 2)]}
+		},
+		"mothDuskCut": {
+			"name": "Dusk Cut", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_hit(6), _status("enemy", "weak", 1)],
+			"upgrade": {"effects": [_hit(9), _status("enemy", "weak", 1)]}
+		},
+		"mothMuffledStep": {
+			"name": "Muffled Step", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _dimmed([_effect("block", 3)])],
+			"upgrade": {"effects": [_effect("block", 10), _dimmed([_effect("block", 4)])]}
+		},
+		"mothLampSnuffer": {
+			"name": "Lamp Snuffer", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_hit(7), _dimmed([_hit(4)])],
+			"upgrade": {"effects": [_hit(9), _dimmed([_hit(5)])]}
+		},
+		"mothSmotheringDust": {
+			"name": "Smothering Dust", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("block", 4), {"kind": "area_status", "status": "weak", "amount": 1}, {"kind": "area_status", "status": "poison", "amount": 2}],
+			"upgrade": {"effects": [_effect("block", 5), {"kind": "area_status", "status": "weak", "amount": 1}, {"kind": "area_status", "status": "poison", "amount": 3}]}
+		},
+		"mothDustCloak": {
+			"name": "Dust Cloak", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _effect("weak_guard", 4)],
+			"upgrade": {"effects": [_effect("block", 5), _effect("weak_guard", 6)]}
+		},
+		"mothFlicker": {
+			"name": "Flicker", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _dimmed([_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 7), _dimmed([_effect("draw", 2)])]}
+		},
+		"mothEclipseWings": {
+			"name": "Eclipse Wings", "type": "skill", "rarity": "rare", "cost": 2, "exhaust": true,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("block", 12), {"kind": "area_status", "status": "weak", "amount": 2}],
+			"upgrade": {"effects": [_effect("block", 16), {"kind": "area_status", "status": "weak", "amount": 3}]}
+		},
+		"mothDrainLamp": {
+			"name": "Drain the Lamp", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
+			"effects": [_effect("attack_drain", 12)],
+			"upgrade": {"effects": [_effect("attack_drain", 16)]}
 		}
 	}
 
@@ -318,5 +370,9 @@ static func deck_presets() -> Dictionary:
 		"longthread": [
 			"mothLongStitch", "mothGatheredSilk", "mothLooseThread", "mothHatching", "mothSwarm", "mothWeaversCount",
 			"mothUnspool", "mothHungryBrood", "mothStitch", "mothScreen", "mothTack", "mothPinwheel", "mothDustfall", "mothCrossweave"
+		],
+		"duskveil": [
+			"mothDuskCut", "mothMuffledStep", "mothLampSnuffer", "mothSmotheringDust", "mothDustCloak", "mothFlicker",
+			"mothEclipseWings", "mothDrainLamp", "mothNick", "mothScreen", "mothStitch", "mothGossamerGuard", "mothDarkVeil", "mothPinwheel"
 		]
 	}

@@ -72,6 +72,7 @@ var long_thread := false
 var open_sky := false
 var copperwork := false
 var emberwork := false
+var duskveil := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -164,6 +165,7 @@ func _initialize() -> void:
 	open_sky = "--open-sky" in OS.get_cmdline_user_args()
 	copperwork = "--copperwork" in OS.get_cmdline_user_args()
 	emberwork = "--emberwork" in OS.get_cmdline_user_args()
+	duskveil = "--duskveil" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -257,6 +259,14 @@ func _play_showcase() -> void:
 		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
 			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
 				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
+	if duskveil:
+		options = {"seed": 3, "encounter": "sexton", "hp": 56, "maxHp": 62, "regionName": "The Guild Hall",
+			"deck": ["mothDuskCut", "mothMuffledStep", "mothLampSnuffer", "mothSmotheringDust", {"card": "mothDustCloak", "upgraded": true}, "mothFlicker",
+				"mothEclipseWings", "mothDrainLamp"],
+			"character": Characters.MOTHBINDER, "relics": ["spindleCharm", "overwoundSpring"]}
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--seed="):
 				options.seed = int(argument.trim_prefix("--seed="))
@@ -680,6 +690,11 @@ func _play_showcase() -> void:
 	elif coldfire:
 		if not await _play_coldfire_showcase():
 			push_error("Coldfire showcase missed an effect or victory.")
+			quit(1)
+			return
+	elif duskveil:
+		if not await _play_duskveil_showcase():
+			push_error("Duskveil showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif emberwork:
@@ -2865,6 +2880,19 @@ func _play_coldfire_showcase() -> bool:
 			seen[event.kind] = seen.get(event.kind, 0) + 1
 	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
 	return seen.size() == 5
+
+func _play_duskveil_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind in ["dimmed", "weak_guard", "drain"]:
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+		elif event.kind == "play" and event.card in ["Dusk Cut", "Muffled Step", "Lamp Snuffer", "Smothering Dust", "Flicker", "Eclipse Wings"]:
+			seen[event.card] = seen.get(event.card, 0) + 1
+	print("Duskveil effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 9
 
 func _play_emberwork_showcase() -> bool:
 	await _beat(0.8)

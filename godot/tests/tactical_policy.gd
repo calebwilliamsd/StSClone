@@ -360,6 +360,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var block_gain := 0
 	var triggered_follow := false
 	var triggered_temper := false
+	var weakened := false
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
@@ -463,6 +464,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
 				heat += gain
 				score += gain * 1.35
+			"dimmed":
+				if Rules.any_weak(enemies):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"weak_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += maxi(0, amount + int(player.status.dexterity)) * (1.7 if longer_fight else 0.3)
 			"alight":
 				if Rules.any_scorched(enemies):
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -506,7 +513,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -561,6 +568,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						enemy.block -= absorbed
 						enemy.hp -= dealt
 						score += dealt + absorbed * 0.12
+						if effect.kind == "attack_drain":
+							block_gain += dealt
 						if damage > 0 and enemy.hp > 0 and enemy.get("mantle", 0) > 0:
 							# Each new Scorch stack ticks once for every stack beneath it.
 							enemy.mantle -= 1
@@ -675,7 +684,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 									enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 								score += amount * 1.5
 							"vulnerable": score += amount * 2.1
+						weakened = weakened or effect.status == "weak"
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
+	if weakened:
+		block_gain += int(visible.get("weak_guard", 0))
 	if visible.get("break_guard", 0) > 0:
 		for index in range(enemies.size()):
 			if visible.enemies[index].hp > 0 and visible.enemies[index].block > 0 and enemies[index].block == 0:

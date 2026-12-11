@@ -35,8 +35,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
-	_check("44 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 44 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	_check("52 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 52 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -109,8 +109,8 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and forty-two eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 42
+	_check("campaign starts with the proper HP, relic and fifty eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 50
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
@@ -148,6 +148,7 @@ func _exercise() -> void:
 	_verify_rhythm_attacks(rules)
 	_verify_rhythm_campaign(Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.MOTHBINDER), rules)
 	_verify_long_thread(rules)
+	_verify_duskveil(rules)
 	await _exercise_screen()
 	print("Mothbinder checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -461,6 +462,136 @@ func _verify_long_thread(rules: RefCounted) -> void:
 			rules.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v93 campaign fight restores exactly", restored.ok and restored.combat == combat)
+
+func _verify_duskveil(rules: RefCounted) -> void:
+	var cut := _thread_fight(rules, ["mothMuffledStep", "mothMuffledStep", "mothDuskCut", "mothLampSnuffer", "mothLampSnuffer"])
+	var foe: Dictionary = cut.enemies[0]
+	var start: int = foe.hp
+	_play(rules, cut, "mothMuffledStep")
+	_play(rules, cut, "mothLampSnuffer", 0)
+	_check("Dimmed cards give only their base effect with no Weak enemy", cut.player.block == 8 and foe.hp == start - 7
+		and cut.events.all(func(event): return event.kind != "dimmed"))
+	_play(rules, cut, "mothDuskCut", 0)
+	_check("Dusk Cut hits for 6 and applies 1 Weak", foe.hp == start - 13 and foe.status.weak == 1)
+	_check("Lamp Snuffer previews both hits when Dimmed",
+		rules.preview(cut, _hand(rules, cut, "mothLampSnuffer"), 0).map(func(hit): return hit.amount) == [7, 4])
+	_play(rules, cut, "mothLampSnuffer", 0)
+	_play(rules, cut, "mothMuffledStep")
+	_check("Dimmed adds 4 damage and 3 Block", foe.hp == start - 24 and cut.player.block == 19)
+
+	var pair := _thread_fight(rules, ["mothSmotheringDust", "mothFlicker", "mothNick", "mothNick", "mothNick"], "rookery")
+	pair.piles.draw = pair.piles.hand.filter(func(item): return item.card == "mothNick")
+	pair.piles.hand = pair.piles.hand.filter(func(item): return item.card != "mothNick")
+	pair.enemies[0].hp = 0
+	pair.enemies[0].status.weak = 2
+	_check("a fallen enemy's Weak does not count", not Rules.any_weak(pair.enemies))
+	pair.enemies[0].hp = 22
+	pair.enemies[0].status.weak = 0
+	_play(rules, pair, "mothSmotheringDust")
+	_check("Smothering Dust gives 4 Block, and 1 Weak and 2 Poison to every enemy", pair.player.block == 4
+		and pair.enemies.all(func(enemy): return enemy.status.weak == 1 and enemy.status.poison == 2))
+	_play(rules, pair, "mothFlicker")
+	_check("Flicker draws 2 when Dimmed and Exhausts", pair.player.block == 8 and pair.piles.hand.size() == 2 and pair.piles.exhaust.size() == 1)
+
+	var cloak := _thread_fight(rules, ["mothDustCloak", {"card": "mothDustCloak", "upgraded": true}, "mothDuskCut", "mothDuskCut", "mothNick"])
+	cloak.enemies[0].hp = 200
+	_play(rules, cloak, "mothDustCloak")
+	_play(rules, cloak, "mothDustCloak")
+	var worn: int = cloak.player.block
+	_check("the view sums both Dust Cloaks", worn == 9 and rules.view(cloak).weak_guard == 10)
+	_play(rules, cloak, "mothNick", 0)
+	_check("an attack without Weak does not trigger Dust Cloak", cloak.player.block == worn)
+	_play(rules, cloak, "mothDuskCut", 0)
+	_check("the first Weak each turn triggers every copy", cloak.player.block == worn + 10 and not rules.view(cloak).has("weak_guard"))
+	_play(rules, cloak, "mothDuskCut", 0)
+	_check("a second Weak the same turn gives nothing", cloak.player.block == worn + 10)
+	cloak.player.hp = 60
+	rules.dispatch(cloak, {"type": "end"})
+	_check("Dust Cloak is ready again next turn", rules.view(cloak).weak_guard == 10)
+	var mirror := _thread_fight(rules, ["mothDustCloak", "mothNick"])
+	_play(rules, mirror, "mothDustCloak")
+	mirror.events.append({"kind": "status", "actor": mirror.player.name, "key": "weak", "amount": 1})
+	_check("Weak on you does not count as weakening an enemy", not rules._play_weakened_enemy(mirror, 0))
+
+	var nested := _thread_fight(rules, ["mothDustCloak", "mothNick", "mothGossamerGuard"])
+	nested.enemies[0].hp = 99
+	_play(rules, nested, "mothDustCloak")
+	_play(rules, nested, "mothNick", 0)
+	_play(rules, nested, "mothGossamerGuard")
+	_check("Weak from a Follow bonus triggers Dust Cloak", nested.player.block == 4 + 7 + 4)
+	var finish := _thread_fight(rules, ["mothDustCloak", "mothDuskCut"], "rookery")
+	_play(rules, finish, "mothDustCloak")
+	finish.enemies[0].hp = 3
+	_play(rules, finish, "mothDuskCut", 0)
+	_check("a killing Dusk Cut applies no Weak and keeps Dust Cloak ready", finish.player.block == 4 and rules.view(finish).weak_guard == 4)
+	var damp: Dictionary = rules.start({"seed": 42, "encounter": Campaign.KILN_COLOSSUS, "character": Characters.MOTHBINDER,
+		"deck": ["mothDustCloak", "mothDrainLamp"], "relics": ["dampingCloth"]})
+	damp.energy = 12
+	_play(rules, damp, "mothDustCloak")
+	damp.enemies[0].block = 0
+	damp.enemies[0].hp = floori(damp.enemies[0].maxHp / 2.0) + 1
+	_play(rules, damp, "mothDrainLamp", 0)
+	_check("Weak from a relic during a card leaves Dust Cloak ready", damp.enemies[0].status.weak == 2 and damp.player.block == 16
+		and rules.view(damp).weak_guard == 4)
+
+	var shell := _thread_fight(rules, ["mothDrainLamp"])
+	shell.enemies[0]["shell"] = 5
+	_play(rules, shell, "mothDrainLamp", 0)
+	_check("a Shell limits Drain the Lamp's Block too", shell.enemies[0].hp == 33 and shell.player.block == 5)
+	var drain := _thread_fight(rules, ["mothDrainLamp", "mothDrainLamp"])
+	drain.enemies[0].block = 5
+	_play(rules, drain, "mothDrainLamp", 0)
+	_check("Drain the Lamp turns only lost HP into Block", drain.enemies[0].hp == 38 - 7 and drain.player.block == 7)
+	drain.enemies[0].hp = 4
+	_play(rules, drain, "mothDrainLamp", 0)
+	_check("Drain the Lamp counts no overkill", drain.enemies[0].hp == 0 and drain.player.block == 11)
+
+	for case in [["mothDuskCut", 29, 1, 0], ["mothMuffledStep", 38, 0, 10], ["mothLampSnuffer", 29, 0, 0], ["mothSmotheringDust", 38, 1, 5],
+			["mothDustCloak", 38, 0, 5], ["mothFlicker", 38, 0, 7], ["mothEclipseWings", 38, 3, 16], ["mothDrainLamp", 22, 0, 16]]:
+		var better := _thread_fight(rules, [{"card": case[0], "upgraded": true}])
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.enemies[0].status.weak == case[2] and better.player.block == case[3])
+	var eclipse := _thread_fight(rules, ["mothEclipseWings"], "rookery")
+	_play(rules, eclipse, "mothEclipseWings")
+	_check("Eclipse Wings gives 12 Block and 2 Weak to every enemy", eclipse.player.block == 12
+		and eclipse.enemies.all(func(enemy): return enemy.status.weak == 2))
+
+	for bad in [["mothLampSnuffer", {"kind": "dimmed", "effects": []}], ["mothDrainLamp", {"kind": "attack_drain", "amount": 0}],
+			["mothDustCloak", {"kind": "weak_guard", "amount": 0}], ["mothDuskCut", {"kind": "weak_guard", "amount": 3}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.EMBERWORK_REWARDS_VERSION, Characters.MOTHBINDER)
+	var current := Run.new(42, [], 3, 0, Characters.DUSKVEIL_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v97 adds exactly eight Mothbinder offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().duskveil)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.STARREADER]:
+		_check("v97 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.EMBERWORK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.DUSKVEIL_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().duskveil, 3, 0, Characters.DUSKVEIL_REWARDS_VERSION, Characters.MOTHBINDER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.EMBERWORK_REWARDS_VERSION
+	_check("v96 rejects a version 97 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v97 campaign fight with Dimmed restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "dimmed"))
 
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)
