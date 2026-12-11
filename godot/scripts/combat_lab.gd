@@ -1538,7 +1538,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"splinter_power":
 				parts.append("Copper Splinters deal %d more" % amount)
 			"break_guard":
-				parts.append("First Block break each turn:\nGain %d Block" % amount)
+				parts.append("First break each turn:\n+%d Block" % amount)
 			"attack_omens":
 				parts.append("Deal %d damage\n+%d per Omen (max +%d)" % [amount, effect.bonus, effect.limit])
 			"area_omens":
