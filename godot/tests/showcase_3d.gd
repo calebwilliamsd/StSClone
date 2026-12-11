@@ -74,6 +74,7 @@ var copperwork := false
 var emberwork := false
 var duskveil := false
 var keptstars := false
+var longwatch := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -168,6 +169,7 @@ func _initialize() -> void:
 	emberwork = "--emberwork" in OS.get_cmdline_user_args()
 	duskveil = "--duskveil" in OS.get_cmdline_user_args()
 	keptstars = "--keptstars" in OS.get_cmdline_user_args()
+	longwatch = "--longwatch" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -261,6 +263,14 @@ func _play_showcase() -> void:
 		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
 			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
 				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
+	if longwatch:
+		options = {"seed": 1, "encounter": "carillon", "hp": 60, "maxHp": 66, "regionName": "The Guild Hall",
+			"deck": ["swungBell", "bracedBeam", "checkTheRopes", "windTheWorks", {"card": "longWatch", "upgraded": true}, "fullPeal",
+				"greatBell", "clockworkHeart", "closeShutters"],
+			"relics": ["copperLatch", "overwoundSpring"]}
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--seed="):
 				options.seed = int(argument.trim_prefix("--seed="))
@@ -700,6 +710,11 @@ func _play_showcase() -> void:
 	elif coldfire:
 		if not await _play_coldfire_showcase():
 			push_error("Coldfire showcase missed an effect or victory.")
+			quit(1)
+			return
+	elif longwatch:
+		if not await _play_longwatch_showcase():
+			push_error("Long Watch showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif keptstars:
@@ -2895,6 +2910,21 @@ func _play_coldfire_showcase() -> bool:
 			seen[event.kind] = seen.get(event.kind, 0) + 1
 	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
 	return seen.size() == 5
+
+func _play_longwatch_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind == "held_guard":
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+		elif event.kind == "wind" and event.source != "":
+			seen["Clockwork Heart winds"] = seen.get("Clockwork Heart winds", 0) + 1
+		elif event.kind == "play" and event.card in ["Swung Bell", "Braced Beam", "Check the Ropes", "Wind the Works", "Full Peal", "Great Bell"]:
+			seen[event.card] = seen.get(event.card, 0) + 1
+	print("Long Watch effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 8
 
 func _play_keptstars_showcase() -> bool:
 	await _beat(0.8)

@@ -467,6 +467,22 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
 				heat += gain
 				score += gain * 1.35
+			"block_held":
+				var kept: int = card.get("held", 0)
+				block_gain += maxi(0, amount + Rules.held_bonus(effect, kept) + int(player.status.dexterity))
+				score -= mini(effect.bonus, effect.limit - Rules.held_bonus(effect, kept)) * 1.4
+			"wind":
+				for other in visible.hand:
+					if other.uid != card.uid and other.get("retain", false):
+						score += _winding(other, amount) * 0.45
+			"turn_wind":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var growing: int = visible.hand.filter(func(other): return _winding(other, 1) > 0.0).size()
+				score += (4.0 + growing * 3.0) * (1.0 if longer_fight else 0.2)
+			"held_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var keepers: int = visible.hand.filter(func(other): return other.get("retain", false)).size()
+				score += maxi(0, amount + int(player.status.dexterity)) * ((0.8 + 0.3 * mini(3, keepers)) if longer_fight else 0.2)
 			"fulfilled":
 				if omens_kept > 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -523,7 +539,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -533,6 +549,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					amount = Rules.heavy_damage(effect, int(player.status.strength))
 				if effect.kind in ["attack_omens", "area_omens"]:
 					amount += Rules.omen_bonus(effect, omens.size())
+				if effect.kind in ["attack_held", "area_held"]:
+					var earned := Rules.held_bonus(effect, card.get("held", 0))
+					amount += earned
+					# Playing it now gives up the growth from holding it longer.
+					score -= mini(effect.bonus, effect.limit - earned) * 1.6
 				if effect.kind == "attack_fulfilled":
 					amount += Rules.omen_bonus(effect, omens_kept)
 				if effect.kind == "attack_thread":
@@ -549,7 +570,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if spent > 0 and remaining_energy == 0 and enemies.any(
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
-				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens"] else [effect_target]
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"] else [effect_target]
 				var strikes: int = effect.get("hits", 1)
 				if effect.kind == "attack_thread_hits":
 					strikes = 1 + mini(effect.limit, int(visible.get("follows", 0)))
@@ -700,6 +721,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
 	if weakened:
 		block_gain += int(visible.get("weak_guard", 0))
+	if card.get("held", 0) > 0:
+		block_gain += int(visible.get("held_guard", 0))
 	if visible.get("break_guard", 0) > 0:
 		for index in range(enemies.size()):
 			if visible.enemies[index].hp > 0 and visible.enemies[index].block > 0 and enemies[index].block == 0:
@@ -910,7 +933,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
 			var hits: int = 1
 			for effect in card.effects:
-				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens"]:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"]:
 					hits = maxi(hits, int(effect.get("hits", 1)))
 			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
 				score -= float(hulk.accrete) * 0.6 * hits
@@ -921,7 +944,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
 			score += float(mini(block_gain, maxi(0, int(clock.midnight) - int(player.block)))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
-	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens"])
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"])
 	for index in range(enemies.size() if damaging else 0):
 		var bellows: Dictionary = visible.enemies[index]
 		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \
@@ -1020,6 +1043,14 @@ static func _spark(enemies: Array, amount: int) -> float:
 static func _insert_effects(steps: Array, start: int, effects: Array, target: int) -> void:
 	for index in range(effects.size()):
 		steps.insert(start + index, {"effect": effects[index], "target": target})
+
+# How much a held card in view would grow from this many extra turns.
+static func _winding(card: Dictionary, turns: int) -> float:
+	var growth := 0.0
+	for effect in card.effects:
+		if effect.kind in Rules.HELD_EFFECTS:
+			growth += Rules.held_bonus(effect, card.get("held", 0) + turns) - Rules.held_bonus(effect, card.get("held", 0))
+	return growth
 
 static func _omen_value(effects: Array, target: int, enemies: Array, player: Dictionary) -> float:
 	var score := 0.0

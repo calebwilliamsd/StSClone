@@ -533,6 +533,163 @@ func _test_copperwork() -> void:
 	_check("a v95 campaign fight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["smelt", "turn_splinter", "break_guard"]))
 
+func _end_safely(state: Dictionary) -> void:
+	state.player.block = 99
+	rules.dispatch(state, {"type": "end"})
+	state.energy = 12
+	for enemy in state.enemies:
+		enemy.block = 0
+		enemy.hp = 60
+	state.player.block = 0
+	for key in state.player.status:
+		state.player.status[key] = 0
+
+func _test_long_watch() -> void:
+	var swing := _copper(["swungBell", "bracedBeam", "bellHammer"])
+	for case in [[0, 7], [1, 11], [2, 15], [3, 19], [4, 19]]:
+		var bell := _find(swing, "swungBell")
+		_check("Swung Bell previews %d damage after %d turns held" % [case[1], case[0]], bell.get("held", 0) == case[0]
+			and rules.preview(swing, bell, 0)[0].amount == case[1])
+		if case[0] < 4:
+			_end_safely(swing)
+	_check("Swung Bell+ bonus and Braced Beam stop at their limits", _play(swing, "swungBell") and swing.enemies[0].hp == 60 - 19
+		and _play(swing, "bracedBeam") and swing.player.block == 6 + 9)
+	_check("playing a card starts its count again", swing.piles.discard.all(func(item): return not item.has("held")))
+	_check("a card without Retain is never held", swing.piles.values().all(func(pile):
+		return pile.all(func(item): return item.card != "bellHammer" or not item.has("held"))))
+
+	var ropes := _copper(["checkTheRopes", "windTheWorks", "greatBell", "hangingWeight", "bellHammer"])
+	_play(ropes, "checkTheRopes")
+	_play(ropes, "windTheWorks")
+	_check("Wind counts as extra turns for every Retain card in hand", ropes.player.block == 8 and _find(ropes, "greatBell").held == 2
+		and _find(ropes, "hangingWeight").held == 2 and not _find(ropes, "bellHammer").has("held")
+		and ropes.piles.exhaust.size() == 1)
+	_check("Great Bell deals 31 after two turns", rules.preview(ropes, _find(ropes, "greatBell"), 0)[0].amount == 31
+		and _play(ropes, "greatBell") and ropes.enemies[0].hp == 29)
+	var wound := _copper([_copy("windTheWorks", true), "swungBell"])
+	_check("Wind the Works+ winds 3 and draws before it winds", _play(wound, "windTheWorks") and _find(wound, "swungBell").held == 3)
+	var fresh := _copper(["windTheWorks"])
+	fresh.piles.draw = [{"card": "swungBell", "upgraded": false, "uid": 900}, {"card": "bellHammer", "upgraded": false, "uid": 901}]
+	_check("Wind the Works winds a card it just drew", _play(fresh, "windTheWorks") and fresh.piles.hand.size() == 2
+		and _find(fresh, "swungBell").held == 1)
+	var empty := _copper(["checkTheRopes", "bellHammer"])
+	_check("Wind with no Retain card does nothing", _play(empty, "checkTheRopes") and empty.events.all(func(event): return event.kind != "wind"))
+
+	var peal := _copper(["fullPeal"], "rookery")
+	_end_safely(peal)
+	_check("Full Peal deals 8 to every enemy after one turn", _play(peal, "fullPeal") and peal.enemies.all(func(enemy): return enemy.hp == 52))
+
+	var watch := _copper(["longWatch", _copy("longWatch", true), "latchkey", "hangingWeight", "bellHammer"])
+	_play(watch, "longWatch")
+	_play(watch, "longWatch")
+	_check("Long Watch gives only its own Block at first", watch.player.block == 7 and rules.view(watch).held_guard == 15)
+	_play(watch, "bellHammer")
+	_check("a card that was not held does not trigger Long Watch", watch.player.block == 7)
+	_end_safely(watch)
+	_play(watch, "bellHammer")
+	_play(watch, "latchkey")
+	_check("the first held card triggers every copy, whatever it does", watch.player.block == 15 and not rules.view(watch).has("held_guard"))
+	_play(watch, "hangingWeight")
+	_check("a second held card the same turn gives nothing", watch.player.block == 15)
+	_end_safely(watch)
+	_check("Long Watch is ready again next turn", rules.view(watch).held_guard == 15)
+
+	var heart := _copper(["clockworkHeart", "swungBell"])
+	_play(heart, "clockworkHeart")
+	_check("Clockwork Heart waits for the next turn", heart.player.block == 5 and not _find(heart, "swungBell").has("held"))
+	_end_safely(heart)
+	_check("Clockwork Heart counts a kept card twice", _find(heart, "swungBell").held == 2)
+	var late := _copper(["clockworkHeart", "swungBell", "greatBell", "swungBell", "greatBell", "swungBell", "greatBell", "swungBell"])
+	if _find(late, "clockworkHeart").is_empty():
+		late.piles.hand.append({"card": "clockworkHeart", "upgraded": false, "uid": 900})
+	_play(late, "clockworkHeart")
+	var kept: Array = late.piles.hand.map(func(item): return item.uid)
+	_end_safely(late)
+	_check("cards drawn this turn are not wound by Clockwork Heart", late.piles.hand.size() > kept.size()
+		and late.piles.hand.all(func(item): return item.get("held", 0) == (2 if item.uid in kept else 0)))
+
+	for case in [["swungBell", 46, 0], ["bracedBeam", 60, 12], ["checkTheRopes", 60, 11], ["windTheWorks", 60, 0],
+			["longWatch", 60, 4], ["fullPeal", 49, 0], ["greatBell", 31, 0], ["clockworkHeart", 60, 9]]:
+		var better := _copper([_copy(case[0], true)])
+		if case[0] in ["swungBell", "bracedBeam", "fullPeal", "greatBell"]:
+			better.piles.hand[0]["held"] = 1
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.enemies[0].hp == case[1] and better.player.block == case[2])
+	for case in [["swungBell", 24], ["greatBell", 49], ["fullPeal", 19]]:
+		var full := _copper([_copy(case[0], true)])
+		full.piles.hand[0]["held"] = 9
+		_check("%s+ stops at %d damage" % case, rules.preview(full, _find(full, case[0]), 0)[0].amount == case[1])
+
+	for case in [["greatBell", 39], ["fullPeal", 14]]:
+		var base := _copper([case[0]])
+		base.piles.hand[0]["held"] = 9
+		_check("%s stops at %d damage" % case, rules.preview(base, _find(base, case[0]), 0)[0].amount == case[1])
+	var beam := _copper([_copy("bracedBeam", true)])
+	beam.piles.hand[0]["held"] = 9
+	beam.player.status.dexterity = 2
+	_check("Braced Beam+ stops at 12 extra Block and adds Dexterity once", _play(beam, "bracedBeam") and beam.player.block == 8 + 12 + 2)
+	var aimed := _copper(["swungBell"])
+	_check("a held attack needs a target", _find(aimed, "swungBell").target and not rules.dispatch(aimed,
+		{"type": "play", "uid": _find(aimed, "swungBell").uid, "target": null}).ok)
+	var nimble := _copper(["longWatch", _copy("bracedBeam", true)])
+	_play(nimble, "longWatch")
+	_end_safely(nimble)
+	nimble.player.status.dexterity = 2
+	_check("Long Watch adds Dexterity and answers upgraded Skills", rules.view(nimble).held_guard == 8
+		and _play(nimble, "bracedBeam") and nimble.player.block == 8 + 4 + 2 + 8)
+	var twin := _copper(["clockworkHeart", "clockworkHeart", "swungBell"])
+	_play(twin, "clockworkHeart")
+	_play(twin, "clockworkHeart")
+	_end_safely(twin)
+	_check("two Clockwork Hearts both wind", _find(twin, "swungBell").held == 3
+		and twin.events.filter(func(event): return event.kind == "wind" and event.source == "Clockwork Heart").size() == 2)
+
+	var Lab := preload("res://scripts/combat_lab.gd")
+	for case in [[0, "Deal 15 damage\n+8 per turn held (max +24)"], [2, "Deal 31 damage\nHeld 2: +16 of 24"], [5, "Deal 39 damage\nHeld 5: +24 (full)"]]:
+		var face := _copper(["greatBell"])
+		if case[0] > 0:
+			face.piles.hand[0]["held"] = case[0]
+		_check("Great Bell shows its value after %d turns" % case[0],
+			Lab.effect_text(Lab.held_effects(_find(face, "greatBell")), rules.definitions) == case[1])
+
+	for bad in [["swungBell", {"kind": "attack_held", "amount": 7, "bonus": 4}], ["bracedBeam", {"kind": "block_held", "amount": 6, "bonus": 0, "limit": 9}],
+			["checkTheRopes", {"kind": "wind", "amount": 0}], ["checkTheRopes", {"kind": "held_guard", "amount": 1}],
+			["checkTheRopes", {"kind": "turn_wind", "amount": 1}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], Rules.new(definitions).validation_error.ends_with(bad[0]))
+
+	var prior := Run.new(42, [], 3, 0, Characters.KEPT_STARS_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.LONG_WATCH_REWARDS_VERSION)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v99 adds exactly eight Bellkeeper offers", old_pool.size() == 40 and added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().longwatch)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v99 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.KEPT_STARS_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.LONG_WATCH_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().longwatch, 3, 0, Characters.LONG_WATCH_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.KEPT_STARS_REWARDS_VERSION
+	_check("v98 rejects a version 99 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if (not card.get("retain", false) or card.get("held", 0) > 0) \
+					and rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v99 campaign fight with held cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["wind", "held_guard"]))
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -542,8 +699,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all thirty added cards are included in the forty-four Bellkeeper definitions",
-		rewards.size() == 30 and bell_cards.size() == 44
+	_check("all thirty-eight added cards are included in the fifty-two Bellkeeper definitions",
+		rewards.size() == 38 and bell_cards.size() == 52
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -558,6 +715,7 @@ func _initialize() -> void:
 		_check(id + " preset starts with the complete deck and five cards in hand",
 			not demo.is_empty() and demo["nextUid"] == deck.size() + 1 and demo["piles"]["hand"].size() == 5)
 	_test_copperwork()
+	_test_long_watch()
 	_test_breach()
 	_test_ledger()
 	_test_exhaust_power()

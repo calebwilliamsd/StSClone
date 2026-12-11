@@ -107,6 +107,12 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"attack_held": score += (amount + minf(effect.limit, effect.bonus * 0.9)) * 0.56
+			"area_held": score += (amount + minf(effect.limit, effect.bonus * 0.9)) * 0.75
+			"block_held": score += (amount + minf(effect.limit, effect.bonus * 0.9)) * defensive
+			"wind": score += amount * minf(2.0, _held_cards(visible.deck) * 0.65)
+			"turn_wind": score += minf(7.0, 1.2 + _held_cards(visible.deck) * 1.7)
+			"held_guard": score += amount * minf(1.3, _retain_cards(visible.deck) * 0.3)
 			"fulfilled": score += _effect_value(effect.effects, visible) * clampf(0.15 + 0.08 * _omen_cards(visible.deck), 0.15, 0.6)
 			"attack_fulfilled": score += (amount + minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.24)) * 0.56
 			"omen_ward": score += amount * minf(2.6, 0.4 + _omen_cards(visible.deck) * 0.4)
@@ -225,6 +231,12 @@ func _unseal_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"])).size()
+
+func _held_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(func(effect): return effect.kind in Rules.HELD_EFFECTS)).size()
+
+func _retain_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].get("retain", false)).size()
 
 func _omen_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

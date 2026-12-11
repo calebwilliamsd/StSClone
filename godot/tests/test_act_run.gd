@@ -858,6 +858,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--longwatch-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.LONG_WATCH_REWARDS_VERSION, 28200, 96)
+	if "--longwatch-tune" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.LONG_WATCH_REWARDS_VERSION, 28300, 96)
+	if "--longwatch-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.LONG_WATCH_REWARDS_VERSION, 28400, 96)
+	if "--longwatch-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.LONG_WATCH_REWARDS_VERSION, 28500, 96)
 	if "--keptstars-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.STARREADER, Characters.KEPT_STARS_REWARDS_VERSION, 26200, 96)
 	if "--keptstars-tune" in OS.get_cmdline_user_args():

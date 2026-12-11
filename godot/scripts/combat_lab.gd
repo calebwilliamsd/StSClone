@@ -216,6 +216,7 @@ const LAB_DECKS := [
 	{"key": "cinderwork", "label": "Bellkeeper · Own Relics", "relics": ["crackedTongue", "furnaceRoll", "cinderApron"], "enemyStartBlock": 6},
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "copperwork", "label": "Bellkeeper · Copperwork", "relics": ["copperLatch"], "enemyStartBlock": 6},
+	{"key": "longwatch", "label": "Bellkeeper · Long Watch", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -961,6 +962,11 @@ func _render() -> void:
 			lines.append("Tempered with %d Heat" % event.amount)
 		elif event.kind == "vent":
 			lines.append("Vented %d Heat  ·  +%d to all" % [event.amount, event.bonus])
+		elif event.kind == "held_guard":
+			lines.append("%s  ·  +%d Block for a held card" % [event.source, event.amount])
+		elif event.kind == "wind":
+			lines.append("%sWound %d card%s by %d" % ["" if event.source.is_empty() else event.source + "  ·  ",
+				event.cards, "" if event.cards == 1 else "s", event.amount])
 		elif event.kind == "omen_ward":
 			lines.append("%s  ·  +%d Block from an Omen" % [event.source, event.amount])
 		elif event.kind == "fulfilled":
@@ -1155,6 +1161,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Dimmed"
 		elif current.get("omens_kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "fulfilled"):
 			ready = "Fulfilled"
+		elif card.get("held", 0) > 0 and (card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS) or current.has("held_guard")):
+			ready = "Held"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and CombatRules.follow_ready(effect.after, previous_type)):
 			ready = "Follow"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"]):
@@ -1162,7 +1170,7 @@ func _render_hand(current: Dictionary) -> void:
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
 		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled"])
-		button.configure(card, effect_text(card.effects, card_definitions, has_bonus), playable, card.uid == selected_uid,
+		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
 		if card.uid != selected_uid:
@@ -1179,6 +1187,8 @@ func _render_hand(current: Dictionary) -> void:
 			if current.get("break_guard", 0) > 0 and card.target and current.enemies.any(func(enemy): return enemy.hp > 0 and enemy.block > 0):
 				button.tooltip_text = "Breaker's Rhythm ready: +%d Block if this breaks Block.\n" % [
 					current.break_guard] + button.tooltip_text
+			if card.get("held", 0) > 0 and current.has("held_guard"):
+				button.tooltip_text = "Long Watch ready: +%d Block after play.\n" % current.held_guard + button.tooltip_text
 			if current.get("weak_guard", 0) > 0 and _applies_status(card.effects, "weak"):
 				button.tooltip_text = "Dust Cloak ready: +%d Block if this applies Weak.\n" % current.weak_guard + button.tooltip_text
 			if ready == "Follow" and current.get("follow_guard", 0) > 0:
@@ -1211,6 +1221,10 @@ func _render_hand(current: Dictionary) -> void:
 					var scraps: int = current.hand.filter(func(other): return other.card == CombatRules.SPLINTER).size()
 					button.tooltip_text = "Copper Splinters in hand: %d, for +%d Block.\n" % [
 						scraps, scraps * effect.amount] + button.tooltip_text
+				elif effect.kind in CombatRules.HELD_EFFECTS:
+					var held: int = card.get("held", 0)
+					button.tooltip_text = "Turns held: %d. Bonus now: +%d %s.\n" % [held, CombatRules.held_bonus(effect, held),
+						"Block" if effect.kind == "block_held" else "damage"] + button.tooltip_text
 				elif effect.kind == "attack_fulfilled":
 					button.tooltip_text = "Omens resolved this turn: %d. Bonus now: +%d damage.\n" % [
 						current.omens_kept, CombatRules.omen_bonus(effect, current.omens_kept)] + button.tooltip_text
@@ -1460,7 +1474,7 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "follow_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#c6b2e5")
-		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward"] and event.amount > 0:
+		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard"] and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#bfc1ee")
 		elif event.kind == "omen_resolve" and event.get("latest", false):
@@ -1571,6 +1585,18 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Fulfilled: %s" % kept.replace("\n", ", "))
 			"attack_fulfilled":
 				parts.append("Deal %d damage\n+%d per Omen resolved this turn (max +%d)" % [amount, effect.bonus, effect.limit])
+			"attack_held":
+				parts.append("Deal %d damage\n%s" % [amount + CombatRules.held_bonus(effect, effect.get("held", 0)), _held_note(effect)])
+			"block_held":
+				parts.append("Gain %d Block\n%s" % [amount + CombatRules.held_bonus(effect, effect.get("held", 0)), _held_note(effect)])
+			"area_held":
+				parts.append("Deal %d to all\n%s" % [amount + CombatRules.held_bonus(effect, effect.get("held", 0)), _held_note(effect)])
+			"wind":
+				parts.append("Wind %d" % amount)
+			"held_guard":
+				parts.append("First held card each turn:\n+%d Block" % amount)
+			"turn_wind":
+				parts.append("Start of turn:\nWind %d" % amount)
 			"omen_ward":
 				parts.append("Whenever an Omen resolves:\n+%d Block" % amount)
 			"dimmed":
@@ -1692,6 +1718,20 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
 	return "\n".join(parts)
 
+# A held card shows what it is worth now. Other cards keep their printed effects.
+static func held_effects(card: Dictionary) -> Array:
+	if card.get("held", 0) <= 0:
+		return card.effects
+	return card.effects.map(func(effect):
+		return effect.merged({"held": card.held}) if effect.kind in CombatRules.HELD_EFFECTS else effect)
+
+static func _held_note(effect: Dictionary) -> String:
+	var held: int = effect.get("held", 0)
+	if held <= 0:
+		return "+%d per turn held (max +%d)" % [effect.bonus, effect.limit]
+	var bonus := CombatRules.held_bonus(effect, held)
+	return "Held %d: +%d%s" % [held, bonus, " (full)" if bonus == effect.limit else " of %d" % effect.limit]
+
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
 	if card.get("character", "") == Characters.NEUTRAL:
@@ -1743,6 +1783,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAt the listed Heat threshold, draw 1 after the Block gain.\nAn empty draw and discard pile yields no card."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS):
+		detail += "\nHeld: Each turn end that this card stays in your hand counts once. Playing it starts the count again."
+	if card.effects.any(func(effect): return effect.kind == "wind"):
+		detail += "\nWind: Retain cards in your hand count as held for that many more turns."
+	if card.effects.any(func(effect): return effect.kind == "turn_wind"):
+		detail += "\nWind: Retain cards you kept in hand count as held for that many more turns. This happens before you draw."
+	if card.effects.any(func(effect): return effect.kind == "held_guard"):
+		detail += "\nTriggers once a turn, after you play a card that you held for at least one turn. Dexterity applies."
 	if card.effects.any(func(effect): return effect.kind == "fulfilled"):
 		detail += "\nFulfilled: This happens only if an Omen has resolved this turn, at dawn or by Unseal."
 	if card.effects.any(func(effect): return effect.kind == "attack_fulfilled"):

@@ -2,6 +2,45 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Long Watch cards
+
+- Campaign version 99 adds eight Bellkeeper cards, for 52 of 75. Retain cards now count the turns they are held. Four cards grow with that count, and Wind speeds it up.
+- 159 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Glasswright, 131 Mothbinder, 131 Starreader, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- An independent read-only review found no rules, preview, replay or old-content defects. 2,208 fights using version 98 and older content matched the previous commit, apart from the new held count. In 3,312 fights with the new cards, every preview and replay matched, and no count survived outside the hand.
+- The review also showed that the first version made bots weaker, which the usual 192-run samples had hidden. They had suggested a gain from 27 to 41 clears. Full Peal cost too much and now costs 1. Bots were also playing held cards too early, and now value waiting. Nine checks were added, most of them for gaps the review listed.
+- Removing each card in turn, on 2,100 seeds, found no card that carries the batch or drags it down.
+
+| Fresh seeds, final cards | v98 | v99 |
+|---|---:|---:|
+| Final measure, 120000–124199 | 903 of 4,200 (21.5%) | 1,084 of 4,200 (25.8%) |
+| Pilgrim, 120000–124199 | 3,898 of 4,200 (92.8%) | 4,009 of 4,200 (95.5%) |
+| Final measure with replay and save checks, 28400–28595 | 46 of 192 | 56 of 192 |
+| Pilgrim with replay and save checks, 28400–28595 | 170 of 192 | 185 of 192 |
+
+- `tests/bench_card_pool.gd` is new. It counts clears for one pool version and is fast enough for thousands of seeds. The last two rows used legal actions, reproduced every simulated combat and restored the terminal save exactly. Human balance remains open.
+
+| Card | Reward offers (28400–28595) | Drafted |
+|---|---:|---:|
+| Swung Bell | 213 | 163 |
+| Braced Beam | 210 | 105 |
+| Check the Ropes | 219 | 58 |
+| Wind the Works | 173 | 13 |
+| Long Watch | 154 | 75 |
+| Full Peal | 158 | 110 |
+| Great Bell | 82 | 82 |
+| Clockwork Heart | 83 | 30 |
+
+- Earlier batches were measured again on seeds 120000–124199, Final measure, with the current bot:
+
+| Batch | Before | After |
+|---|---:|---:|
+| Version 95, Bellkeeper Copperwork | 1,044 of 4,200 | 903 of 4,200 |
+| Version 96, Glasswright Emberwork | 438 of 4,200 | 543 of 4,200 |
+
+- This corrects the Copperwork report below. Its 384 runs showed a small gain, but the batch lowered Final measure clears by about 3 points. The cause is open. Version 99 is back above version 94.
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Long Watch and Overwound Spring so that they all appear. [Long Watch recording](dist/Bellwrought-Long-Watch-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Kept Stars cards
 
 - Campaign version 98 adds eight Starreader cards, for 52 of 75. They add a Fulfilled condition for turns when an Omen has resolved, an attack that grows with those Omens, and a Power that gives Block for each one.

@@ -35,14 +35,16 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_omens", "area_omens", "echo_omen", "unseal_all", "unseal_blast", "dawn_echo",
 	"attack_exhaust", "attack_heavy", "smelt", "turn_splinter", "splinter_power", "break_guard",
 	"alight", "attack_scorch", "scorch_hold", "dimmed", "weak_guard", "attack_drain",
-	"fulfilled", "attack_fulfilled", "omen_ward"]
+	"fulfilled", "attack_fulfilled", "omen_ward",
+	"attack_held", "block_held", "area_held", "wind", "held_guard", "turn_wind"]
+const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
-	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward"]
+	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
-	"weak_guard": "weakGuardTurn"}
+	"weak_guard": "weakGuardTurn", "held_guard": "heldGuardTurn"}
 const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal"]
 
 var definitions: Dictionary
@@ -184,9 +186,10 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"exhaust_basic":
 			return effect.amount == 1
 		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
-				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward":
+				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward", "wind", "held_guard", "turn_wind":
 			return allow_conditional and effect.amount > 0
-		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled":
+		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled", \
+				"attack_held", "block_held", "area_held":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "rechart", "dawn_echo", "scorch_hold":
@@ -406,7 +409,7 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
@@ -748,6 +751,9 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 					if enemy.hp > 0:
 						_give_status(state, enemy, "poison", effect.amount)
 				continue
+			if effect.kind == "turn_wind":
+				_wind(state, effect.amount, card.name)
+				continue
 			if effect.kind == "turn_splinter":
 				_log(state, "turn_splinter", {"actor": player.name, "source": card.name, "amount": effect.amount})
 				_card_effect(state, {"kind": "create", "card": SPLINTER, "amount": effect.amount}, -1)
@@ -874,6 +880,20 @@ static func exhaust_bonus(effect: Dictionary, exhausted: int) -> int:
 static func heavy_damage(effect: Dictionary, strength: int) -> int:
 	return effect.amount + strength * (effect.bonus - 1)
 
+static func held_bonus(effect: Dictionary, held: int) -> int:
+	return mini(effect.limit, effect.bonus * held)
+
+# Winding counts as extra turns for every Retain card in hand.
+func _wind(state: Dictionary, amount: int, source: String) -> void:
+	var wound := 0
+	for instance in state.piles.hand:
+		var card := _card_of(instance)
+		if card.get("retain", false) and not card.get("ethereal", false):
+			instance["held"] = instance.get("held", 0) + amount
+			wound += 1
+	if wound > 0:
+		_log(state, "wind", {"actor": state.player.name, "source": source, "amount": amount, "cards": wound})
+
 static func omen_bonus(effect: Dictionary, pending: int) -> int:
 	return mini(effect.limit, effect.bonus * pending)
 
@@ -965,9 +985,17 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				_gain_block(state, player, scraps.size() * amount)
 		"attack_omens":
 			_strike(state, player, [enemy_index], amount + omen_bonus(effect, state.get("omens", []).size()))
+		"attack_held":
+			_strike(state, player, [enemy_index], amount + held_bonus(effect, effect.get("held", 0)))
+		"block_held":
+			_gain_block(state, player, maxi(0, amount + held_bonus(effect, effect.get("held", 0)) + int(player.status.dexterity)))
+		"wind":
+			_wind(state, amount, "")
 		"attack_fulfilled":
 			_strike(state, player, [enemy_index], amount + omen_bonus(effect, state.get("omensKept", 0)))
-		"area", "area_energy", "area_vent", "area_omens":
+		"area", "area_energy", "area_vent", "area_omens", "area_held":
+			if effect.kind == "area_held":
+				amount += held_bonus(effect, effect.get("held", 0))
 			if effect.kind == "area_omens":
 				amount += omen_bonus(effect, state.get("omens", []).size())
 			if effect.kind == "area_vent" and player.get("heat", 0) > 0:
@@ -1448,6 +1476,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			break
 	var instance: Dictionary = hand.pop_at(index)
 	var card := _played_card(state, instance)
+	# A card counts the turns it was held only until it is played.
+	var held: int = instance.get("held", 0)
+	instance.erase("held")
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
@@ -1467,6 +1498,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		if effect.kind in PASSIVE_POWER_EFFECTS:
 			continue
 		var action := {"type": "card_effect", "effect": effect.duplicate(true), "target": enemy_index}
+		if effect.kind in HELD_EFFECTS:
+			action.effect["held"] = held
 		if effect.kind == "breach_bonus":
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
@@ -1505,6 +1538,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_trigger_guard_powers(state, "break_guard")
 	if weakened:
 		_trigger_guard_powers(state, "weak_guard")
+	if held > 0:
+		_trigger_guard_powers(state, "held_guard")
 	if instance.upgraded:
 		_trigger_relics(state, "first_upgraded_card")
 	if card.get("retain", false):
@@ -1740,6 +1775,7 @@ func _end_turn(state: Dictionary) -> void:
 			state["piles"]["exhaust"].append(instance)
 			_log(state, "move", {"uid": instance["uid"], "to": "exhaust"})
 		elif card.get("retain", false):
+			instance["held"] = instance.get("held", 0) + 1
 			retained.append(instance)
 		else:
 			state["piles"]["discard"].append(instance)
@@ -2265,6 +2301,11 @@ func view(state: Dictionary) -> Dictionary:
 		break_guard += maxi(0, power.amount + state.player.status.dexterity)
 	if break_guard > 0:
 		visible["break_guard"] = break_guard
+	var held_guard := 0
+	for power in _ready_turn_powers(state, "held_guard"):
+		held_guard += maxi(0, power.amount + state.player.status.dexterity)
+	if held_guard > 0:
+		visible["held_guard"] = held_guard
 	var weak_guard := 0
 	for power in _ready_turn_powers(state, "weak_guard"):
 		weak_guard += maxi(0, power.amount + state.player.status.dexterity)

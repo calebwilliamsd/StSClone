@@ -14,6 +14,10 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _breach_payoff() -> Dictionary:
 	return {"kind": "breach_bonus", "amount": 1, "effects": [_effect("energy", 1), _effect("draw", 1)]}
 
+# Held effects grow for each turn their card has stayed in hand, up to a limit. Only Retain cards can be held.
+static func _held(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
+	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
+
 static func cards() -> Dictionary:
 	return {
 		"wedgeStrike": {
@@ -181,6 +185,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.COPPERWORK_REWARDS_VERSION,
 			"effects": [_effect("splinter_power", 2), _splinters(2)],
 			"upgrade": {"effects": [_effect("splinter_power", 3), _splinters(2)]}
+		},
+		"swungBell": {
+			"name": "Swung Bell", "type": "attack", "rarity": "common", "cost": 1, "retain": true,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_held("attack_held", 7, 4, 12)],
+			"upgrade": {"effects": [_held("attack_held", 9, 5, 15)]}
+		},
+		"bracedBeam": {
+			"name": "Braced Beam", "type": "skill", "rarity": "common", "cost": 1, "retain": true,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_held("block_held", 6, 3, 9)],
+			"upgrade": {"effects": [_held("block_held", 8, 4, 12)]}
+		},
+		"checkTheRopes": {
+			"name": "Check the Ropes", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _effect("wind", 1)],
+			"upgrade": {"effects": [_effect("block", 11), _effect("wind", 1)]}
+		},
+		"windTheWorks": {
+			"name": "Wind the Works", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_effect("draw", 2), _effect("wind", 1)],
+			"upgrade": {"effects": [_effect("draw", 2), _effect("wind", 3)]}
+		},
+		"longWatch": {
+			"name": "Long Watch", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _effect("held_guard", 6)],
+			"upgrade": {"effects": [_effect("block", 4), _effect("held_guard", 9)]}
+		},
+		"fullPeal": {
+			"name": "Full Peal", "type": "attack", "rarity": "uncommon", "cost": 1, "retain": true,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_held("area_held", 5, 3, 9)],
+			"upgrade": {"effects": [_held("area_held", 7, 4, 12)]}
+		},
+		"greatBell": {
+			"name": "Great Bell", "type": "attack", "rarity": "rare", "cost": 2, "retain": true,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_held("attack_held", 15, 8, 24)],
+			"upgrade": {"effects": [_held("attack_held", 19, 10, 30)]}
+		},
+		"clockworkHeart": {
+			"name": "Clockwork Heart", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _effect("turn_wind", 1)],
+			"upgrade": {"effects": [_effect("block", 9), _effect("turn_wind", 1)]}
 		}
 	}
 
@@ -203,5 +255,9 @@ static func deck_presets() -> Dictionary:
 		"copperwork": [
 			"shearPin", "patchedHull", "scrapHammer", "filingsHopper", "breakersRhythm", "meltDown", "deepToll", "honedCopper",
 			"tearTheClapper", "spareCasting", "crownTheClapper", "closeShutters", "bellHammer", "wedgeStrike"
+		],
+		"longwatch": [
+			"swungBell", "bracedBeam", "checkTheRopes", "windTheWorks", "longWatch", "fullPeal", "greatBell", "clockworkHeart",
+			"closeShutters", "hookAndBrace", "bellHammer", "quietTheRoom", "hangingWeight", "bankTheEmbers"
 		]
 	}

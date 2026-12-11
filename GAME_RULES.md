@@ -779,6 +779,26 @@ Campaign version 98 adds eight Starreader cards, for 52 of 75. Version 97 and ol
 - Dawnkeeper answers every Omen, every copy triggers, and Dexterity applies each time.
 - A repeat from Second Dawn is not another Omen, so it does not raise Star Reckoning's bonus or trigger Dawnkeeper.
 
+## Long Watch cards
+
+Campaign version 99 adds eight Bellkeeper cards, for 52 of 75. Version 98 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Swung Bell | Attack, common, 1, Retain | Deal 7 damage, plus 4 per turn held, up to 12 more. | 9, plus 5 each, up to 15 |
+| Braced Beam | Skill, common, 1, Retain | Gain 6 Block, plus 3 per turn held, up to 9 more. | 8, plus 4 each, up to 12 |
+| Check the Ropes | Skill, common, 1 | Gain 8 Block. Wind 1. | 11 Block |
+| Wind the Works | Skill, uncommon, 0 | Draw 2 cards. Wind 1. Exhaust. | Wind 3 |
+| Long Watch | Power, uncommon, 1 | Gain 3 Block. Once a turn, after you play a held card, gain 6 Block. | 4 Block, then 9 |
+| Full Peal | Attack, uncommon, 1, Retain | Deal 5 damage to every enemy, plus 3 per turn held, up to 9 more. | 7, plus 4 each, up to 12 |
+| Great Bell | Attack, rare, 2, Retain | Deal 15 damage, plus 8 per turn held, up to 24 more. | 19, plus 10 each, up to 30 |
+| Clockwork Heart | Power, rare, 1 | Gain 5 Block. At the start of each turn, Wind 1. | 9 Block |
+
+- A card is **held** for one turn each time it is Retained at the end of your turn. Every Retain card counts its turns. Playing a card starts its count again.
+- **Wind** makes every Retain card in your hand count as held for that many more turns. Clockwork Heart winds before you draw, so it affects only cards you kept.
+- A held card shows its current damage or Block on its face.
+- Long Watch answers any card held for at least one turn, whatever it does. Each copy triggers once a turn, and Dexterity applies.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
