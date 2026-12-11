@@ -38,8 +38,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers thirty-six cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 36 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers forty-four cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 44 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -135,7 +135,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 34 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 42 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -159,7 +159,8 @@ func _exercise() -> void:
 	var unsupported := Snapshot.take(run)
 	unsupported.version = Run.TIDEWORKS_STARTER_VERSION
 	_check("pre-Starreader journals reject the new character", not Snapshot.restore(unsupported).ok)
-	_verify_vigil_campaign(run, rules)
+	_verify_vigil_campaign(Run.new(42, [], 3, 0, Characters.ASTRAL_VIGIL_REWARDS_VERSION, Characters.STARREADER), rules)
+	_verify_open_sky(rules)
 	await _exercise_screen()
 	print("Starreader checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -330,6 +331,185 @@ func _verify_queued_guard_and_sweep(rules: RefCounted) -> void:
 	malformed = Content.cards()
 	malformed.starVigilMantle.effects[0].limit = 1
 	_check("Queued guard rejects a cap below the per-Omen bonus", not Rules.new(malformed).validation_error.is_empty())
+
+func _sky_fight(rules: RefCounted, deck: Array, encounter := "sexton") -> Dictionary:
+	var fight: Dictionary = rules.start({"seed": 42, "encounter": encounter, "character": Characters.STARREADER, "deck": deck, "relics": []})
+	fight.energy = 12
+	for enemy in fight.enemies:
+		enemy.block = 0
+		enemy.hp = 60
+		enemy.maxHp = 60
+	fight.player.block = 0
+	return fight
+
+func _events(fight: Dictionary, kind: String) -> Array:
+	return fight.events.filter(func(event): return event.kind == kind)
+
+func _verify_open_sky(rules: RefCounted) -> void:
+	for case in [[0, 6], [2, 12], [5, 15]]:
+		var plumb := _sky_fight(rules, ["starPlumbLine"])
+		for _omen in range(case[0]):
+			plumb.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 1}]})
+		var forecast: Array = rules.preview(plumb, _hand(rules, plumb, "starPlumbLine"), 0)
+		_play(rules, plumb, "starPlumbLine", 0)
+		_check("Plumb Line deals %d with %d Omens, as previewed, and keeps them" % [case[1], case[0]],
+			plumb.enemies[0].hp == 60 - case[1] and forecast[0].amount == case[1] and plumb.omens.size() == case[0])
+
+	var comet := _sky_fight(rules, ["starLongComet", "starNightLedger"])
+	_play(rules, comet, "starLongComet", 0)
+	_play(rules, comet, "starNightLedger")
+	_check("Long Comet hits for 3 now and Night Ledger gives 6 Block", comet.enemies[0].hp == 57 and comet.player.block == 6)
+	comet.enemies[0].block = 0
+	comet.player.block = 99
+	for index in range(9):
+		comet.piles.draw.append({"card": "starWard", "upgraded": false, "uid": 900 + index})
+	rules.dispatch(comet, {"type": "end"})
+	_check("Night Ledger draws 2 extra cards at dawn", comet.piles.hand.size() == 7)
+	var landed: Array = _events(comet, "damage").filter(func(event): return event.target == 0)
+	_check("Long Comet's Omen hits for 10", landed.size() == 2 and landed[1].amount + landed[1].absorbed == 10)
+
+	var twin := _sky_fight(rules, ["starTwinDawn", "starTwinDawn", "starRise", "starCounterglow"])
+	_play(rules, twin, "starTwinDawn")
+	_check("Twin Dawn with no Omen only gives Block and Exhausts", twin.player.block == 5 and twin.omens.is_empty()
+		and twin.piles.exhaust.size() == 1 and _events(twin, "omen_echo").is_empty())
+	_play(rules, twin, "starRise", 0)
+	_play(rules, twin, "starTwinDawn")
+	_check("Twin Dawn copies the first Omen with its target", twin.omens.size() == 2 and twin.omens[0] == twin.omens[1]
+		and twin.omens[1].target == 0 and not is_same(twin.omens[0], twin.omens[1]))
+	_play(rules, twin, "starCounterglow")
+	_check("an Unsealed original leaves the copy waiting", twin.omens.size() == 1 and twin.enemies[0].hp == 60 - 5 - 6)
+
+	var seal := _sky_fight(rules, ["starBrokenSeal", "starBrokenSeal", "starRise", "starShelter", "starOpenSky"], "rookery")
+	seal.player.status.strength = 3
+	_play(rules, seal, "starRise", 0)
+	_play(rules, seal, "starBrokenSeal")
+	_check("Broken Seal does not answer its own Unseal", seal.omens.is_empty() and _events(seal, "unseal_blast").is_empty()
+		and seal.enemies[0].hp == 60 - 8 - 9 and seal.enemies[1].hp == 60 and rules.view(seal).unseal_blast == [4])
+	_play(rules, seal, "starBrokenSeal")
+	_play(rules, seal, "starShelter")
+	seal.omens.append({"target": 1, "effects": [{"kind": "attack", "amount": 6}]})
+	var block: int = seal.player.block
+	_play(rules, seal, "starOpenSky")
+	_check("Open the Sky Unseals every Omen in order and both seals answer each one without Strength",
+		seal.omens.is_empty() and seal.player.block == block + 8 + 6 and seal.piles.exhaust.size() == 1 and _events(seal, "unseal_blast").size() == 4
+		and seal.enemies[0].hp == 60 - 17 - 16 and seal.enemies[1].hp == 60 - 9 - 16)
+	var bare := _sky_fight(rules, ["starOpenSky"])
+	_check("Open the Sky without Omens is only Block", _play(rules, bare, "starOpenSky") and bare.player.block == 8
+		and _events(bare, "omen_resolve").is_empty())
+
+	var stars := _sky_fight(rules, ["starConstellation"], "rookery")
+	for _omen in range(2):
+		stars.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 1}]})
+	_play(rules, stars, "starConstellation")
+	_check("Full Constellation hits every enemy for 8 plus 4 for each Omen",
+		stars.enemies.map(func(enemy): return enemy.hp) == [44, 44] and stars.omens.size() == 2)
+
+	var dawn := _sky_fight(rules, ["starSecondDawn", "starSecondDawn", "starCounterglow"])
+	_play(rules, dawn, "starSecondDawn")
+	dawn.omens.append({"target": 0, "effects": [{"kind": "attack", "amount": 5}]})
+	_play(rules, dawn, "starCounterglow")
+	_check("Second Dawn ignores an Unsealed Omen", dawn.enemies[0].hp == 55 and _events(dawn, "dawn_echo").is_empty())
+	_play(rules, dawn, "starSecondDawn")
+	dawn.omens.append({"target": -1, "effects": [{"kind": "energy", "amount": 1}]})
+	dawn.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 7}]})
+	dawn.player.block = 99
+	rules.dispatch(dawn, {"type": "end"})
+	_check("two Second Dawns repeat only the first Omen, twice", dawn.energy == 6 and dawn.player.block == 7
+		and _events(dawn, "dawn_echo").size() == 2)
+	dawn.omens.append({"target": -1, "effects": [{"kind": "energy", "amount": 1}]})
+	dawn.player.block = 99
+	rules.dispatch(dawn, {"type": "end"})
+	_check("Second Dawn works again the next turn", dawn.energy == 6)
+
+	var queue := [{"target": -1, "effects": [{"kind": "energy", "amount": 1}]}, {"target": -1, "effects": [{"kind": "energy", "amount": 2}]}]
+	_check("the dawn forecast repeats only the front Omen", Rules.dawn_omens({"omens": queue, "dawn_echo": 2})
+		== [queue[0], queue[0], queue[0], queue[1]] and Rules.dawn_omens({"omens": [], "dawn_echo": 1}).is_empty()
+		and Rules.dawn_omens({"omens": queue}) == queue)
+	var crown: Dictionary = rules.start({"seed": 42, "encounter": "hollow_crown", "character": Characters.STARREADER, "reserveSiphonEnergy": true,
+		"deck": [{"card": "starSecondDawn", "upgraded": true}, "starCrownward"], "relics": []})
+	for _step in range(8):
+		if rules.view(crown).enemies[0].intent.kind == "siphon":
+			break
+		crown.player.block = 99
+		rules.dispatch(crown, {"type": "end"})
+	_play(rules, crown, "starSecondDawn")
+	_play(rules, crown, "starCrownward")
+	var predicted: int = rules.view(crown).enemies[0].intent.next_energy + 2
+	crown.player.block = 99
+	var sipped: bool = rules.view(crown).enemies[0].intent.kind == "siphon"
+	var lab := preload("res://scripts/combat_lab.gd").new()
+	var siphon_text: String = lab._intent_text(rules.view(crown).enemies[0].intent, Rules.dawn_omens(rules.view(crown)))
+	lab.free()
+	rules.dispatch(crown, {"type": "end"})
+	_check("the Siphon forecast counts Second Dawn's extra Energy", sipped and crown.energy == predicted
+		and ("Next turn %d Energy (+2 from Omens)" % predicted) in siphon_text)
+
+	for relic in [["starChart", 3 * 1], ["secondSight", 0]]:
+		var counted: Dictionary = rules.start({"seed": 42, "encounter": "sexton", "character": Characters.STARREADER,
+			"deck": ["starSecondDawn"], "relics": [relic[0]]})
+		_play(rules, counted, "starSecondDawn")
+		counted.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 4}]})
+		counted.player.block = 99
+		rules.dispatch(counted, {"type": "end"})
+		_check("a Second Dawn repeat does not count again for %s" % relic[0], counted.player.block == 8 + relic[1])
+	var chart: Dictionary = rules.start({"seed": 42, "encounter": "sexton", "character": Characters.STARREADER,
+		"deck": ["starOpenSky"], "relics": ["starChart"]})
+	for _omen in range(3):
+		chart.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 1}]})
+	_play(rules, chart, "starOpenSky")
+	_check("Star Chart pays for every Omen Open the Sky releases", chart.player.block == 8 + 3 + 9)
+
+	var vigil := _sky_fight(rules, ["starSecondDawn", "starAstralVigil"])
+	_play(rules, vigil, "starSecondDawn")
+	_play(rules, vigil, "starAstralVigil")
+	vigil.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 4}]})
+	vigil.player.block = 99
+	rules.dispatch(vigil, {"type": "end"})
+	_check("Astral Vigil guards once after the repeat", vigil.player.block == 4 + 4 + 4 and _events(vigil, "omen_guard").size() == 1)
+
+	var finish := _sky_fight(rules, ["starOpenSky"])
+	finish.enemies[0].hp = 5
+	for _omen in range(2):
+		finish.omens.append({"target": 0, "effects": [{"kind": "attack", "amount": 6}]})
+	_play(rules, finish, "starOpenSky")
+	_check("releasing Omens at a fallen enemy ends in victory", finish.result == "victory" and _events(finish, "death").size() == 1)
+
+	for bad in [["starPlumbLine", {"kind": "attack_omens", "amount": 6, "bonus": 3}], ["starTwinDawn", {"kind": "echo_omen", "amount": 2}],
+			["starOpenSky", {"kind": "unseal_blast", "amount": 3}], ["starTwinDawn", {"kind": "dawn_echo", "amount": 1}],
+			["starLongComet", {"kind": "omen", "effects": [{"kind": "unseal_all", "amount": 1}]}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.LONG_THREAD_REWARDS_VERSION, Characters.STARREADER)
+	var current := Run.new(42, [], 3, 0, Characters.OPEN_SKY_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v94 adds exactly eight Starreader offers", added.size() == 8 and prior.initial_deck == current.initial_deck
+		and added.all(func(id): return id in Content.deck_presets().opensky) and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v94 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.LONG_THREAD_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.OPEN_SKY_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().opensky, 3, 0, Characters.OPEN_SKY_REWARDS_VERSION, Characters.STARREADER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.LONG_THREAD_REWARDS_VERSION
+	_check("v93 rejects a version 94 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v94 campaign fight restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["omen_echo", "dawn_echo", "unseal_blast"]))
 
 func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)

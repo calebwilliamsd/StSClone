@@ -2424,9 +2424,9 @@ func present(command: Dictionary, events: Array, previous_glaze := 0) -> void:
 				followed = true
 			"turn":
 				turn_started = true
-			"omen_set":
+			"omen_set", "omen_echo":
 				omen_set = true
-			"omen_resolve":
+			"omen_resolve", "dawn_echo":
 				if not omen_releases.has(packets.size()):
 					omen_releases.append(packets.size())
 			"siphon":

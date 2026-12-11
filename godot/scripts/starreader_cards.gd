@@ -221,6 +221,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
 			"effects": [_effect("block", 4), _effect("omen_guard", 4)],
 			"upgrade": {"effects": [_effect("block", 6), _effect("omen_guard", 5)]}
+		},
+		"starPlumbLine": {
+			"name": "Plumb Line", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [{"kind": "attack_omens", "amount": 6, "bonus": 3, "limit": 9}],
+			"upgrade": {"effects": [{"kind": "attack_omens", "amount": 8, "bonus": 4, "limit": 12}]}
+		},
+		"starLongComet": {
+			"name": "Long Comet", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_hit(3), _omen([_hit(10)])],
+			"upgrade": {"effects": [_hit(4), _omen([_hit(12)])]}
+		},
+		"starNightLedger": {
+			"name": "Night Ledger", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _omen([_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 9), _omen([_effect("draw", 2)])]}
+		},
+		"starTwinDawn": {
+			"name": "Twin Dawn", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _effect("echo_omen", 1)],
+			"upgrade": {"cost": 0, "effects": [_effect("block", 5), _effect("echo_omen", 1)]}
+		},
+		"starBrokenSeal": {
+			"name": "Broken Seal", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_effect("unseal", 1), _effect("unseal_blast", 4)],
+			"upgrade": {"effects": [_effect("unseal", 1), _effect("unseal_blast", 6)]}
+		},
+		"starOpenSky": {
+			"name": "Open the Sky", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _effect("unseal_all", 1)],
+			"upgrade": {"effects": [_effect("block", 12), _effect("unseal_all", 1)]}
+		},
+		"starConstellation": {
+			"name": "Full Constellation", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [{"kind": "area_omens", "amount": 8, "bonus": 4, "limit": 12}],
+			"upgrade": {"effects": [{"kind": "area_omens", "amount": 11, "bonus": 5, "limit": 15}]}
+		},
+		"starSecondDawn": {
+			"name": "Second Dawn", "type": "power", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
+			"effects": [_effect("dawn_echo", 1)],
+			"upgrade": {"cost": 1, "effects": [_effect("dawn_echo", 1)]}
 		}
 	}
 
@@ -253,5 +301,9 @@ static func deck_presets() -> Dictionary:
 		"astralvigil": [
 			"starVigilMantle", "starParallaxEdge", "starPaleWick", "starFarSeal", "starEclipticSweep", "starAstralVigil",
 			"starRing", "starHour", "starSurveyor", "starCrownward", "starRise", "starShelter", "starVesper", "starEclipse"
+		],
+		"opensky": [
+			"starPlumbLine", "starLongComet", "starNightLedger", "starTwinDawn", "starBrokenSeal", "starOpenSky",
+			"starConstellation", "starSecondDawn", "starRise", "starShelter", "starCrownward", "starCounterglow", "starHour", "starSurveyor"
 		]
 	}

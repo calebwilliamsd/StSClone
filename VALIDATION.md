@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Open Sky cards
+
+- Campaign version 94 adds eight Starreader cards, for 44 of 75. They add damage that grows with waiting Omens, copied Omens, a way to Unseal every Omen, and Powers that answer Unseals and repeat the first Omen each turn.
+- 95 Starreader, 654 combat, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 92 Glasswright, 93 Mothbinder, 63 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- An independent read-only review compared 4,000 fights using version 93 and older content with the previous commit, and all matched. Damage previews matched in 9,869 plays of the new cards. It ran before the changes below.
+- The review found that the Siphon forecast ignored Second Dawn's extra Energy. That is fixed and tested.
+- It also found that Open the Sky with two or three Tide Clock+ and the Bead Abacus could make a turn endless in a small deck. Open the Sky now Exhausts. The reviewer's three loop probes were rerun with the change: no deck reached the 200-card or 300-card cap, where up to 80 of 80 seeds did before. The probes cover chosen decks, not every combination.
+- Other changes after the review: Open the Sky went from 6 to 8 Block (10 to 12 upgraded), Night Ledger from 5 to 6 (8 to 9), and Long Comet+'s Omen from 14 to 12 damage.
+
+| Rules and seeds | Pilgrim, v93 → v94 | Final measure, v93 → v94 |
+|---|---:|---:|
+| Before the review, 22000–22195 | 174 → 175 of 192 | 41 → 35 of 192 |
+| Final rules, fresh seeds 22200–22395 | 178 → 171 of 192 | 34 → 39 of 192 |
+
+- With the final rules, clears went from 212 to 210 of 384, which is level. Every run used legal actions, reproduced every simulated combat and restored the terminal save exactly. Human balance remains open.
+
+| Card | Reward offers (final rules, 22200–22395) | Drafted |
+|---|---:|---:|
+| Plumb Line | 313 | 204 |
+| Long Comet | 349 | 187 |
+| Night Ledger | 297 | 47 |
+| Twin Dawn | 176 | 83 |
+| Broken Seal | 149 | 24 |
+| Open the Sky | 41 | 41 |
+| Full Constellation | 68 | 68 |
+| Second Dawn | 67 | 25 |
+
+- Bots took Full Constellation and Open the Sky every time they were offered, so those are the two to watch.
+- Open item: several floating Block labels can overlap when Omens resolve together.
+- The recording shows a seeded fight with all the new effects. It uses a short deck with an upgraded Second Dawn, and Overwound Spring, so that they all appear. [Open Sky recording](dist/Bellwrought-Open-Sky-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Long Thread cards
 
 - Campaign version 93 adds eight Mothbinder cards, for 44 of 75, and a fight-only Dust Mote card. They add a count of Follows each turn, Follow after any card, a Poison burst, and Powers that pay for Follows and spread Poison.

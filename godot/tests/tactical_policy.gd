@@ -397,9 +397,27 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if not omens.is_empty():
 					var released: Dictionary = omens.pop_back() if effect.kind == "unseal_latest" else omens.pop_front()
 					score -= _omen_value(released.effects, released.target, enemies, player) * 0.72
+					if effect.kind == "unseal" and omens.is_empty():
+						# Releasing the only Omen early also gives up its repeats at dawn.
+						score -= _omen_value(released.effects, released.target, enemies, player) * int(visible.get("dawn_echo", 0))
 					if omens.is_empty():
 						score -= float(visible.get("dawn_guard", 0)) * 0.5
-					_insert_effects(steps, cursor, released.effects, released.target)
+					var sparks: Array = visible.get("unseal_blast", []).map(func(hit): return {"kind": "unseal_spark", "amount": hit})
+					_insert_effects(steps, cursor, released.effects + sparks, released.target)
+			"unseal_spark":
+				score += _spark(enemies, amount)
+			"unseal_all":
+				_insert_effects(steps, cursor, omens.map(func(_omen): return {"kind": "unseal", "amount": 1}), -1)
+			"echo_omen":
+				if not omens.is_empty():
+					score += _omen_value(omens[0].effects, omens[0].target, enemies, player)
+					omens.append(omens[0])
+			"unseal_blast":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * enemies.filter(func(enemy): return enemy.hp > 0).size() * (1.2 if longer_fight else 0.3)
+			"dawn_echo":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += 10.0 if longer_fight else 1.5
 			"rechart":
 				if omens.size() >= 2:
 					omens.push_front(omens.pop_back())
@@ -480,10 +498,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
+				if effect.kind in ["attack_omens", "area_omens"]:
+					amount += Rules.omen_bonus(effect, omens.size())
 				if effect.kind == "attack_thread":
 					amount += int(effect.bonus) * int(visible.get("follows", 0))
 				if effect.kind == "area_vent":
@@ -498,7 +518,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if spent > 0 and remaining_energy == 0 and enemies.any(
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
-				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent"] else [effect_target]
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens"] else [effect_target]
 				var strikes: int = effect.get("hits", 1)
 				if effect.kind == "attack_thread_hits":
 					strikes = 1 + mini(effect.limit, int(visible.get("follows", 0)))
@@ -624,20 +644,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	if triggered_temper:
 		block_gain += int(visible.get("temper_guard", 0))
 		for spark in visible.get("temper_blast", []):
-			for enemy in enemies:
-				if enemy.hp > 0:
-					var hit: int = spark
-					if enemy.get("glaze", {}).get("layers", 0) > 0:
-						hit -= mini(hit, enemy.glaze.absorb)
-						enemy.glaze.layers -= 1
-					var guarded: bool = enemy.block > 0 and enemy.intent != null and enemy.intent.kind == "charged_attack"
-					var absorbed := mini(enemy.block, hit)
-					var dealt := mini(enemy.hp, hit - absorbed)
-					enemy.block -= absorbed
-					enemy.hp -= dealt
-					score += dealt + absorbed * 0.12 + (5.0 if enemy.hp == 0 else 0.0)
-					if enemy.hp > 0 and guarded and enemy.block == 0:
-						enemy.intent = {"kind": "recover", "amount": 0}
+			score += _spark(enemies, spark)
 	if triggered_follow:
 		# Building the chain is worth more while a card or Power in reach counts it.
 		if visible.hand.any(func(other): return other.uid != card.uid and other.cost <= remaining_energy and other.effects.any(
@@ -839,7 +846,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
 			var hits: int = 1
 			for effect in card.effects:
-				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent"]:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens"]:
 					hits = maxi(hits, int(effect.get("hits", 1)))
 			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
 				score -= float(hulk.accrete) * 0.6 * hits
@@ -850,7 +857,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
 			score += float(mini(block_gain, maxi(0, int(clock.midnight) - int(player.block)))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
-	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent"])
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens"])
 	for index in range(enemies.size() if damaging else 0):
 		var bellows: Dictionary = visible.enemies[index]
 		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \
@@ -922,6 +929,28 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		score += float(visible.get("exhaust_strength", 0)) * 2.3
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
+	return score
+
+# Power damage to every enemy. Strength does not change it; Glaze, Shell and Block do.
+static func _spark(enemies: Array, amount: int) -> float:
+	var score := 0.0
+	for enemy in enemies:
+		if enemy.hp <= 0:
+			continue
+		var hit := amount
+		if enemy.has("shell"):
+			hit = mini(hit, int(enemy.shell))
+		if enemy.get("glaze", {}).get("layers", 0) > 0:
+			hit -= mini(hit, enemy.glaze.absorb)
+			enemy.glaze.layers -= 1
+		var guarded: bool = enemy.block > 0 and enemy.intent != null and enemy.intent.kind == "charged_attack"
+		var absorbed := mini(enemy.block, hit)
+		var dealt := mini(enemy.hp, hit - absorbed)
+		enemy.block -= absorbed
+		enemy.hp -= dealt
+		score += dealt + absorbed * 0.12 + (5.0 if enemy.hp == 0 else 0.0)
+		if enemy.hp > 0 and guarded and enemy.block == 0:
+			enemy.intent = {"kind": "recover", "amount": 0}
 	return score
 
 static func _insert_effects(steps: Array, start: int, effects: Array, target: int) -> void:

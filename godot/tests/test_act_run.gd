@@ -858,6 +858,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--open-sky-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.OPEN_SKY_REWARDS_VERSION, 22000, 96)
+	if "--open-sky-tune" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.OPEN_SKY_REWARDS_VERSION, 22100, 96)
+	if "--open-sky-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.OPEN_SKY_REWARDS_VERSION, 22200, 96)
+	if "--open-sky-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.OPEN_SKY_REWARDS_VERSION, 22300, 96)
 	if "--long-thread-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.LONG_THREAD_REWARDS_VERSION, 21700, 96)
 	if "--long-thread-holdout" in OS.get_cmdline_user_args():

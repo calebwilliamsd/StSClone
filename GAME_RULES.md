@@ -682,6 +682,26 @@ Campaign version 93 adds eight Mothbinder cards, for 44 of 75. Version 92 and ol
 - Each copy of Weaver's Count pays once each turn.
 - Hungry Brood's Poison arrives after your own Poison resolves and before you draw. Enemies with Reflux return it as usual.
 
+## Open Sky cards
+
+Campaign version 94 adds eight Starreader cards, for 44 of 75. Version 93 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Plumb Line | Attack, common, 1 | Deal 6 damage, plus 3 for each Omen waiting, up to 9 more. | 8, plus 4, up to 12 more |
+| Long Comet | Attack, common, 1 | Deal 3 damage. Omen: deal 10 damage. | 4, then 12 |
+| Night Ledger | Skill, common, 1 | Gain 6 Block. Omen: draw 2 cards. | 9 Block |
+| Twin Dawn | Skill, uncommon, 1, Exhaust | Gain 5 Block. Copy your first Omen to the back of the queue. | Costs 0 |
+| Broken Seal | Power, uncommon, 1 | Unseal your first Omen. From then on, deal 4 damage to every enemy for each Omen you Unseal. | 6 damage |
+| Open the Sky | Skill, rare, 1, Exhaust | Gain 8 Block, then Unseal every Omen. | 12 Block |
+| Full Constellation | Attack, rare, 2 | Deal 8 damage to every enemy, plus 4 for each Omen waiting, up to 12 more. | 11, plus 5, up to 15 more |
+| Second Dawn | Power, rare, 2 | The first Omen released at the start of each turn happens twice. | Costs 1 |
+
+- Plumb Line and Full Constellation count Omens without using them up.
+- A copied Omen keeps its target and counts as a separate Omen for relics.
+- Broken Seal does not answer the Omen that it Unseals itself. Each copy answers every later Unseal, after that Omen's own effects. Strength does not change its damage.
+- Each copy of Second Dawn adds one more repeat of the same first Omen. A repeat is spent even if its target has died, and it does not trigger relics such as Star Chart again. Omens that you Unseal do not repeat.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
