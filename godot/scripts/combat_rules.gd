@@ -34,11 +34,12 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_thread", "block_thread", "attack_thread_hits", "burst_poison", "thread_reward", "turn_poison",
 	"attack_omens", "area_omens", "echo_omen", "unseal_all", "unseal_blast", "dawn_echo",
 	"attack_exhaust", "attack_heavy", "smelt", "turn_splinter", "splinter_power", "break_guard",
-	"alight", "attack_scorch", "scorch_hold", "dimmed", "weak_guard", "attack_drain"]
+	"alight", "attack_scorch", "scorch_hold", "dimmed", "weak_guard", "attack_drain",
+	"fulfilled", "attack_fulfilled", "omen_ward"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
-	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard"]
+	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn"}
@@ -123,7 +124,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed"]:
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
@@ -183,9 +184,9 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"exhaust_basic":
 			return effect.amount == 1
 		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
-				"turn_splinter", "splinter_power", "break_guard", "weak_guard":
+				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward":
 			return allow_conditional and effect.amount > 0
-		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust":
+		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "rechart", "dawn_echo", "scorch_hold":
@@ -405,11 +406,11 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -665,6 +666,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
 		state["follows"] = 0
+	if state.has("omensKept"):
+		state.omensKept = 0
 	if state.has("mimicType"):
 		state.mimicType = ""
 	if state.has("turnAttacks"):
@@ -874,6 +877,15 @@ static func heavy_damage(effect: Dictionary, strength: int) -> int:
 static func omen_bonus(effect: Dictionary, pending: int) -> int:
 	return mini(effect.limit, effect.bonus * pending)
 
+# Every copy answers every Omen, whether it resolves at dawn or is Unsealed. Repeats do not count.
+func _trigger_omen_wards(state: Dictionary) -> void:
+	for power in _power_effects(state, "omen_ward"):
+		if state.player.hp <= 0:
+			return
+		var amount := maxi(0, power.amount + state.player.status.dexterity)
+		_log(state, "omen_ward", {"actor": state.player.name, "source": power.source, "amount": amount})
+		_gain_block(state, state.player, amount)
+
 # Every copy answers every Omen that is Unsealed, after that Omen's own effects.
 func _trigger_unseal_blast(state: Dictionary) -> void:
 	for power in _power_effects(state, "unseal_blast"):
@@ -953,6 +965,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				_gain_block(state, player, scraps.size() * amount)
 		"attack_omens":
 			_strike(state, player, [enemy_index], amount + omen_bonus(effect, state.get("omens", []).size()))
+		"attack_fulfilled":
+			_strike(state, player, [enemy_index], amount + omen_bonus(effect, state.get("omensKept", 0)))
 		"area", "area_energy", "area_vent", "area_omens":
 			if effect.kind == "area_omens":
 				amount += omen_bonus(effect, state.get("omens", []).size())
@@ -1017,6 +1031,10 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			_gain_heat(state, amount)
 		"double_heat":
 			_gain_heat(state, int(player.get("heat", 0)))
+		"fulfilled":
+			if state.get("omensKept", 0) > 0:
+				_log(state, "fulfilled", {"actor": player.name, "amount": state.omensKept})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"dimmed":
 			if any_weak(state.enemies):
 				_log(state, "dimmed", {"actor": player.name})
@@ -1095,7 +1113,9 @@ func _resolve_omen(state: Dictionary, unsealed := false, latest := false) -> voi
 	if latest:
 		event["latest"] = true
 	_log(state, "omen_resolve", event)
+	state.omensKept += 1
 	_apply_card_bonuses(state, pending.effects, pending.target)
+	_trigger_omen_wards(state)
 	if unsealed:
 		_trigger_unseal_blast(state)
 		return
@@ -1851,6 +1871,7 @@ func start(options: Dictionary) -> Dictionary:
 		state["follows"] = 0
 	elif character == Characters.STARREADER:
 		state["omens"] = []
+		state["omensKept"] = 0
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
@@ -2275,6 +2296,12 @@ func view(state: Dictionary) -> Dictionary:
 			visible["follow_guard"] = ready_guard
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
+		visible["omens_kept"] = state.omensKept
+		var omen_ward := 0
+		for power in _power_effects(state, "omen_ward"):
+			omen_ward += maxi(0, power.amount + state.player.status.dexterity)
+		if omen_ward > 0:
+			visible["omen_ward"] = omen_ward
 		var dawn_guard := 0
 		for power in _ready_turn_powers(state, "omen_guard", 1):
 			dawn_guard += maxi(0, power.amount + state.player.status.dexterity)

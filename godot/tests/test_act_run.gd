@@ -858,6 +858,14 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--keptstars-matrix" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.KEPT_STARS_REWARDS_VERSION, 26200, 96)
+	if "--keptstars-tune" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.KEPT_STARS_REWARDS_VERSION, 26300, 96)
+	if "--keptstars-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.KEPT_STARS_REWARDS_VERSION, 26400, 96)
+	if "--keptstars-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.KEPT_STARS_REWARDS_VERSION, 26500, 96)
 	if "--duskveil-matrix" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSKVEIL_REWARDS_VERSION, 23600, 96)
 	if "--duskveil-tune" in OS.get_cmdline_user_args():

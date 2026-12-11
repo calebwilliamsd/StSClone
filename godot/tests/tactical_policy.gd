@@ -361,6 +361,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var triggered_follow := false
 	var triggered_temper := false
 	var weakened := false
+	var omens_kept: int = visible.get("omens_kept", 0)
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
 	var adds_to_hand := false
@@ -389,7 +390,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"omen":
-				score += _omen_value(effect.effects, effect_target, enemies, player)
+				score += _omen_value(effect.effects, effect_target, enemies, player) + float(visible.get("omen_ward", 0)) * 0.6
 				if compass:
 					score += 2.8
 					compass = false
@@ -398,6 +399,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if not omens.is_empty():
 					var released: Dictionary = omens.pop_back() if effect.kind == "unseal_latest" else omens.pop_front()
 					score -= _omen_value(released.effects, released.target, enemies, player) * 0.72
+					omens_kept += 1
+					block_gain += int(visible.get("omen_ward", 0))
 					if effect.kind == "unseal" and omens.is_empty():
 						# Releasing the only Omen early also gives up its repeats at dawn.
 						score -= _omen_value(released.effects, released.target, enemies, player) * int(visible.get("dawn_echo", 0))
@@ -464,6 +467,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var gain := mini(heat, Characters.HEAT_LIMIT - heat)
 				heat += gain
 				score += gain * 1.35
+			"fulfilled":
+				if omens_kept > 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"omen_ward":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				var waiting := mini(3, omens.size()) + (2.5 if longer_fight else 0.0)
+				score += maxi(0, amount + int(player.status.dexterity)) * waiting * 0.8
 			"dimmed":
 				if Rules.any_weak(enemies):
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -513,7 +523,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -523,6 +533,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					amount = Rules.heavy_damage(effect, int(player.status.strength))
 				if effect.kind in ["attack_omens", "area_omens"]:
 					amount += Rules.omen_bonus(effect, omens.size())
+				if effect.kind == "attack_fulfilled":
+					amount += Rules.omen_bonus(effect, omens_kept)
 				if effect.kind == "attack_thread":
 					amount += int(effect.bonus) * int(visible.get("follows", 0))
 				if effect.kind == "area_vent":

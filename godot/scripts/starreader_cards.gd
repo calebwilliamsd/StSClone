@@ -20,6 +20,10 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _omen(effects: Array) -> Dictionary:
 	return {"kind": "omen", "effects": effects}
 
+# Fulfilled effects need at least one Omen to have resolved this turn, at dawn or by Unseal.
+static func _fulfilled(effects: Array) -> Dictionary:
+	return {"kind": "fulfilled", "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"starStrike": {
@@ -269,6 +273,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.OPEN_SKY_REWARDS_VERSION,
 			"effects": [_effect("dawn_echo", 1)],
 			"upgrade": {"cost": 1, "effects": [_effect("dawn_echo", 1)]}
+		},
+		"starMorningEdge": {
+			"name": "Morning Edge", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_hit(7), _fulfilled([_effect("block", 4)])],
+			"upgrade": {"effects": [_hit(9), _fulfilled([_effect("block", 6)])]}
+		},
+		"starKeptPromise": {
+			"name": "Kept Promise", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _fulfilled([_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 11), _fulfilled([_effect("draw", 1)])]}
+		},
+		"starHush": {
+			"name": "Hush Before Dawn", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])],
+			"upgrade": {"effects": [_effect("block", 10), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])]}
+		},
+		"starReckoning": {
+			"name": "Star Reckoning", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [{"kind": "attack_fulfilled", "amount": 6, "bonus": 4, "limit": 12}],
+			"upgrade": {"effects": [{"kind": "attack_fulfilled", "amount": 8, "bonus": 5, "limit": 15}]}
+		},
+		"starDawnkeeper": {
+			"name": "Dawnkeeper", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("block", 2), _effect("omen_ward", 2)],
+			"upgrade": {"effects": [_effect("block", 3), _effect("omen_ward", 3)]}
+		},
+		"starAnsweredCall": {
+			"name": "Answered Call", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _fulfilled([_effect("energy", 1), _effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 6), _fulfilled([_effect("energy", 1), _effect("draw", 1)])]}
+		},
+		"starConjunction": {
+			"name": "Great Conjunction", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("area", 7), _omen([_effect("area", 13)])],
+			"upgrade": {"effects": [_effect("area", 9), _omen([_effect("area", 17)])]}
+		},
+		"starFateKept": {
+			"name": "Fate Kept", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _fulfilled([_status("self", "strength", 2)])],
+			"upgrade": {"effects": [_effect("block", 12), _fulfilled([_status("self", "strength", 2)])]}
 		}
 	}
 
@@ -305,5 +357,9 @@ static func deck_presets() -> Dictionary:
 		"opensky": [
 			"starPlumbLine", "starLongComet", "starNightLedger", "starTwinDawn", "starBrokenSeal", "starOpenSky",
 			"starConstellation", "starSecondDawn", "starRise", "starShelter", "starCrownward", "starCounterglow", "starHour", "starSurveyor"
+		],
+		"keptstars": [
+			"starMorningEdge", "starKeptPromise", "starHush", "starReckoning", "starDawnkeeper", "starAnsweredCall",
+			"starConjunction", "starFateKept", "starRise", "starShelter", "starRing", "starCounterglow", "starShatter", "starSurveyor"
 		]
 	}

@@ -760,6 +760,25 @@ Campaign version 97 adds eight Mothbinder cards, for 52 of 75. Version 96 and ol
 - Dust Cloak triggers after the first card each turn that applies Weak to an enemy, starting with the next card. Every copy triggers together, and Dexterity applies. Weak from a relic or potion does not count.
 - Drain the Lamp counts only HP actually lost, so damage stopped by Block and damage beyond the enemy's last HP give nothing. Dexterity does not change the Block.
 
+## Kept Stars cards
+
+Campaign version 98 adds eight Starreader cards, for 52 of 75. Version 97 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Morning Edge | Attack, common, 1 | Deal 7 damage. Fulfilled: gain 4 Block. | 9 damage, then 6 |
+| Kept Promise | Skill, common, 1 | Gain 8 Block. Fulfilled: draw 1 card. | 11 Block |
+| Hush Before Dawn | Skill, common, 1 | Gain 7 Block. Omen: apply 1 Weak to every enemy. | 10 Block |
+| Star Reckoning | Attack, uncommon, 1 | Deal 6 damage, plus 4 for each Omen resolved this turn, up to 12 more. | 8, plus 5 each, up to 15 |
+| Dawnkeeper | Power, uncommon, 1 | Gain 2 Block. Whenever an Omen resolves, gain 2 Block. | 3 Block, then 3 |
+| Answered Call | Skill, uncommon, 0 | Gain 3 Block. Fulfilled: gain 1 Energy and draw 1 card. Exhaust. | 6 Block |
+| Great Conjunction | Attack, rare, 2 | Deal 7 damage to every enemy. Omen: deal 13 to every enemy. | 9, then 17 |
+| Fate Kept | Skill, rare, 1 | Gain 8 Block. Fulfilled: gain 2 Strength. Exhaust. | 12 Block |
+
+- **Fulfilled** effects work only if an Omen has resolved this turn, at dawn or by Unseal. Omens still waiting do not count.
+- Dawnkeeper answers every Omen, every copy triggers, and Dexterity applies each time.
+- A repeat from Second Dawn is not another Omen, so it does not raise Star Reckoning's bonus or trigger Dawnkeeper.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

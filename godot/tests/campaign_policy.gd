@@ -107,6 +107,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_deep_draw":
 				var typical_draw_pile := floori(visible.deck.size() / 2.0)
 				score += (amount + Rules.draw_pile_bonus(effect, typical_draw_pile)) * defensive
+			"fulfilled": score += _effect_value(effect.effects, visible) * clampf(0.15 + 0.08 * _omen_cards(visible.deck), 0.15, 0.6)
+			"attack_fulfilled": score += (amount + minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.24)) * 0.56
+			"omen_ward": score += amount * minf(2.6, 0.4 + _omen_cards(visible.deck) * 0.4)
 			"dimmed": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.16 * _weak_cards(visible.deck), 0.3, 0.85)
 			"weak_guard": score += amount * (0.3 + minf(1.2, _weak_cards(visible.deck) * 0.22))
 			"attack_drain": score += amount * (0.56 + 0.75 * defensive)

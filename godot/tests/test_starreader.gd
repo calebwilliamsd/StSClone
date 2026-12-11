@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Characters = preload("res://scripts/characters.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 const Run = preload("res://scripts/act_run.gd")
@@ -38,8 +39,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers forty-four cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 44 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers fifty-two cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 52 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -135,7 +136,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 42 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 50 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -161,6 +162,7 @@ func _exercise() -> void:
 	_check("pre-Starreader journals reject the new character", not Snapshot.restore(unsupported).ok)
 	_verify_vigil_campaign(Run.new(42, [], 3, 0, Characters.ASTRAL_VIGIL_REWARDS_VERSION, Characters.STARREADER), rules)
 	_verify_open_sky(rules)
+	_verify_kept_stars(rules)
 	await _exercise_screen()
 	print("Starreader checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -511,6 +513,145 @@ func _verify_open_sky(rules: RefCounted) -> void:
 	_check("a v94 campaign fight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["omen_echo", "dawn_echo", "unseal_blast"]))
 
+func _verify_kept_stars(rules: RefCounted) -> void:
+	var guard_omen := {"target": -1, "effects": [{"kind": "block", "amount": 1}]}
+	var edge := _sky_fight(rules, ["starMorningEdge", "starMorningEdge", "starKeptPromise", "starKeptPromise", "starCounterglow"])
+	edge.piles.draw = [{"card": "starWard", "upgraded": false, "uid": 900}, {"card": "starWard", "upgraded": false, "uid": 901}]
+	edge.omens.append(guard_omen.duplicate(true))
+	_play(rules, edge, "starMorningEdge", 0)
+	_play(rules, edge, "starKeptPromise")
+	_check("a waiting Omen does not make a card Fulfilled", edge.enemies[0].hp == 53 and edge.player.block == 8
+		and edge.piles.draw.size() == 2 and rules.view(edge).omens_kept == 0)
+	_play(rules, edge, "starCounterglow")
+	_check("Unseal counts as an Omen resolved this turn", edge.player.block == 15 and rules.view(edge).omens_kept == 1)
+	_play(rules, edge, "starMorningEdge", 0)
+	_play(rules, edge, "starKeptPromise")
+	_check("Fulfilled adds 4 Block and 1 card", edge.enemies[0].hp == 46 and edge.player.block == 27 and edge.piles.draw.size() == 1)
+	edge.player.block = 99
+	rules.dispatch(edge, {"type": "end"})
+	_check("the count starts again each turn", rules.view(edge).omens_kept == 0)
+
+	for case in [[0, 6], [2, 14], [5, 18]]:
+		var count := _sky_fight(rules, ["starReckoning"])
+		for _omen in range(case[0]):
+			count.omens.append(guard_omen.duplicate(true))
+		count.player.block = 99
+		rules.dispatch(count, {"type": "end"})
+		count.enemies[0].block = 0
+		count.enemies[0].hp = 60
+		count.enemies[0].status.vulnerable = 0
+		var forecast: Array = rules.preview(count, _hand(rules, count, "starReckoning"), 0)
+		_play(rules, count, "starReckoning", 0)
+		_check("Star Reckoning deals %d after %d Omens resolve at dawn, as previewed" % [case[1], case[0]],
+			count.enemies[0].hp == 60 - case[1] and forecast.size() == 1 and forecast[0].amount == case[1])
+
+	var hush := _sky_fight(rules, ["starHush", "starConjunction"], "rookery")
+	_play(rules, hush, "starHush")
+	_play(rules, hush, "starConjunction")
+	_check("Great Conjunction hits every enemy for 7 now, and Hush Before Dawn gives 7 Block", hush.player.block == 7
+		and hush.enemies.all(func(enemy): return enemy.hp == 53 and enemy.status.weak == 0))
+	hush.player.block = 99
+	rules.dispatch(hush, {"type": "end"})
+	_check("at dawn every enemy takes 13 and is Weak", hush.enemies.all(func(enemy): return enemy.status.weak == 1)
+		and _events(hush, "damage").filter(func(event): return event.target >= 0 and event.amount + event.absorbed == 13).size() == 2)
+
+	var keeper := _sky_fight(rules, ["starDawnkeeper", {"card": "starDawnkeeper", "upgraded": true}, "starOpenSky", "starSecondDawn"])
+	_play(rules, keeper, "starDawnkeeper")
+	_play(rules, keeper, "starDawnkeeper")
+	_play(rules, keeper, "starSecondDawn")
+	keeper.player.status.dexterity = 1
+	for _omen in range(3):
+		keeper.omens.append(guard_omen.duplicate(true))
+	_check("the view sums both Dawnkeepers with Dexterity", keeper.player.block == 5 and rules.view(keeper).omen_ward == 7)
+	_play(rules, keeper, "starOpenSky")
+	_check("each Unsealed Omen triggers both Dawnkeepers", keeper.player.block == 5 + 9 + 3 * (2 + 7))
+	for _omen in range(2):
+		keeper.omens.append(guard_omen.duplicate(true))
+	keeper.player.block = 99
+	rules.dispatch(keeper, {"type": "end"})
+	_check("Omens at dawn trigger Dawnkeeper too, but a repeat does not", keeper.player.block == 3 * 2 + 2 * 7
+		and rules.view(keeper).omens_kept == 2)
+
+	var upgraded := _sky_fight(rules, [{"card": "starHush", "upgraded": true}, {"card": "starConjunction", "upgraded": true}])
+	_play(rules, upgraded, "starHush")
+	_play(rules, upgraded, "starConjunction")
+	upgraded.player.block = 99
+	rules.dispatch(upgraded, {"type": "end"})
+	_check("upgraded Omens give 1 Weak and 17 damage", upgraded.enemies[0].status.weak == 1
+		and _events(upgraded, "damage").any(func(event): return event.target == 0 and event.amount + event.absorbed == 17))
+	var capped := _sky_fight(rules, [{"card": "starReckoning", "upgraded": true}])
+	capped.omensKept = 9
+	_play(rules, capped, "starReckoning", 0)
+	_check("Star Reckoning+ stops at 15 bonus damage", capped.enemies[0].hp == 60 - 8 - 15)
+
+	var burst := _sky_fight(rules, ["starDawnkeeper", "starOpenSky"], Campaign.EMBER_HUSKS)
+	_play(rules, burst, "starDawnkeeper")
+	burst.omens.append({"target": -1, "effects": [{"kind": "area", "amount": 13}]})
+	burst.omens.append(guard_omen.duplicate(true))
+	for enemy in burst.enemies:
+		enemy.hp = 5
+	burst.player.block = 0
+	burst.player.status.dexterity = -20
+	burst.player.hp = 1
+	_play(rules, burst, "starOpenSky")
+	_check("a Husk burst that kills you during an Omen stops Dawnkeeper and the queue", burst.player.hp == 0
+		and burst.result == "defeat" and _events(burst, "omen_ward").is_empty() and burst.omens.size() == 1)
+
+	var call := _sky_fight(rules, ["starAnsweredCall", "starAnsweredCall", "starFateKept", "starFateKept", "starShatter"])
+	call.piles.draw = [{"card": "starWard", "upgraded": false, "uid": 900}, {"card": "starWard", "upgraded": false, "uid": 901}]
+	_play(rules, call, "starAnsweredCall")
+	_play(rules, call, "starFateKept")
+	_check("with no Omen, Answered Call and Fate Kept give only Block and Exhaust", call.player.block == 11 and call.energy == 11
+		and call.player.status.strength == 0 and call.piles.exhaust.size() == 2)
+	call.omens.append(guard_omen.duplicate(true))
+	_play(rules, call, "starShatter", 0)
+	_play(rules, call, "starAnsweredCall")
+	_play(rules, call, "starFateKept")
+	_check("Fulfilled gives 1 Energy, 1 card and 2 Strength", call.energy == 10 and call.player.status.strength == 2 and call.piles.draw.size() == 1)
+
+	for case in [["starMorningEdge", 51, 6], ["starKeptPromise", 60, 11], ["starHush", 60, 10], ["starReckoning", 47, 0],
+			["starAnsweredCall", 60, 6], ["starConjunction", 51, 0], ["starFateKept", 60, 12], ["starDawnkeeper", 60, 3]]:
+		var better := _sky_fight(rules, [{"card": case[0], "upgraded": true}])
+		better.omensKept = 1
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2])
+
+	for bad in [["starMorningEdge", {"kind": "fulfilled", "effects": []}], ["starReckoning", {"kind": "attack_fulfilled", "amount": 6, "bonus": 4, "limit": 3}],
+			["starDawnkeeper", {"kind": "omen_ward", "amount": 0}], ["starKeptPromise", {"kind": "omen_ward", "amount": 2}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.DUSKVEIL_REWARDS_VERSION, Characters.STARREADER)
+	var current := Run.new(42, [], 3, 0, Characters.KEPT_STARS_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v98 adds exactly eight Starreader offers beside the same starter and map", added.size() == 8 and prior.initial_deck == current.initial_deck
+		and added.all(func(id): return id in Content.deck_presets().keptstars) and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v98 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.DUSKVEIL_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.KEPT_STARS_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().keptstars, 3, 0, Characters.KEPT_STARS_REWARDS_VERSION, Characters.STARREADER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.DUSKVEIL_REWARDS_VERSION
+	_check("v97 rejects a version 98 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var combat: Dictionary = rules.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in rules.view(combat).hand:
+			if rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			rules.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v98 campaign fight with Fulfilled restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "fulfilled"))
+
 func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)
 	var old_pool: Array = prior._reward_pool()
@@ -581,6 +722,13 @@ func _exercise_screen() -> void:
 			battle._end_turn()
 			_check("the restored Omen resolves once on the next turn",
 				battle.combat.omens.is_empty() and battle.combat.events.any(func(event): return event.kind == "omen_resolve"))
+			for id in ["starMorningEdge", "starReckoning"]:
+				battle.combat.piles.hand.append({"card": id, "upgraded": false, "uid": 800 + battle.combat.piles.hand.size()})
+			battle._render_hand(battle.rules.view(battle.combat))
+			var shown: Array = battle.hand_row.get_children().filter(func(node): return not node.is_queued_for_deletion())
+			_check("the hand marks Fulfilled cards and shows Star Reckoning's bonus", battle.combat.omensKept == 1
+				and shown[-2].ready_keyword == "Fulfilled" and "Omens resolved this turn: 1. Bonus now: +4 damage." in shown[-1].tooltip_text)
+			battle.combat.piles.hand.resize(battle.combat.piles.hand.size() - 2)
 			for _turn in range(18):
 				if battle.combat.result != null:
 					break

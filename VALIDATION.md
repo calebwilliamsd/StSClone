@@ -2,6 +2,36 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 10, 2026 — Kept Stars cards
+
+- Campaign version 98 adds eight Starreader cards, for 52 of 75. They add a Fulfilled condition for turns when an Omen has resolved, an attack that grows with those Omens, and a Power that gives Block for each one.
+- 131 Starreader, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Glasswright, 131 Mothbinder, 105 Bellkeeper, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- An independent read-only review found no rules, preview, replay or crash defects. 1,104 fights using version 97 and older content matched the previous commit, apart from the new count of Omens resolved. In 1,380 fights with the new cards, every damage preview and replay matched.
+- The review found that Dawnkeeper, an uncommon, performed like the best rares, so its immediate Block fell from 4 to 2. It also found that bots overrated Fulfilled cards when drafting, which was corrected. Four tests were added for gaps it listed.
+
+| Seeds | Pilgrim, v97 → v98 | Final measure, v97 → v98 |
+|---|---:|---:|
+| Tuning seeds, before the review changes, 26200–26395 | 164 → 168 of 192 | 32 → 35 of 192 |
+| Fresh seeds, final cards, 26400–26595 | 167 → 177 of 192 | 36 → 51 of 192 |
+
+- On the fresh seeds, clears went from 203 to 228 of 384. Every run in this table used legal actions, reproduced every simulated combat and restored the terminal save exactly.
+- A larger Final measure run with the final cards on fresh seeds 27000–28195 went from 207 to 254 of 1,152 (18.0% to 22.0%). The Starreader gets stronger for the bots. Human balance remains open.
+
+| Card | Reward offers (26400–26595) | Drafted |
+|---|---:|---:|
+| Morning Edge | 297 | 51 |
+| Kept Promise | 283 | 51 |
+| Hush Before Dawn | 268 | 123 |
+| Star Reckoning | 151 | 106 |
+| Dawnkeeper | 119 | 61 |
+| Answered Call | 128 | 56 |
+| Great Conjunction | 57 | 57 |
+| Fate Kept | 53 | 44 |
+
+- Bots drafted every Great Conjunction, though the review's test fights did not show it as an outlier.
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Dawnkeeper and Overwound Spring so that they all appear. [Kept Stars recording](dist/Bellwrought-Kept-Stars-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 10, 2026 — Duskveil cards
 
 - Campaign version 97 adds eight Mothbinder cards, for 52 of 75. They add a Dimmed condition for a Weak enemy, a Power that gives Block after you apply Weak, and an attack that turns lost HP into Block.

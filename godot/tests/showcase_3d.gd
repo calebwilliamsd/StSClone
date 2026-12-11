@@ -73,6 +73,7 @@ var open_sky := false
 var copperwork := false
 var emberwork := false
 var duskveil := false
+var keptstars := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -166,6 +167,7 @@ func _initialize() -> void:
 	copperwork = "--copperwork" in OS.get_cmdline_user_args()
 	emberwork = "--emberwork" in OS.get_cmdline_user_args()
 	duskveil = "--duskveil" in OS.get_cmdline_user_args()
+	keptstars = "--keptstars" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -259,6 +261,14 @@ func _play_showcase() -> void:
 		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
 			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
 				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
+	if keptstars:
+		options = {"seed": 14, "encounter": "carillon", "hp": 55, "maxHp": 61, "regionName": "The Guild Hall",
+			"deck": ["starMorningEdge", "starKeptPromise", "starHush", "starReckoning", {"card": "starDawnkeeper", "upgraded": true},
+				"starAnsweredCall", "starConjunction", "starFateKept"],
+			"character": Characters.STARREADER, "relics": ["dawnCompass", "overwoundSpring"]}
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--seed="):
 				options.seed = int(argument.trim_prefix("--seed="))
@@ -690,6 +700,11 @@ func _play_showcase() -> void:
 	elif coldfire:
 		if not await _play_coldfire_showcase():
 			push_error("Coldfire showcase missed an effect or victory.")
+			quit(1)
+			return
+	elif keptstars:
+		if not await _play_keptstars_showcase():
+			push_error("Kept Stars showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif duskveil:
@@ -2880,6 +2895,19 @@ func _play_coldfire_showcase() -> bool:
 			seen[event.kind] = seen.get(event.kind, 0) + 1
 	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
 	return seen.size() == 5
+
+func _play_keptstars_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind in ["fulfilled", "omen_ward"]:
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+		elif event.kind == "play" and event.card in ["Morning Edge", "Kept Promise", "Hush Before Dawn", "Star Reckoning", "Answered Call", "Great Conjunction", "Fate Kept"]:
+			seen[event.card] = seen.get(event.card, 0) + 1
+	print("Kept Stars effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 9
 
 func _play_duskveil_showcase() -> bool:
 	await _beat(0.8)
