@@ -358,6 +358,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				raises_pressure = true
 	var score := 0.0
 	var block_gain := 0
+	var set_gain := 0
 	var triggered_follow := false
 	var triggered_temper := false
 	var weakened := false
@@ -504,6 +505,18 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					for enemy in enemies:
 						if enemy.hp > 0:
 							score += minf(enemy.hp, 3.0 + enemy.status.scorch * 4.0) * 0.45
+			"set_block":
+				set_gain += amount
+			"turn_set":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				set_gain += amount
+				score += amount * (0.9 if longer_fight else 0.1)
+			"kept":
+				if visible.get("kept", 0) > 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"kept_blast":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += (2.0 + minf(amount, int(visible.get("set_block", 0))) * 1.2) * (1.0 if longer_fight else 0.2)
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -539,10 +552,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter":
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
+				if effect.kind == "attack_shatter":
+					var lost := mini(effect.limit, int(player.block) + block_gain)
+					amount += lost
+					block_gain -= lost
 				if effect.kind == "attack_exhaust":
 					amount += Rules.exhaust_bonus(effect, exhaust_count)
 				if effect.kind == "attack_heavy":
@@ -942,7 +959,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	for index in range(enemies.size()):
 		var clock: Dictionary = visible.enemies[index]
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
-			score += float(mini(block_gain, maxi(0, int(clock.midnight) - int(player.block)))) * 0.5
+			score += float(mini(int(clock.midnight), int(player.block) + block_gain) - mini(int(clock.midnight), int(player.block))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
 	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held"])
 	for index in range(enemies.size() if damaging else 0):
@@ -996,8 +1013,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var after_incoming := _incoming(enemies, int(player.block) + block_gain)
 	var after_recoil := _recoil(enemies, int(player.block) + block_gain)
 	score += maxi(0, initial_incoming - after_incoming) * 1.2
+	score += _kept_value(visible, after_incoming, int(player.block) + block_gain, int(visible.get("set_block", 0)) + set_gain) \
+		- _kept_value(visible, initial_incoming, int(player.block), int(visible.get("set_block", 0)))
+	if block_gain < 0:
+		score -= maxi(0, mini(after_incoming, int(player.block)) - maxi(0, int(player.block) + block_gain)) * 1.25
 	score += maxi(0, after_recoil - initial_recoil) * 0.8
-	score += mini(block_gain, maxi(0, after_incoming - int(player.block))) * 1.25
+	# Lost Block was already charged above.
+	score += mini(maxi(0, block_gain), maxi(0, after_incoming - int(player.block))) * 1.25
 	for index in range(enemies.size()):
 		var prior: Variant = visible.enemies[index].intent
 		if prior == null or prior.kind != "hot_rivet":
@@ -1017,6 +1039,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	# Cost is an opportunity cost; zero-cost setup can precede stronger plays.
 	score -= card.cost * 1.6
 	return score
+
+# What Block left after the enemies act is worth when Set keeps it for the next turn.
+static func _kept_value(visible: Dictionary, incoming: int, block: int, held_over: int) -> float:
+	var kept := mini(maxi(0, block - incoming), held_over)
+	var value := kept * 0.75
+	for pane in visible.get("kept_blast", []):
+		value += Rules.kept_damage(pane, kept) * 0.9 * visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+	return value
 
 # Power damage to every enemy. Strength does not change it; Glaze, Shell and Block do.
 static func _spark(enemies: Array, amount: int) -> float:

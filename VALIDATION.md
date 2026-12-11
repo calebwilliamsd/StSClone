@@ -2,6 +2,40 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Leadwork cards
+
+- Campaign version 101 adds eight Glasswright cards, for 60 of 75. Set keeps Block for the next turn, and two cards turn that Block into damage.
+- 182 Glasswright, 188 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 131 Mothbinder, 131 Starreader, 102 neutral card and 880 slice checks passed, along with the campaign screen checks.
+- Shatter the Pane first lost all Block. Bots never played it in 16 showcase fights, partly because the other cards reward keeping Block and partly because of the bot mistake below. It now loses only what it uses.
+- The independent review found no defects in the rules, saves or card text. It checked 12,000 random fights with exact replays, 293 mid-fight restores, and 768 campaigns at versions 91 to 100 that matched the previous commit. It found one bot mistake: the combat policy counted the Block that Shatter the Pane spends twice. That is fixed, and the same slip in the midnight clock score too.
+- The reviewer tried 27 deliberate faults, and 17 went unnoticed. Twelve checks now cover the most useful gaps. The Glasswright suite also checks its own total, because a script error could end a section early without a failure. The start order against boss resets and the exact card wording are still not pinned by a test.
+
+| Fresh seeds, final cards | v100 | v101 |
+|---|---:|---:|
+| Final measure, 200000–204199 | 578 of 4,200 (13.8%) | 743 of 4,200 (17.7%) |
+| Pilgrim, 200000–202099 | 1,624 of 2,100 (77.3%) | 1,704 of 2,100 (81.1%) |
+| Final measure before the bot fix, 180000–184199 | 601 of 4,200 | 795 of 4,200 |
+| Pilgrim before the bot fix, 180000–182099 | 1,621 of 2,100 | 1,769 of 2,100 |
+| Final measure with replay and save checks, 28800–28995 | 26 of 192 | 27 of 192 |
+| Pilgrim with replay and save checks, 28800–28995 | 143 of 192 | 162 of 192 |
+
+- The last two rows used legal actions, reproduced every simulated combat and restored the terminal save exactly. Seeds 28800–28995 were also sampled before the bot fix, so the first two rows are the clean comparison. Human balance remains open.
+
+| Card | Reward offers (28800–28995) | Drafted |
+|---|---:|---:|
+| Leaded Edge | 214 | 153 |
+| Thick Pane | 214 | 99 |
+| Shatter the Pane | 209 | 68 |
+| Double Pane | 112 | 74 |
+| Clear View | 124 | 2 |
+| Lead Line | 96 | 76 |
+| Great Pane | 49 | 49 |
+| Rose Window | 48 | 10 |
+
+- Bots almost never draft Clear View, so its value in campaigns is barely tested.
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Rose Window and Overwound Spring so that they all appear. [Leadwork recording](dist/Bellwrought-Leadwork-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 11, 2026 — Card balance pass
 
 - Campaign version 100 raises four Copperwork cards (Shear Pin, Patched Hull, Melt Down, Deep Toll) and six Coldfire cards (Cold Chisel, Cold Start, Radiant Shard, Cooling Rack, Flashover, Shower of Sparks). Their effects are otherwise unchanged.

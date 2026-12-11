@@ -860,6 +860,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20300, 96)
 	if "--coldfire-holdout" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.COLDFIRE_REWARDS_VERSION, 20400, 96)
+	if "--leadwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.LEADWORK_REWARDS_VERSION, 28800, 96)
+	if "--leadwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.LEADWORK_REWARDS_VERSION, 28900, 96)
 	if "--balance-fresh" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.CARD_BALANCE_VERSION, 28600, 96)
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.CARD_BALANCE_VERSION, 28700, 96)

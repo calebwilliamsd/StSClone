@@ -75,6 +75,7 @@ var emberwork := false
 var duskveil := false
 var keptstars := false
 var longwatch := false
+var leadwork := false
 var apothecary := false
 var tideglass_patrol := false
 var lockwarden := false
@@ -170,6 +171,7 @@ func _initialize() -> void:
 	duskveil = "--duskveil" in OS.get_cmdline_user_args()
 	keptstars = "--keptstars" in OS.get_cmdline_user_args()
 	longwatch = "--longwatch" in OS.get_cmdline_user_args()
+	leadwork = "--leadwork" in OS.get_cmdline_user_args()
 	for character in Characters.IDS:
 		if "--vocation-" + character in OS.get_cmdline_user_args():
 			vocation_character = character
@@ -263,6 +265,14 @@ func _play_showcase() -> void:
 		options = {"seed": 25, "encounter": Campaign.DUET_ENCOUNTER, "hp": 60, "maxHp": 60, "regionName": "The Guild Hall",
 			"deck": ["glassCoolingRack", "glassSparkShower", "glassColdChisel", "glassColdStart", "glassStokeSleeve",
 				"glassKilnTap", "glassBafflePlate", "glassFlashover", "glassRekindle", "glassFrostedScreen", "glassRadiantShard"], "character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible", "overwoundSpring"]}
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--seed="):
+				options.seed = int(argument.trim_prefix("--seed="))
+	if leadwork:
+		options = {"seed": 8, "encounter": "sexton", "character": Characters.GLASSWRIGHT, "hp": 56, "maxHp": 60, "regionName": "The Guild Hall",
+			"deck": ["glassLeadEdge", "glassThickPane", "glassShatter", "glassDoublePane", "glassClearView", "glassLeadLine",
+				"glassGreatPane", {"card": "glassRoseWindow", "upgraded": true}, "glassApron"],
+			"relics": ["bankedCrucible", "overwoundSpring"]}
 		for argument in OS.get_cmdline_user_args():
 			if argument.begins_with("--seed="):
 				options.seed = int(argument.trim_prefix("--seed="))
@@ -710,6 +720,11 @@ func _play_showcase() -> void:
 	elif coldfire:
 		if not await _play_coldfire_showcase():
 			push_error("Coldfire showcase missed an effect or victory.")
+			quit(1)
+			return
+	elif leadwork:
+		if not await _play_leadwork_showcase():
+			push_error("Leadwork showcase missed an effect or victory.")
 			quit(1)
 			return
 	elif longwatch:
@@ -2910,6 +2925,19 @@ func _play_coldfire_showcase() -> bool:
 			seen[event.kind] = seen.get(event.kind, 0) + 1
 	print("Coldfire effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
 	return seen.size() == 5
+
+func _play_leadwork_showcase() -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var seen := {}
+	for event in screen.combat.events:
+		if event.kind in ["kept", "kept_blast", "kept_block", "shatter"]:
+			seen[event.kind] = seen.get(event.kind, 0) + 1
+		elif event.kind == "play" and event.card in ["Leaded Edge", "Thick Pane", "Double Pane", "Lead Line", "Great Pane"]:
+			seen[event.card] = seen.get(event.card, 0) + 1
+	print("Leadwork effects: %s. Victory on turn %d with %d HP." % [seen, screen.combat.turn, screen.combat.player.hp])
+	return seen.size() == 9
 
 func _play_longwatch_showcase() -> bool:
 	await _beat(0.8)

@@ -26,6 +26,10 @@ static func _cold(effects: Array) -> Dictionary:
 static func _alight(effects: Array) -> Dictionary:
 	return {"kind": "alight", "effects": effects}
 
+# Kept effects need Block that Set carried over from last turn.
+static func _kept(effects: Array) -> Dictionary:
+	return {"kind": "kept", "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"glassScore": {
@@ -320,6 +324,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
 			"effects": [_effect("area", 9), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])],
 			"upgrade": {"effects": [_effect("area", 12), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])]}
+		},
+		"glassLeadEdge": {
+			"name": "Leaded Edge", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_hit(8), _effect("set_block", 6)],
+			"upgrade": {"effects": [_hit(11), _effect("set_block", 8)]}
+		},
+		"glassThickPane": {
+			"name": "Thick Pane", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _effect("set_block", 6)],
+			"upgrade": {"effects": [_effect("block", 10), _effect("set_block", 9)]}
+		},
+		"glassShatter": {
+			"name": "Shatter the Pane", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [{"kind": "attack_shatter", "amount": 7, "limit": 14}],
+			"upgrade": {"effects": [{"kind": "attack_shatter", "amount": 9, "limit": 22}]}
+		},
+		"glassDoublePane": {
+			"name": "Double Pane", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _temper(2, [_effect("block", 5), _effect("set_block", 8)])],
+			"upgrade": {"effects": [_effect("block", 8), _temper(2, [_effect("block", 6), _effect("set_block", 12)])]}
+		},
+		"glassClearView": {
+			"name": "Clear View", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("draw", 1), _kept([_effect("heat", 2), _effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("draw", 2), _kept([_effect("heat", 2), _effect("draw", 1)])]}
+		},
+		"glassLeadLine": {
+			"name": "Lead Line", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _effect("turn_set", 6)],
+			"upgrade": {"effects": [_effect("block", 7), _effect("turn_set", 9)]}
+		},
+		"glassGreatPane": {
+			"name": "Great Pane", "type": "skill", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 15), _effect("set_block", 15)],
+			"upgrade": {"effects": [_effect("block", 20), _effect("set_block", 20)]}
+		},
+		"glassRoseWindow": {
+			"name": "Rose Window", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
+			"effects": [_effect("kept_blast", 8)],
+			"upgrade": {"effects": [_effect("kept_blast", 12)]}
 		}
 	}
 
@@ -365,5 +417,10 @@ static func deck_presets() -> Dictionary:
 			"glassEmberFlick", "glassCracklingEdge", "glassKilnMitts", "glassSootVeil", "glassSlowChar", "glassDrawFlame",
 			"glassEverlit", "glassBlowback", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
 			"glassStokeSleeve", "glassPolish"
+		],
+		"leadwork": [
+			"glassLeadEdge", "glassThickPane", "glassShatter", "glassDoublePane", "glassClearView", "glassLeadLine",
+			"glassGreatPane", "glassRoseWindow", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
+			"glassStokeSleeve", "glassFlueDraft"
 		]
 	}

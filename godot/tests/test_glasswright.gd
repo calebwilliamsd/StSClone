@@ -8,6 +8,8 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 
+const EXPECTED_CHECKS := 182
+
 var checks := 0
 var failures := 0
 
@@ -35,8 +37,8 @@ func _initialize() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
-	_check("52 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
-		and glass_cards.size() == 52 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
+	_check("60 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
+		and glass_cards.size() == 60 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
 		not rules.setup_error(_options(["bellHammer"])).is_empty()
 		and not rules.setup_error({"seed": 42, "encounter": "corroded", "deck": ["bellHammer"],
@@ -127,6 +129,7 @@ func _initialize() -> void:
 	_verify_kiln_reserve(rules)
 	_verify_coldfire(rules)
 	_verify_emberwork(rules)
+	_verify_leadwork(rules)
 	_verify_kiln_reserve_attacks(rules)
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
@@ -135,7 +138,7 @@ func _initialize() -> void:
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 50 and campaign._reward_pool().all(func(id): return id in glass_cards)
+		campaign._reward_pool().size() == 58 and campaign._reward_pool().all(func(id): return id in glass_cards)
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
@@ -175,6 +178,8 @@ func _initialize() -> void:
 	var ledger := Ledger.record(Ledger.fresh(), "glasswright-test", completed, "2026-12-03")
 	_check("run history associates results with the correct character", Ledger.valid(ledger)
 		and ledger.history[0].character == Characters.GLASSWRIGHT)
+	# A script error ends a section early without failing it, so the count is checked too.
+	_check("every Glasswright check ran", checks == EXPECTED_CHECKS - 1)
 	print("Glasswright checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -591,6 +596,200 @@ func _verify_emberwork(rules: RefCounted) -> void:
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v96 campaign fight with Alight restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "alight"))
+
+func _verify_leadwork(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var plain := _warm(rules, ["glassApron"], 0)
+	plain.player.block = 99
+	rules.dispatch(plain, end)
+	_check("without Set, all Block is lost", plain.player.block == 0 and not rules.view(plain).has("set_block") and not plain.has("kept"))
+
+	var pane := _warm(rules, ["glassThickPane", "glassLeadEdge"], 0)
+	_play(rules, pane, "glassThickPane")
+	_check("Thick Pane gives 7 Block and Set 6", pane.player.block == 7 and rules.view(pane).set_block == 6)
+	_play(rules, pane, "glassLeadEdge", 0)
+	_check("Leaded Edge deals 8 and adds Set 6", pane.enemies[0].hp == 30 and rules.view(pane).set_block == 12)
+	pane.player.block = 99
+	rules.dispatch(pane, end)
+	_check("Set keeps Block up to its total, once", pane.player.block == 12 and rules.view(pane).kept == 12 and not rules.view(pane).has("set_block"))
+	pane.player.block = 99
+	rules.dispatch(pane, end)
+	_check("used Set does not last another turn", pane.player.block == 0 and not rules.view(pane).has("kept"))
+
+	var thin := _warm(rules, ["glassGreatPane"], 0)
+	_play(rules, thin, "glassGreatPane")
+	_check("Great Pane gives 15 Block and Set 15 for 2 Energy", thin.player.block == 15 and rules.view(thin).set_block == 15 and thin.energy == 1)
+	var hit: int = rules.view(thin).enemies[0].intent.get("amount", 0) if rules.view(thin).enemies[0].intent.kind == "attack" else 0
+	rules.dispatch(thin, end)
+	_check("Set keeps only the Block that survived the enemies", thin.player.block == 15 - hit and thin.player.hp == 60)
+
+	var shatter := _warm(rules, ["glassShatter", "glassShatter"], 0)
+	_play(rules, shatter, "glassShatter", 0)
+	_check("Shatter the Pane deals 7 with no Block", shatter.enemies[0].hp == 31 and shatter.events.all(func(event): return event.kind != "shatter"))
+	shatter.player.block = 9
+	_check("Shatter the Pane previews its Block", rules.preview(shatter, _hand(rules, shatter, "glassShatter"), 0)[0].amount == 16
+		and shatter.player.block == 9)
+	_play(rules, shatter, "glassShatter", 0)
+	_check("Shatter the Pane turns 9 Block into 9 more damage", shatter.enemies[0].hp == 15 and shatter.player.block == 0)
+	var capped := _warm(rules, ["glassShatter"], 0)
+	capped.player.block = 30
+	_play(rules, capped, "glassShatter", 0)
+	_check("Shatter the Pane spends at most 14 Block", capped.enemies[0].hp == 17 and capped.player.block == 16)
+
+	var cold := _warm(rules, ["glassDoublePane"], 1)
+	_play(rules, cold, "glassDoublePane")
+	var warm := _warm(rules, ["glassDoublePane"], 2)
+	_play(rules, warm, "glassDoublePane")
+	_check("Double Pane needs its Temper to Set", cold.player.block == 6 and not rules.view(cold).has("set_block")
+		and warm.player.block == 11 and rules.view(warm).set_block == 8 and warm.player.heat == 0)
+
+	var clear := _warm(rules, ["glassClearView", "glassApron"], 0)
+	_play(rules, clear, "glassClearView")
+	_check("Clear View gives no Heat without kept Block", clear.player.heat == 0 and clear.piles.exhaust.size() == 1 and clear.energy == 3)
+	var seen := _warm(rules, ["glassClearView", "glassApron", "glassApron"], 0)
+	seen["kept"] = 1
+	seen.piles.draw = seen.piles.hand.filter(func(item): return item.card == "glassApron")
+	seen.piles.hand = seen.piles.hand.filter(func(item): return item.card != "glassApron")
+	_play(rules, seen, "glassClearView")
+	_check("Clear View gives 2 Heat and a second card with kept Block", seen.player.heat == 2 and seen.piles.hand.size() == 2)
+
+	var line := _warm(rules, ["glassLeadLine", "glassLeadLine"], 0)
+	_play(rules, line, "glassLeadLine")
+	_check("Lead Line gives 5 Block and Sets 6 at once", line.player.block == 5 and rules.view(line).set_block == 6)
+	_play(rules, line, "glassLeadLine")
+	for _turn in range(2):
+		line.player.block = 99
+		rules.dispatch(line, end)
+		_check("two Lead Lines Set 12 every turn", line.player.block == 12 and rules.view(line).set_block == 12)
+
+	# The same fight without the Power shows what Rose Window adds after the enemies act.
+	var totals := []
+	for panes in [0, 2]:
+		var rose := _warm(rules, ["glassRoseWindow", "glassRoseWindow", "glassThickPane"], 0, "rookery")
+		rose.energy = 9
+		rose.player.status.strength = 3
+		for _pane in range(panes):
+			_play(rules, rose, "glassRoseWindow")
+		_play(rules, rose, "glassThickPane")
+		rose.player.block = 99
+		rules.dispatch(rose, end)
+		totals.append(rose.enemies.map(func(enemy): return enemy.hp + enemy.block))
+		_check("%d Rose Windows leave the 6 kept Block in place" % panes, rose.player.block == 6
+			and rose.events.filter(func(event): return event.kind == "kept_blast").size() == panes)
+	_check("each Rose Window deals the 6 kept Block to every enemy, without Strength",
+		totals[1] == totals[0].map(func(total): return total - 12))
+	var bare := _warm(rules, ["glassRoseWindow"], 0)
+	_play(rules, bare, "glassRoseWindow")
+	var health: int = bare.enemies[0].hp
+	rules.dispatch(bare, end)
+	_check("Rose Window is silent with no kept Block", bare.enemies[0].hp == health)
+	var wide := _warm(rules, ["glassRoseWindow", "glassGreatPane"], 0)
+	_play(rules, wide, "glassRoseWindow")
+	_play(rules, wide, "glassGreatPane")
+	wide.player.block = 99
+	wide.enemies[0].hp = 8
+	rules.dispatch(wide, end)
+	_check("Rose Window deals at most 8 and can win the fight", wide.enemies[0].hp == maxi(0, 8 - 8 + wide.enemies[0].block)
+		and (wide.result == "victory") == (wide.enemies[0].hp == 0)
+		and wide.events.any(func(event): return event.kind == "kept_blast" and event.amount == 8))
+
+	var both := _warm(rules, ["glassLeadLine", "glassThickPane"], 0)
+	both.player.status.dexterity = 2
+	_play(rules, both, "glassLeadLine")
+	_play(rules, both, "glassThickPane")
+	_check("Power and card Set add together, and Dexterity changes only Block", rules.view(both).set_block == 12 and both.player.block == 16)
+	both.player.block = 99
+	rules.dispatch(both, end)
+	_check("12 Set keeps 12 Block", both.player.block == 12)
+	var fresh := _warm(rules, ["glassClearView", "glassThickPane", "glassApron"], 0)
+	_play(rules, fresh, "glassThickPane")
+	_play(rules, fresh, "glassClearView")
+	_check("new Block does not count as kept", fresh.player.block == 7 and fresh.player.heat == 0)
+	var strong := _warm(rules, ["glassShatter"], 0)
+	strong.player.block = 5
+	strong.player.status.strength = 2
+	strong.enemies[0].status.vulnerable = 1
+	var aim: Dictionary = _hand(rules, strong, "glassShatter")
+	_check("Shatter the Pane needs a target", aim.target and not rules.dispatch(strong, {"type": "play", "uid": aim.uid, "target": -1}).ok)
+	_play(rules, strong, "glassShatter", 0)
+	_check("Strength and Vulnerable apply to Shatter the Pane", strong.enemies[0].hp == 38 - 21)
+	var heavy := _warm(rules, [{"card": "glassShatter", "upgraded": true}], 0)
+	heavy.player.block = 30
+	heavy.enemies[0].hp = 99
+	_play(rules, heavy, "glassShatter", 0)
+	_check("Shatter the Pane+ spends at most 22 Block", heavy.enemies[0].hp == 99 - 31 and heavy.player.block == 8)
+	var bright := _warm(rules, [{"card": "glassClearView", "upgraded": true}, "glassApron", "glassApron", "glassApron"], 0)
+	bright.piles.draw = bright.piles.hand.filter(func(item): return item.card == "glassApron")
+	bright.piles.hand = bright.piles.hand.filter(func(item): return item.card != "glassApron")
+	_play(rules, bright, "glassClearView")
+	_check("Clear View+ draws 2", bright.piles.hand.size() == 2)
+	var tall := _warm(rules, [{"card": "glassGreatPane", "upgraded": true}, {"card": "glassRoseWindow", "upgraded": true}], 0)
+	_play(rules, tall, "glassGreatPane")
+	_play(rules, tall, "glassRoseWindow")
+	_check("the view lists Rose Window+, and Great Pane+ costs 2", rules.view(tall).kept_blast == [12] and tall.energy == 0)
+	# The trigger is called directly so that enemy actions cannot change the numbers.
+	tall["kept"] = 20
+	tall.enemies[0].block = 5
+	rules._trigger_kept_blast(tall)
+	_check("Rose Window+ deals 12 through enemy Block", tall.enemies[0].block == 0 and tall.enemies[0].hp == 38 - 7)
+	tall.enemies[0].hp = 1
+	tall.player.block = 99
+	rules.dispatch(tall, end)
+	_check("a Rose Window win ends the fight before the draw", tall.result == "victory" and tall.piles.hand.is_empty())
+
+	var husks := _warm(rules, ["glassRoseWindow"], 0, Campaign.EMBER_HUSKS)
+	_play(rules, husks, "glassRoseWindow")
+	husks["kept"] = 1
+	husks.player.block = 0
+	husks.player.hp = 3
+	for enemy in husks.enemies:
+		enemy.hp = 1
+	rules._trigger_kept_blast(husks)
+	_check("Rose Window stops when a burst defeats you", husks.player.hp == 0 and husks.enemies[0].hp == 0 and husks.enemies[-1].hp == 1)
+
+	for case in [["glassLeadEdge", 27, 0, 8], ["glassThickPane", 38, 10, 9], ["glassShatter", 29, 0, 0],
+			["glassDoublePane", 38, 14, 12], ["glassLeadLine", 38, 7, 9], ["glassGreatPane", 38, 20, 20]]:
+		var better := _warm(rules, [{"card": case[0], "upgraded": true}], 2)
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and rules.view(better).get("set_block", 0) == case[3])
+	for bad in [["glassThickPane", {"kind": "set_block", "amount": 0}], ["glassShatter", {"kind": "attack_shatter", "amount": 6}],
+			["glassClearView", {"kind": "kept", "effects": []}], ["glassRoseWindow", {"kind": "kept_blast", "amount": 0}],
+			["glassLeadLine", {"kind": "turn_set", "amount": 0}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.CARD_BALANCE_VERSION, Characters.GLASSWRIGHT)
+	var current := Run.new(42, [], 3, 0, Characters.LEADWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v101 adds exactly eight Glasswright offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().leadwork) and prior.initial_deck == current.initial_deck
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.MOTHBINDER, Characters.STARREADER]:
+		_check("v101 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.CARD_BALANCE_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.LEADWORK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().leadwork, 3, 0, Characters.LEADWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.CARD_BALANCE_VERSION
+	_check("v100 rejects a version 101 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v101 campaign fight with Set restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "kept_block"))
 
 func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)

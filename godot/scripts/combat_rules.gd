@@ -36,12 +36,14 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_exhaust", "attack_heavy", "smelt", "turn_splinter", "splinter_power", "break_guard",
 	"alight", "attack_scorch", "scorch_hold", "dimmed", "weak_guard", "attack_drain",
 	"fulfilled", "attack_fulfilled", "omen_ward",
-	"attack_held", "block_held", "area_held", "wind", "held_guard", "turn_wind"]
+	"attack_held", "block_held", "area_held", "wind", "held_guard", "turn_wind",
+	"set_block", "turn_set", "kept", "kept_blast", "attack_shatter"]
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
-	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind"]
+	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
+	"turn_set", "kept_blast"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn", "held_guard": "heldGuardTurn"}
@@ -126,7 +128,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled"]:
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
@@ -161,13 +163,13 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0
 		"double_heat":
 			return effect.amount == 1
-		"burst_poison", "smelt", "attack_drain":
+		"burst_poison", "smelt", "attack_drain", "set_block":
 			return effect.amount > 0
 		"attack_heavy":
 			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 1
 		"attack_thread", "block_thread", "attack_scorch":
 			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
-		"attack_thread_hits":
+		"attack_thread_hits", "attack_shatter":
 			return effect.amount > 0 and _natural(effect.get("limit")) and effect.limit > 0
 		"area_vent":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0
@@ -186,7 +188,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		"exhaust_basic":
 			return effect.amount == 1
 		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
-				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward", "wind", "held_guard", "turn_wind":
+				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward", "wind", "held_guard", "turn_wind", \
+				"turn_set", "kept_blast":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled", \
 				"attack_held", "block_held", "area_held":
@@ -409,11 +412,11 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -665,7 +668,7 @@ func _tick_duration(target: Dictionary) -> void:
 
 func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count := 0) -> void:
 	state["turn"] += 1
-	state["player"]["block"] = 0
+	_keep_set_block(state)
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
 		state["follows"] = 0
@@ -695,6 +698,11 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			enemy.struck = false
 		if enemy.has("moorings"):
 			enemy.moored_taken = 0
+	if state.get("kept", 0) > 0 and _trigger_kept_blast(state):
+		_settle(state)
+		_flush_relic_triggers(state)
+		if state.result != null:
+			return
 	_apply_opening_powers(state, retained_count)
 	if state.get("lull", 0) > 0:
 		var lulled := mini(int(state.lull), draw_count - 1)
@@ -865,6 +873,39 @@ func _trigger_temper_blast(state: Dictionary) -> void:
 			if state.enemies[index].hp > 0 and state.player.hp > 0:
 				_hit_with_block(state, state.enemies[index], power.amount, index, state.player.name)
 
+# Set lets that much Block last into the next turn. Set from cards is used up by the turn change.
+func _keep_set_block(state: Dictionary) -> void:
+	var held_over: int = state.get("setBlock", 0)
+	for power in _power_effects(state, "turn_set"):
+		held_over += power.amount
+	var kept := mini(int(state.player.block), held_over)
+	state.player.block = kept
+	state.erase("setBlock")
+	state.erase("kept")
+	if kept > 0:
+		state["kept"] = kept
+		_log(state, "kept_block", {"actor": state.player.name, "amount": kept})
+
+static func sets_block(effects: Array) -> bool:
+	return effects.any(func(effect): return effect.kind in ["set_block", "turn_set"] \
+		or (effect.get("effects") is Array and sets_block(effect.effects)))
+
+static func kept_damage(amount: int, kept: int) -> int:
+	return mini(amount, kept)
+
+func _trigger_kept_blast(state: Dictionary) -> bool:
+	var fired := false
+	for power in _power_effects(state, "kept_blast"):
+		if state.player.hp <= 0 or not state.enemies.any(func(enemy): return enemy.hp > 0):
+			break
+		fired = true
+		var damage := kept_damage(power.amount, state.kept)
+		_log(state, "kept_blast", {"actor": state.player.name, "source": power.source, "amount": damage})
+		for index in range(state.enemies.size()):
+			if state.enemies[index].hp > 0 and state.player.hp > 0:
+				_hit_with_block(state, state.enemies[index], damage, index, state.player.name)
+	return fired
+
 # The Omens that will resolve at dawn, with the front one repeated for each Second Dawn in play.
 static func dawn_omens(visible: Dictionary) -> Array:
 	var waiting: Array = visible.get("omens", []).duplicate()
@@ -959,6 +1000,19 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				host.status.poison = 0
 				_log(state, "burst_poison", {"actor": player.name, "target": enemy_index, "stacks": stacks, "amount": stacks * amount})
 				_hit_with_block(state, host, stacks * amount, enemy_index, player.name)
+		"attack_shatter":
+			var lost := mini(effect.limit, int(player.block))
+			player.block -= lost
+			if lost > 0:
+				_log(state, "shatter", {"actor": player.name, "amount": lost})
+			_strike(state, player, [enemy_index], amount + lost)
+		"set_block":
+			state["setBlock"] = int(state.get("setBlock", 0)) + amount
+			_log(state, "set_block", {"actor": player.name, "amount": amount})
+		"kept":
+			if state.get("kept", 0) > 0:
+				_log(state, "kept", {"actor": player.name})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"attack_heat":
 			_strike(state, player, [enemy_index], amount + int(player.get("heat", 0)))
 		"attack_drain":
@@ -2324,6 +2378,16 @@ func view(state: Dictionary) -> Dictionary:
 			visible["temper_blast"] = sparks
 	if not _power_effects(state, "scorch_hold").is_empty():
 		visible["scorch_hold"] = true
+	var set_total: int = state.get("setBlock", 0)
+	for power in _power_effects(state, "turn_set"):
+		set_total += power.amount
+	if set_total > 0:
+		visible["set_block"] = set_total
+	if state.get("kept", 0) > 0:
+		visible["kept"] = state.kept
+	var panes := _power_effects(state, "kept_blast").map(func(power): return power.amount)
+	if not panes.is_empty():
+		visible["kept_blast"] = panes
 	if state.has("lastCardType"):
 		visible["last_card_type"] = state.lastCardType
 		visible["follows"] = state.follows

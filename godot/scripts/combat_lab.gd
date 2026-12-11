@@ -234,6 +234,8 @@ const LAB_DECKS := [
 		"relics": ["slowKiln", "annealingFork", "crucibleLid"]},
 	{"key": "coldfire", "label": "Glasswright · Coldfire", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "leadwork", "label": "Glasswright · Leadwork", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "emberwork", "label": "Glasswright · Emberwork", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
@@ -452,7 +454,7 @@ func _build_interface() -> void:
 	oath_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(oath_label)
 	heat_label = _label("", 21, Color("#91eadf"))
-	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost."
+	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost.\nSet is how much Block you can keep at the start of your next turn."
 	heat_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hero_stack.add_child(heat_label)
 	follow_label = _label("", 21, Color("#edc68e"))
@@ -663,6 +665,8 @@ func _render() -> void:
 	heat_label.visible = player.has("heat")
 	if heat_label.visible:
 		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
+		if current.get("set_block", 0) > 0:
+			heat_label.text += "\nSET  %d" % current.set_block
 		stage.set_hero_heat(player.heat)
 	follow_label.visible = current.has("last_card_type")
 	if follow_label.visible:
@@ -986,6 +990,16 @@ func _render() -> void:
 			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "set_block":
+			lines.append("Set %d Block" % event.amount)
+		elif event.kind == "kept_block":
+			lines.append("Kept %d Block from last turn" % event.amount)
+		elif event.kind == "kept":
+			lines.append("Kept  ·  Block carried over this turn")
+		elif event.kind == "kept_blast":
+			lines.append("%s  ·  %d damage to all from kept Block" % [event.source, event.amount])
+		elif event.kind == "shatter":
+			lines.append("Shattered %d Block" % event.amount)
 		elif event.kind == "temper_guard":
 			lines.append("%s  ·  +%d Block after Temper" % [event.source, event.amount])
 		elif event.kind == "temper_blast":
@@ -1158,6 +1172,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Temper"
 		elif current.player.get("heat", -1) == 0 and card.effects.any(func(effect): return effect.kind == "cold"):
 			ready = "Cold"
+		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
+			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
 			ready = "Alight"
 		elif CombatRules.any_weak(current.enemies) and card.effects.any(func(effect): return effect.kind == "dimmed"):
@@ -1172,7 +1188,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1614,6 +1630,17 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Alight (a foe has Scorch): %s" % blaze.replace("\n", ", "))
 			"attack_scorch":
 				parts.append("Deal %d damage\n+%d per Scorch on the target" % [amount, effect.bonus])
+			"set_block":
+				parts.append("Set %d" % amount)
+			"turn_set":
+				parts.append("Every turn: Set %d" % amount)
+			"kept":
+				var clear := effect_text(effect.effects, definitions, compact)
+				parts.append("Kept Block: %s" % clear.replace("\n", ", "))
+			"kept_blast":
+				parts.append("When Set keeps Block:\nDeal that much to all\n(max %d)" % amount)
+			"attack_shatter":
+				parts.append("Lose up to %d Block\nDeal %d damage\n+1 per Block lost" % [effect.limit, amount])
 			"scorch_hold":
 				parts.append("Enemy Scorch no longer fades")
 			"temper_guard":
@@ -1784,6 +1811,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nQuench spends available Heat up to its cap.\nEach spent Heat gives 2 Block; Dexterity applies once."
 	if card.effects.any(func(effect): return effect.kind == "quench" and effect.get("draw_at", 0) > 0):
 		detail += "\nAt the listed Heat threshold, draw 1 after the Block gain.\nAn empty draw and discard pile yields no card."
+	if CombatRules.sets_block(card.effects):
+		detail += "\nSet: You keep up to that much Block at the start of your next turn. Set amounts add together."
+	if card.effects.any(func(effect): return effect.kind == "kept"):
+		detail += "\nKept Block: This happens only if Set carried some Block into this turn."
+	if card.effects.any(func(effect): return effect.kind == "kept_blast"):
+		detail += "\nHappens at the start of your turn, after Set keeps Block. Strength does not change the damage."
+	if card.effects.any(func(effect): return effect.kind == "attack_shatter"):
+		detail += "\nYou lose only the Block it uses. With no Block, it deals its base damage."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
 	if card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS):

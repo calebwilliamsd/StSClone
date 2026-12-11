@@ -799,6 +799,27 @@ Campaign version 99 adds eight Bellkeeper cards, for 52 of 75. Version 98 and ol
 - A held card shows its current damage or Block on its face.
 - Long Watch answers any card held for at least one turn, whatever it does. Each copy triggers once a turn, and Dexterity applies.
 
+## Leadwork cards
+
+Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Leaded Edge | Attack, common, 1 | Deal 8 damage. Set 6. | 11 damage, Set 8 |
+| Thick Pane | Skill, common, 1 | Gain 7 Block. Set 6. | 10 Block, Set 9 |
+| Shatter the Pane | Attack, common, 1 | Lose up to 14 Block. Deal 7 damage, plus 1 for each Block lost. | Up to 22 Block, 9 damage |
+| Double Pane | Skill, uncommon, 1 | Gain 6 Block. Temper 2: gain 5 Block and Set 8. | 8 Block, then 6 and Set 12 |
+| Clear View | Skill, uncommon, 0, Exhaust | Draw 1 card. Kept Block: gain 2 Heat and draw 1 card. | Draw 2 first |
+| Lead Line | Power, uncommon, 1 | Gain 5 Block. Every turn, Set 6. | 7 Block, Set 9 |
+| Great Pane | Skill, rare, 2 | Gain 15 Block. Set 15. | 20 Block, Set 20 |
+| Rose Window | Power, rare, 1 | When Set keeps Block, deal that much damage to every enemy, up to 8. | Up to 12 |
+
+- Block normally disappears at the start of your turn. **Set** lets you keep up to that much of the Block the enemies left. Set amounts add together, and cards must Set again each turn. The hero panel shows the total.
+- Lead Line Sets from the turn you play it, and copies add together.
+- **Kept Block** effects work only if Set carried some Block into this turn. Later losing that Block does not turn them off.
+- Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
+- Shatter the Pane loses only the Block it uses.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
