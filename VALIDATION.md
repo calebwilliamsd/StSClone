@@ -2,6 +2,37 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Faultline cards
+
+- Campaign version 104 adds eight Bellkeeper cards, for 60 of 75. They apply Vulnerable, reward hitting Vulnerable enemies, or keep Vulnerable from fading.
+- 242 Bellkeeper, 176 Starreader, 177 Mothbinder, 182 Glasswright, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 102 neutral card and 880 slice checks passed, along with the campaign screen checks. The Bellkeeper suite now checks its own total too.
+- The independent review found no defects in the rules. It covered 552 random fights with exact replays, plus 68 campaigns and 920 preset fights at versions 103 and earlier that matched the previous commit. It did not test mid-fight saves beyond the shipped check. It found no endless turn.
+- The review found that bots played the big attacks before making the enemy Vulnerable, which undersold the batch. With that fixed, the cards proved too strong, so Hairline Tap, Split the Seam+ and Bring It Down were lowered. Two unclear texts were fixed, and twelve checks were added.
+
+| Fresh seeds, final cards and bot | v103 | v104 |
+|---|---:|---:|
+| Final measure, 290000–294199 | 1,116 of 4,200 (26.6%) | 1,286 of 4,200 (30.6%) |
+| Pilgrim, 290000–291399 | 1,326 of 1,400 (94.7%) | 1,342 of 1,400 (95.9%) |
+| Final measure with replay and save checks, 30000–30195 | 48 of 192 | 55 of 192 |
+| Pilgrim with replay and save checks, 30000–30195 | 182 of 192 | 186 of 192 |
+
+- The last two rows used legal actions, reproduced every simulated combat and restored the terminal save exactly.
+- This is the largest gain of the recent batches, at about 4 points. It leaves the Bellkeeper below the Mothbinder. Before the cards were lowered, the reviewer's preset deck beat bosses about a turn sooner than any other Bellkeeper preset, so watch Bring It Down and boss fight length in human play.
+
+| Card | Reward offers (30000–30195) | Drafted |
+|---|---:|---:|
+| Hairline Tap | 217 | 33 |
+| Split the Seam | 188 | 92 |
+| Shore Up | 169 | 58 |
+| Widen the Fault | 151 | 66 |
+| Ground Shock | 137 | 131 |
+| Rubble Wall | 148 | 85 |
+| Bring It Down | 84 | 74 |
+| Endless Tremor | 48 | 43 |
+
+- The recording shows a seeded Mourning Harp fight with all the new effects. It uses a short deck, an upgraded Rubble Wall and Overwound Spring so that they all appear. [Faultline recording](dist/Bellwrought-Faultline-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 11, 2026 — Long Night cards
 
 - Campaign version 103 adds eight Starreader cards, for 60 of 75. They add Far Omens, which wait through one dawn before they resolve.

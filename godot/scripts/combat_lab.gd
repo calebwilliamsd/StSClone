@@ -218,6 +218,7 @@ const LAB_DECKS := [
 	{"key": "cinderwork", "label": "Bellkeeper · Cinderwork", "relics": ["copperLatch"]},
 	{"key": "copperwork", "label": "Bellkeeper · Copperwork", "relics": ["copperLatch"], "enemyStartBlock": 6},
 	{"key": "longwatch", "label": "Bellkeeper · Long Watch", "relics": ["copperLatch"]},
+	{"key": "faultline", "label": "Bellkeeper · Faultline", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -982,6 +983,10 @@ func _render() -> void:
 			lines.append("%s  ·  +%d Block from an Omen" % [event.source, event.amount])
 		elif event.kind == "fulfilled":
 			lines.append("Fulfilled  ·  %d Omen%s resolved this turn" % [event.amount, "" if event.amount == 1 else "s"])
+		elif event.kind == "cracked":
+			lines.append("Cracked  ·  An enemy is Vulnerable")
+		elif event.kind == "fault_guard":
+			lines.append("%s  ·  +%d Block after Vulnerable" % [event.source, event.amount])
 		elif event.kind == "dimmed":
 			lines.append("Dimmed  ·  An enemy is Weak")
 		elif event.kind == "drain":
@@ -1166,6 +1171,8 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 	var statuses := _status_text(enemy.status)
 	if enemy.status.scorch > 0 and not rules._power_effects(combat, "scorch_hold").is_empty():
 		statuses = statuses.replace("Scorch %d" % enemy.status.scorch, "Scorch %d (held)" % enemy.status.scorch)
+	if enemy.status.vulnerable > 0 and not rules._power_effects(combat, "vulnerable_hold").is_empty():
+		statuses = statuses.replace("Vulnerable %d" % enemy.status.vulnerable, "Vulnerable %d (held)" % enemy.status.vulnerable)
 	var intent := _label(intent_text + statuses, 17, accent)
 	intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intent.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1194,6 +1201,12 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
 			ready = "Alight"
+		elif CombatRules.any_vulnerable(current.enemies) and card.effects.any(func(effect): return effect.kind == "cracked"):
+			ready = "Cracked"
+		# These look at their own target, so the tag waits until every target would get the bonus.
+		elif card.effects.any(func(effect): return effect.kind == "attack_fault") \
+				and current.enemies.all(func(enemy): return enemy.hp <= 0 or enemy.status.vulnerable > 0):
+			ready = "Cracked"
 		elif CombatRules.any_weak(current.enemies) and card.effects.any(func(effect): return effect.kind == "dimmed"):
 			ready = "Dimmed"
 		elif current.get("omens_kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "fulfilled"):
@@ -1206,7 +1219,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1226,6 +1239,8 @@ func _render_hand(current: Dictionary) -> void:
 					current.break_guard] + button.tooltip_text
 			if card.get("held", 0) > 0 and current.has("held_guard"):
 				button.tooltip_text = "Long Watch ready: +%d Block after play.\n" % current.held_guard + button.tooltip_text
+			if current.get("fault_guard", 0) > 0 and _applies_status(card.effects, "vulnerable"):
+				button.tooltip_text = "Rubble Wall ready: +%d Block if this applies Vulnerable.\n" % current.fault_guard + button.tooltip_text
 			if current.get("weak_guard", 0) > 0 and _applies_status(card.effects, "weak"):
 				button.tooltip_text = "Dust Cloak ready: +%d Block if this applies Weak.\n" % current.weak_guard + button.tooltip_text
 			if ready == "Follow" and current.get("follow_guard", 0) > 0:
@@ -1518,7 +1533,7 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "follow_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#c6b2e5")
-		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard", "far_guard"] and event.amount > 0:
+		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard", "far_guard", "fault_guard"] and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#bfc1ee")
 		elif event.kind == "omen_resolve" and event.get("latest", false):
@@ -1643,6 +1658,16 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Start of turn:\nWind %d" % amount)
 			"omen_ward":
 				parts.append("Whenever an Omen resolves:\n+%d Block" % amount)
+			"cracked":
+				parts.append("Cracked: %s" % effect_text(effect.effects, definitions, true).replace("\n", ", "))
+			"attack_fault":
+				parts.append("Deal %d damage\n+%d if it is Vulnerable" % [amount, effect.bonus])
+			"double_vulnerable":
+				parts.append("Double Vulnerable")
+			"fault_guard":
+				parts.append("Once a turn, after you apply Vulnerable:\n+%d Block" % amount)
+			"vulnerable_hold":
+				parts.append("Enemy Vulnerable no longer fades")
 			"dimmed":
 				var gloom := effect_text(effect.effects, definitions, compact)
 				parts.append("Dimmed (a foe is Weak): %s" % gloom.replace("\n", ", "))
@@ -1893,6 +1918,16 @@ Its targeted effects require the chosen enemy to survive."
 		detail += "\nCounts Omens resolved at dawn and by Unseal. Repeats from Second Dawn do not count. Strength adds once."
 	if card.effects.any(func(effect): return effect.kind == "omen_ward"):
 		detail += "\nCounts every Omen, at dawn or by Unseal. Repeats from Second Dawn do not count. Dexterity applies each time."
+	if card.effects.any(func(effect): return effect.kind == "cracked"):
+		detail += "\nCracked: This happens only if a living enemy is Vulnerable at that point."
+	if card.effects.any(func(effect): return effect.kind == "attack_fault"):
+		detail += "\nLooks only at the enemy you hit. The bonus is added before Vulnerable raises the hit by half."
+	if card.effects.any(func(effect): return effect.kind == "double_vulnerable"):
+		detail += "\nDoubles all the Vulnerable on the target, including what this card just applied."
+	if card.effects.any(func(effect): return effect.kind == "fault_guard"):
+		detail += "\nTriggers after the first card each turn that applies Vulnerable to an enemy. It starts with the next card. Dexterity applies."
+	if card.effects.any(func(effect): return effect.kind == "vulnerable_hold"):
+		detail += "\nWhile active, Vulnerable on enemies does not fall at the end of their turn. Extra copies change nothing. Yours still fades."
 	if card.effects.any(func(effect): return effect.kind == "dimmed"):
 		detail += "\nDimmed: This happens only if a living enemy is Weak at that point."
 	if card.effects.any(func(effect): return effect.kind == "weak_guard"):

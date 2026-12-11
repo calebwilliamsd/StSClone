@@ -49,7 +49,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 					break
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
-			var score := _card_score(card, target, visible) + setup
+			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
 			if can_reserve and visible.energy > 0 and card.cost == visible.energy:
 				score -= 7.0
 			if bank_value > 0.0 and visible.energy > 0 and card.cost == visible.energy:
@@ -347,6 +347,37 @@ static func _gatefall_at_health(intent: Dictionary, health: int) -> int:
 static func _relic_ready(visible: Dictionary, id: String) -> bool:
 	return visible.relics.any(func(relic): return relic.id == id and not relic.used)
 
+# What applying Vulnerable now adds to the best payoff card that can still be played after this one.
+static func _fault_setup(card: Dictionary, target: int, visible: Dictionary, living: Array) -> float:
+	var faults := _applies_vulnerable(card)
+	var braces: bool = card.effects.any(func(effect): return effect.kind == "fault_guard")
+	if not faults and not braces:
+		return 0.0
+	var everyone: bool = card.effects.any(func(effect): return effect.kind == "area_status" and effect.status == "vulnerable")
+	var opened := visible.duplicate(true)
+	for index in living:
+		if faults and (everyone or index == target):
+			opened.enemies[index].status.vulnerable = maxi(1, opened.enemies[index].status.vulnerable)
+	var best := 0.0
+	for next in visible.get("hand", []):
+		if next.uid == card.uid or next.get("unplayable", false) or next.cost > visible.energy - card.cost:
+			continue
+		if braces and _applies_vulnerable(next):
+			best = maxf(best, 3.0)
+		if not faults or not next.effects.any(func(effect): return effect.kind in ["attack_fault", "cracked"]):
+			continue
+		var before := -INF
+		var after := -INF
+		for aim in living if next.get("target", false) else [-1]:
+			before = maxf(before, _card_score(next, aim, visible))
+			after = maxf(after, _card_score(next, aim, opened))
+		best = maxf(best, after - before)
+	return best
+
+static func _applies_vulnerable(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind in ["status", "area_status"] and effect.status == "vulnerable" \
+		and effect.get("target", "enemy") == "enemy")
+
 static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> float:
 	var enemies: Array = visible.enemies.duplicate(true)
 	var player: Dictionary = visible.player
@@ -364,6 +395,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var triggered_follow := false
 	var triggered_temper := false
 	var weakened := false
+	var faulted := false
 	var omens_kept: int = visible.get("omens_kept", 0)
 	var remaining_energy: int = visible.energy - card.cost
 	var hand_space := maxi(0, 10 - visible.hand.size() + 1)
@@ -509,6 +541,24 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				var waiting := mini(3, omens.size()) + (2.5 if longer_fight else 0.0)
 				score += maxi(0, amount + int(player.status.dexterity)) * waiting * 0.8
+			"cracked":
+				if Rules.any_vulnerable(enemies):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"double_vulnerable":
+				var split: Dictionary = enemies[effect_target]
+				if split.hp > 0 and split.status.vulnerable > 0:
+					if not visible.get("vulnerable_hold", false):
+						score += mini(4, int(split.status.vulnerable)) * 1.6
+					split.status.vulnerable *= 2
+					faulted = true
+			"fault_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += maxi(0, amount + int(player.status.dexterity)) * (1.4 if longer_fight else 0.3)
+			"vulnerable_hold":
+				if not visible.get("vulnerable_hold", false):
+					for enemy in enemies:
+						if enemy.hp > 0:
+							score += minf(enemy.hp, 40.0) * 0.28
 			"dimmed":
 				if Rules.any_weak(enemies):
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -570,7 +620,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_fault":
 				if effect.kind in ["attack_motes", "area_motes"]:
 					amount += Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0)))
 					score -= _motes_waiting(visible, effect) * 3.0
@@ -622,6 +672,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
 						if effect.kind == "attack_poison":
 							bonus = mini(effect.bonus, enemy.status.poison)
+						if effect.kind == "attack_fault":
+							bonus = int(effect.bonus) if enemy.status.vulnerable > 0 else 0
 						if effect.kind == "attack_scorch":
 							bonus = int(effect.bonus) * int(enemy.status.scorch)
 						if effect.kind == "attack_own_block":
@@ -764,12 +816,18 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 										and (_direct_attack(enemy.intent) or enemy.intent.kind == "return_stroke"):
 									enemy.intent.amount = int(floor(enemy.intent.amount * 0.75))
 								score += amount * 1.5
-							"vulnerable": score += amount * 2.1
+							"vulnerable":
+								# A stack that cannot fade is all an enemy needs.
+								if not visible.get("vulnerable_hold", false) or enemy.status.vulnerable == 0:
+									score += amount * 2.1
 						weakened = weakened or effect.status == "weak"
+						faulted = faulted or effect.status == "vulnerable"
 						enemy.status[effect.status] = int(enemy.status.get(effect.status, 0)) + amount
 	if card.card == Rules.MOTE:
 		for spark in visible.get("mote_blast", []):
 			score += _spark(enemies, spark)
+	if faulted:
+		block_gain += int(visible.get("fault_guard", 0))
 	if weakened:
 		block_gain += int(visible.get("weak_guard", 0))
 	if card.get("held", 0) > 0:

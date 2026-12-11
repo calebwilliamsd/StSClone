@@ -124,6 +124,11 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"fulfilled": score += _effect_value(effect.effects, visible) * clampf(0.15 + 0.08 * _omen_cards(visible.deck), 0.15, 0.6)
 			"attack_fulfilled": score += (amount + minf(effect.limit, effect.bonus * _omen_cards(visible.deck) * 0.24)) * 0.56
 			"omen_ward": score += amount * minf(2.6, 0.4 + _omen_cards(visible.deck) * 0.4)
+			"cracked": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.16 * _vulnerable_cards(visible.deck), 0.2, 0.8)
+			"attack_fault": score += (amount + effect.bonus * clampf(0.2 + 0.16 * _vulnerable_cards(visible.deck), 0.2, 0.8)) * 0.56
+			"double_vulnerable": score += minf(3.5, 0.2 + 0.8 * _vulnerable_cards(visible.deck))
+			"fault_guard": score += amount * (0.2 + minf(1.2, _vulnerable_cards(visible.deck) * 0.25))
+			"vulnerable_hold": score += 7.0
 			"dimmed": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.16 * _weak_cards(visible.deck), 0.3, 0.85)
 			"weak_guard": score += amount * (0.3 + minf(1.2, _weak_cards(visible.deck) * 0.22))
 			"attack_drain": score += amount * (0.56 + 0.75 * defensive)
@@ -218,6 +223,9 @@ func _mote_payoffs(deck: Array) -> int:
 
 func _scorch_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "scorch")).size()
+
+func _vulnerable_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "vulnerable")).size()
 
 func _weak_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "weak")).size()

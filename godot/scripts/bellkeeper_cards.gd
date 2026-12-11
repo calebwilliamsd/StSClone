@@ -14,6 +14,14 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _breach_payoff() -> Dictionary:
 	return {"kind": "breach_bonus", "amount": 1, "effects": [_effect("energy", 1), _effect("draw", 1)]}
 
+# The bonus needs a Vulnerable target. Vulnerable then raises the whole hit as usual.
+static func _fault(amount: int, bonus: int) -> Dictionary:
+	return {"kind": "attack_fault", "amount": amount, "bonus": bonus}
+
+# Cracked effects need at least one living Vulnerable enemy when they resolve.
+static func _cracked(effects: Array) -> Dictionary:
+	return {"kind": "cracked", "effects": effects}
+
 # Held effects grow for each turn their card has stayed in hand, up to a limit. Only Retain cards can be held.
 static func _held(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
 	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
@@ -233,6 +241,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.LONG_WATCH_REWARDS_VERSION,
 			"effects": [_effect("block", 5), _effect("turn_wind", 1)],
 			"upgrade": {"effects": [_effect("block", 9), _effect("turn_wind", 1)]}
+		},
+		"hairlineTap": {
+			"name": "Hairline Tap", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_effect("attack", 6), _status("enemy", "vulnerable", 1)],
+			"upgrade": {"effects": [_effect("attack", 8), _status("enemy", "vulnerable", 2)]}
+		},
+		"splitTheSeam": {
+			"name": "Split the Seam", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_fault(8, 5)],
+			"upgrade": {"effects": [_fault(10, 7)]}
+		},
+		"shoreUp": {
+			"name": "Shore Up", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _cracked([_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("block", 10), _cracked([_effect("block", 6)])]}
+		},
+		"widenTheFault": {
+			"name": "Widen the Fault", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_status("enemy", "vulnerable", 1), _effect("double_vulnerable", 1), _effect("draw", 1)],
+			"upgrade": {"effects": [_status("enemy", "vulnerable", 1), _effect("double_vulnerable", 1), _effect("draw", 2)]}
+		},
+		"groundShock": {
+			"name": "Ground Shock", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_effect("area", 7), {"kind": "area_status", "status": "vulnerable", "amount": 1}],
+			"upgrade": {"effects": [_effect("area", 10), {"kind": "area_status", "status": "vulnerable", "amount": 1}]}
+		},
+		"rubbleWall": {
+			"name": "Rubble Wall", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("fault_guard", 5)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("fault_guard", 7)]}
+		},
+		"bringItDown": {
+			"name": "Bring It Down", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [_fault(15, 10)],
+			"upgrade": {"effects": [_fault(19, 14)]}
+		},
+		"endlessTremor": {
+			"name": "Endless Tremor", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("vulnerable_hold", 1)],
+			"upgrade": {"effects": [_effect("block", 6), {"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("vulnerable_hold", 1)]}
 		}
 	}
 
@@ -259,5 +315,9 @@ static func deck_presets() -> Dictionary:
 		"longwatch": [
 			"swungBell", "bracedBeam", "checkTheRopes", "windTheWorks", "longWatch", "fullPeal", "greatBell", "clockworkHeart",
 			"closeShutters", "hookAndBrace", "bellHammer", "quietTheRoom", "hangingWeight", "bankTheEmbers"
+		],
+		"faultline": [
+			"hairlineTap", "splitTheSeam", "shoreUp", "widenTheFault", "groundShock", "rubbleWall", "bringItDown", "endlessTremor",
+			"ringTheFault", "closeShutters", "hookAndBrace", "bellHammer", "quietTheRoom", "forkedClapper"
 		]
 	}

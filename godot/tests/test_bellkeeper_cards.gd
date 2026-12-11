@@ -7,6 +7,9 @@ const CardRevisions = preload("res://scripts/card_revisions.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Run = preload("res://scripts/act_run.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Tactics = preload("res://tests/tactical_policy.gd")
+
+const EXPECTED_CHECKS := 242
 
 var rules := Rules.new()
 var checks := 0
@@ -739,6 +742,166 @@ func _test_long_watch() -> void:
 	_check("a v99 campaign fight with held cards restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["wind", "held_guard"]))
 
+func _vulnerable(state: Dictionary) -> Array:
+	return state.enemies.map(func(enemy): return enemy.status.vulnerable)
+
+func _test_faultline() -> void:
+	var tap := _copper(["hairlineTap", "splitTheSeam"])
+	_check("Split the Seam hits a sound target for 8", _play(tap, "splitTheSeam") and tap.enemies[0].hp == 52)
+	_check("Hairline Tap hits for 6, then leaves 1 Vulnerable", _play(tap, "hairlineTap") and tap.enemies[0].hp == 46 and _vulnerable(tap) == [1])
+	var seam := _copper(["hairlineTap", "splitTheSeam", "bringItDown"])
+	_play(seam, "hairlineTap")
+	seam.enemies[0].hp = 100
+	_play(seam, "splitTheSeam")
+	_check("Vulnerable adds 5 to Split the Seam, then raises it by half", seam.enemies[0].hp == 100 - 19)
+	_play(seam, "bringItDown")
+	_check("Bring It Down hits a Vulnerable target for 37", seam.enemies[0].hp == 100 - 19 - 37)
+
+	var pair := _copper(["hairlineTap", "splitTheSeam", "shoreUp", "shoreUp"], "rookery")
+	_play(pair, "shoreUp")
+	_check("Shore Up gives 8 Block with no Vulnerable enemy", pair.player.block == 8)
+	_play(pair, "hairlineTap", 1)
+	_play(pair, "splitTheSeam", 0)
+	_check("the bonus looks only at its own target", pair.enemies[0].hp == 52)
+	pair.player.status.dexterity = 1
+	_play(pair, "shoreUp")
+	_check("Cracked needs any Vulnerable enemy, and Dexterity counts for both gains", pair.player.block == 8 + 9 + 5)
+	pair.piles.hand.append({"card": "shoreUp", "upgraded": false, "uid": 900})
+	pair.enemies[1].hp = 0
+	_play(pair, "shoreUp")
+	_check("a dead Vulnerable enemy does not count", pair.player.block == 22 + 9)
+
+	var widen := _copper(["widenTheFault", _copy("widenTheFault", true), "hairlineTap", "closeShutters", "closeShutters"])
+	widen.piles.draw = widen.piles.hand.filter(func(item): return item.card == "closeShutters")
+	widen.piles.hand = widen.piles.hand.filter(func(item): return item.card != "closeShutters")
+	_play(widen, "widenTheFault")
+	_check("Widen the Fault applies 1 Vulnerable, doubles it and draws 1", _vulnerable(widen) == [2] and widen.piles.hand.size() == 3
+		and widen.piles.exhaust.size() == 1 and widen.energy == 12)
+	_play(widen, "widenTheFault")
+	_check("a second copy doubles the whole stack", _vulnerable(widen) == [6])
+
+	var shock := _copper(["groundShock"], "rookery")
+	_play(shock, "groundShock")
+	_check("Ground Shock hits every enemy for 7 before its Vulnerable", shock.enemies.all(func(enemy): return enemy.hp == 53) and _vulnerable(shock) == [1, 1])
+
+	var wall := _copper([_copy("rubbleWall", true), "rubbleWall", "groundShock", "hairlineTap", "splitTheSeam"])
+	_play(wall, "rubbleWall")
+	_play(wall, "rubbleWall")
+	_check("Rubble Wall and its upgrade give 6 and 8 Block", wall.player.block == 14 and rules.view(wall).fault_guard == 12)
+	_play(wall, "splitTheSeam")
+	_check("a card without Vulnerable does not move Rubble Wall", wall.player.block == 14)
+	_play(wall, "groundShock")
+	_check("each copy pays once when a card applies Vulnerable", wall.player.block == 26 and not rules.view(wall).has("fault_guard"))
+	_play(wall, "hairlineTap")
+	_check("Rubble Wall pays only once a turn", wall.player.block == 26)
+	_end_safely(wall)
+	_check("Rubble Wall is ready again next turn", rules.view(wall).fault_guard == 12)
+
+	var fading := _copper(["hairlineTap"])
+	_play(fading, "hairlineTap")
+	_end_safely(fading)
+	_check("enemy Vulnerable normally fades", _vulnerable(fading) == [0])
+	var tremor := _copper(["endlessTremor", "hairlineTap"], "rookery")
+	_play(tremor, "endlessTremor")
+	_play(tremor, "hairlineTap", 1)
+	tremor.enemies[0].status.weak = 2
+	tremor.player.status.vulnerable = 2
+	tremor.player.block = 99
+	rules.dispatch(tremor, {"type": "end"})
+	_check("Endless Tremor keeps enemy Vulnerable but lets Weak fade", _vulnerable(tremor) == [1, 2] and tremor.enemies[0].status.weak == 1
+		and rules.view(tremor).vulnerable_hold)
+	_check("your own Vulnerable still fades", tremor.player.status.vulnerable < 2)
+
+	var pouch := _start(["rubbleWall", "bellHammer"], "sexton", ["rivetPouch"])
+	_play(pouch, "rubbleWall")
+	_play(pouch, "bellHammer")
+	_check("Vulnerable from a relic does not move Rubble Wall", _vulnerable(pouch) == [1] and pouch.player.block == 6)
+	var flask: Dictionary = rules.start({"seed": 42, "encounter": "sexton", "deck": ["rubbleWall"], "relics": [], "potions": ["tarnishDraught"]})
+	_play(flask, "rubbleWall")
+	_check("Vulnerable from a potion does not move Rubble Wall", rules.dispatch(flask, {"type": "potion", "slot": 0}).ok
+		and _vulnerable(flask) == [2] and flask.player.block == 6)
+	var smelter := _start(["widenTheFault"], "reflux_smelter")
+	_play(smelter, "widenTheFault")
+	_check("doubling Vulnerable counts as applying it, so a Reflux enemy returns both", smelter.enemies[0].status.vulnerable == 2
+		and smelter.player.status.vulnerable == 2)
+	var twice := _copper(["endlessTremor", "endlessTremor"])
+	_play(twice, "endlessTremor")
+	_play(twice, "endlessTremor")
+	twice.player.block = 99
+	rules.dispatch(twice, {"type": "end"})
+	_check("a second Endless Tremor changes nothing about the hold", _vulnerable(twice) == [2])
+	var nimble := _copper(["rubbleWall", "hairlineTap"])
+	_play(nimble, "rubbleWall")
+	nimble.player.status.dexterity = 2
+	var promised: int = rules.view(nimble).fault_guard
+	_play(nimble, "hairlineTap")
+	_check("Dexterity raises Rubble Wall, and the view says so", promised == 7 and nimble.player.block == 13)
+	var deep := _copper([_copy("widenTheFault", true), "closeShutters", "closeShutters", "closeShutters"])
+	deep.piles.draw = deep.piles.hand.filter(func(item): return item.card == "closeShutters")
+	deep.piles.hand = deep.piles.hand.filter(func(item): return item.card != "closeShutters")
+	_play(deep, "widenTheFault")
+	_check("Widen the Fault+ draws 2", deep.piles.hand.size() == 2)
+	var costs := Content.cards()
+	_check("the Faultline cards cost what they say", ["hairlineTap", "splitTheSeam", "shoreUp", "widenTheFault", "groundShock", "rubbleWall",
+		"bringItDown", "endlessTremor"].map(func(id): return costs[id].cost) == [1, 1, 1, 0, 1, 1, 2, 1])
+	for plan in [["hairlineTap", "bringItDown"], ["widenTheFault", "splitTheSeam"], ["groundShock", "bringItDown"], ["endlessTremor", "bringItDown"], ["rubbleWall", "hairlineTap"]]:
+		var duel := _copper(plan)
+		duel.energy = 3
+		duel.enemies[0].hp = 100
+		var pick := Tactics.choose(rules.view(duel))
+		_check("the bot plays %s before %s" % plan, _find(duel, plan[0]).uid == pick.get("uid", -1))
+
+	for case in [["hairlineTap", 52, 0, 2], ["splitTheSeam", 50, 0, 0], ["shoreUp", 60, 10, 0], ["widenTheFault", 60, 0, 2],
+			["groundShock", 50, 0, 1], ["rubbleWall", 60, 8, 0], ["bringItDown", 41, 0, 0], ["endlessTremor", 60, 6, 1]]:
+		var better := _copper([_copy(case[0], true)])
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and _vulnerable(better) == [case[3]])
+	var cracked := _copper(["hairlineTap", _copy("splitTheSeam", true), _copy("shoreUp", true), _copy("bringItDown", true)])
+	_play(cracked, "hairlineTap")
+	cracked.enemies[0].hp = 200
+	_play(cracked, "splitTheSeam")
+	_play(cracked, "bringItDown")
+	_play(cracked, "shoreUp")
+	_check("upgraded bonuses are 7, 14 and 6", cracked.enemies[0].hp == 200 - 25 - 49 and cracked.player.block == 16)
+	for bad in [["splitTheSeam", {"kind": "attack_fault", "amount": 5, "bonus": 0}], ["shoreUp", {"kind": "cracked", "effects": []}],
+			["widenTheFault", {"kind": "double_vulnerable", "amount": 2}], ["rubbleWall", {"kind": "fault_guard", "amount": 0}],
+			["shoreUp", {"kind": "fault_guard", "amount": 3}], ["endlessTremor", {"kind": "vulnerable_hold", "amount": 2}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.LONG_NIGHT_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.FAULTLINE_REWARDS_VERSION)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v104 adds exactly eight Bellkeeper offers", old_pool.size() == 48 and added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().faultline)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v104 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.LONG_NIGHT_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.FAULTLINE_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().faultline, 3, 0, Characters.FAULTLINE_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.LONG_NIGHT_REWARDS_VERSION
+	_check("v103 rejects a version 104 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v104 campaign fight with Cracked cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["cracked", "fault_guard"]))
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -748,8 +911,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all thirty-eight added cards are included in the fifty-two Bellkeeper definitions",
-		rewards.size() == 38 and bell_cards.size() == 52
+	_check("all forty-six added cards are included in the sixty Bellkeeper definitions",
+		rewards.size() == 46 and bell_cards.size() == 60
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -766,6 +929,7 @@ func _initialize() -> void:
 	_test_copperwork()
 	_test_card_revisions()
 	_test_long_watch()
+	_test_faultline()
 	_test_breach()
 	_test_ledger()
 	_test_exhaust_power()
@@ -773,5 +937,7 @@ func _initialize() -> void:
 	_test_cinderwork_campaign()
 	if OS.get_cmdline_user_args().has("--boss-probe"):
 		_boss_probe()
+	# A script error ends a section early without failing it, so the count is checked too.
+	_check("every Bellkeeper check ran", checks == EXPECTED_CHECKS - 1)
 	print("Bellkeeper reward checks: %d total, %d failed" % [checks, failures])
 	quit(0 if failures == 0 else 1)

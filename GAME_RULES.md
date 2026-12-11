@@ -859,6 +859,26 @@ Campaign version 103 adds eight Starreader cards, for 60 of 75. Version 102 and 
 - The Long Night counts after the dawn's Omens have resolved. Dexterity applies once per copy.
 - Polestar answers a Far Omen released at dawn or by Unseal, hurried or not. A repeat from Second Dawn does not count.
 
+## Faultline cards
+
+Campaign version 104 adds eight Bellkeeper cards, for 60 of 75. Version 103 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Hairline Tap | Attack, common, 1 | Deal 6 damage. Apply 1 Vulnerable. | 8 damage, 2 Vulnerable |
+| Split the Seam | Attack, common, 1 | Deal 8 damage, plus 5 if the target is Vulnerable. | 10, plus 7 |
+| Shore Up | Skill, common, 1 | Gain 8 Block. Cracked: gain 4 more. | 10 Block, then 6 |
+| Widen the Fault | Skill, uncommon, 0, Exhaust | Apply 1 Vulnerable, then double the target's Vulnerable. Draw 1 card. | Draw 2 |
+| Ground Shock | Attack, uncommon, 1 | Deal 7 damage to every enemy. Apply 1 Vulnerable to every enemy. | 10 damage |
+| Rubble Wall | Power, uncommon, 1 | Gain 6 Block. The first time each turn that you apply Vulnerable, gain 5 Block. | 8 Block, then 7 |
+| Bring It Down | Attack, rare, 2 | Deal 15 damage, plus 10 if the target is Vulnerable. | 19, plus 14 |
+| Endless Tremor | Power, rare, 1 | Apply 1 Vulnerable to every enemy. Enemy Vulnerable no longer fades. | Also gain 6 Block |
+
+- The bonus on Split the Seam and Bring It Down is added before Vulnerable raises the whole hit by half.
+- **Cracked** effects work only if a living enemy is Vulnerable at that point.
+- Rubble Wall pays after the first card each turn that applies Vulnerable to an enemy. It starts with the card after it, each copy pays, and Dexterity applies. Vulnerable from relics and potions does not count.
+- Endless Tremor holds only Vulnerable on enemies. Yours still fades, and extra copies change nothing.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards
