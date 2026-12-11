@@ -142,6 +142,9 @@ func _exercise_screen() -> void:
 		return
 	if not await _exercise_tideworks_events(save_path):
 		return
+	if not await _exercise_belfry_events():
+		quit(1)
+		return
 	if not await _exercise_kilnward_events():
 		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
@@ -281,6 +284,72 @@ func _exercise_tideworks_events(save_path: String) -> bool:
 	if not await _exercise_live_event_save(save_path):
 		return false
 	print("Act screen: Tideworks choices, guarded card preview, cancellation, exact indices and full-belt Cache passed.")
+	return true
+
+func _exercise_belfry_events() -> bool:
+	root.size = Vector2i(900, 700)
+	var screen = ActScene.instantiate()
+	screen.save_path = ""
+	screen.ledger_path = ""
+	root.add_child(screen)
+	await process_frame
+	if not _stage_event(screen, "broken_choir", 2, {"deck": ["closeShutters", "siltKnot"], "gold": 30}):
+		_fail("Could not stage the Broken Choir.")
+		return false
+	screen.room_actions.get_child(1).pressed.emit()
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	if screen.removal_choices != [0, 1] or screen.removal_dialog.ok_button_text != "Change selected card" 			or not screen.removal_preview.text.contains("random card") or not screen.removal_preview.text.contains("Pay 30 gold"):
+		_fail("The Choir must offer every card and say that the result is random.")
+		return false
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	var changed: Dictionary = screen.run.state.deck[1]
+	if not changed.upgraded or not screen.room_description.text.contains("Silt Knot became %s+." % screen.cards[changed.card].name):
+		_fail("The Choir must name the card it gave back.")
+		return false
+	if not _stage_event(screen, "cracked_mould", 2, {"deck": ["bellHammer", "closeShutters", "siltKnot"], "hp": 30}):
+		_fail("Could not stage the Cracked Mould.")
+		return false
+	screen.room_actions.get_child(0).pressed.emit()
+	if screen.removal_dialog.visible or not screen.room_description.text.contains("Upgraded ") 			or not screen.room_description.text.contains("Bell Hammer") or not screen.room_description.text.contains("Close Shutters"):
+		_fail("The Mould must name both cards it upgraded.")
+		return false
+	if not _stage_event(screen, "quiet_reliquary", 2, {"relics": ["copperLatch", "harborBell"]}):
+		_fail("Could not stage the Quiet Reliquary.")
+		return false
+	var offered: String = screen.run.state.offers.choices[0].reward.relic
+	screen.room_actions.get_child(0).pressed.emit()
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	if screen.removal_list.get_item_text(1) != screen.relics.harborBell.name or not screen.removal_preview.text.contains(screen.relics.harborBell.description) 			or not screen.removal_dialog.title.contains("Take %s" % screen.relics[offered].name):
+		_fail("The Reliquary must show the relic you leave and the one you take.")
+		return false
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state.relics.slice(0, 2) != ["copperLatch", offered] or screen.run.journal.back().args != ["exchange", 1]:
+		_fail("The Reliquary must trade exactly the chosen relic.")
+		return false
+	if not _stage_event(screen, "silver_vestments", 2, {"potions": [null, "wardglass", null]}):
+		_fail("Could not stage the Moth-Eaten Vestments.")
+		return false
+	screen.room_actions.get_child(0).pressed.emit()
+	if screen.removal_choices != [1] or not screen.removal_dialog.title.contains("Gain 6 maximum HP"):
+		_fail("The font must say what the potion buys.")
+		return false
+	screen._cancel_selection()
+	screen.removal_dialog.hide()
+	for event in ["widows_ledger", "unlit_window", "sleeping_ringer", "echoing_stair"]:
+		if not _stage_event(screen, event, 2) or screen.room_actions.get_child_count() < 3:
+			_fail("Could not show the %s choices." % event)
+			return false
+		await process_frame
+		if not screen.get_global_rect().encloses(screen.room_actions.get_parent().get_global_rect()):
+			_fail("The %s choices should fit the minimum viewport." % event)
+			return false
+	screen.queue_free()
+	await process_frame
+	print("Act screen: Belfry offers, hidden card change, random upgrades and the relic trade passed at 900×700.")
 	return true
 
 func _exercise_kilnward_events() -> bool:

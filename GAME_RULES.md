@@ -184,6 +184,28 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## Mute Belfry events
+
+Version 105 rotates Mute Belfry event rooms among the last bellrope, the region's old three-choice bargain, and eight new events. The room seed determines the event and each offer.
+
+| Event | Choices |
+|---|---|
+| The Broken Choir | Turn a chosen card into a random class card and recover 9 HP. Or pay 30 gold, and the new card comes upgraded. |
+| The Cracked Mould | Lose 5 HP to upgrade 2 random cards. Or pay 24 gold to upgrade a chosen card. |
+| The Widow’s Ledger | Pay 36 gold to remove a chosen card and recover 11 HP. Or lose 8 maximum HP for the named unowned relic. |
+| The Unlit Window | Pay 24 gold to recover 10 HP and gain 4 maximum HP. Or lose 2 maximum HP for the named potion. |
+| The Moth-Eaten Vestments | Spend a chosen potion to recover 12 HP and gain 6 maximum HP. Or lose 5 HP to upgrade a chosen card. Or pay 16 gold to recover 11 HP. |
+| The Sleeping Ringer | Lose 12 HP for the named unowned relic. Or lose 4 HP for the named potion. Or recover 10 HP. |
+| The Quiet Reliquary | Give up a chosen relic for the named unowned one and recover 10 HP. Or pay 60 gold for the same relic. Or pay 14 gold to recover 11 HP. |
+| The Echoing Stair | Pay 24 gold to copy a chosen card. Or lose 4 HP to add the named upgraded neutral card. |
+
+- Every event can be left for free, and you must survive any HP payment.
+- Few of these rooms have a merchant after them, so none of the new events pays in gold.
+- A changed card becomes a different card from your character's reward pool. Curses can be changed. The result is hidden until it is done, and then the cleared room names it.
+- A relic that already paid out when you took it, or that came with a price, cannot be given up at the Reliquary.
+- Healing stops at the maximum HP you had before the event raised it.
+- Curse and status cards cannot be copied.
+
 ## The Drowned Anchorite
 
 Starting in version 63, one fifth of Tideworks elite rooms roll the Drowned Anchorite, checked before the Barnacle Hulk, Wreck Crew, Sexton of Glass and Lockwarden rolls. The Anchorite has 80 HP and cycles a 13-damage attack, 10 Block, three 4-damage hits and 2 Strength.
@@ -210,7 +232,7 @@ Gatefall deals 8 base damage plus 6 for each intact seal. The first seal breaks 
 
 ## Tideworks events
 
-Version 41 selects from the existing ferryman and three new events when a Tideworks event room opens. Encounter selection and the Cache's stock use room-seeded rolls. Visiting or leaving an event consumes no campaign reward RNG. Earlier saves and the events in Kilnward and the Mute Belfry use their original offers.
+Version 41 selects from the existing ferryman and three new events when a Tideworks event room opens. Encounter selection and the Cache's stock use room-seeded rolls. Visiting or leaving an event consumes no campaign reward RNG. Kilnward got its own events in version 43 and the Mute Belfry in version 105. Earlier saves use their original offers. From version 105, a run sees every event in a region once before any repeats there.
 
 | Event | First choice | Second choice |
 |---|---|---|

@@ -52,6 +52,7 @@ var removal_preview: RichTextLabel
 var removal_choices: Array
 var removal_mode := "shop"
 var event_choice_id := ""
+var event_relic := ""
 var selection_summary := ""
 var route_tiles: Dictionary = {}
 var battle: Control
@@ -569,27 +570,40 @@ func _show_event_picker(choice: Dictionary) -> void:
 		if reward.get("heal", 0) > 0:
 			selection_summary += " and recover %d HP" % reward.heal
 	elif removal_mode == "potion":
-		selection_summary = "Recover %d HP" % reward.heal
+		selection_summary = "Gain %d maximum HP" % reward.max_hp if reward.has("max_hp") else "Recover %d HP" % reward.heal
+	elif removal_mode == "relic":
+		selection_summary = "Take %s" % relics[reward.relic].name
+	if removal_mode not in ["sell", "upgrade", "copy"] and reward.get("heal", 0) > 0 and "recover" not in selection_summary.to_lower():
+		selection_summary = "Recover %d HP" % reward.heal if selection_summary.is_empty() else selection_summary + " and recover %d HP" % reward.heal
+	event_relic = str(reward.relic) if removal_mode == "relic" else ""
 	removal_choices = choice.indices.duplicate()
 	var title_text := "Sell a card" if removal_mode == "sell" else str(choice.label)
-	removal_dialog.title = title_text + (" · " + selection_summary if not selection_summary.is_empty() else "")
+	# The preview repeats the terms, so a title too long for the window keeps only the choice.
+	var full_title := title_text + (" · " + selection_summary if not selection_summary.is_empty() else "")
+	removal_dialog.title = full_title if full_title.length() <= 50 else title_text
 	removal_dialog.ok_button_text = {
 		"remove": "Remove selected card", "upgrade": "Upgrade selected card", "copy": "Copy selected card",
-		"sell": "Sell selected card", "potion": "Spend selected potion"
+		"sell": "Sell selected card", "potion": "Spend selected potion",
+		"relic": "Leave selected relic", "transform": "Change selected card"
 	}[removal_mode]
 	_populate_selection()
 
 func _populate_selection() -> void:
 	var spending_potion := removal_mode == "potion"
 	var upgrades := removal_mode == "upgrade"
-	removal_list.custom_minimum_size.y = 150 if spending_potion else (215 if upgrades else 270)
-	removal_preview.custom_minimum_size.y = 236 if upgrades else 120
+	var tall_preview := removal_mode in ["upgrade", "transform", "relic", "potion"]
+	removal_list.custom_minimum_size.y = 150 if spending_potion else (215 if tall_preview else 270)
+	removal_preview.custom_minimum_size.y = 236 if tall_preview else 120
 	removal_list.clear()
 	for index in removal_choices:
 		if spending_potion:
 			var potion: Dictionary = potions[run.state.potions[index]]
 			removal_list.add_item("Slot %d · %s" % [index + 1, potion.name])
 			removal_list.set_item_tooltip(removal_list.item_count - 1, str(potion.description))
+		elif removal_mode == "relic":
+			var relic: Dictionary = relics[run.state.relics[index]]
+			removal_list.add_item(str(relic.name))
+			removal_list.set_item_tooltip(removal_list.item_count - 1, str(relic.description))
 		else:
 			var entry: Variant = run.state.deck[index]
 			var id: String = entry if entry is String else entry.card
@@ -602,6 +616,7 @@ func _populate_selection() -> void:
 			removal_list.set_item_tooltip(removal_list.item_count - 1,
 				current + ("\n\nAfter upgrade\n" + after if not after.is_empty() else ""))
 	removal_preview.text = "Choose a potion to spend." if spending_potion else \
+		"Choose a relic to leave behind." if removal_mode == "relic" else \
 		"Choose a card. Its current effects%s appear here." % (" and upgraded effects" if upgrades else "")
 	if not selection_summary.is_empty():
 		removal_preview.text += "\n" + selection_summary + " on confirmation."
@@ -614,7 +629,11 @@ func _preview_selection(index: int) -> void:
 	var slot: int = removal_choices[index]
 	if removal_mode == "potion":
 		var potion: Dictionary = potions[run.state.potions[slot]]
-		removal_preview.text = "Slot %d · %s\nCombat effect · %s\nSpent here for healing." % [slot + 1, potion.name, potion.description]
+		removal_preview.text = "Slot %d · %s\nCombat effect · %s\nSpent here." % [slot + 1, potion.name, potion.description]
+	elif removal_mode == "relic":
+		var relic: Dictionary = relics[run.state.relics[slot]]
+		removal_preview.text = "Leaving · %s\n%s\n\nTaking · %s\n%s" % [relic.name, relic.description,
+			relics[event_relic].name, relics[event_relic].description]
 	else:
 		var entry: Variant = run.state.deck[slot]
 		var id: String = entry if entry is String else entry.card
@@ -622,6 +641,8 @@ func _preview_selection(index: int) -> void:
 		removal_preview.text = "Current · %s\n%s" % [_card_name(entry), _describe_card(id, upgraded)]
 		if removal_mode == "upgrade":
 			removal_preview.text += "\n\nAfter · %s+\n%s" % [cards[id].name, _describe_card(id, true)]
+		elif removal_mode == "transform":
+			removal_preview.text += "\n\nIt becomes a random card for your character. You will not see which until it is done."
 	if not selection_summary.is_empty():
 		removal_preview.text += "\n\n" + selection_summary + " on confirmation."
 	removal_preview.scroll_to_line(0)
@@ -732,6 +753,11 @@ func _name_list(names: Array) -> String:
 	if names.size() < 3:
 		return " and ".join(names)
 	return ", ".join(names.slice(0, -1)) + " and " + names[-1]
+
+func _event_note_text(note: Dictionary) -> String:
+	if note.kind == "transform":
+		return "%s became %s" % note.names
+	return "Upgraded " + _name_list(note.names)
 
 func _note_text(note: Dictionary) -> String:
 	match note.kind:
@@ -932,4 +958,5 @@ func _render_room() -> void:
 	# A gain belongs to the room that paid it, so it is gone once the route shows.
 	if state.result == null and state.phase != "route":
 		for note in state.get("relicNotes", []):
-			room_description.text += "\n%s: %s." % [relics[note.id].name, _note_text(note)]
+			room_description.text += "\n%s." % _event_note_text(note) if note.has("event") \
+				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]

@@ -392,10 +392,100 @@ func event_choice(visible: Dictionary, offers: Dictionary) -> Dictionary:
 				var value := _event_card_value(choice.reward, visible)
 				var coin_value := 0.063 if visible.gold >= 100 else 0.092
 				score = value - choice.cost.gold * coin_value - 2.0 - maxf(0, visible.deck.size() - 14) * 0.15
+			"leave": pass
+			_:
+				var judged := _event_terms(choice, visible)
+				score = judged.score
+				index = judged.index
 		if score > best_score:
 			best = {"id": choice.id, "index": index}
 			best_score = score
 	return best
+
+# In the last region gold is only worth keeping while the visible map still leads to a merchant or another event.
+func _gold_matters(visible: Dictionary) -> bool:
+	if visible.act < 2 or visible.get("current", "") == "":
+		return true
+	var rooms := {}
+	for floor in visible.map:
+		for room in floor:
+			rooms[room.id] = room
+	var ahead: Array = rooms[visible.current].next.duplicate()
+	while not ahead.is_empty():
+		var room: Dictionary = rooms[ahead.pop_back()]
+		if room.kind in ["shop", "event"]:
+			return true
+		ahead.append_array(room.next)
+	return false
+
+# Values an event choice from its printed costs and rewards.
+func _event_terms(choice: Dictionary, visible: Dictionary) -> Dictionary:
+	var cost: Dictionary = choice.cost
+	var reward: Dictionary = choice.reward
+	var hurt: bool = visible.hp <= visible.maxHp * 0.62
+	var score := 0.0
+	if _gold_matters(visible):
+		score = reward.get("gold", 0) * (0.1 if visible.gold < 110 else 0.06) - cost.get("gold", 0) * (0.063 if visible.gold >= 100 else 0.088)
+	score += reward.get("heal", 0) * (0.55 if hurt else 0.28) + reward.get("max_hp", 0) * 0.6
+	score -= cost.get("hp", 0) * (0.57 if hurt else 0.24) + cost.get("max_hp", 0) * 0.55
+	if reward.get("relic") != null:
+		var relic_value := _guild_relic_value(reward.relic, visible)
+		score += 5.4 if relic_value == INF else relic_value
+	if reward.get("potion") != null:
+		score += potion_value(reward.potion, visible)
+	if reward.get("card") != null:
+		score += _event_card_value(reward, visible) - 2.0 - maxf(0, visible.deck.size() - 14) * 0.15
+	if reward.has("upgrade_random"):
+		var gains: Array = range(visible.deck.size()).filter(func(slot):
+			var entry: Variant = visible.deck[slot]
+			return entry is String and cards[entry].has("upgrade")).map(func(slot): return _upgrade_gain(visible, slot))
+		var total: float = gains.reduce(func(sum, gain): return sum + gain, 0.0)
+		score += total / maxi(1, gains.size()) * mini(reward.upgrade_random, gains.size()) * 1.32
+	var index := -1
+	match choice.selection:
+		"upgrade":
+			index = upgrade(visible, choice.indices)
+			score += _upgrade_gain(visible, index) * 1.32
+		"copy":
+			index = _event_pick(choice.indices, func(slot): return -_event_card_value(visible.deck[slot], visible))
+			score += _event_card_value(visible.deck[index], visible) - 2.3 - maxf(0, visible.deck.size() - 14) * 0.15
+		"remove", "transform":
+			index = _event_pick(choice.indices, func(slot): return _event_removal_value(visible.deck[slot], visible))
+			var lowest := _event_removal_value(visible.deck[index], visible)
+			score += 2.8 - lowest * 0.65 if choice.selection == "remove" \
+				else (_typical_card_value(reward.get("upgraded", false), visible) - lowest) * 0.8
+		"potion":
+			index = _event_pick(choice.indices, func(slot): return potion_value(visible.potions[slot], visible))
+			score -= potion_value(visible.potions[index], visible)
+		"relic":
+			index = _event_pick(choice.indices, func(slot): return minf(5.4, _guild_relic_value(visible.relics[slot], visible)))
+			score -= minf(5.4, _guild_relic_value(visible.relics[index], visible)) + 0.4
+	return {"score": score, "index": index}
+
+func _event_pick(slots: Array, value: Callable) -> int:
+	var best := -1
+	var lowest := INF
+	for slot in slots:
+		var found: float = value.call(slot)
+		if found < lowest:
+			lowest = found
+			best = slot
+	return best
+
+func _event_removal_value(entry: Variant, visible: Dictionary) -> float:
+	var id: String = entry if entry is String else entry.card
+	return -6.0 if cards[id].get("unplayable", false) else _event_card_value(entry, visible)
+
+# The average card a character can draft stands in for a change whose result is hidden.
+func _typical_card_value(upgraded: bool, visible: Dictionary) -> float:
+	var total := 0.0
+	var count := 0
+	for id in cards:
+		if cards[id].get("character", "bellkeeper") == visible.character and cards[id].type in ["attack", "skill", "power"] \
+				and not cards[id].get("combat_only", false):
+			total += _event_card_value({"card": id, "upgraded": upgraded and cards[id].has("upgrade")}, visible)
+			count += 1
+	return total / maxi(1, count)
 
 func _event_card_value(entry: Variant, visible: Dictionary) -> float:
 	var id: String = entry if entry is String else entry.card

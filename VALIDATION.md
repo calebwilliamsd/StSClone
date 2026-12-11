@@ -2,6 +2,29 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Mute Belfry events
+
+- Campaign version 105 adds eight events to the third region, for 17 of 50. From this version a run sees every event in a region once before any repeats there.
+- 56 Belfry event, 18 Kilnward event, 182 Glasswright, 177 Mothbinder, 176 Starreader, 242 Bellkeeper, 654 combat, 4 display, 152 act, 38 campaign relic, 22 save, 161 oath, 102 neutral card and 880 slice checks passed, along with the campaign screen checks. The act run included the Belfry replay report.
+- The independent review found no save or replay faults. It tried 10,378 random choices, restored 96 full campaigns, and matched 448 campaigns at versions 104 and earlier with the previous commit.
+- The review found that only about a third of Belfry event rooms have a merchant ahead, so two choices that paid in gold were usually traps. They now give a relic and a card upgrade. The bots now ignore gold when nothing ahead can take it.
+- Three texts were fixed: a button that promised two upgrades when only one was possible, an offer to free a potion slot that could not help, and a relic picker that did not describe the new relic. Ten checks were added. These changes came after the review, and the suites above cover them.
+- The first retest came out about a point lower with the events (1,491 wins against 1,548 of 5,600, seeds 300000–301399), so their healing was raised. The table uses the final values on fresh seeds.
+
+| Final values, fresh seeds | v104 | v105 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 304000–305399 | 424 of 1,400 | 426 of 1,400 |
+| Final measure, Glasswright | 255 of 1,400 | 269 of 1,400 |
+| Final measure, Mothbinder | 466 of 1,400 | 489 of 1,400 |
+| Final measure, Starreader | 332 of 1,400 | 339 of 1,400 |
+| Final measure, all four | 1,477 of 5,600 (26.4%) | 1,523 of 5,600 (27.2%) |
+| Pilgrim, all four, 306000–306699 | 2,561 of 2,800 (91.5%) | 2,557 of 2,800 (91.3%) |
+
+- Those differences are within the noise of the sample. Bots almost never take the Sleeping Ringer's relic or the Widow's pledge, so judge those two in human play.
+- A further 24 seeds per character on each difficulty (30300–30323) used legal actions, reproduced every simulated combat, restored the terminal save exactly and never repeated an event in a region.
+- The recording walks through all eight events with a staged Bellkeeper. [Belfry events recording](dist/Bellwrought-Belfry-Events.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 11, 2026 — Faultline cards
 
 - Campaign version 104 adds eight Bellkeeper cards, for 60 of 75. They apply Vulnerable, reward hitting Vulnerable enemies, or keep Vulnerable from fading.

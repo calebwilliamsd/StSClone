@@ -4,7 +4,7 @@ Bellwrought is an original Windows roguelike deckbuilder in development. Guide t
 
 ## Play
 
-Open `dist/Bellwrought-Faultline-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Faultline-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
+Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extract `dist/Bellwrought-Belfry-Windows.zip` and open the executable inside. The package includes the Windows engine and the Godot license notices. To run the source project, open `Run Bellwrought.cmd` or use the Godot command below. [Godot 4.7.2 downloads](https://godotengine.org/download/archive/4.7.2-stable/)
 
 ```powershell
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
@@ -153,6 +153,8 @@ New Tideworks campaigns can find **The Silt Sieve**, **The Floodglass Bench** an
 Choose **The Lockwarden**, **Guard Break** and seed 3 in the 3D combat demo. Gatefall starts at 20 damage. Bring the Lockwarden to 48 and 24 HP to shatter its two seals and reduce the strike to 14 and then 8. The native fight is recorded in `dist/Bellwrought-Lockwarden.mp4`. New campaigns can meet the Lockwarden in a Tideworks elite room.
 
 In Kilnward, look for **The Copper Auction**, **The Cooling Trough** and **The Imprint Press**. The event screen previews the terms, and the card or potion picker shows exactly what you will trade. The native campaign recording in `dist/Bellwrought-Kilnward-Events.mp4` carries a finished imprint into the Kilnward boss fight.
+
+The Mute Belfry has eight events of its own besides the last bellrope. You can trade a card for one you cannot see, swap a relic, or sit with a sleeping ringer. `dist/Bellwrought-Belfry-Events.mp4` walks through all eight.
 
 Choose **The Slagwright**, **Guard Break** and seed 3 in the 3D combat demo. After its first turn the Slagwright wears three Mantle layers. Aim Hanging Weight to see the forecast shed one layer and give you 1 Scorch. Two hits cut Slag Cast from 20 to 12. The fight is recorded in `dist/Bellwrought-Slagwright.mp4`. New campaigns can meet the Slagwright in a Kilnward elite room.
 
@@ -313,8 +315,8 @@ Pass `-- --casting-crew` to watch a partial Block weaken Hot Rivet and the Skimm
 Install the Godot 4.7.2 Windows export templates. From the project root, create the destination and run the export. Include the engine license and copyright notices when distributing the package. [Godot export guide](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_projects.html)
 
 ```powershell
-New-Item -ItemType Directory -Force .\dist\Bellwrought-Faultline-Windows
-& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Faultline-Windows\Bellwrought.exe'
+New-Item -ItemType Directory -Force .\dist\Bellwrought-Belfry-Windows
+& 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64_console.exe' --headless --path .\godot --export-release 'Windows Preview' 'C:\Games\StSClone\dist\Bellwrought-Belfry-Windows\Bellwrought.exe'
 ```
 
 The Godot rules engine is authoritative. The JavaScript engine and its optional browser lab are reference fixtures. The browser build command writes `dist/bellwrought-lab.html`.

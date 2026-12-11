@@ -174,7 +174,7 @@ func _play_visible_combat(rules: RefCounted, combat: Dictionary, first_legal := 
 
 func _observe_campaign(run: RefCounted) -> Dictionary:
 	var visible := {"character": run.character_id()}
-	for key in ["map", "act", "hp", "maxHp", "gold", "deck", "relics", "potions"]:
+	for key in ["map", "act", "current", "hp", "maxHp", "gold", "deck", "relics", "potions"]:
 		visible[key] = run.state[key]
 	return visible
 
@@ -382,7 +382,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"event":
-				var legacy_id := CampaignEvents.ASH_COLLECTOR if run.state.act == 1 else CampaignEvents.FERRYMAN
+				var legacy_id: String = [CampaignEvents.FERRYMAN, CampaignEvents.ASH_COLLECTOR, CampaignEvents.BELLROPE][run.state.act]
 				var event_id: String = run.state.offers.get("event_id", legacy_id)
 				var event_choice := {"id": "leave", "index": -1}
 				if run.state.offers.has("choices"):
@@ -868,6 +868,8 @@ func _initialize() -> void:
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSTWING_REWARDS_VERSION, 29000, 96)
 	if "--dustwing-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSTWING_REWARDS_VERSION, 29100, 96)
+	if "--belfry-events" in OS.get_cmdline_user_args():
+		_report_belfry_events(30300, 24)
 	if "--faultline-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.FAULTLINE_REWARDS_VERSION, 30000, 96)
 	if "--faultline-fresh-b" in OS.get_cmdline_user_args():
@@ -1651,6 +1653,39 @@ func _report_kilnward_events(first_seed: int, count: int) -> void:
 				first_seed + count - 1, results[variant]])
 	_check("all four Kilnward events occur naturally across the sample", seen.size() == CampaignEvents.KILNWARD.size())
 	print("Kilnward event visits: ", seen)
+
+func _report_belfry_events(first_seed: int, count: int) -> void:
+	var latest := Campaign.BELFRY_EVENTS_VERSION
+	for difficulty in [0, Campaign.oath_count(Campaign.OATH_FINAL_VERSION) - 1]:
+		var results := [{"wins": 0, "arrivals": 0, "belfry_events": 0}, {"wins": 0, "arrivals": 0, "belfry_events": 0}]
+		var exact := true
+		var distinct := true
+		var choices := {}
+		for character in Characters.IDS:
+			var config := {"character": character, "tactical": true, "adaptive": true, "repeat_shop_purchases": true, "track_events": true}
+			for seed in range(first_seed, first_seed + count):
+				for variant in 2:
+					var played := _run_visible_act(seed, [], false, false, 3, difficulty, false, latest - 1 + variant, config)
+					var run: RefCounted = played.run
+					var restored := Snapshot.restore(Snapshot.take(run))
+					exact = exact and played.actions_ok and played.replays_ok and restored.ok 						and restored.run.state == run.state and restored.run.journal == run.journal
+					results[variant].wins += int(run.state.result == "victory")
+					results[variant].arrivals += int(run.state.act == 2)
+					var met := []
+					for visit in played.events:
+						if visit.act != 2:
+							continue
+						results[variant].belfry_events += 1
+						if variant == 1:
+							distinct = distinct and visit.event_id not in met
+							met.append(visit.event_id)
+							var key := "%s/%s" % [visit.event_id, visit.choice]
+							choices[key] = choices.get(key, 0) + 1
+		var oath: String = Campaign.oath(difficulty).name
+		_check("%s Belfry event campaigns replay and restore exactly" % oath, exact)
+		_check("%s campaigns never repeat a Belfry event" % oath, distinct)
+		print("Belfry events %s %d–%d, v%d: %s, v%d: %s" % [oath, first_seed, first_seed + count - 1, latest - 1, results[0], latest, results[1]])
+		print("Belfry event choices %s: %s" % [oath, choices])
 
 func _report_reef_shellbacks(first_seed: int, count: int) -> void:
 	var latest := Campaign.REEF_SHELLBACKS_VERSION

@@ -3,6 +3,7 @@ extends RefCounted
 const Campaign = preload("res://scripts/campaign.gd")
 const FERRYMAN := "ferryman_toll"
 const ASH_COLLECTOR := "ash_collector"
+const BELLROPE := "last_bellrope"
 const SILT_KNOT := "siltKnot"
 
 # Definitions stay in rotation order. Filter by version before the room roll.
@@ -60,6 +61,79 @@ const KILNWARD := [
 			{"id": "copy", "label": "Copy a card", "selection": "copy", "cost": {"hp": 7}},
 			{"id": "stamp", "label": "Buy the finished imprint", "cost": {"gold": 34},
 				"card_pool": ["neutralCloudbrace", "neutralSplinterArc", "neutralFuseCoil", "neutralHookline"],
+				"reward": {"card": null, "upgraded": true}}
+		]
+	}
+]
+
+const BELFRY := [
+	{"id": BELLROPE, "since": 0},
+	{
+		"id": "broken_choir", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Broken Choir",
+		"description": "Nine stone singers sit in the dark with their mouths open. Give one of them a card and it will hum the thing back to you changed. Hum along and your aches ease. Their leader works only for coin.",
+		"choices": [
+			{"id": "rehearse", "label": "Let them hum it back", "selection": "transform", "reward": {"heal": 9}},
+			{"id": "solo", "label": "Pay the lead singer", "selection": "transform", "cost": {"gold": 30}, "reward": {"upgraded": true}}
+		]
+	},
+	{
+		"id": "cracked_mould", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Cracked Mould",
+		"description": "A bell mould lies split on its trestle, still warm. There is enough bronze left to pour over your tools, if you don't mind the spatter. The founder's files hang beside it, for a fee.",
+		"choices": [
+			{"id": "pour", "label": "Pour the last bronze", "cost": {"hp": 5}, "reward": {"upgrade_random": 2}},
+			{"id": "file", "label": "Rent the files", "selection": "upgrade", "cost": {"gold": 24}}
+		]
+	},
+	{
+		"id": "widows_ledger", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Widow’s Ledger",
+		"description": "A widow keeps the belfry's debts in a book as thick as a doorstep. For coin she will strike out a burden and share her fire. For years you have not used yet, she will part with a pledge nobody came back for.",
+		"choices": [
+			{"id": "settle", "label": "Strike out a burden", "selection": "remove", "cost": {"gold": 36}, "reward": {"heal": 11}},
+			{"id": "sign", "label": "Sign for a pledge", "cost": {"max_hp": 8}, "reward": {"relic": null}}
+		]
+	},
+	{
+		"id": "unlit_window", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Unlit Window",
+		"description": "Every window in the stair holds a candle except one. The keeper sells tapers. Someone has hidden a bottle behind the cold glass.",
+		"choices": [
+			{"id": "candle", "label": "Light the window", "cost": {"gold": 24}, "reward": {"heal": 10, "max_hp": 4}},
+			{"id": "reach", "label": "Reach behind the glass", "cost": {"max_hp": 2}, "reward": {"potion": null}}
+		]
+	},
+	{
+		"id": "silver_vestments", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Moth-Eaten Vestments",
+		"description": "Robes hang in a press, more hole than cloth. Their silver thread would mend your gear well, though the needles are still in them. A dry font beside them waits for something to be poured.",
+		"choices": [
+			{"id": "pour_out", "label": "Fill the font", "selection": "potion", "reward": {"heal": 12, "max_hp": 6}},
+			{"id": "unpick", "label": "Unpick the silver", "selection": "upgrade", "cost": {"hp": 5}},
+			{"id": "mend", "label": "Buy a whole robe", "cost": {"gold": 16}, "reward": {"heal": 11}}
+		]
+	},
+	{
+		"id": "sleeping_ringer", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Sleeping Ringer",
+		"description": "The last ringer sleeps sitting up with the rope wound round his fist. A treasure hangs at his belt and a bottle stands at his knee. He does not sleep deeply.",
+		"choices": [
+			{"id": "lift", "label": "Take what hangs at his belt", "cost": {"hp": 12}, "reward": {"relic": null}},
+			{"id": "pocket", "label": "Take the bottle", "cost": {"hp": 4}, "reward": {"potion": null}},
+			{"id": "keep_watch", "label": "Sit with him a while", "reward": {"heal": 10}}
+		]
+	},
+	{
+		"id": "quiet_reliquary", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Quiet Reliquary",
+		"description": "A glass case holds one relic on a bed of wool. The catch opens for something of equal weight, or for the sacristan, who prefers coin. Lamps burn on either side.",
+		"choices": [
+			{"id": "exchange", "label": "Leave a relic in its place", "selection": "relic", "reward": {"heal": 10, "relic": null}},
+			{"id": "sacristan", "label": "Pay the sacristan", "cost": {"gold": 60}, "reward": {"relic": null}},
+			{"id": "kneel", "label": "Light a lamp and kneel", "cost": {"gold": 14}, "reward": {"heal": 11}}
+		]
+	},
+	{
+		"id": "echoing_stair", "since": Campaign.BELFRY_EVENTS_VERSION, "title": "The Echoing Stair",
+		"description": "Words spoken on this stair come back a moment later, and not always in your own voice. Say something useful.",
+		"choices": [
+			{"id": "answer", "label": "Repeat yourself", "selection": "copy", "cost": {"gold": 24}},
+			{"id": "listen", "label": "Listen to the other voice", "cost": {"hp": 4},
+				"card_pool": ["neutralStormmark", "neutralSparksplitter", "neutralRepriseStrike", "neutralNightwatchStandard", "neutralLastLight"],
 				"reward": {"card": null, "upgraded": true}}
 		]
 	}
