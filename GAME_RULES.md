@@ -839,6 +839,26 @@ Campaign version 102 adds eight Mothbinder cards, for 60 of 75. Version 101 and 
 - "Per Mote played" counts every Mote you have played this fight. Motes still in your hand do not count.
 - Each copy of Glittering Dust answers every Mote after the Mote has resolved. Strength does not change the damage.
 
+## Long Night cards
+
+Campaign version 103 adds eight Starreader cards, for 60 of 75. Version 102 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Far Arrow | Attack, common, 1 | Deal 3 damage. Far Omen: deal 14 damage. | 4, then 18 |
+| Deep Ward | Skill, common, 1 | Gain 3 Block. Far Omen: gain 12 Block. | 4, then 16 |
+| Hasten Dawn | Skill, common, 1 | Gain 7 Block. Draw 1 card. Your Far Omens arrive at the next dawn. | 10 Block |
+| Night Map | Skill, uncommon, 0, Exhaust | Far Omen: gain 2 Energy and draw 2 cards. | Also gain 4 Block now |
+| Distant Storm | Attack, uncommon, 1 | Deal 3 damage to every enemy. Far Omen: deal 12 to every enemy. | 4, then 16 |
+| The Long Night | Power, uncommon, 1 | Gain 6 Block. Each dawn, gain 5 Block for each Omen still waiting. | 8 Block, then 7 each |
+| Great Year | Attack, rare, 2 | Deal 7 damage. Far Omen: deal 30 damage. | 9, then 40 |
+| Polestar | Power, rare, 1 | Gain 7 Block. Whenever a Far Omen resolves, gain 1 Strength. | 2 Strength |
+
+- A **Far Omen** resolves at the start of the turn after next. At the first dawn the ordinary Omens go ahead of it, and it stays queued behind them. Unseal can release it sooner.
+- Its targeted effects still need the chosen enemy to survive. A copied Far Omen waits as long as the first has left to wait.
+- The Long Night counts after the dawn's Omens have resolved. Dexterity applies once per copy.
+- Polestar answers a Far Omen released at dawn or by Unseal, hurried or not. A repeat from Second Dawn does not count.
+
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
 ## Neutral cards

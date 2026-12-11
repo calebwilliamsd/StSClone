@@ -65,7 +65,10 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					return definition.get("exhaust", false) or definition.effects.any(
 						func(source): return source.kind == "create" and source.card == "copperSplinter")).size()
 				score += amount * minf(6.0, 1.0 + sources * 1.25)
-			"omen": score += _effect_value(effect.effects, visible) * 0.78
+			"omen": score += _effect_value(effect.effects, visible) * (minf(0.72, 0.5 + 0.04 * _unseal_cards(visible.deck)) if effect.has("dawns") else 0.78)
+			"hasten": score += minf(3.0, 0.6 + _far_cards(visible.deck) * 0.6)
+			"far_guard": score += amount * minf(2.8, 0.3 + _far_cards(visible.deck) * 0.7)
+			"far_strength": score += minf(9.0, 1.5 + _far_cards(visible.deck) * 2.2) * (0.7 + 0.3 * amount)
 			"unseal": score += 1.85
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
@@ -258,6 +261,10 @@ func _held_cards(deck: Array) -> int:
 
 func _retain_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].get("retain", false)).size()
+
+func _far_cards(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return effect.kind == "omen" and effect.has("dawns"))).size()
 
 func _omen_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

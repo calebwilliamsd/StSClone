@@ -39,13 +39,14 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"fulfilled", "attack_fulfilled", "omen_ward",
 	"attack_held", "block_held", "area_held", "wind", "held_guard", "turn_wind",
 	"set_block", "turn_set", "kept", "kept_blast", "attack_shatter",
-	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast"]
+	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast",
+	"hasten", "far_guard", "far_strength"]
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
 	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
-	"turn_set", "kept_blast", "turn_mote", "mote_blast"]
+	"turn_set", "kept_blast", "turn_mote", "mote_blast", "far_guard", "far_strength"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn", "held_guard": "heldGuardTurn"}
@@ -139,6 +140,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill", "any"]:
 			return false
 		if effect.kind == "omen":
+			if effect.get("dawns", 2) != 2:
+				return false
 			return effect.effects.all(func(bonus):
 				return _valid_card_effect(bonus, status_names, false) and bonus.kind in OMEN_EFFECTS)
 		return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
@@ -191,13 +194,13 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount == 1
 		"exhaust_strength", "follow_guard", "omen_guard", "temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", \
 				"turn_splinter", "splinter_power", "break_guard", "weak_guard", "omen_ward", "wind", "held_guard", "turn_wind", \
-				"turn_set", "kept_blast", "turn_mote", "mote_blast":
+				"turn_set", "kept_blast", "turn_mote", "mote_blast", "far_guard", "far_strength":
 			return allow_conditional and effect.amount > 0
 		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled", \
 				"attack_held", "block_held", "area_held", "attack_motes", "area_motes", "block_motes":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
-		"unseal", "unseal_latest", "unseal_all", "echo_omen", "rechart", "dawn_echo", "scorch_hold":
+		"unseal", "unseal_latest", "unseal_all", "echo_omen", "hasten", "rechart", "dawn_echo", "scorch_hold":
 			return allow_conditional and effect.amount == 1
 	return true
 
@@ -740,11 +743,31 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		for enemy in state.enemies:
 			_give_status(state, enemy, "strength", rising_strength)
 	if not state.get("omens", []).is_empty():
-		for _omen in state.omens:
+		for _omen in range(_ready_omens_first(state)):
 			state.actionQueue.append({"type": "resolve_omen"})
 		var first_omen: int = state.events.size()
 		_drain_action_queue(state)
 		_count_tally(state, "omen", _events_since(state, first_omen, "omen_resolve").size())
+		if state.result == null and not state.omens.is_empty():
+			_trigger_far_guard(state)
+
+# Far Omens on their first dawn move behind the others and stay queued. Returns how many are ready.
+func _ready_omens_first(state: Dictionary) -> int:
+	var waiting: Array = state.omens.filter(func(omen): return omen.get("wait", 0) > 0)
+	if waiting.is_empty():
+		return state.omens.size()
+	var ready: Array = state.omens.filter(func(omen): return omen.get("wait", 0) == 0)
+	for omen in waiting:
+		omen.erase("wait")
+	state.omens = ready + waiting
+	return ready.size()
+
+# Every copy answers each Omen still waiting after dawn. Dexterity applies once per copy.
+func _trigger_far_guard(state: Dictionary) -> void:
+	for power in _power_effects(state, "far_guard"):
+		var amount := maxi(0, power.amount * state.omens.size() + int(state.player.status.dexterity))
+		_log(state, "far_guard", {"actor": state.player.name, "source": power.source, "amount": amount})
+		_gain_block(state, state.player, amount)
 
 func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 	var player: Dictionary = state.player
@@ -923,7 +946,7 @@ func _trigger_kept_blast(state: Dictionary) -> bool:
 
 # The Omens that will resolve at dawn, with the front one repeated for each Second Dawn in play.
 static func dawn_omens(visible: Dictionary) -> Array:
-	var waiting: Array = visible.get("omens", []).duplicate()
+	var waiting: Array = visible.get("omens", []).filter(func(omen): return omen.get("wait", 0) == 0)
 	if not waiting.is_empty():
 		for _echo in range(visible.get("dawn_echo", 0)):
 			waiting.push_front(waiting[0])
@@ -1177,8 +1200,18 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"omen":
 			if state.has("omens"):
 				var target := enemy_index if _needs_target(effect.effects, "") else -1
-				state.omens.append({"target": target, "effects": effect.effects.duplicate(true)})
+				var pending := {"target": target, "effects": effect.effects.duplicate(true)}
+				if effect.has("dawns"):
+					pending["far"] = true
+					pending["wait"] = int(effect.dawns) - 1
+				state.omens.append(pending)
 				_log(state, "omen_set", {"actor": player.name, "target": target})
+		"hasten":
+			var hurried := 0
+			for pending in state.get("omens", []):
+				hurried += int(pending.erase("wait"))
+			if hurried > 0:
+				_log(state, "hasten", {"actor": player.name, "amount": hurried})
 		"echo_omen":
 			if not state.get("omens", []).is_empty():
 				state.omens.append(state.omens[0].duplicate(true))
@@ -1223,6 +1256,10 @@ func _resolve_omen(state: Dictionary, unsealed := false, latest := false) -> voi
 	state.omensKept += 1
 	_apply_card_bonuses(state, pending.effects, pending.target)
 	_trigger_omen_wards(state)
+	if pending.get("far", false) and state.player.hp > 0:
+		for power in _power_effects(state, "far_strength"):
+			_log(state, "far_strength", {"actor": state.player.name, "source": power.source, "amount": power.amount})
+			_give_status(state, state.player, "strength", power.amount)
 	if unsealed:
 		_trigger_unseal_blast(state)
 		return
@@ -2433,6 +2470,12 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
 		visible["omens_kept"] = state.omensKept
+		var pole: int = _power_effects(state, "far_strength").reduce(func(total, power): return total + power.amount, 0)
+		if pole > 0:
+			visible["far_strength"] = pole
+		var night: int = _power_effects(state, "far_guard").reduce(func(total, power): return total + power.amount, 0)
+		if night > 0:
+			visible["far_guard"] = night
 		var omen_ward := 0
 		for power in _power_effects(state, "omen_ward"):
 			omen_ward += maxi(0, power.amount + state.player.status.dexterity)

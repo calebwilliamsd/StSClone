@@ -270,6 +270,8 @@ const LAB_DECKS := [
 		"relics": ["dawnCompass"]},
 	{"key": "opensky", "label": "Starreader · Open Sky", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
+	{"key": "longnight", "label": "Starreader · Long Night", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
 	{"key": "keptstars", "label": "Starreader · Kept Stars", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
 	{"key": "astralvigil", "label": "Starreader · Own Relics", "character": Characters.STARREADER,
@@ -1019,10 +1021,16 @@ func _render() -> void:
 		elif event.kind == "turn_poison":
 			lines.append("%s  ·  %d Poison to all" % [event.source, event.amount])
 		elif event.kind == "omen_set":
-			lines.append("Omen set for next turn")
+			lines.append("Omen set")
 		elif event.kind == "omen_resolve":
 			lines.append("Last queued Omen unsealed" if event.get("latest", false) else (
 				"Omen unsealed" if event.unsealed else "Omen released"))
+		elif event.kind == "hasten":
+			lines.append("%d Far Omen%s will arrive at the next dawn" % [event.amount, "" if event.amount == 1 else "s"])
+		elif event.kind == "far_guard":
+			lines.append("%s  ·  +%d Block for waiting Omens" % [event.source, event.amount])
+		elif event.kind == "far_strength":
+			lines.append("%s  ·  +%d Strength from a Far Omen" % [event.source, event.amount])
 		elif event.kind == "omen_rechart":
 			lines.append("Newest Omen moved to front")
 		elif event.kind == "omen_echo":
@@ -1064,9 +1072,13 @@ func _render_omens(current: Dictionary) -> void:
 		if omen.target >= 0:
 			var enemy: Dictionary = current.enemies[omen.target]
 			text += " · %s%s" % [enemy.name, " (defeated)" if enemy.hp <= 0 else ""]
+		if omen.get("wait", 0) > 0:
+			text += " · in 2 dawns"
 		entries.append("%d. %s" % [index + 1, text])
 	omen_label.text = "OMENS  —" if entries.is_empty() else "OMENS  %d\n%s" % [entries.size(), entries[0]]
 	omen_label.tooltip_text = "Omens resolve in listed order at the start of your next turn. Unseal resolves the first Omen now."
+	if current.omens.any(func(omen): return omen.get("wait", 0) > 0):
+		omen_label.tooltip_text += "\nAn Omen marked 2 dawns stays queued through the next one, behind the others."
 	omen_label.tooltip_text += "\nOmens resolved this turn: %d." % current.omens_kept
 	if not entries.is_empty():
 		omen_label.tooltip_text += "\n\n" + "\n".join(entries)
@@ -1506,7 +1518,7 @@ func _animate_feedback(events: Array) -> void:
 		elif event.kind == "follow_guard" and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#c6b2e5")
-		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard"] and event.amount > 0:
+		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard", "far_guard"] and event.amount > 0:
 			panel = hero_panel
 			tint = Color("#bfc1ee")
 		elif event.kind == "omen_resolve" and event.get("latest", false):
@@ -1751,7 +1763,13 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Follow %s\n%s" % ["any card" if effect.after == "any" else str(effect.after).capitalize(), bonus])
 			"omen":
 				var bonus := effect_text(effect.effects, definitions, compact)
-				parts.append("Omen\n%s" % (bonus.replace("\n", " · ") if compact else bonus))
+				parts.append("%s\n%s" % ["Far Omen" if effect.has("dawns") else "Omen", (bonus.replace("\n", " · ") if compact else bonus)])
+			"hasten":
+				parts.append("Far Omens arrive next dawn")
+			"far_guard":
+				parts.append("Each dawn:\n+%d Block per Omen still waiting" % amount)
+			"far_strength":
+				parts.append("When a Far Omen resolves:\nGain %d Strength" % amount)
 			"unseal":
 				parts.append("Unseal front Omen")
 			"unseal_latest":
@@ -1814,7 +1832,18 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAfter Follow, copy Poison from the chosen enemy.\nEach other living enemy gains that many stacks.\nThe source keeps its Poison."
 	if card.effects.any(func(effect): return effect.kind == "follow_guard"):
 		detail += "\nWhile active, gain this Block after your first Follow each turn.\nDexterity applies to the Block."
-	if card.effects.any(func(effect): return effect.kind == "omen"):
+	if card.effects.any(func(effect): return effect.kind == "omen" and effect.has("dawns")):
+		detail += "\nA Far Omen resolves at the start of the turn after next. Unseal can resolve it sooner."
+		if card.target:
+			detail += "
+Its targeted effects require the chosen enemy to survive."
+	if card.effects.any(func(effect): return effect.kind == "hasten"):
+		detail += "\nAffects every Far Omen already queued. They resolve at the start of your next turn."
+	if card.effects.any(func(effect): return effect.kind == "far_guard"):
+		detail += "\nCounts the Omens left after the others resolve. Dexterity applies once per copy of this Power."
+	if card.effects.any(func(effect): return effect.kind == "far_strength"):
+		detail += "\nWorks at dawn and with Unseal. Repeats from Second Dawn do not count."
+	if card.effects.any(func(effect): return effect.kind == "omen" and not effect.has("dawns")):
 		detail += "\nAn Omen resolves at the start of your next turn. Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "unseal"):
 		detail += "\nUnseal resolves your first queued Omen now."
@@ -1835,7 +1864,7 @@ func _card_tooltip(card: Dictionary) -> String:
 	if card.effects.any(func(effect): return effect.kind == "omen_guard"):
 		detail += "\nOnly an Omen released at dawn grants this Block.\nDexterity applies once per copy of this Power."
 	if card.effects.any(func(effect): return effect.kind == "rechart"):
-		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first."
+		detail += "\nRechart changes order only when two or more Omens are queued. The front Omen resolves or Unseals first, but at dawn a waiting Far Omen lets the others go ahead."
 	if card.effects.any(func(effect): return effect.kind == "quench"):
 		detail += "\nQuench spends available Heat up to its cap.\nEach spent Heat gives 2 Block; Dexterity applies once."
 	if card.effects.any(func(effect): return effect.kind == "quench" and effect.get("draw_at", 0) > 0):
@@ -1951,7 +1980,8 @@ func _on_card_pressed(uid: int) -> void:
 				selected_uid = uid
 				message_label.text = "Choose a living enemy for %s. Escape cancels." % item.name
 				if item.effects.any(func(effect): return effect.kind == "omen"):
-					message_label.text += " Omen effects resolve next turn."
+					message_label.text += " Omen effects resolve %s." % ("in 2 turns" if item.effects.any(
+						func(effect): return effect.has("dawns")) else "next turn")
 				if not current.get("omens", []).is_empty() and item.effects.any(func(effect): return effect.kind == "unseal"):
 					var omen_target: int = current.omens[0].target
 					if omen_target >= 0 and current.enemies[omen_target].hp > 0:

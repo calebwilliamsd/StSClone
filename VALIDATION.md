@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 11, 2026 — Long Night cards
+
+- Campaign version 103 adds eight Starreader cards, for 60 of 75. They add Far Omens, which wait through one dawn before they resolve.
+- 176 Starreader, 177 Mothbinder, 182 Glasswright, 188 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 18 Kilnward event, 102 neutral card and 880 slice checks passed, along with the campaign screen checks. The Starreader suite now checks its own total too.
+- The independent review found no defects in the rules, replay or saves. It covered 4,060 random fights with the new cards, 191 restored fights and 2,080 random fights at versions 60 to 102 that matched the previous commit. It found no endless turn. It did find that the Far Omen and Rechart tooltips left out part of the rules, and that the bot saw no value in upgrading Polestar. Those are fixed, and six checks were added for faults the tests would have missed.
+- The recording showed that the targeting message still said "next turn" for Far Omens. That is fixed too.
+
+| Fresh seeds, final cards | v102 | v103 |
+|---|---:|---:|
+| Final measure, 260000–264199 | 992 of 4,200 (23.6%) | 1,080 of 4,200 (25.7%) |
+| Pilgrim, 260000–261399 | 1,246 of 1,400 (89.0%) | 1,278 of 1,400 (91.3%) |
+| Final measure before the bot fix, 240000–244199 | 1,008 of 4,200 | 1,085 of 4,200 |
+| Pilgrim before the bot fix, 240000–241399 | 1,264 of 1,400 | 1,284 of 1,400 |
+| Final measure with replay and save checks, 29600–29695 and 29800–29895 | 55 of 192 | 49 of 192 |
+| Pilgrim with replay and save checks, same seeds | 179 of 192 | 180 of 192 |
+
+- The last two rows used legal actions, reproduced every simulated combat and restored the terminal save exactly. The first draft won 1,436 of 4,200 tuning runs against 1,016 without the cards, so the payoffs were cut before release. Human balance remains open.
+
+| Card | Reward offers (same replayed seeds) | Drafted |
+|---|---:|---:|
+| Far Arrow | 274 | 104 |
+| Deep Ward | 255 | 57 |
+| Hasten Dawn | 251 | 131 |
+| Night Map | 110 | 53 |
+| Distant Storm | 120 | 108 |
+| The Long Night | 103 | 40 |
+| Great Year | 43 | 42 |
+| Polestar | 37 | 22 |
+
+- The recording shows a seeded fight with all the new effects. It uses a short deck, an upgraded Polestar and Overwound Spring so that they all appear. [Long Night recording](dist/Bellwrought-Long-Night-Cards.mp4)
+- The Windows build exported cleanly and the ZIP contains the executable and both Godot notices. The packaged executable was not launched for this batch.
+
 ## December 11, 2026 — Dustwing cards
 
 - Campaign version 102 adds eight Mothbinder cards, for 60 of 75. They create the existing Dust Motes or count the Motes played this fight.

@@ -868,6 +868,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSTWING_REWARDS_VERSION, 29000, 96)
 	if "--dustwing-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSTWING_REWARDS_VERSION, 29100, 96)
+	if "--longnight-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.LONG_NIGHT_REWARDS_VERSION, 29600, 96)
+	if "--longnight-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.LONG_NIGHT_REWARDS_VERSION, 29800, 96)
 	if "--balance-fresh" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.CARD_BALANCE_VERSION, 28600, 96)
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.CARD_BALANCE_VERSION, 28700, 96)

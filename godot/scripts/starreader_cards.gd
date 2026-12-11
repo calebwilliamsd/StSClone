@@ -20,6 +20,10 @@ static func _status(target: String, status: String, amount: int) -> Dictionary:
 static func _omen(effects: Array) -> Dictionary:
 	return {"kind": "omen", "effects": effects}
 
+# A Far Omen waits for the second dawn after it is set.
+static func _far(effects: Array) -> Dictionary:
+	return {"kind": "omen", "dawns": 2, "effects": effects}
+
 # Fulfilled effects need at least one Omen to have resolved this turn, at dawn or by Unseal.
 static func _fulfilled(effects: Array) -> Dictionary:
 	return {"kind": "fulfilled", "effects": effects}
@@ -321,6 +325,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
 			"effects": [_effect("block", 8), _fulfilled([_status("self", "strength", 2)])],
 			"upgrade": {"effects": [_effect("block", 12), _fulfilled([_status("self", "strength", 2)])]}
+		},
+		"starFarArrow": {
+			"name": "Far Arrow", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_hit(3), _far([_hit(14)])],
+			"upgrade": {"effects": [_hit(4), _far([_hit(18)])]}
+		},
+		"starDeepWard": {
+			"name": "Deep Ward", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _far([_effect("block", 12)])],
+			"upgrade": {"effects": [_effect("block", 4), _far([_effect("block", 16)])]}
+		},
+		"starHasten": {
+			"name": "Hasten Dawn", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _effect("draw", 1), _effect("hasten", 1)],
+			"upgrade": {"effects": [_effect("block", 10), _effect("draw", 1), _effect("hasten", 1)]}
+		},
+		"starNightMap": {
+			"name": "Night Map", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_far([_effect("energy", 2), _effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 4), _far([_effect("energy", 2), _effect("draw", 2)])]}
+		},
+		"starDistantStorm": {
+			"name": "Distant Storm", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_effect("area", 3), _far([_effect("area", 12)])],
+			"upgrade": {"effects": [_effect("area", 4), _far([_effect("area", 16)])]}
+		},
+		"starLongNight": {
+			"name": "The Long Night", "type": "power", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("far_guard", 5)],
+			"upgrade": {"effects": [_effect("block", 8), _effect("far_guard", 7)]}
+		},
+		"starGreatYear": {
+			"name": "Great Year", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_hit(7), _far([_hit(30)])],
+			"upgrade": {"effects": [_hit(9), _far([_hit(40)])]}
+		},
+		"starPolestar": {
+			"name": "Polestar", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _effect("far_strength", 1)],
+			"upgrade": {"effects": [_effect("block", 7), _effect("far_strength", 2)]}
 		}
 	}
 
@@ -361,5 +413,9 @@ static func deck_presets() -> Dictionary:
 		"keptstars": [
 			"starMorningEdge", "starKeptPromise", "starHush", "starReckoning", "starDawnkeeper", "starAnsweredCall",
 			"starConjunction", "starFateKept", "starRise", "starShelter", "starRing", "starCounterglow", "starShatter", "starSurveyor"
+		],
+		"longnight": [
+			"starFarArrow", "starDeepWard", "starHasten", "starNightMap", "starDistantStorm", "starLongNight",
+			"starGreatYear", "starPolestar", "starRise", "starShelter", "starHour", "starCounterglow", "starShatter", "starPlumbLine"
 		]
 	}

@@ -9,6 +9,8 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Save = preload("res://scripts/run_save.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 
+const EXPECTED_CHECKS := 176
+
 var checks := 0
 var failures := 0
 
@@ -39,8 +41,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers fifty-two cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 52 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers sixty cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 60 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -136,7 +138,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 50 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 58 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -163,7 +165,10 @@ func _exercise() -> void:
 	_verify_vigil_campaign(Run.new(42, [], 3, 0, Characters.ASTRAL_VIGIL_REWARDS_VERSION, Characters.STARREADER), rules)
 	_verify_open_sky(rules)
 	_verify_kept_stars(rules)
+	_verify_long_night(rules)
 	await _exercise_screen()
+	# A script error ends a section early without failing it, so the count is checked too.
+	_check("every Starreader check ran", checks == EXPECTED_CHECKS - 1)
 	print("Starreader checks: %d total, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -654,6 +659,169 @@ func _verify_kept_stars(rules: RefCounted) -> void:
 	_check("a v98 campaign fight with Fulfilled restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "fulfilled"))
 
+func _verify_long_night(rules: RefCounted) -> void:
+	var end := {"type": "end"}
+	var guard_omen := {"target": -1, "effects": [{"kind": "block", "amount": 1}]}
+	var far := _sky_fight(rules, ["starFarArrow", "starRise"])
+	far.enemies[0].hp = 200
+	_play(rules, far, "starFarArrow", 0)
+	_play(rules, far, "starRise", 0)
+	_check("Far Arrow hits for 3 and its Omen is marked to wait", far.enemies[0].hp == 192 and rules.view(far).omens[0].wait == 1
+		and not far.omens[1].has("wait"))
+	_check("the dawn forecast leaves out Far Omens on their first dawn", Rules.dawn_omens(rules.view(far)) == [far.omens[1]])
+	far.player.block = 99
+	var begun: int = far.events.size()
+	rules.dispatch(far, end)
+	var dawn: Array = far.events.slice(begun).filter(func(event): return event.kind == "omen_resolve")
+	_check("only the ordinary Omen resolves at the first dawn, even from the back", dawn.size() == 1 and far.omens.size() == 1
+		and far.omens[0].effects[0].amount == 14 and not far.omens[0].has("wait") and rules.view(far).omens_kept == 1)
+	far.player.block = 99
+	far.enemies[0].block = 0
+	begun = far.events.size()
+	rules.dispatch(far, end)
+	_check("the Far Omen hits for 14 at the second dawn", far.omens.is_empty()
+		and far.events.slice(begun).any(func(event): return event.kind == "damage" and event.get("target", -1) == 0 and event.amount + event.absorbed == 14))
+
+	var early := _sky_fight(rules, ["starFarArrow", "starShatter"])
+	_play(rules, early, "starFarArrow", 0)
+	_play(rules, early, "starShatter", 0)
+	_check("Unseal releases a Far Omen at once", early.enemies[0].hp == 60 - 3 - 5 - 14 and early.omens.is_empty())
+
+	var hurry := _sky_fight(rules, ["starDeepWard", "starDeepWard", "starHasten", "starWard"])
+	hurry.piles.draw = hurry.piles.hand.filter(func(item): return item.card == "starWard")
+	hurry.piles.hand = hurry.piles.hand.filter(func(item): return item.card != "starWard")
+	_play(rules, hurry, "starDeepWard")
+	_play(rules, hurry, "starDeepWard")
+	_play(rules, hurry, "starHasten")
+	_check("Hasten Dawn gives 7 Block, draws 1 and hurries every Far Omen", hurry.player.block == 13 and hurry.piles.hand.size() == 1
+		and hurry.omens.all(func(omen): return not omen.has("wait")) and _events(hurry, "hasten")[0].amount == 2)
+	hurry.player.block = 99
+	rules.dispatch(hurry, end)
+	_check("hurried Far Omens give 12 Block each at the next dawn", hurry.player.block == 24 and hurry.omens.is_empty())
+	var idle := _sky_fight(rules, ["starHasten"])
+	idle.omens.append(guard_omen.duplicate(true))
+	_play(rules, idle, "starHasten")
+	_check("Hasten Dawn leaves ordinary Omens alone", _events(idle, "hasten").is_empty() and idle.omens == [guard_omen])
+
+	var map := _sky_fight(rules, ["starNightMap", "starHour", "starWard", "starWard"])
+	map.piles.draw = map.piles.hand.filter(func(item): return item.card == "starWard")
+	map.piles.hand = map.piles.hand.filter(func(item): return item.card != "starWard")
+	_play(rules, map, "starNightMap")
+	_play(rules, map, "starHour")
+	_check("Night Map gives 2 Energy and 2 cards when released", map.energy == 14 and map.piles.hand.size() == 2 and map.piles.exhaust.size() == 2)
+
+	var storm := _sky_fight(rules, ["starDistantStorm", "starShatter"], "rookery")
+	_play(rules, storm, "starDistantStorm")
+	_check("Distant Storm hits every enemy for 3", storm.enemies.all(func(enemy): return enemy.hp == 57))
+	_play(rules, storm, "starShatter", 0)
+	_check("its Far Omen hits every enemy for 12", storm.enemies[0].hp == 40 and storm.enemies[1].hp == 45)
+
+	var night := _sky_fight(rules, ["starLongNight", {"card": "starLongNight", "upgraded": true}, "starDeepWard", "starDeepWard"])
+	_play(rules, night, "starLongNight")
+	_play(rules, night, "starLongNight")
+	_check("the view sums both Long Nights", night.player.block == 14 and rules.view(night).far_guard == 12)
+	_play(rules, night, "starDeepWard")
+	_play(rules, night, "starDeepWard")
+	night.player.status.dexterity = 1
+	night.player.block = 99
+	rules.dispatch(night, end)
+	_check("each Long Night pays for 2 waiting Omens, with Dexterity once", night.player.block == 11 + 15)
+	night.player.block = 99
+	rules.dispatch(night, end)
+	_check("with nothing left waiting it pays nothing", night.player.block == 2 * 13 and _events(night, "far_guard").size() == 2)
+
+	var pole := _sky_fight(rules, ["starPolestar", {"card": "starPolestar", "upgraded": true}, "starGreatYear", "starShatter", "starRise", "starShatter"])
+	pole.enemies[0].hp = 200
+	_play(rules, pole, "starPolestar")
+	_play(rules, pole, "starPolestar")
+	_play(rules, pole, "starGreatYear", 0)
+	_check("Great Year hits for 7 and waits", pole.enemies[0].hp == 193 and pole.player.status.strength == 0 and rules.view(pole).far_strength == 3)
+	_play(rules, pole, "starShatter", 0)
+	_check("its Far Omen hits for 30, then both Polestars give Strength", pole.enemies[0].hp == 193 - 5 - 30 and pole.player.status.strength == 3)
+	_play(rules, pole, "starRise", 0)
+	_play(rules, pole, "starShatter", 0)
+	_check("an ordinary Omen does not move Polestar", pole.player.status.strength == 3)
+	var doubled := _sky_fight(rules, ["starPolestar", "starSecondDawn", "starDeepWard"])
+	_play(rules, doubled, "starPolestar")
+	_play(rules, doubled, "starSecondDawn")
+	_play(rules, doubled, "starDeepWard")
+	for _dawn in range(2):
+		doubled.player.block = 99
+		rules.dispatch(doubled, end)
+	_check("Second Dawn repeats a Far Omen's effects but not Polestar", doubled.player.block == 24 and doubled.player.status.strength == 1)
+	var sealed := _sky_fight(rules, ["starPolestar", "starFarSeal", "starDeepWard", "starHasten"])
+	_play(rules, sealed, "starPolestar")
+	_play(rules, sealed, "starDeepWard")
+	_play(rules, sealed, "starFarSeal")
+	_check("Polestar answers a Far Omen released from the back", sealed.player.status.strength == 1 and sealed.omens.is_empty())
+	var rushed := _sky_fight(rules, ["starPolestar", "starHasten", "starDeepWard"])
+	_play(rules, rushed, "starPolestar")
+	_play(rules, rushed, "starDeepWard")
+	_play(rules, rushed, "starHasten")
+	rushed.player.block = 99
+	rules.dispatch(rushed, end)
+	_check("a hurried Far Omen still moves Polestar", rushed.player.status.strength == 1 and rushed.player.block == 12)
+	var clumsy := _sky_fight(rules, ["starLongNight", "starDeepWard"])
+	_play(rules, clumsy, "starLongNight")
+	_play(rules, clumsy, "starDeepWard")
+	clumsy.player.status.dexterity = -9
+	clumsy.player.block = 99
+	rules.dispatch(clumsy, end)
+	_check("negative Dexterity cannot push The Long Night below zero", clumsy.player.block == 0 and _events(clumsy, "far_guard")[0].amount == 0)
+	var missed := _sky_fight(rules, ["starGreatYear"], "rookery")
+	_play(rules, missed, "starGreatYear", 0)
+	missed.enemies[0].hp = 0
+	for _dawn in range(2):
+		missed.player.block = 99
+		rules.dispatch(missed, end)
+	_check("a Far Omen does nothing once its target is dead", missed.enemies[1].hp == 60 and missed.omens.is_empty())
+	var twin := _sky_fight(rules, ["starFarArrow", "starTwinDawn"])
+	_play(rules, twin, "starFarArrow", 0)
+	_play(rules, twin, "starTwinDawn")
+	_check("a copied Far Omen waits as long as the first", twin.omens.size() == 2 and twin.omens[0] == twin.omens[1] and twin.omens[1].wait == 1)
+
+	for case in [["starFarArrow", 56, 0, 18], ["starDeepWard", 60, 4, 16], ["starHasten", 60, 10, 0], ["starNightMap", 60, 4, 2],
+			["starDistantStorm", 56, 0, 16], ["starLongNight", 60, 8, 0], ["starGreatYear", 51, 0, 40], ["starPolestar", 60, 7, 0]]:
+		var better := _sky_fight(rules, [{"card": case[0], "upgraded": true}])
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and (better.omens[0].effects[0].amount if not better.omens.is_empty() else 0) == case[3])
+	for bad in [["starFarArrow", {"kind": "omen", "dawns": 3, "effects": [{"kind": "block", "amount": 1}]}], ["starHasten", {"kind": "hasten", "amount": 2}],
+			["starLongNight", {"kind": "far_guard", "amount": 0}], ["starPolestar", {"kind": "far_strength", "amount": 0}], ["starDeepWard", {"kind": "far_guard", "amount": 3}]]:
+		var definitions := Content.cards()
+		definitions[bad[0]].effects[0] = bad[1]
+		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.DUSTWING_REWARDS_VERSION, Characters.STARREADER)
+	var current := Run.new(42, [], 3, 0, Characters.LONG_NIGHT_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v103 adds exactly eight Starreader offers beside the same starter and map", added.size() == 8 and prior.initial_deck == current.initial_deck
+		and added.all(func(id): return id in Content.deck_presets().longnight) and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v103 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.DUSTWING_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.LONG_NIGHT_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().longnight, 3, 0, Characters.LONG_NIGHT_REWARDS_VERSION, Characters.STARREADER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.DUSTWING_REWARDS_VERSION
+	_check("v102 rejects a version 103 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(60):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v103 campaign fight with Far Omens restores exactly", restored.ok and restored.combat == combat
+		and combat.events.filter(func(event): return event.kind == "omen_resolve").size() > 1)
+
 func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)
 	var old_pool: Array = prior._reward_pool()
@@ -695,6 +863,15 @@ func _exercise_screen() -> void:
 		and battle.stage.hero.has_node("Body/Astrolabe") and battle.omen_label.text == "OMENS  —"
 	_check("character picker loads the 3D Starreader and Omen HUD", mounted)
 	if mounted:
+		var queued: Dictionary = battle.rules.view(battle.combat)
+		queued.omens = [{"target": -1, "far": true, "wait": 1, "effects": [{"kind": "energy", "amount": 2}]},
+			{"target": -1, "effects": [{"kind": "energy", "amount": 1}]}]
+		battle._render_omens(queued)
+		_check("the Omen panel marks only the Far Omen as two dawns away", "in 2 dawns" in battle.omen_label.text
+			and battle.omen_label.tooltip_text.count("in 2 dawns") == 1 and "behind the others" in battle.omen_label.tooltip_text)
+		battle._render()
+		_check("a Far Omen card is labelled as one", battle.effect_text(battle.card_definitions.starDeepWard.effects, battle.card_definitions).contains("Far Omen")
+			and not battle.effect_text(battle.card_definitions.starRise.effects, battle.card_definitions).contains("Far Omen"))
 		for _turn in range(2):
 			for card in battle.rules.view(battle.combat).hand:
 				if card.card not in ["starRise", "starShelter"]:

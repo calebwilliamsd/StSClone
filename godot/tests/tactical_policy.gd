@@ -2,6 +2,8 @@ extends RefCounted
 
 const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
+# How much a Far Omen is worth in the queue beside an Omen that arrives at the next dawn.
+const FAR_VALUE := 0.7
 const DIRECT_ATTACKS := ["attack", "charged_attack", "backpressure", "aftertone", "sounding", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 
 # A one-action policy for combat probes. It reads only CombatRules.view output.
@@ -391,15 +393,21 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"omen":
-				score += _omen_value(effect.effects, effect_target, enemies, player) + float(visible.get("omen_ward", 0)) * 0.6
+				var far: bool = effect.has("dawns")
+				score += _omen_value(effect.effects, effect_target, enemies, player) * (FAR_VALUE if far else 1.0) + float(visible.get("omen_ward", 0)) * 0.6
+				if far:
+					score += float(visible.get("far_strength", 0)) * 2.0 + float(visible.get("far_guard", 0)) * 0.8
 				if compass:
 					score += 2.8
 					compass = false
-				omens.append({"effects": effect.effects, "target": effect_target})
+				omens.append({"effects": effect.effects, "target": effect_target}.merged({"wait": 1, "far": true} if far else {}))
 			"unseal", "unseal_latest":
 				if not omens.is_empty():
 					var released: Dictionary = omens.pop_back() if effect.kind == "unseal_latest" else omens.pop_front()
-					score -= _omen_value(released.effects, released.target, enemies, player) * 0.72
+					# A Far Omen is worth less in the queue, so releasing it early gains more.
+					score -= _omen_value(released.effects, released.target, enemies, player) * (0.72 if released.get("wait", 0) == 0 else 0.72 * FAR_VALUE)
+					if released.get("far", false):
+						score += float(visible.get("far_strength", 0)) * 1.3
 					omens_kept += 1
 					block_gain += int(visible.get("omen_ward", 0))
 					if effect.kind == "unseal" and omens.is_empty():
@@ -413,6 +421,16 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += _spark(enemies, amount)
 			"unseal_all":
 				_insert_effects(steps, cursor, omens.map(func(_omen): return {"kind": "unseal", "amount": 1}), -1)
+			"hasten":
+				for pending in omens:
+					if pending.get("wait", 0) > 0:
+						score += _omen_value(pending.effects, pending.target, enemies, player) * (1.0 - FAR_VALUE)
+			"far_guard":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (mini(3, omens.filter(func(pending): return pending.get("wait", 0) > 0).size()) + (1.5 if longer_fight else 0.0)) * 0.8
+			"far_strength":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += amount * (mini(3, omens.filter(func(pending): return pending.get("far", false)).size()) * 1.6 + (5.0 if longer_fight else 0.5))
 			"echo_omen":
 				if not omens.is_empty():
 					score += _omen_value(omens[0].effects, omens[0].target, enemies, player)
