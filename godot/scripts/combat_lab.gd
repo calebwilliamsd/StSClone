@@ -239,6 +239,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible"]},
 	{"key": "emberwork", "label": "Glasswright · Emberwork", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "brimwork", "label": "Glasswright · Brimwork", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -999,6 +1001,8 @@ func _render() -> void:
 			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "brim":
+			lines.append("Brimming  ·  %d+ Heat held" % event.amount)
 		elif event.kind == "set_block":
 			lines.append("Set %d Block" % event.amount)
 		elif event.kind == "kept_block":
@@ -1197,6 +1201,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Temper"
 		elif current.player.get("heat", -1) == 0 and card.effects.any(func(effect): return effect.kind == "cold"):
 			ready = "Cold"
+		elif current.player.has("heat") and _heat_condition_ready(card.effects, int(current.player.heat), "brim"):
+			ready = "Brimming"
 		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
 			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
@@ -1219,7 +1225,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1347,12 +1353,16 @@ func _applies_status(effects: Array, status: String) -> bool:
 	return false
 
 func _temper_ready(effects: Array, heat: int) -> bool:
+	return _heat_condition_ready(effects, heat, "temper")
+
+# Walks earlier Heat gains in the card so the badge matches the moment the rules check.
+func _heat_condition_ready(effects: Array, heat: int, kind: String) -> bool:
 	for effect in effects:
 		if effect.kind == "heat":
 			heat = mini(Characters.HEAT_LIMIT, heat + int(effect.amount))
 		elif effect.kind == "double_heat":
 			heat = mini(Characters.HEAT_LIMIT, heat * 2)
-		elif effect.kind == "temper" and heat >= effect.amount:
+		elif effect.kind == kind and heat >= effect.amount:
 			return true
 	return false
 
@@ -1639,6 +1649,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"cold":
 				var chill := effect_text(effect.effects, definitions, compact)
 				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"brim":
+				var full := effect_text(effect.effects, definitions, compact)
+				parts.append("Brimming (%d+ Heat): %s" % [amount, full.replace("\n", ", ")])
 			"fulfilled":
 				var kept := effect_text(effect.effects, definitions, compact)
 				parts.append("Fulfilled: %s" % kept.replace("\n", ", "))
@@ -1904,6 +1917,8 @@ Its targeted effects require the chosen enemy to survive."
 		detail += "\nYou lose only the Block it uses. With no Block, it deals its base damage."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "brim"):
+		detail += "\nBrimming: This happens only if you hold at least that much Heat at that point. It spends no Heat."
 	if card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS):
 		detail += "\nHeld: Each turn end that this card stays in your hand counts once. Playing it starts the count again."
 	if card.effects.any(func(effect): return effect.kind == "wind"):

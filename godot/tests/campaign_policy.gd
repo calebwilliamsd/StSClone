@@ -140,6 +140,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"kept": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.2 * _set_cards(visible.deck), 0.2, 0.85)
 			"kept_blast": score += amount * minf(1.4, 0.2 + 0.35 * _set_cards(visible.deck))
 			"attack_shatter": score += (amount + minf(effect.limit, 6.0)) * 0.56 - 2.0
+			"brim": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.08 * effect.amount + 0.03 * _heat_makers(visible.deck) - 0.05 * _heat_spenders(visible.deck), 0.1, 0.5)
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
 			"attack_heat": score += (amount + maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))) * 0.56
 			"area_vent": score += amount + 2.6 * (effect.bonus - 0.6)
@@ -193,6 +194,11 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					"strength": 2.4, "dexterity": 2.8}.get(effect.status, 0.0)
 				score += amount * multiplier
 	return score
+
+func _heat_makers(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind in ["heat", "double_heat", "opening_heat"])).size()
 
 func _heat_spenders(deck: Array) -> int:
 	return deck.filter(func(entry):

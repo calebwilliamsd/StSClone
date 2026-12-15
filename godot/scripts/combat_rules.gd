@@ -41,7 +41,8 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"set_block", "turn_set", "kept", "kept_blast", "attack_shatter",
 	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast",
 	"hasten", "far_guard", "far_strength",
-	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold"]
+	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold",
+	"brim"]
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
@@ -133,10 +134,10 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked"]:
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
-		if effect.kind == "temper" and (not _natural(effect.get("amount")) or effect.amount == 0 \
+		if effect.kind in ["temper", "brim"] and (not _natural(effect.get("amount")) or effect.amount == 0 \
 				or effect.amount > Characters.HEAT_LIMIT):
 			return false
 		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill", "any"]:
@@ -423,7 +424,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -1189,6 +1190,11 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"alight":
 			if any_scorched(state.enemies):
 				_log(state, "alight", {"actor": player.name})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"brim":
+			# Brimming checks held Heat without spending it, unlike Temper.
+			if int(player.get("heat", 0)) >= amount:
+				_log(state, "brim", {"actor": player.name, "amount": amount})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"cold":
 			if player.get("heat", 0) == 0:

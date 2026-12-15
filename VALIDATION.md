@@ -2,6 +2,35 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Brimwork cards
+
+- Campaign version 106 adds eight Glasswright cards, for 68 of 75. They add a new condition, Brimming: a bonus that happens only while you hold at least that much Heat, without spending it. Temper spends Heat and Cold needs none, so Brimming rewards saving Heat instead.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 219 Glasswright, 177 Mothbinder, 176 Starreader, 242 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the 10,000 map checks and the campaign screen checks.
+- An independent review found no rules or save defects. It found that the combat lab's Brimming badge ignored Heat the same card gains first, that the card frame had no Brimming colour, and that the bot counted a Heat reader as a Heat maker. All three were fixed.
+- The first values lost about 3 points (619 against 745 of 4,200, seeds 40000–44199), so the cheap cards got cheaper, the thresholds fell from 4–5 Heat to 2–4, and the bot values Brimming less. A second fresh range showed no change, so four commons and uncommons were raised once more. The table uses the final values.
+
+| Final values, fresh seeds | v105 | v106 |
+|---|---:|---:|
+| Final measure, Glasswright, 60000–64199 | 767 of 4,200 (18.3%) | 850 of 4,200 (20.2%) |
+| Final measure with replay and save checks, 31000–31095 | 19 of 96 | 23 of 96 |
+| Pilgrim with replay and save checks, 31000–31095 | 78 of 96 | 83 of 96 |
+
+- The gain is about 2 points on one fresh range of 4,200 seeds, near the edge of what that sample can show. The other characters' pools are unchanged.
+- Bots draft Overflow and Crown Glass almost every time they see them, and never drafted Full Gather. Judge Full Gather and Banked Coals in human play.
+
+| Card | Reward offers, Final measure (31000–31095) | Drafted |
+|---|---:|---:|
+| Molten Lip | 24 | 15 |
+| Gathering Rod | 29 | 17 |
+| Hot Punty | 35 | 7 |
+| Banked Coals | 32 | 12 |
+| Overflow | 15 | 14 |
+| Crucible Wall | 13 | 9 |
+| Crown Glass | 10 | 8 |
+| Full Gather | 6 | 0 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
 ## December 11, 2026 — Mute Belfry events
 
 - Campaign version 105 adds eight events to the third region, for 17 of 50. From this version a run sees every event in a region once before any repeats there.

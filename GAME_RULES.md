@@ -842,6 +842,24 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Brimwork cards
+
+Campaign version 106 adds eight Glasswright cards, for 68 of 75. Version 105 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Molten Lip | Attack, common, 1 | Deal 6 damage. Gain 1 Heat. Brimming 3: deal 5 more. | 9, then 7 |
+| Gathering Rod | Skill, common, 1 | Gain 6 Block. Gain 1 Heat. Brimming 3: gain 5 more Block. | 9, then 6 |
+| Hot Punty | Attack, common, 0 | Deal 4 damage. Brimming 2: draw 1 card. | 6 damage |
+| Banked Coals | Skill, uncommon, 0, Retain | Gain 1 Heat. Brimming 3: gain 1 Energy. | 2 Heat |
+| Overflow | Attack, uncommon, 1 | Deal 6 damage to every enemy. Brimming 3: deal 5 more to every enemy. | 8, then 6 |
+| Crucible Wall | Skill, uncommon, 1 | Gain 9 Block. Brimming 3: Set 6. | 12 Block, Set 8 |
+| Crown Glass | Attack, rare, 2 | Deal 16 damage. Brimming 4: deal 12 more. | 20, then 16 |
+| Full Gather | Skill, rare, 1, Exhaust | Double your Heat. Brimming 6: gain 2 Energy and draw 1 card. | Costs 0 |
+
+- **Brimming N** effects work only if you hold at least N Heat when they resolve, and they spend none of it. The check happens in the card's own order, so Heat the same card gains first counts.
+- A fighter without Heat never meets a Brimming check.
+
 ## Dustwing cards
 
 Campaign version 102 adds eight Mothbinder cards, for 60 of 75. Version 101 and older journals keep their original card pool.
