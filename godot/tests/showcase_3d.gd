@@ -19,6 +19,19 @@ const TURNS := [
 
 var screen
 var instant := false
+# Card batches that have a lab deck but no hand-made showcase. "--batch=KEY" plays any of them.
+const BATCH_SHOWCASES := {
+	"brimwork": {"character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible"], "seed": 1},
+	"annealing": {"character": Characters.GLASSWRIGHT, "relics": ["bankedCrucible"], "seed": 1},
+	"rotsilk": {"character": Characters.MOTHBINDER, "relics": ["spindleCharm"], "seed": 1},
+	"eclosion": {"character": Characters.MOTHBINDER, "relics": ["spindleCharm"], "seed": 1},
+	"pealwork": {"character": Characters.BELLKEEPER, "relics": ["copperLatch"], "seed": 1},
+	"recasting": {"character": Characters.BELLKEEPER, "relics": ["copperLatch"], "seed": 1},
+	"alignment": {"character": Characters.STARREADER, "relics": ["dawnCompass"], "seed": 1},
+	"lodestar": {"character": Characters.STARREADER, "relics": ["dawnCompass"], "seed": 1}
+}
+const BATCH_CARDS_SHOWN := 5
+var batch_key := ""
 var underworks := false
 var glasswright := false
 var forgework := false
@@ -122,6 +135,9 @@ var frame_times: Array[float] = []
 
 func _initialize() -> void:
 	instant = "--instant" in OS.get_cmdline_user_args()
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--batch="):
+			batch_key = argument.trim_prefix("--batch=")
 	underworks = "--underworks" in OS.get_cmdline_user_args()
 	forgework = "--forgework" in OS.get_cmdline_user_args()
 	crucible = "--crucible" in OS.get_cmdline_user_args()
@@ -661,6 +677,12 @@ func _play_showcase() -> void:
 			options["turnFourEnemyStrength"] = oath.boss_turn_four_strength
 		if final_measure:
 			options["bossFourthCardBlock"] = oath.boss_fourth_card_block
+	if batch_key != "":
+		if not BATCH_SHOWCASES.has(batch_key):
+			push_error("Unknown batch %s. Choose one of %s." % [batch_key, ", ".join(BATCH_SHOWCASES.keys())])
+			quit(1)
+			return
+		options = _batch_options(batch_key)
 	screen.prepare_encounter(options)
 	root.add_child(screen)
 	await process_frame
@@ -677,7 +699,12 @@ func _play_showcase() -> void:
 	await _beat(1.15)
 	if measure_frames:
 		process_frame.connect(_record_frame)
-	if final_measure:
+	if batch_key != "":
+		if not await _play_batch_showcase(batch_key):
+			push_error("The %s showcase played too few of its cards or lost." % batch_key)
+			quit(1)
+			return
+	elif final_measure:
 		if not await _play_final_measure_showcase():
 			push_error("Final measure showcase missed its fourth-card Block, earlier oaths, or victory.")
 			quit(1)
@@ -3639,6 +3666,35 @@ func _play_skyturn_showcase() -> bool:
 			or not screen.combat.events.any(func(event): return event.kind == "omen_resolve" and not event.unsealed):
 		return false
 	return await _play_tactical_showcase(["omen_rechart", "siphon", "omen_resolve"])
+
+# Uses the batch's own lab deck against the two-enemy guild hall fight, with a seed from --seed= or the table.
+func _batch_options(key: String) -> Dictionary:
+	var batch: Dictionary = BATCH_SHOWCASES[key]
+	var options := {"seed": batch.seed, "encounter": Campaign.DUET_ENCOUNTER, "hp": 70, "maxHp": 80,
+		"regionName": "The Guild Hall", "deck": Content.deck_presets()[key], "character": batch.character,
+		"relics": batch.relics + ["overwoundSpring"], "potions": ["sparkVial"]}
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--seed="):
+			options.seed = int(argument.trim_prefix("--seed="))
+	return options
+
+# The first eight cards of each batch deck are the batch's own cards; the rest is shared filler.
+func _play_batch_showcase(key: String) -> bool:
+	await _beat(0.8)
+	if not await _play_tactical_showcase(["death"]) or screen.combat.result != "victory":
+		return false
+	var batch_names := {}
+	var all_cards: Dictionary = Content.cards()
+	for entry in Content.deck_presets()[key].slice(0, 8):
+		var id: String = entry if entry is String else entry.card
+		batch_names[all_cards[id].name] = true
+	var played := {}
+	for event in screen.combat.events:
+		if event.kind == "play" and batch_names.has(event.card):
+			played[event.card] = played.get(event.card, 0) + 1
+	print("%s cards played: %s. Victory on turn %d with %d HP." % [key.capitalize(), played, screen.combat.turn,
+		screen.combat.player.hp])
+	return played.size() >= BATCH_CARDS_SHOWN
 
 func _play_tactical_showcase(required_events: Array, stop_on_turn := -1) -> bool:
 	for _step in range(90):

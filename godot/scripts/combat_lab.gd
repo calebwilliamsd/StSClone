@@ -6,6 +6,10 @@ signal command_accepted(commands: Array)
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const CardRevisions = preload("res://scripts/card_revisions.gd")
+const Settings = preload("res://scripts/game_settings.gd")
+const SettingsDialog = preload("res://scripts/settings_dialog.gd")
+const BattleSounds = preload("res://scripts/battle_sounds.gd")
+const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -328,9 +332,16 @@ var resumed_combat: Dictionary = {}
 var leave_battle: Button
 var stage
 var stage_pointer: Control
+var settings_path: String = Settings.DEFAULT_PATH
+var settings_dialog
+var audio
+var sound_revision := 0
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
+	Settings.apply_saved(get_window(), settings_path)
+	audio = Audio.new()
+	add_child(audio)
 	card_definitions = GameContent.cards(card_version)
 	rules = CombatRules.new(card_definitions)
 	_build_interface()
@@ -367,6 +378,15 @@ func _build_interface() -> void:
 	reduced_motion = CheckButton.new()
 	reduced_motion.text = "Reduce motion"
 	header.add_child(reduced_motion)
+	var settings_button := _button("Settings", Color("#4a5167"), Color("#bcaa88"))
+	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_dialog = SettingsDialog.new(settings_path)
+	add_child(settings_dialog)
+	settings_dialog.settings_changed.connect(func(changed: Dictionary):
+		if reduced_motion.button_pressed != changed.reduced_motion:
+			reduced_motion.button_pressed = changed.reduced_motion)
+	settings_button.pressed.connect(settings_dialog.open)
+	header.add_child(settings_button)
 
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 10)
@@ -511,6 +531,9 @@ func _build_interface() -> void:
 	stage_pointer.set_drag_forwarding(Callable(), _can_drop_on_stage, _drop_on_stage)
 	stage_frame.add_child(stage_pointer)
 	reduced_motion.toggled.connect(_motion_changed)
+	reduced_motion.toggled.connect(_save_motion)
+	if Settings.load_from(settings_path).reduced_motion:
+		reduced_motion.button_pressed = true
 	enemy_row = HBoxContainer.new()
 	enemy_row.custom_minimum_size.y = 108
 	enemy_row.add_theme_constant_override("separation", 14)
@@ -599,6 +622,12 @@ func _health_bar(tint: Color) -> ProgressBar:
 	meter.add_theme_stylebox_override("fill", fill)
 	return meter
 
+func _save_motion(enabled: bool) -> void:
+	var settings := Settings.load_from(settings_path)
+	if settings.reduced_motion != enabled:
+		settings.reduced_motion = enabled
+		Settings.save_to(settings, settings_path)
+
 func _motion_changed(enabled: bool) -> void:
 	stage.set_reduced_motion(enabled)
 	if enabled:
@@ -612,6 +641,8 @@ func _start_fight() -> void:
 		return
 	selected_uid = -1
 	selected_potion_slot = -1
+	sound_revision += 1
+	audio.start_ambience()
 	if not run_encounter.is_empty():
 		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
 		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0,
@@ -2204,12 +2235,30 @@ func _commit(command: Dictionary) -> void:
 	if result.ok:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
+		_play_sounds(command, recent)
 		stage.present(command, recent, previous_glaze)
 		command_accepted.emit(combat.commands)
 
+func _play_sounds(command: Dictionary, events: Array) -> void:
+	var revision := sound_revision
+	for cue in BattleSounds.cues(command, events, combat.player.name):
+		if cue.at <= 0.0:
+			audio.play(cue.sound)
+		else:
+			get_tree().create_timer(cue.at).timeout.connect(func():
+				if revision == sound_revision and is_inside_tree():
+					audio.play(cue.sound))
+	if combat.result != null:
+		get_tree().create_timer(0.7).timeout.connect(func():
+			if is_inside_tree():
+				audio.play("victory" if combat.result == "victory" else "defeat", 0.0))
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and (selected_uid >= 0 or selected_potion_slot >= 0):
+		if event.keycode == KEY_F11:
+			Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_ESCAPE and (selected_uid >= 0 or selected_potion_slot >= 0):
 			selected_uid = -1
 			selected_potion_slot = -1
 			message_label.text = "Choose a card to play."

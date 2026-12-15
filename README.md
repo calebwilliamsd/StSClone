@@ -10,11 +10,17 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
 
+### Settings
+
+Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+
+Campaign fights play the vertical slice's synthesized sounds: card plays, light and heavy hits, blocked hits, Block, buffs and debuffs, healing, relics, the enemy turn, the new turn bell, victory and defeat, over the slice's ambience. Route map buttons click. Each command plays at most 14 sounds, so long chains stay readable. Sound never changes a fight: it only reads the events the rules already produced.
+
 ### Vertical slice
 
 Choose **Vertical slice** on the main menu, or start the executable with `-- --vertical-slice`, to play one finished-quality fight against the Drowned Carillon: Blender-built models, painted card art, a fanned and animated hand, drag-to-target, synthesized sound and an animated rewards screen. Drag a card onto the boss or press 1–9 to select, E or Space to end the turn, and Escape or right-click to cancel. Its guard (Block) interrupts the Double Toll when you break it. The full fight is recorded in `dist/Bellwrought-Vertical-Slice.mp4`.
 
-The game opens the route map or resumes your last autosave. The name at the top of the route identifies the act boss from the start. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select an encounter and deck, then choose **Restart fight**. Guard Break can remove the Carillon's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. Campaign victories unlock the next oath. Use **Run history** to browse completed runs. On Windows, run and history files are stored under `%APPDATA%\Godot\app_userdata\Bellwrought` with backup copies.
+The game opens the route map or resumes your last autosave. The name at the top of the route identifies the act boss from the start. Pick a highlighted starting fight, or choose **3D combat demo** to go straight to the Carillon. Select an encounter and deck, then choose **Restart fight**. Guard Break can remove the Carillon's Block to interrupt Double Toll. Iron Ward can use Weak and Block to absorb it. Campaign victories unlock the next oath. Use **Records** to see lifetime statistics for each character, the 17 achievements and the last 20 completed runs. A run that earns an achievement names it on the route map. On Windows, run and history files are stored under `%APPDATA%\Godot\app_userdata\Bellwrought` with backup copies.
 
 The campaign has twenty cumulative difficulty settings. After **Rising toll**, win to unlock **Dwindling wages**, **Hollow cache**, **Flaked start** and **Final measure** in order. An older history with a full Rising toll victory already earns Dwindling wages. Select a setting and choose **New run**. Hover over the oath name to read all active rules. In `dist/Bellwrought-Final-Measure.mp4`, the Saltcoil party gains Block after the fourth card of a turn and Iron Ward plays through to victory.
 
@@ -117,6 +123,8 @@ Six Satchel relics act once when taken, such as adding a potion slot or upgradin
 Six Breakwater relics reward the first enemy turn that your Block stops completely. `--script res://tests/showcase_3d.gd -- --breakwater-relics` plays a seeded fight with all six and is recorded in `dist/Bellwrought-Breakwater-Relics.mp4`.
 
 Six Abacus relics count cards or turns and pay out every time the count fills. `--script res://tests/showcase_3d.gd -- --abacus-relics` plays a seeded fight with all six and is recorded in `dist/Bellwrought-Abacus-Relics.mp4`.
+
+The eight later card batches share one showcase. `--script res://tests/showcase_3d.gd -- --batch=KEY`, with KEY one of brimwork, annealing, rotsilk, eclosion, pealwork, recasting, alignment or lodestar, plays that batch's lab deck against the two-enemy Guild Hall fight and fails unless the hero wins after playing at least five of the batch's cards. Add `--seed=N` for another fight. To record one, add `--fixed-fps 30 --write-movie dist/Bellwrought-Brimwork.avi` before `--script`.
 
 Each act boss offers a bargain relic with an upside and a cost. `dist/Bellwrought-Bargain-Relics.mp4` shows three staged boss passages and a seeded fight with four combat bargains held, including Glass Heart.
 
@@ -225,6 +233,12 @@ Click a card, then click the enemy model or its intent panel. You can also drag 
 The full Carillon fight is recorded locally at `dist/Bellwrought-3D-Polish.mp4` when the demonstration has been exported.
 
 ## Verify
+
+On GitHub, every push to main and every pull request runs all Godot test suites and the JavaScript reference tests (`.github/workflows/tests.yml`). To run every Godot suite at once on Linux or macOS, or in Git Bash on Windows:
+
+```bash
+tools/run_godot_tests.sh /path/to/godot
+```
 
 Run from this folder:
 

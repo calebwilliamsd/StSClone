@@ -8,6 +8,10 @@ const Save = preload("res://scripts/run_save.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const BattleScene = preload("res://scenes/combat_lab.tscn")
 const BattleUI = preload("res://scripts/combat_lab.gd")
+const Settings = preload("res://scripts/game_settings.gd")
+const SettingsDialog = preload("res://scripts/settings_dialog.gd")
+const Audio = preload("res://scripts/slice/slice_audio.gd")
+const Achievements = preload("res://scripts/achievements.gd")
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
@@ -60,12 +64,18 @@ var battle: Control
 var cards: Dictionary
 var relics: Dictionary
 var potions: Dictionary
+var settings_path: String = Settings.DEFAULT_PATH
+var settings_dialog
+var audio
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
 	if "--vertical-slice" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
 		return
+	Settings.apply_saved(get_window(), settings_path)
+	audio = Audio.new()
+	add_child(audio)
 	cards = GameContent.cards()
 	relics = GameContent.relics()
 	potions = GameContent.potions()
@@ -132,6 +142,13 @@ func _build_screen() -> void:
 	lab_button.custom_minimum_size.x = 154
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))
 	header.add_child(lab_button)
+	var settings_button := _button("Settings")
+	settings_button.custom_minimum_size.x = 104
+	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_dialog = SettingsDialog.new(settings_path)
+	add_child(settings_dialog)
+	settings_button.pressed.connect(settings_dialog.open)
+	header.add_child(settings_button)
 
 	var status := HBoxContainer.new()
 	frame.add_child(status)
@@ -160,7 +177,7 @@ func _build_screen() -> void:
 	deck_button.custom_minimum_size.x = 111
 	deck_button.pressed.connect(_show_deck)
 	status.add_child(deck_button)
-	var history_button := _button("Run history")
+	var history_button := _button("Records")
 	history_button.custom_minimum_size.x = 116
 	history_button.pressed.connect(_show_history)
 	status.add_child(history_button)
@@ -214,9 +231,10 @@ func _build_screen() -> void:
 	deck_dialog.add_child(deck_list)
 	add_child(deck_dialog)
 	history_dialog = AcceptDialog.new()
-	history_dialog.title = "Run history"
+	history_dialog.title = "Records"
 	history_list = RichTextLabel.new()
-	history_list.custom_minimum_size = Vector2(540, 460)
+	history_list.custom_minimum_size = Vector2(600, 520)
+	history_list.bbcode_enabled = true
 	history_dialog.add_child(history_list)
 	add_child(history_dialog)
 	potion_dialog = AcceptDialog.new()
@@ -337,6 +355,9 @@ func _button(value: String) -> Button:
 		box.content_margin_left = 11
 		box.content_margin_right = 11
 		button.add_theme_stylebox_override(style_entry[0], box)
+	button.pressed.connect(func():
+		if audio != null:
+			audio.play("button"))
 	return button
 
 func _clear(container: Node) -> void:
@@ -715,15 +736,47 @@ func _record_finished_run() -> bool:
 		return false
 	ledger_recovered = false
 	var new_oath: bool = updated.highest_oath > ledger.highest_oath
+	var earned: Array = Achievements.list().filter(func(entry):
+		return updated.achievements.has(entry.id) and not ledger.get("achievements", {}).has(entry.id))
 	ledger = updated
 	_refresh_oaths()
 	if new_oath:
 		room_message.text = "Unlocked %s." % Campaign.oath(ledger.highest_oath).name
+	if not earned.is_empty():
+		room_message.text = (room_message.text + "\nAchievement: " + ", ".join(earned.map(func(entry): return entry.name)) + ".").strip_edges()
 	return true
 
 func _show_history() -> void:
-	var lines: Array[String] = ["%d completed runs  ·  %d victories\n" % [ledger.attempts, ledger.victories]]
-	for entry in ledger.history:
+	history_list.text = records_text(ledger)
+	history_dialog.popup_centered()
+
+static func _count_text(count: int, one: String, many := "") -> String:
+	return "%d %s" % [count, one if count == 1 else (many if not many.is_empty() else one + "s")]
+
+static func records_text(record: Dictionary) -> String:
+	var lines: Array[String] = ["[b]Statistics[/b]", "%s  ·  %s" % [_count_text(record.attempts, "completed run"), _count_text(record.victories, "victory", "victories")]]
+	var stats: Dictionary = record.get("stats", Achievements.fresh_stats())
+	for id in Characters.IDS:
+		var line: Dictionary = stats[id]
+		var text := "%s: %s, %d won" % [Characters.profile(id).label, _count_text(line.runs, "run"), line.victories]
+		if line.runs > 0:
+			text += " (%d%%), reached %s" % [roundi(100.0 * line.victories / line.runs), Campaign.act(line.furthest_act).name]
+		if line.best_oath >= 0:
+			text += ", hardest win under %s, fastest win in %d rooms" % [Campaign.oath(line.best_oath).name, line.fewest_rooms]
+		if line.trials > 0:
+			text += ", Underworks won %d" % line.trials
+		lines.append(text)
+	var earned: Dictionary = record.get("achievements", {})
+	lines.append("")
+	lines.append("[b]Achievements[/b]  %d of %d" % [earned.size(), Achievements.list().size()])
+	for entry in Achievements.list():
+		if earned.has(entry.id):
+			lines.append("✓ %s · %s  (%s)" % [entry.name, entry.text, earned[entry.id]])
+		else:
+			lines.append("[color=#8f8a80]○ %s · %s[/color]" % [entry.name, entry.text])
+	lines.append("")
+	lines.append("[b]Recent runs[/b]")
+	for entry in record.history:
 		var profile := Characters.profile(entry.get("character", Characters.BELLKEEPER))
 		var summary := "%s  %s  ·  %s  ·  %s\n%s  ·  Seed %d  ·  %d rooms  ·  %d HP" % [
 			entry.date, entry.result.capitalize(), profile.label, Campaign.act(entry.act).name,
@@ -731,10 +784,9 @@ func _show_history() -> void:
 		if entry.has("trial"):
 			summary += "\nThe Underworks · " + ("Engine stopped" if entry.trial == "victory" else "Engine held")
 		lines.append(summary + "\n")
-	if ledger.history.is_empty():
+	if record.history.is_empty():
 		lines.append("Finish a campaign to record your first result.")
-	history_list.text = "\n".join(lines)
-	history_dialog.popup_centered()
+	return "\n".join(lines)
 
 func _card_name(entry: Variant) -> String:
 	var id: String = entry if entry is String else entry.card
@@ -966,3 +1018,8 @@ func _render_room() -> void:
 		for note in state.get("relicNotes", []):
 			room_description.text += "\n%s." % _event_note_text(note) if note.has("event") \
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.keycode == KEY_F11:
+		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
+		get_viewport().set_input_as_handled()

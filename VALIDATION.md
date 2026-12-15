@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Showcases for the last eight card batches
+
+- `showcase_3d.gd -- --batch=KEY` plays any of the eight batches that had a lab deck but no showcase: Brimwork, Annealing, Rotsilk, Eclosion, Pealwork, Recasting, Alignment and Lodestar. Each uses the batch's own lab deck, its character's lab relic and Overwound Spring, 70 of 80 HP, and the Guild Hall duet on seed 1. It passes only on a victory with at least five of the batch's first eight deck cards played.
+- All eight passed at 1440×900 on seed 1. The bot played 6 to 8 different batch cards in each fight and won on turns 2 to 4. Rotsilk ended with the lowest HP, 59.
+- All eight were recorded at 1440×900 and 30 FPS with `--write-movie`, 10 to 15 seconds each, and saved outside the repository as `Bellwrought-Brimwork.mp4` and so on. The fights are short, so they show the cards rather than a hard battle.
+
+## December 15, 2026 — Automatic tests on GitHub
+
+- `tools/run_godot_tests.sh` runs all 20 Godot test suites headless and fails on any failed check, script error, non-zero exit or a suite that stalls past 15 minutes. All 20 passed here in about 3.5 minutes on Linux with Godot 4.7.2; the oath ladder suite takes the longest, about 106 seconds.
+- `.github/workflows/tests.yml` runs that script and `node lab.mjs test` on every push to main and every pull request, with Godot cached between runs. The long balance probes and benches are not part of it.
+
+## December 15, 2026 — Achievements and statistics
+
+- The run ledger now keeps lifetime statistics for each character (runs, wins, furthest act, hardest oath won, fewest rooms in a win, Underworks wins) and 17 achievements with the date each was earned. The **Run history** button is now **Records**, which shows statistics, every achievement (earned or locked) and recent runs. A run that earns an achievement names it on the route map.
+- Achievements cover reaching each act, a first full win, a win with each character and with all four, wins under oaths 5, 10, 15 and the last oath, the Underworks trial, a win with 15 or fewer cards, at full HP, or with 15 or more relics, and finishing with 500 gold. Their names are original.
+- A ledger saved before this change is still valid. On loading, its statistics and achievements are filled in from the runs it still holds. A ledger with unknown achievements, impossible counts or only one of the two new parts is refused, like any other damaged ledger.
+- `tests/test_achievements.gd` adds 23 checks, including a save round trip and the Records text. The act screen, act run, oath ladder, Glasswright and save suites still pass. The Records window was rendered at 1440×900 under a virtual display.
+- Statistics before this change only come from the 20 runs an old ledger keeps, so lifetime counts can start lower than the true totals.
+
+## December 15, 2026 — Campaign combat sound
+
+- Campaign fights and the combat demo now play the vertical slice's synthesized sounds, mapped from the events of each accepted command by `battle_sounds.gd`, over the slice's ambience. Route map buttons click. Sounds go through the Music and SFX buses, so the Settings volumes apply.
+- `tests/test_battle_sounds.gd` adds 12 checks: the sound and timing for each kind of event, the cap of 14 sounds on a long chain that still keeps every kind, and 20 seeded fights where all 1,371 cues name sounds that exist. The act screen, combat display, slice, settings and Mothbinder suites still pass.
+- Not done: there is still no music for the acts or bosses, and no distinct sounds per character or enemy. The sounds were not listened to in this pass, because the test machine has no audio device.
+
+## December 15, 2026 — Settings
+
+- A Settings window on the route map and combat screen sets full screen or a window size, interface size, animation speed, reduced motion, and master, music and sound effect volumes. F11 switches full screen on the map, combat and vertical slice screens. The vertical slice reads the same settings, and its sounds now play through separate music and sound effect buses.
+- Settings are saved as plain JSON apart from run saves, written to a temporary file first. A missing, damaged, oversized or hand-edited file falls back to the default for each bad value, so it never blocks the game or touches a run.
+- `tests/test_settings.gd` adds 28 checks: round trip, damaged and out-of-range files, interface size limits in small windows, bus setup and muting, and the window saving and applying each change. The act screen, combat, combat display, slice, act run, save, map and Glasswright suites still pass.
+- The Settings window was rendered at 1440×900 under a virtual display and read correctly. Full screen and window size were not tried on a real display in this pass, and no new Windows build was made.
+
 ## December 15, 2026 — Lodestar cards
 
 - Campaign version 114 adds the last seven Starreader cards, completing its 75 and the character card target. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).

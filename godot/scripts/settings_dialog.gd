@@ -1,0 +1,146 @@
+extends AcceptDialog
+
+# The Settings window, shared by the route map and the combat screens. Every
+# change is saved and applied at once.
+const Settings = preload("res://scripts/game_settings.gd")
+
+signal settings_changed(settings: Dictionary)
+
+var settings_path: String = Settings.DEFAULT_PATH
+var settings: Dictionary
+var fullscreen: CheckButton
+var resolution: OptionButton
+var ui_scale: OptionButton
+var animation_speed: OptionButton
+var reduced_motion: CheckButton
+var volumes := {}
+var volume_labels := {}
+var scale_note: Label
+var updating := false
+
+const VOLUME_NAMES := {
+	"master_volume": "Master volume",
+	"music_volume": "Music and ambience",
+	"sfx_volume": "Sound effects",
+}
+
+func _init(path: String = Settings.DEFAULT_PATH) -> void:
+	settings_path = path
+	title = "Settings"
+	ok_button_text = "Close"
+	min_size = Vector2i(460, 0)
+	settings = Settings.load_from(settings_path)
+	_build()
+	_show_values()
+
+func _build() -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	add_child(column)
+	fullscreen = CheckButton.new()
+	fullscreen.text = "Full screen (F11)"
+	fullscreen.accessibility_name = "Full screen"
+	fullscreen.toggled.connect(func(value: bool): _change("fullscreen", value, true))
+	column.add_child(fullscreen)
+	resolution = _picker(column, "Window size")
+	for size in Settings.RESOLUTIONS:
+		resolution.add_item("%d × %d" % [size.x, size.y])
+	resolution.item_selected.connect(func(index: int): _change("resolution", Settings.RESOLUTIONS[index], true))
+	ui_scale = _picker(column, "Interface size")
+	for value in Settings.UI_SCALES:
+		ui_scale.add_item("%d%%" % roundi(value * 100))
+	ui_scale.item_selected.connect(func(index: int): _change("ui_scale", Settings.UI_SCALES[index]))
+	scale_note = Label.new()
+	scale_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scale_note.add_theme_font_size_override("font_size", 13)
+	scale_note.modulate = Color(1, 1, 1, 0.75)
+	column.add_child(scale_note)
+	animation_speed = _picker(column, "Animation speed")
+	for value in Settings.ANIMATION_SPEEDS:
+		animation_speed.add_item(("%.1f×" % value).replace(".0×", "×"))
+	animation_speed.item_selected.connect(func(index: int): _change("animation_speed", Settings.ANIMATION_SPEEDS[index]))
+	reduced_motion = CheckButton.new()
+	reduced_motion.text = "Reduce motion"
+	reduced_motion.tooltip_text = "Stops camera sway, idle bobbing and screen shake in combat."
+	reduced_motion.toggled.connect(func(value: bool): _change("reduced_motion", value))
+	column.add_child(reduced_motion)
+	for key in Settings.VOLUME_KEYS:
+		var label := Label.new()
+		column.add_child(label)
+		volume_labels[key] = label
+		var slider := HSlider.new()
+		slider.min_value = 0
+		slider.max_value = 100
+		slider.step = 5
+		slider.custom_minimum_size = Vector2(380, 24)
+		slider.accessibility_name = VOLUME_NAMES[key]
+		slider.value_changed.connect(func(value: float): _change(key, roundi(value)))
+		column.add_child(slider)
+		volumes[key] = slider
+	var restore := Button.new()
+	restore.text = "Restore defaults"
+	restore.pressed.connect(restore_defaults)
+	column.add_child(restore)
+
+func _picker(column: VBoxContainer, label_text: String) -> OptionButton:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var label := Label.new()
+	label.text = label_text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var picker := OptionButton.new()
+	picker.custom_minimum_size = Vector2(170, 36)
+	picker.accessibility_name = label_text
+	row.add_child(picker)
+	return picker
+
+func _show_values() -> void:
+	updating = true
+	fullscreen.button_pressed = settings.fullscreen
+	resolution.select(Settings.RESOLUTIONS.find(settings.resolution))
+	resolution.disabled = settings.fullscreen
+	ui_scale.select(Settings.UI_SCALES.find(settings.ui_scale))
+	animation_speed.select(Settings.ANIMATION_SPEEDS.find(settings.animation_speed))
+	reduced_motion.button_pressed = settings.reduced_motion
+	for key in Settings.VOLUME_KEYS:
+		volumes[key].value = settings[key]
+		volume_labels[key].text = "%s: %d%%" % [VOLUME_NAMES[key], settings[key]]
+	_show_scale_note()
+	updating = false
+
+func _show_scale_note() -> void:
+	var window_size := get_tree().root.size if is_inside_tree() else Vector2i.ZERO
+	var used := Settings.effective_ui_scale(settings.ui_scale, window_size)
+	scale_note.text = "" if is_equal_approx(used, settings.ui_scale) else \
+		"This window is too small for %d%%, so the interface shows at %d%%. A larger window size lifts the limit." % [roundi(settings.ui_scale * 100), roundi(used * 100)]
+	scale_note.visible = not scale_note.text.is_empty()
+
+func _change(key: String, value: Variant, display := false) -> void:
+	if updating:
+		return
+	settings[key] = value
+	_commit(display)
+
+func restore_defaults() -> void:
+	var was_fullscreen: bool = settings.fullscreen
+	var size_before: Vector2i = settings.resolution
+	settings = Settings.defaults()
+	_commit(was_fullscreen != settings.fullscreen or size_before != settings.resolution)
+
+func _commit(display: bool) -> void:
+	settings = Settings.sanitize(settings)
+	Settings.save_to(settings, settings_path)
+	if is_inside_tree():
+		var window := get_tree().root
+		if display:
+			Settings.apply_display(settings, window)
+		Settings.apply(settings, window)
+	_show_values()
+	settings_changed.emit(settings)
+
+func open() -> void:
+	settings = Settings.load_from(settings_path)
+	_show_values()
+	popup_centered()
