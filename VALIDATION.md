@@ -2,6 +2,14 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Achievements and statistics
+
+- The run ledger now keeps lifetime statistics for each character (runs, wins, furthest act, hardest oath won, fewest rooms in a win, Underworks wins) and 17 achievements with the date each was earned. The **Run history** button is now **Records**, which shows statistics, every achievement (earned or locked) and recent runs. A run that earns an achievement names it on the route map.
+- Achievements cover reaching each act, a first full win, a win with each character and with all four, wins under oaths 5, 10, 15 and the last oath, the Underworks trial, a win with 15 or fewer cards, at full HP, or with 15 or more relics, and finishing with 500 gold. Their names are original.
+- A ledger saved before this change is still valid. On loading, its statistics and achievements are filled in from the runs it still holds. A ledger with unknown achievements, impossible counts or only one of the two new parts is refused, like any other damaged ledger.
+- `tests/test_achievements.gd` adds 23 checks, including a save round trip and the Records text. The act screen, act run, oath ladder, Glasswright and save suites still pass. The Records window was rendered at 1440×900 under a virtual display.
+- Statistics before this change only come from the 20 runs an old ledger keeps, so lifetime counts can start lower than the true totals.
+
 ## December 15, 2026 — Campaign combat sound
 
 - Campaign fights and the combat demo now play the vertical slice's synthesized sounds, mapped from the events of each accepted command by `battle_sounds.gd`, over the slice's ambience. Route map buttons click. Sounds go through the Music and SFX buses, so the Settings volumes apply.
