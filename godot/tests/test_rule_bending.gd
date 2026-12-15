@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Checks the rule-bending effects (version 128 onward) and the Mothbinder cards built on them.
+# Checks the rule-bending effects (version 128 onward) and the Mothbinder and Glasswright cards built on them.
 const Characters = preload("res://scripts/characters.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Lab = preload("res://scripts/combat_lab.gd")
 const Policy = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 34
 
 var checks := 0
 var failures := 0
@@ -32,7 +32,7 @@ func _play(rules: RefCounted, combat: Dictionary, id: String, target := -1) -> b
 
 # Starts a fight with exactly these cards in hand, in this order, and a quiet draw pile under them.
 func _fight(rules: RefCounted, hand: Array, encounter := "rookery", character := Characters.MOTHBINDER) -> Dictionary:
-	var filler := "mothGuard" if character == Characters.MOTHBINDER else "closeShutters"
+	var filler: String = {Characters.MOTHBINDER: "mothGuard", Characters.GLASSWRIGHT: "glassApron"}.get(character, "closeShutters")
 	var combat: Dictionary = rules.start({"seed": 7, "encounter": encounter, "character": character,
 		"deck": hand + [filler, filler, filler, filler, filler, filler, filler], "openingHandSize": 0})
 	combat.piles.hand = []
@@ -191,6 +191,43 @@ func _initialize() -> void:
 			if effect.kind in Rules.CARD_EFFECTS.slice(Rules.CARD_EFFECTS.find("bend")) and Lab.effect_text([effect], cards).is_empty():
 				silent.append(id)
 	_check("every new kind has text", silent.is_empty())
+
+	# Glasswright (version 129): Refract makes the next Attack hit every enemy.
+	var moth_era := Content.cards(Characters.MOTH_BENDING_VERSION)
+	_check("saved runs before version 129 keep the old Glasswright cards", moth_era.glassBrightSeam.type == "attack"
+		and cards.glassBrightSeam.type == "skill" and moth_era.glassBrightSeam.get("introduced_in", 0) == cards.glassBrightSeam.get("introduced_in", 0))
+	combat = _fight(group, ["glassPrismEdge", "glassScore", "glassScore"], "kiln_choir", Characters.GLASSWRIGHT)
+	for enemy in combat.enemies:
+		enemy.block = 0
+	_play(group, combat, "glassPrismEdge", 0)
+	var spread: Array = combat.enemies.map(func(enemy): return enemy.hp)
+	_play(group, combat, "glassScore", 0)
+	_check("Refract turns a single hit into a hit on every enemy", combat.enemies.size() > 1
+		and range(combat.enemies.size()).all(func(index): return spread[index] - combat.enemies[index].hp == 6)
+		and combat.refractNext == 0)
+	spread = combat.enemies.map(func(enemy): return enemy.hp)
+	_play(group, combat, "glassScore", 0)
+	_check("Refract covers only the Attacks it names", spread[0] - combat.enemies[0].hp == 6
+		and range(1, combat.enemies.size()).all(func(index): return spread[index] == combat.enemies[index].hp))
+	combat = _fight(rules, ["glassSetMold"], "rookery", Characters.GLASSWRIGHT)
+	_play(rules, combat, "glassSetMold")
+	combat.piles.hand.append(rules._add_card(combat, "glassShard"))
+	_play(rules, combat, "glassShard", 0)
+	_check("Set the Mold makes each Shard charge a Refract", combat.refractNext == 1)
+	_check("Refract reads plainly", Lab.effect_text(cards.glassBrightSeam.effects, cards).contains("hit all foes")
+		and Lab.effect_text(cards.glassPrismEdge.effects, cards).contains("hits all foes"))
+	var glass_run := Run.new(42, ["glassBrightSeam", "glassPrismEdge", "glassDoublePane", "glassGreatPane", "glassCrownGlass"],
+		3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	glass_run.enter(glass_run.legal_rooms()[0])
+	var glass_state: Dictionary = rules.start(glass_run.combat_options())
+	for _step in range(60):
+		if glass_state.result != null:
+			break
+		var choice: Dictionary = Policy.choose(rules.view(glass_state))
+		if choice.is_empty() or not rules.dispatch(glass_state, choice).ok:
+			rules.dispatch(glass_state, {"type": "end"})
+	var glass_restored := Snapshot.restore(Snapshot.take(glass_run, glass_state.commands))
+	_check("a fight with Glasswright rule-bending cards replays exactly", glass_restored.ok and glass_restored.combat == glass_state)
 
 	# Saves
 	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],

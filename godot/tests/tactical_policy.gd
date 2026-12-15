@@ -1151,6 +1151,12 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += 3.0
 			"twin_next":
 				score += amount * (4.0 if remaining_energy > 0 and visible.hand.size() > 1 else 0.5)
+			"refract":
+				var others := 0
+				for enemy in enemies:
+					others += int(enemy.hp > 0)
+				var attacks_left: int = visible.hand.filter(func(item): return item.get("type", "") == "attack").size()
+				score += amount * (others - 1) * (3.0 if remaining_energy > 0 and attacks_left > 0 else 0.3)
 			"swap_block":
 				var theirs: int = enemies[effect_target].block
 				block_gain += theirs - int(player.block)

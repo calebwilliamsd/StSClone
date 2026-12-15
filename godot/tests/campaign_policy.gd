@@ -157,6 +157,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_poison": score += (amount + minf(effect.limit, _poison_cards(visible.deck) * 1.6)) * defensive
 			"invert_block": score += 1.4
 			"twin_next": score += amount * 3.0
+			"refract": score += amount * 3.0
 			"swap_block": score += 2.0
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive

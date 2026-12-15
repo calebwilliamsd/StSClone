@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Glasswright rule-bending cards (version 129)
+
+- Version 129 rewrites 35 Glasswright cards with rule-bending effects and adds Refract (the next Attack hits every enemy). Version 128 and older journals keep the old cards through `card_revisions.gd`; `test_glass_furnace.gd` and the version 35 save check in `test_glasswright.gd` now pin version 128 cards.
+- `test_rule_bending.gd` adds six Glasswright checks: old saves keep the old cards, Refract spreads one hit and only the named count, Set the Mold charges a Refract per Shard, the text reads plainly, and a fight with the new cards replays exactly. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Glasswright 29.5% at version 128, 46.2% at version 129.
+
 ## December 15, 2026 — Mothbinder rule-bending cards (version 128)
 
 - 62 Mothbinder cards change; their version 127 values are in `card_revisions.gd`. Sixteen new card effect kinds are validated, shown in card text and scored by both test bots.

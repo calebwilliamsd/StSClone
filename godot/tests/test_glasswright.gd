@@ -1057,7 +1057,7 @@ func _verify_reserve_campaign(campaign: RefCounted) -> void:
 		and added.all(func(id): return id in presets.kilnreserve \
 			and cards[id].introduced_in == Characters.KILN_RESERVE_REWARDS_VERSION)
 		and prior._draftable_cards(Characters.NEUTRAL) == campaign._draftable_cards(Characters.NEUTRAL))
-	var replayed := Run.new(42, ["glassKilnReserve", "glassHeatSink", "glassWaterline"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	var replayed := Run.new(42, ["glassKilnReserve", "glassHeatSink", "glassWaterline"], 3, 0, Characters.MOTH_BENDING_VERSION, Characters.GLASSWRIGHT)
 	var legacy := Snapshot.take(replayed)
 	legacy.version = Characters.CINDERWORK_REWARDS_VERSION
 	_check("v34 rejects a version 35 card in its starter journal", not Snapshot.restore(legacy).ok)

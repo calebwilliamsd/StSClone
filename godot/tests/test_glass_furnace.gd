@@ -45,8 +45,9 @@ func _fight(rules: RefCounted, hand: Array, encounter := "rookery") -> Dictionar
 	return combat
 
 func _initialize() -> void:
-	var rules := Rules.new()
-	var cards := Content.cards()
+	# Pinned to the last version before the Glasswright rule-bending rework.
+	var cards := Content.cards(Characters.MOTH_BENDING_VERSION)
+	var rules := Rules.new(cards)
 	_check("the reworked cards are valid", rules.validation_error.is_empty())
 	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT and not cards[id].get("combat_only", false))
 	_check("the Glasswright keeps 75 draftable cards and the Glass Shard is never a reward", owned.size() == 75
@@ -122,7 +123,7 @@ func _initialize() -> void:
 	var text := Lab.effect_text(cards.glassFilament.effects, cards)
 	_check("card text names the Shard bonus", text.contains("per Shard played") and Lab.effect_text(cards.glassPolish.effects, cards).contains("Glass Shard"))
 
-	var run := Run.new(42, ["glassSetMold", "glassQuickGlaze", "glassFilament", "glassRefractory"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	var run := Run.new(42, ["glassSetMold", "glassQuickGlaze", "glassFilament", "glassRefractory"], 3, 0, Characters.MOTH_BENDING_VERSION, Characters.GLASSWRIGHT)
 	run.enter(run.legal_rooms()[0])
 	var state: Dictionary = rules.start(run.combat_options())
 	var policy := preload("res://tests/tactical_policy.gd")

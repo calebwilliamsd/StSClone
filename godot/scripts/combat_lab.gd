@@ -2053,6 +2053,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Gain %d Block\n+1 per enemy Poison (max +%d)" % [amount, effect.limit])
 			"invert_block":
 				parts.append("Its Block becomes Poison")
+			"refract":
+				parts.append("Next Attack hits all foes" if amount == 1 else "Next %d Attacks hit all foes" % amount)
 			"twin_next":
 				parts.append("Next card plays twice" if amount == 1 else "Next %d cards play twice" % amount)
 			"swap_block":

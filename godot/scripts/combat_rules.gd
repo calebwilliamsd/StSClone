@@ -49,7 +49,7 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_shards", "area_shards", "block_shards", "turn_shard", "on_shard", "kept_heat", "heat_cap",
 	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn",
 	"recast", "attack_vuln", "on_splinter",
-	"bend", "mirror", "turncoat", "intent_hit", "intent_block", "loan", "cast_top", "rewind", "hatch", "metamorph",
+	"bend", "refract", "mirror", "turncoat", "intent_hit", "intent_block", "loan", "cast_top", "rewind", "hatch", "metamorph",
 	"rot_lock", "thread_carry", "block_poison", "invert_block", "twin_next", "swap_block"]
 # Rule-bending kinds (version 128 onward). A card may run any potion or relic effect through "bend", with its own text.
 const BEND_KINDS := ["replay_turn", "echo_last", "block_burst", "skip_move", "steal_strength", "heal_lost",
@@ -65,7 +65,7 @@ const BROOD_EFFECTS := ["pattern", "pupate", "attack_patterns", "block_patterns"
 	"hatch", "thread_carry"]
 const PLAY_COUNT_EFFECTS := ["attack_plays", "block_plays"]
 # Effects that a Power may repeat when a Pattern completes, a Pupated card returns or a Glass Shard is played. None needs a target.
-const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal", "heat", "wax", "status"]
+const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal", "heat", "wax", "status", "refract"]
 # Heat Cap powers raise the Heat limit up to this much in all.
 const HEAT_CAP_LIMIT := 6
 const PATTERN_TYPES := ["attack", "skill", "power", "any"]
@@ -344,7 +344,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			var inner: Variant = effect.get("effect")
 			return inner is Dictionary and inner.get("kind") in BEND_KINDS and str(effect.get("text", "")).length() > 0 \
 				and (_valid_item_effects([inner], false, true) or inner.kind in ["next_turn", "drain", "per_attacker", "second_wind", "heavy_hits"])
-		"mirror", "loan", "cast_top", "rewind", "twin_next":
+		"mirror", "loan", "cast_top", "rewind", "twin_next", "refract":
 			return effect.amount > 0 and effect.amount <= 5
 		"turncoat", "hatch", "invert_block", "swap_block":
 			return effect.amount == 1
@@ -788,6 +788,9 @@ func _settle(state: Dictionary) -> void:
 	state["result"] = "victory"
 
 func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amount: int, hits: int = 1) -> void:
+	if state.get("refracting", false) and is_same(source, state.player) and target_indices.size() == 1 and int(target_indices[0]) >= 0:
+		# Refract: the attack being played splits across every enemy.
+		target_indices = range(state.enemies.size())
 	for _hit in range(hits):
 		if source["hp"] == 0:
 			break
@@ -1096,6 +1099,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.mirror = 0
 	if state.has("twinNext"):
 		state.twinNext = 0
+	if state.has("refractNext"):
+		state.refractNext = 0
 	for foe in state.enemies:
 		if foe.has("turncoat"):
 			foe.erase("turncoat")
@@ -1661,6 +1666,9 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			if shelled.hp > 0 and shell > 0:
 				_strip_block(state, enemy_index, shell)
 				_give_status(state, shelled, "poison", shell)
+		"refract":
+			state["refractNext"] = int(state.get("refractNext", 0)) + amount
+			_log(state, "refract", {"actor": player.name, "amount": state.refractNext})
 		"twin_next":
 			state["twinNext"] = int(state.get("twinNext", 0)) + amount
 			_log(state, "twin_next", {"actor": player.name, "amount": state.twinNext})
@@ -2267,7 +2275,7 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, t
 			_gain_block(state, state["player"], effect["amount"])
 		"strength":
 			_give_status(state, state["player"], "strength", effect["amount"])
-		"heal", "heat", "status", "strip_block", "area_status":
+		"heal", "heat", "status", "strip_block", "area_status", "refract":
 			_card_effect(state, effect, target)
 		"exhaust_pile_block":
 			_gain_block(state, state.player, mini(effect.limit, effect.amount * state.piles.exhaust.size()))
@@ -2749,6 +2757,10 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var twinned: bool = int(state.get("twinNext", 0)) > 0 and card.type != "power"
 	if twinned:
 		state.twinNext -= 1
+	if int(state.get("refractNext", 0)) > 0 and card.type == "attack":
+		state.refractNext -= 1
+		state["refracting"] = true
+		_log(state, "refracted", {"card": card.name})
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
 		if effect.kind in PASSIVE_POWER_EFFECTS:
@@ -2775,6 +2787,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				state.actionQueue.append(again)
 			_drain_action_queue(state)
 	state.erase("steep")
+	state.erase("refracting")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var weakened := _play_weakened_enemy(state, first_effect)
