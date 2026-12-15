@@ -874,6 +874,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31000, 96)
 	if "--brimwork-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31100, 96)
+	if "--pealwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31400, 96)
+	if "--pealwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31500, 96)
 	if "--rotsilk-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31200, 96)
 	if "--rotsilk-fresh-b" in OS.get_cmdline_user_args():

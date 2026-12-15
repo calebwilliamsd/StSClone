@@ -140,6 +140,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"kept": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.2 * _set_cards(visible.deck), 0.2, 0.85)
 			"kept_blast": score += amount * minf(1.4, 0.2 + 0.35 * _set_cards(visible.deck))
 			"attack_shatter": score += (amount + minf(effect.limit, 6.0)) * 0.56 - 2.0
+			"peal": score += _effect_value(effect.effects, visible) * clampf(1.1 - 0.2 * effect.amount + 0.03 * _cheap_cards(visible.deck), 0.15, 0.9)
 			"fester": score += _effect_value(effect.effects, visible) * clampf(0.55 - 0.05 * effect.amount + 0.06 * _poison_cards(visible.deck), 0.1, 0.6)
 			"brim": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.08 * effect.amount + 0.03 * _heat_makers(visible.deck) - 0.05 * _heat_spenders(visible.deck), 0.1, 0.5)
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
@@ -212,6 +213,12 @@ func _typical_follows(deck: Array) -> float:
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind == "follow")).size()
 	return minf(1.2, 1.5 * followers / maxf(10.0, deck.size()))
+
+# Free cards and Copper Splinter makers help reach a Pealing count.
+func _cheap_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].cost == 0 or cards[id].effects.any(func(effect): return effect.get("card", "") == "copperSplinter")).size()
 
 func _poison_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

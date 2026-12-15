@@ -26,6 +26,13 @@ static func _cracked(effects: Array) -> Dictionary:
 static func _held(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
 	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
 
+# Pealing effects need this card to be at least the Nth card played this turn, counting itself.
+static func _peal(count: int, effects: Array) -> Dictionary:
+	return {"kind": "peal", "amount": count, "effects": effects}
+
+static func _twice(amount: int) -> Dictionary:
+	return {"kind": "attack", "amount": amount, "hits": 2}
+
 static func cards() -> Dictionary:
 	return {
 		"wedgeStrike": {
@@ -289,6 +296,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
 			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("vulnerable_hold", 1)],
 			"upgrade": {"effects": [_effect("block", 6), {"kind": "area_status", "status": "vulnerable", "amount": 1}, _effect("vulnerable_hold", 1)]}
+		},
+		"changeRinger": {
+			"name": "Change Ringer", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("attack", 7), _peal(2, [_effect("attack", 4)])],
+			"upgrade": {"effects": [_effect("attack", 9), _peal(2, [_effect("attack", 6)])]}
+		},
+		"ropeSally": {
+			"name": "Rope Sally", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _peal(2, [_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("block", 9), _peal(2, [_effect("block", 6)])]}
+		},
+		"tenorStrike": {
+			"name": "Tenor Strike", "type": "attack", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("attack", 4), _peal(3, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("attack", 6), _peal(3, [_effect("draw", 1)])]}
+		},
+		"callChange": {
+			"name": "Call Change", "type": "skill", "rarity": "uncommon", "cost": 0,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_splinters(1), _peal(3, [_effect("energy", 1)])],
+			"upgrade": {"effects": [_splinters(2), _peal(3, [_effect("energy", 1)])]}
+		},
+		"roundOfBells": {
+			"name": "Round of Bells", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_twice(3), _peal(3, [_twice(3)])],
+			"upgrade": {"effects": [_twice(4), _peal(3, [_twice(4)])]}
+		},
+		"plainHunt": {
+			"name": "Plain Hunt", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _peal(2, [{"kind": "area_status", "status": "vulnerable", "amount": 1}])],
+			"upgrade": {"effects": [_effect("block", 11), _peal(2, [{"kind": "area_status", "status": "vulnerable", "amount": 1}])]}
+		},
+		"grandsire": {
+			"name": "Grandsire", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("attack", 20), _peal(4, [_effect("attack", 12)])],
+			"upgrade": {"effects": [_effect("attack", 25), _peal(4, [_effect("attack", 14)])]}
+		},
+		"quarterPeal": {
+			"name": "Quarter Peal", "type": "skill", "rarity": "rare", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
+			"effects": [_effect("draw", 2), _peal(4, [_effect("energy", 2)])],
+			"upgrade": {"effects": [_effect("draw", 3), _peal(4, [_effect("energy", 2)])]}
 		}
 	}
 
@@ -319,5 +374,9 @@ static func deck_presets() -> Dictionary:
 		"faultline": [
 			"hairlineTap", "splitTheSeam", "shoreUp", "widenTheFault", "groundShock", "rubbleWall", "bringItDown", "endlessTremor",
 			"ringTheFault", "closeShutters", "hookAndBrace", "bellHammer", "quietTheRoom", "forkedClapper"
+		],
+		"pealwork": [
+			"changeRinger", "ropeSally", "tenorStrike", "callChange", "roundOfBells", "plainHunt", "grandsire", "quarterPeal",
+			"tearTheClapper", "spareCasting", "closeShutters", "bellHammer", "wedgeStrike", "hookAndBrace"
 		]
 	}

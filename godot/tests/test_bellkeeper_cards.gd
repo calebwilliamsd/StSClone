@@ -9,7 +9,7 @@ const Run = preload("res://scripts/act_run.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Tactics = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 242
+const EXPECTED_CHECKS := 282
 
 var rules := Rules.new()
 var checks := 0
@@ -902,6 +902,151 @@ func _test_faultline() -> void:
 	_check("a v104 campaign fight with Cracked cards restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["cracked", "fault_guard"]))
 
+func _test_pealwork() -> void:
+	var plain := _start(["bellHammer"])
+	_check("a fight with no Pealing card keeps no play count", not plain.has("turnPlays") and not rules.view(plain).has("turn_plays"))
+
+	var ring := _copper(["changeRinger", "changeRinger", "bellHammer"])
+	_check("Change Ringer played first hits for 7 only", _play(ring, "changeRinger") and ring.enemies[0].hp == 53
+		and rules.view(ring).turn_plays == 1 and not ring.events.any(func(event): return event.kind == "peal"))
+	var before := ring.duplicate(true)
+	_check("Change Ringer previews its Pealing hit as the second card", rules.preview(ring, _find(ring, "changeRinger"), 0).map(func(hit): return hit.amount) == [7, 4]
+		and ring == before)
+	ring.enemies[0].hp = 60
+	_play(ring, "changeRinger")
+	_check("Change Ringer as the second card hits for 7 and 4", ring.enemies[0].hp == 49 and rules.view(ring).turn_plays == 2
+		and ring.events.filter(func(event): return event.kind == "peal").size() == 1)
+	ring.player.block = 99
+	rules.dispatch(ring, {"type": "end"})
+	_check("the play count starts again each turn", rules.view(ring).turn_plays == 0)
+
+	var vial := rules.start({"seed": 42, "encounter": "sexton", "deck": ["ropeSally", "ropeSally", "bellHammer"], "relics": [], "potions": ["sparkVial"]})
+	vial.energy = 12
+	rules.dispatch(vial, {"type": "potion", "slot": 0})
+	_play(vial, "ropeSally")
+	_check("a potion is not a played card, so Rope Sally played first blocks 7 only", vial.player.block == 7 and rules.view(vial).turn_plays == 1)
+	_play(vial, "ropeSally")
+	_check("Rope Sally as the second card blocks 7 and 4", vial.player.block == 18)
+
+	var caller := _copper(["callChange", "callChange"])
+	var energy: int = caller.energy
+	_play(caller, "callChange")
+	_check("Call Change played first makes a Copper Splinter and no Energy", caller.energy == energy
+		and caller.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 1)
+	_play(caller, "copperSplinter")
+	_play(caller, "callChange")
+	_check("a Copper Splinter counts, so the second Call Change refunds 1 Energy", caller.energy == energy + 1
+		and caller.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 1)
+
+	var tenor := _copper(["tenorStrike", "tenorStrike", "bellHammer", "bellHammer"])
+	tenor.piles.draw = [rules._add_card(tenor, "closeShutters")]
+	_play(tenor, "tenorStrike")
+	_check("Tenor Strike played first hits for 4 and draws nothing", tenor.enemies[0].hp == 56 and tenor.piles.hand.size() == 3)
+	_play(tenor, "bellHammer")
+	tenor.enemies[0].hp = 60
+	_play(tenor, "tenorStrike")
+	_check("Tenor Strike as the third card hits for 4 and draws 1", tenor.enemies[0].hp == 56
+		and tenor.piles.hand.size() == 2 and tenor.piles.hand.any(func(item): return item.card == "closeShutters"))
+
+	var tower := _copper(["roundOfBells", "plainHunt", "bellHammer", "bellHammer"], "rookery")
+	_play(tower, "bellHammer")
+	_play(tower, "plainHunt")
+	_check("Plain Hunt as the second card blocks 8 and makes every enemy Vulnerable", tower.player.block == 8 and _vulnerable(tower) == [1, 1])
+	for enemy in tower.enemies:
+		enemy.hp = 60
+		enemy.status.vulnerable = 0
+	_play(tower, "roundOfBells")
+	_check("Round of Bells as the third card hits its target 3 twice and 3 twice more", tower.enemies[0].hp == 48 and tower.enemies[1].hp == 60)
+	var early := _copper(["roundOfBells"])
+	_check("Round of Bells played first hits 3 twice only", _play(early, "roundOfBells") and early.enemies[0].hp == 54)
+
+	var grand := _copper(["grandsire", "grandsire", "quarterPeal", "bellHammer", "bellHammer"])
+	grand.piles.draw = [rules._add_card(grand, "closeShutters"), rules._add_card(grand, "closeShutters")]
+	_play(grand, "bellHammer")
+	_play(grand, "bellHammer")
+	grand.enemies[0].hp = 60
+	_play(grand, "grandsire")
+	_check("Grandsire as the third card hits for 20 only", grand.enemies[0].hp == 40)
+	var left: int = grand.energy
+	_play(grand, "quarterPeal")
+	_check("Quarter Peal as the fourth card draws 2, gains 2 Energy and Exhausts", grand.energy == left + 2
+		and grand.piles.hand.size() == 3 and grand.piles.exhaust.any(func(item): return item.card == "quarterPeal"))
+	grand.enemies[0].hp = 60
+	_play(grand, "grandsire")
+	_check("Grandsire as the fifth card hits for 20 and 12", grand.enemies[0].hp == 28)
+
+	for case in [["changeRinger", 51, 0], ["ropeSally", 60, 9], ["tenorStrike", 54, 0], ["roundOfBells", 52, 0], ["plainHunt", 60, 11], ["grandsire", 35, 0]]:
+		var better := _copper([_copy(case[0], true)])
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and _vulnerable(better) == [0])
+	var spare := _copper([_copy("callChange", true), _copy("quarterPeal", true)])
+	spare.piles.draw = [rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters")]
+	_play(spare, "callChange")
+	_play(spare, "quarterPeal")
+	_check("Call Change+ makes 2 Splinters and Quarter Peal+ draws 3", spare.piles.hand.size() == 5
+		and spare.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2)
+	var bonus := _copper([_copy("changeRinger", true), _copy("roundOfBells", true), _copy("grandsire", true), "bellHammer", "bellHammer"])
+	_play(bonus, "bellHammer")
+	_play(bonus, "bellHammer")
+	bonus.enemies[0].hp = 200
+	bonus.enemies[0].maxHp = 200
+	_play(bonus, "changeRinger")
+	_play(bonus, "roundOfBells")
+	_play(bonus, "grandsire")
+	_check("upgraded Pealing bonuses are 6, 4 twice and 14", bonus.enemies[0].hp == 200 - 15 - 16 - 39)
+	var rope := _copper(["bellHammer", _copy("ropeSally", true)])
+	_play(rope, "bellHammer")
+	_play(rope, "ropeSally")
+	_check("Rope Sally+ as the second card blocks 9 and 6", rope.player.block == 15)
+
+	var aims := _copper(["changeRinger", "ropeSally", "plainHunt", "roundOfBells", "callChange"])
+	_check("Change Ringer and Round of Bells need a target; Rope Sally, Plain Hunt and Call Change do not",
+		_find(aims, "changeRinger").target and _find(aims, "roundOfBells").target and not _find(aims, "ropeSally").target and not _find(aims, "plainHunt").target
+		and not _find(aims, "callChange").target)
+	var costs := Content.cards()
+	_check("the Pealwork cards cost what they say", ["changeRinger", "ropeSally", "tenorStrike", "callChange", "roundOfBells", "plainHunt",
+		"grandsire", "quarterPeal"].map(func(id): return costs[id].cost) == [1, 1, 0, 0, 1, 1, 2, 0])
+	for bad in [{"kind": "peal", "amount": 1, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "amount": 11, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "amount": 3, "effects": []},
+			{"kind": "peal", "amount": 3, "effects": [{"kind": "peal", "amount": 3, "effects": [{"kind": "block", "amount": 1}]}]}]:
+		var definitions := Content.cards()
+		definitions.ropeSally.effects[1] = bad
+		_check("malformed Pealing is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v108 adds exactly eight Bellkeeper offers", old_pool.size() == 56 and added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().pealwork)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v108 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().pealwork, 3, 0, Characters.PEALWORK_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.ROTSILK_REWARDS_VERSION
+	_check("v107 rejects a version 108 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v108 campaign fight with Pealing cards restores exactly", restored.ok and restored.combat == combat
+		and combat.has("turnPlays") and combat.events.any(func(event): return event.kind == "peal"))
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -911,8 +1056,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all forty-six added cards are included in the sixty Bellkeeper definitions",
-		rewards.size() == 46 and bell_cards.size() == 60
+	_check("all fifty-four added cards are included in the sixty-eight Bellkeeper definitions",
+		rewards.size() == 54 and bell_cards.size() == 68
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -930,6 +1075,7 @@ func _initialize() -> void:
 	_test_card_revisions()
 	_test_long_watch()
 	_test_faultline()
+	_test_pealwork()
 	_test_breach()
 	_test_ledger()
 	_test_exhaust_power()

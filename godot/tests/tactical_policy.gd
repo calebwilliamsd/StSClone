@@ -47,6 +47,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
+		setup += _peal_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -286,6 +287,36 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 			if target >= 0:
 				action["target"] = target
 	return action
+
+# Pealing bonuses count cards played this turn, so a card whose bonus is not yet met waits
+# behind other affordable cards, and a card that brings a waiting bonus within reach goes first.
+static func _peal_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "peal":
+			return int(effect.amount)
+	return 0
+
+
+static func _peal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var plays := int(visible.get("turn_plays", -1))
+	if plays < 0:
+		return 0.0
+	var energy := int(visible.energy)
+	var own := _peal_threshold(card)
+	var fillers := 0
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var need := _peal_threshold(other)
+		if need > plays + 1 and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5 if need <= plays + 2 else 1.0)
+		if need == 0 and other.cost + card.cost <= energy:
+			fillers += 1
+	if own > plays + 1:
+		return -4.0 if fillers >= own - plays - 1 else 0.0
+	return unlocks
+
 
 static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
@@ -587,6 +618,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += (2.0 + minf(amount, int(visible.get("set_block", 0))) * 1.2) * (1.0 if longer_fight else 0.2)
 			"cold":
 				if heat == 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"peal":
+				if int(visible.get("turn_plays", 0)) + 1 >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"fester":
 				if Rules.most_poison(enemies) >= amount:

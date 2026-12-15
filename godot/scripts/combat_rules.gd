@@ -42,9 +42,11 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast",
 	"hasten", "far_guard", "far_strength",
 	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold",
-	"brim", "fester"]
+	"brim", "fester", "peal"]
 # Festering asks for at least this much Poison on one living enemy.
 const FESTER_LIMIT := 20
+# Pealing asks for this card to be at least the Nth card played this turn.
+const PEAL_LIMIT := 10
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
@@ -136,13 +138,15 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"]:
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind in ["temper", "brim"] and (not _natural(effect.get("amount")) or effect.amount == 0 \
 				or effect.amount > Characters.HEAT_LIMIT):
 			return false
 		if effect.kind == "fester" and (not _natural(effect.get("amount")) or effect.amount == 0 or effect.amount > FESTER_LIMIT):
+			return false
+		if effect.kind == "peal" and (not _natural(effect.get("amount")) or effect.amount < 2 or effect.amount > PEAL_LIMIT):
 			return false
 		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill", "any"]:
 			return false
@@ -428,7 +432,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -673,6 +677,10 @@ static func any_weak(enemies: Array) -> bool:
 static func any_vulnerable(enemies: Array) -> bool:
 	return enemies.any(func(enemy): return enemy.hp > 0 and enemy.status.vulnerable > 0)
 
+static func _uses_peal(definition: Dictionary) -> bool:
+	var effects: Array = definition.get("effects", []) + definition.get("upgrade", {}).get("effects", [])
+	return effects.any(func(effect): return effect is Dictionary and effect.get("kind") == "peal")
+
 # The most Poison on any living enemy, for Festering checks.
 static func most_poison(enemies: Array) -> int:
 	var most := 0
@@ -709,6 +717,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.cardsPlayedThisTurn = 0
 	if state.has("turnCards"):
 		state.turnCards = 0
+	if state.has("turnPlays"):
+		state.turnPlays = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	_flush_relic_triggers(state)
@@ -1203,6 +1213,11 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			if any_scorched(state.enemies):
 				_log(state, "alight", {"actor": player.name})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"peal":
+			# The card being played already counts as one of this turn's plays.
+			if int(state.get("turnPlays", 0)) >= amount:
+				_log(state, "peal", {"actor": player.name, "amount": amount})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"fester":
 			if most_poison(state.enemies) >= amount:
 				_log(state, "fester", {"actor": player.name, "amount": amount})
@@ -1637,6 +1652,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	if state.has("turnPlays"):
+		state.turnPlays += 1
 	if state.has("verdictEvidence"):
 		state.verdictEvidence |= VERDICT_EVIDENCE.get(card.type, 0)
 	if card.type == "attack" and state.has("turnAttacks"):
@@ -2133,6 +2150,9 @@ func start(options: Dictionary) -> Dictionary:
 	for entry in deck:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
+		# Only fights with a Pealing card count plays, so older fights keep their exact state.
+		if not state.has("turnPlays") and _uses_peal(definitions[item["card"]]):
+			state["turnPlays"] = 0
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -2548,4 +2568,6 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("bossFourthCardBlock"):
 		visible["bossFourthCardBlock"] = state.bossFourthCardBlock
 		visible["cardsPlayedThisTurn"] = state.cardsPlayedThisTurn
+	if state.has("turnPlays"):
+		visible["turn_plays"] = state.turnPlays
 	return visible

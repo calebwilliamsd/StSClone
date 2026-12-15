@@ -219,6 +219,7 @@ const LAB_DECKS := [
 	{"key": "copperwork", "label": "Bellkeeper · Copperwork", "relics": ["copperLatch"], "enemyStartBlock": 6},
 	{"key": "longwatch", "label": "Bellkeeper · Long Watch", "relics": ["copperLatch"]},
 	{"key": "faultline", "label": "Bellkeeper · Faultline", "relics": ["copperLatch"]},
+	{"key": "pealwork", "label": "Bellkeeper · Pealwork", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
@@ -1003,6 +1004,8 @@ func _render() -> void:
 			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "peal":
+			lines.append("Pealing  ·  Card %d or later this turn" % event.amount)
 		elif event.kind == "fester":
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
@@ -1209,6 +1212,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Brimming"
 		elif _poison_condition_ready(card.effects, current.enemies):
 			ready = "Festering"
+		elif current.has("turn_plays") and card.effects.any(func(effect): return effect.kind == "peal" and int(current.turn_plays) + 1 >= effect.amount):
+			ready = "Pealing"
 		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
 			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
@@ -1231,7 +1236,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1668,6 +1673,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"cold":
 				var chill := effect_text(effect.effects, definitions, compact)
 				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"peal":
+				var ring := effect_text(effect.effects, definitions, compact)
+				parts.append("Pealing (card %d+): %s" % [amount, ring.replace("\n", ", ")])
 			"fester":
 				var rot := effect_text(effect.effects, definitions, compact)
 				parts.append("Festering (%d+ Poison): %s" % [amount, rot.replace("\n", ", ")])
@@ -1939,6 +1947,8 @@ Its targeted effects require the chosen enemy to survive."
 		detail += "\nYou lose only the Block it uses. With no Block, it deals its base damage."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "peal"):
+		detail += "\nPealing: This happens only if this card is at least that numbered card you have played this turn, counting itself. Potions do not count."
 	if card.effects.any(func(effect): return effect.kind == "fester"):
 		detail += "\nFestering: This happens only if any living enemy has at least that much Poison at that point, counting Poison this card has already added. The bonus still goes to the enemy you chose."
 	if card.effects.any(func(effect): return effect.kind == "brim"):
