@@ -52,6 +52,22 @@
 
 - Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
 
+## December 15, 2026 — Four more events in each region
+
+- Campaign version 115 adds four events to each region, for 39 of 50. They reuse the existing event terms. New pairings are a relic with a curse, an HP cost together with a maximum HP cost, and gold or maximum HP paid for a chosen removal or copy.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 78 regional event, 56 Belfry event, 18 Kilnward event, 148 act, 654 combat, 4 display, 257 Glasswright, 250 Starreader, 324 Bellkeeper, 243 Mothbinder, 161 oath, 102 neutral card, 38 campaign relic, 22 save and 153 slice checks passed, along with the map and campaign screen checks.
+- The seeded Silt Sieve checks in `test_act_run.gd` and `test_act_screen.gd` are pinned to version 114, so seed 42 still reaches the event they were written for.
+- The first measure came out 1 to 1.5 points lower, so the healing on five choices was raised and three costs were cut.
+- An independent review found that a choice costing both HP and maximum HP showed the wrong current HP, that the test bot valued a curse at only 2 points against 6 elsewhere, and that four test names claimed more than they checked. All are fixed. It also found the Alms Box, the Muffled Bell's felt and the Customs House's crates too close to older events; all three were redone.
+
+| Final values | v114 | v115 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,470 of 4,200 (35.0%) | 1,426 of 4,200 (34.0%) |
+| Final measure, Mothbinder, 40000–44199 | 1,422 of 4,200 (33.9%) | 1,352 of 4,200 (32.2%) |
+| Final measure, Mothbinder, 60000–64199 | 1,393 of 4,200 (33.2%) | 1,342 of 4,200 (32.0%) |
+
+- The new events make runs about 1 to 1.5 points harder on these seeds. Each difference is about one to one and a half standard errors, but all three point the same way, so treat it as real. It is an open balance item to revisit once all 50 events are in.
+
 ## December 15, 2026 — More Tideworks and Kilnward events
 
 - Campaign version 111 adds five events each to the Tideworks and the Kilnward, so each region rotates nine and the game has 27 of 50 events. They reuse the existing event terms; selling a relic for gold at the Ash Cartographer is the one new pairing.

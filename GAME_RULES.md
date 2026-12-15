@@ -208,6 +208,31 @@ Version 111 adds five events to each of the Tideworks and the Kilnward, so each 
 - A removal or sale needs at least two cards in the deck.
 - Healing stops at the maximum HP you had before the event raised it.
 
+## Four more events in each region
+
+Version 115 adds four events to each region, so the Tideworks and the Kilnward rotate thirteen and the Mute Belfry twelve besides its last bellrope. The room seed determines the event and each offer. Version 114 and older runs keep their rotations.
+
+| Event | Region | Choices |
+|---|---|---|
+| The Drowned Buoy | Tideworks | Take the named unowned relic and a Silt Knot. Or recover 10 HP. |
+| The Net Mender | Tideworks | Spend a chosen potion to upgrade 2 random cards. Or pay 28 gold to upgrade a chosen card. |
+| The Customs House | Tideworks | Pay 48 gold for the named unowned relic. Or lose 2 maximum HP to gain 55 gold. |
+| The Lighthouse Larder | Tideworks | Recover 14 HP. Or lose 8 HP to add the named upgraded watch card. |
+| The Cracked Kiln | Kilnward | Lose 5 HP and 2 maximum HP for the named unowned relic. Or spend a chosen potion for 40 gold. |
+| The Glassblowers’ Wager | Kilnward | Lose 5 HP for 15 gold and 1 random upgrade. Or pay 30 gold for the named potion and 1 random upgrade. |
+| The Tinder Market | Kilnward | Give up a chosen relic for the named potion, 15 HP and 3 maximum HP. Or recover 9 HP. |
+| The Furnace Grate | Kilnward | Lose 2 maximum HP to remove a chosen card. Or lose 3 HP for the named potion. |
+| The Rope Loft | Mute Belfry | Lose 5 HP for the named potion and 1 random upgrade. Or lose 2 maximum HP to upgrade a chosen card. |
+| The Muffled Bell | Mute Belfry | Lose 4 HP and 4 maximum HP for the named unowned relic. Or gain 8 maximum HP and a Silt Knot. |
+| The Alms Box | Mute Belfry | Pay 40 gold to remove a chosen card. Or lose 4 maximum HP to copy a chosen card. |
+| The Founder’s Workshop | Mute Belfry | Give up a chosen relic to upgrade 3 random cards. Or recover 9 HP. |
+
+- Every event can be left for free, and you must survive any HP payment.
+- No new Mute Belfry event pays in gold. The Alms Box takes gold instead, which is often all that is left to spend it on there.
+- The Larder offers one seeded upgrade from Nightwatch Standard, Last Light, Camp Beacon and Signal Fire.
+- When a choice costs both HP and maximum HP, its text says your current HP falls only if the lower maximum would still cut it after the HP payment.
+- A choice is refused whole if any part of it cannot happen, for example a random upgrade with nothing left to upgrade or a potion with no free slot.
+
 ## Mute Belfry events
 
 Version 105 rotates Mute Belfry event rooms among the last bellrope, the region's old three-choice bargain, and eight new events. The room seed determines the event and each offer.

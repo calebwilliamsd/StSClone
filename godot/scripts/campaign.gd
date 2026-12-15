@@ -117,6 +117,8 @@ const KILNWARD_EVENTS_VERSION := 43
 const BELFRY_EVENTS_VERSION := 105
 # Five more events each in the Tideworks and Kilnward.
 const REGIONAL_EVENTS_VERSION := 111
+# Four more events in each region.
+const MORE_EVENTS_VERSION := 115
 const CASTING_CREW_VERSION := 44
 const SLAGWRIGHT_VERSION := 45
 const KNELL_ECHOES_VERSION := 46

@@ -74,6 +74,40 @@ const TIDEWORKS := [
 			{"id": "barter", "label": "Sell a finished card", "selection": "sell", "reward": {"gold": 35}},
 			{"id": "bottle", "label": "Buy a corked bottle", "cost": {"gold": 22}, "reward": {"potion": null}}
 		]
+	},
+	{
+		"id": "drowned_buoy", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Drowned Buoy",
+		"description": "A storm tore a bell-buoy from its chain and left it in the shallows, still ringing. Something is wedged in its cage, wrapped in black weed that will not wash off.",
+		"choices": [
+			{"id": "pry", "label": "Pry the thing loose", "reward": {"relic": null, "card": SILT_KNOT}},
+			{"id": "ring", "label": "Ring it for the boats", "reward": {"heal": 10}}
+		]
+	},
+	{
+		"id": "net_mender", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Net Mender",
+		"description": "An old woman mends nets on the quay. She will trade her knotwork for a remedy, or teach you one good knot for a fee.",
+		"choices": [
+			{"id": "knotwork", "label": "Trade her a potion", "selection": "potion", "reward": {"upgrade_random": 2}},
+			{"id": "lesson", "label": "Pay for a lesson", "selection": "upgrade", "cost": {"gold": 28}}
+		]
+	},
+	{
+		"id": "customs_house", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Customs House",
+		"description": "A clerk stamps every crate that leaves the harbour, and keeps the ones he likes. For a fee he will release a seized parcel. Porters in the yard pay for an extra back.",
+		"choices": [
+			{"id": "release", "label": "Pay the seizure fee", "cost": {"gold": 48}, "reward": {"relic": null}},
+			{"id": "carry", "label": "Carry crates for a day", "cost": {"max_hp": 2}, "reward": {"gold": 55}}
+		]
+	},
+	{
+		"id": "lighthouse_larder", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Lighthouse Larder",
+		"description": "The keeper has more food than visitors. She feeds anyone who climbs the stair, and lends her old watch-gear to anyone who will sit out the night.",
+		"choices": [
+			{"id": "supper", "label": "Share her supper", "reward": {"heal": 14}},
+			{"id": "night_watch", "label": "Keep the night watch", "cost": {"hp": 8},
+				"card_pool": ["neutralNightwatchStandard", "neutralLastLight", "neutralCampBeacon", "neutralSignalFire"],
+				"reward": {"card": null, "upgraded": true}}
+		]
 	}
 ]
 
@@ -147,6 +181,38 @@ const KILNWARD := [
 			{"id": "plunge", "label": "Plunge your tools in", "cost": {"hp": 9}, "reward": {"upgrade_random": 2}},
 			{"id": "sit", "label": "Sit and catch your breath", "reward": {"heal": 9}}
 		]
+	},
+	{
+		"id": "cracked_kiln", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Cracked Kiln",
+		"description": "A kiln has split down one side and still glows. Through the crack you can see something fired on the shelf. The potter will pay for anything that cools fast enough to seal it.",
+		"choices": [
+			{"id": "reach", "label": "Reach through the crack", "cost": {"hp": 5, "max_hp": 2}, "reward": {"relic": null}},
+			{"id": "seal", "label": "Seal it with a potion", "selection": "potion", "reward": {"gold": 40}}
+		]
+	},
+	{
+		"id": "glass_wager", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Glassblowers’ Wager",
+		"description": "Two glassblowers bet on whose bubble lasts longer. Strangers may blow one too, and the loser pays the winner in finished work.",
+		"choices": [
+			{"id": "blow", "label": "Blow a bubble yourself", "cost": {"hp": 5}, "reward": {"gold": 15, "upgrade_random": 1}},
+			{"id": "stake", "label": "Back the older one", "cost": {"gold": 30}, "reward": {"potion": null, "upgrade_random": 1}}
+		]
+	},
+	{
+		"id": "tinder_market", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Tinder Market",
+		"description": "Traders sell scraps of anything that burns. A widow buys old trinkets for her stove and pays in remedies and a seat by the fire.",
+		"choices": [
+			{"id": "kindling", "label": "Trade her a relic", "selection": "relic", "reward": {"potion": null, "heal": 15, "max_hp": 3}},
+			{"id": "warm", "label": "Warm your hands", "reward": {"heal": 9}}
+		]
+	},
+	{
+		"id": "furnace_grate", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Furnace Grate",
+		"description": "A forge-priest listens through a grate of hot iron. Name a regret and he burns it. Ask for an ember and he hands one through the bars.",
+		"choices": [
+			{"id": "confess", "label": "Name a regret", "selection": "remove", "cost": {"max_hp": 2}},
+			{"id": "ember", "label": "Ask for an ember", "cost": {"hp": 3}, "reward": {"potion": null}}
+		]
 	}
 ]
 
@@ -219,6 +285,38 @@ const BELFRY := [
 			{"id": "listen", "label": "Listen to the other voice", "cost": {"hp": 4},
 				"card_pool": ["neutralStormmark", "neutralSparksplitter", "neutralRepriseStrike", "neutralNightwatchStandard", "neutralLastLight"],
 				"reward": {"card": null, "upgraded": true}}
+		]
+	},
+	{
+		"id": "rope_loft", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Rope Loft",
+		"description": "Bell ropes hang in coils from the rafters, some frayed through. The ringers kept their stores on the floor above, and the ropes are the quick way up.",
+		"choices": [
+			{"id": "climb", "label": "Climb the ropes", "cost": {"hp": 5}, "reward": {"potion": null, "upgrade_random": 1}},
+			{"id": "splice", "label": "Splice a frayed rope", "selection": "upgrade", "cost": {"max_hp": 2}}
+		]
+	},
+	{
+		"id": "muffled_bell", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Muffled Bell",
+		"description": "Someone wrapped the great bell in felt so it could never ring again. A reliquary hangs from the clapper inside. The felt itself is thick and warm, though knotted through with river weed.",
+		"choices": [
+			{"id": "unwrap", "label": "Unwrap the bell", "cost": {"hp": 4, "max_hp": 4}, "reward": {"relic": null}},
+			{"id": "felt", "label": "Wear the felt", "reward": {"max_hp": 8, "card": SILT_KNOT}}
+		]
+	},
+	{
+		"id": "alms_box", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Alms Box",
+		"description": "A verger keeps an alms box by the door. Pilgrims pay to leave a burden behind. Those who sign his book in their own blood may take a second of something they carry.",
+		"choices": [
+			{"id": "give", "label": "Leave coins in the box", "selection": "remove", "cost": {"gold": 40}},
+			{"id": "take", "label": "Sign the book", "selection": "copy", "cost": {"max_hp": 4}}
+		]
+	},
+	{
+		"id": "founders_workshop", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Founder’s Workshop",
+		"description": "Bell moulds line the walls of an abandoned workshop. The founder's notes explain how to melt down an old charm and pour its strength into new work.",
+		"choices": [
+			{"id": "melt", "label": "Melt down a relic", "selection": "relic", "reward": {"upgrade_random": 3}},
+			{"id": "read", "label": "Read the founder’s notes", "reward": {"heal": 9}}
 		]
 	}
 ]

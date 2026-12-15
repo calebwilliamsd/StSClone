@@ -456,7 +456,9 @@ func _event_terms(choice: Dictionary, visible: Dictionary) -> Dictionary:
 		score += 5.4 if relic_value == INF else relic_value
 	if reward.get("potion") != null:
 		score += potion_value(reward.potion, visible)
-	if reward.get("card") != null:
+	if reward.get("card") != null and cards[reward.card].get("unplayable", false):
+		score -= 6.0
+	elif reward.get("card") != null:
 		score += _event_card_value(reward, visible) - 2.0 - maxf(0, visible.deck.size() - 14) * 0.15
 	if reward.has("upgrade_random"):
 		var gains: Array = range(visible.deck.size()).filter(func(slot):

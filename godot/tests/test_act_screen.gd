@@ -543,7 +543,7 @@ func _path_to_event(run: RefCounted) -> Array:
 	return []
 
 func _exercise_live_event_save(save_path: String) -> bool:
-	var live := ActRun.new(42, Content.deck_presets().pressure)
+	var live := ActRun.new(42, Content.deck_presets().pressure, 3, 0, Characters.LODESTAR_REWARDS_VERSION)
 	var rules := CombatRules.new()
 	var path := _path_to_event(live)
 	for room_id in path:

@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.LODESTAR_REWARDS_VERSION
+const VERSION := Campaign.MORE_EVENTS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -534,7 +534,8 @@ func _event_choice_detail(choice: Dictionary) -> String:
 	if cost.has("max_hp"):
 		details.append("Lose %d maximum HP." % cost.max_hp)
 		var remaining_max: int = state.maxHp - cost.max_hp
-		if remaining_max > 0 and state.hp > remaining_max:
+		var after_hp: int = state.hp - cost.get("hp", 0)
+		if remaining_max > 0 and after_hp > remaining_max:
 			details.append("Current HP falls to %d." % remaining_max)
 	match choice.selection:
 		"remove": details.append("Remove a card.")
