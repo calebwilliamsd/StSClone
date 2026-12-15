@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Lab = preload("res://scripts/combat_lab.gd")
 const Policy = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 46
+const EXPECTED_CHECKS := 48
 
 var checks := 0
 var failures := 0
@@ -297,15 +297,28 @@ func _initialize() -> void:
 		and rules.setup_error({"seed": 7, "encounter": "rookery", "deck": ["closeShutters"], "enemyHpPercent": 99}) == "Invalid enemy HP percent")
 	var old_run := Run.new(42, [], 3, 0, Characters.BELL_BENDING_VERSION, Characters.GLASSWRIGHT)
 	old_run.enter(old_run.legal_rooms()[0])
-	var new_run := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	var new_run := Run.new(42, [], 3, 0, Characters.TOUGH_ENEMIES_VERSION, Characters.GLASSWRIGHT)
 	new_run.enter(new_run.legal_rooms()[0])
 	_check("version 132 runs face tougher enemies and older saves do not", not old_run.combat_options().has("enemyHpPercent")
 		and new_run.combat_options().enemyHpPercent == Run.ENEMY_HP_PERCENT
 		and new_run.combat_options().enemyAttackBonus == old_run.combat_options().enemyAttackBonus + Run.ENEMY_ATTACK_EXTRA)
 	_check("version 132 evens starting HP and keeps the Bellkeeper at 64",
-		Characters.starting_max_hp(Characters.BELLKEEPER, Run.VERSION) == 64
-		and Characters.starting_max_hp(Characters.MOTHBINDER, Run.VERSION) == Characters.starting_max_hp(Characters.MOTHBINDER, Characters.BELL_BENDING_VERSION) - 10
+		Characters.starting_max_hp(Characters.BELLKEEPER, Characters.TOUGH_ENEMIES_VERSION) == 64
+		and Characters.starting_max_hp(Characters.MOTHBINDER, Characters.TOUGH_ENEMIES_VERSION) == Characters.starting_max_hp(Characters.MOTHBINDER, Characters.BELL_BENDING_VERSION) - 10
 		and Characters.starting_max_hp(Characters.STARREADER, Run.VERSION) == Characters.starting_max_hp(Characters.STARREADER, Characters.BELL_BENDING_VERSION) + 12)
+	var curve_run := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	curve_run.enter(curve_run.legal_rooms()[0])
+	var by_act := []
+	for act in [0, 1, 2]:
+		curve_run.state.act = act
+		var curve_options: Dictionary = curve_run.combat_options()
+		by_act.append([curve_options.enemyHpPercent, curve_options.enemyAttackBonus - old_run.combat_options().enemyAttackBonus])
+	_check("version 133 makes each act tougher than the one before", by_act == [[100, 0], [130, 1], [200, 4]]
+		and new_run.combat_options().enemyHpPercent == Run.ENEMY_HP_PERCENT)
+	_check("version 133 trims the Mothbinder to 42 HP and keeps the Bellkeeper at 64",
+		Characters.starting_max_hp(Characters.MOTHBINDER, Run.VERSION) == 42
+		and Characters.starting_max_hp(Characters.MOTHBINDER, Characters.TOUGH_ENEMIES_VERSION) == 46
+		and Characters.starting_max_hp(Characters.BELLKEEPER, Run.VERSION) == 64)
 
 	# Saves
 	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],

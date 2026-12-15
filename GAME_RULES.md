@@ -778,6 +778,8 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 
 From campaign version 132 every enemy starts with 130% of its listed HP, rounded, and each enemy attack deals 1 more damage on top of the Oath's bonus (12 at most). The Mothbinder starts with 46 HP and the Starreader with 77; the Bellkeeper keeps 64 and the Glasswright 66.
 
+From campaign version 133 the toughness depends on the act: act 1 enemies have their listed HP and no extra damage, act 2 enemies have 130% HP and 1 more damage, and act 3 enemies have 200% HP and 4 more damage, all on top of the Oath (12 extra damage at most). The Mothbinder starts with 42 HP.
+
 From campaign version 128 the Mothbinder's cards bend the rules of a fight, from version 129 the Glasswright's, from version 130 the Starreader's and from version 131 the Bellkeeper's. Older journals keep their old card values through `card_revisions.gd`.  The new card effects are:
 
 | Effect | What it does |
