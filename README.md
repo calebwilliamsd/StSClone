@@ -164,6 +164,8 @@ The Mothbinder's Rotsilk cards pay off once any enemy carries enough Poison. Try
 
 The Mothbinder's Eclosion cards mix its earlier ideas: Follow, Dimmed, Festering and Dust Motes. Try the "Mothbinder · Eclosion" deck in the combat lab.
 
+From version 118 the Mothbinder's cards follow three plans that work together. **Patterns** reward playing card types in a set order, and your last cards from the previous turn count. **Pupate** sets the top card of your discard pile aside; it comes back upgraded and costs 0 that turn. **Spread** copies Poison from the target to every other enemy. Spore Count lets Poison cards stand in for any type in a Pattern, and Silk Husk and Loom of Hours turn the other plans into Poison.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

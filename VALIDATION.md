@@ -2,6 +2,15 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Mothbinder rework (version 118)
+
+- The Mothbinder's 70 non-starter cards were rebuilt around three plans that feed each other: Patterns (the order of your last cards), Plague (Poison and Spread) and Molting (Pupate, which sets a card aside to return upgraded and free). Spore Count, Threadbare, Silk Husk and Loom of Hours join the plans. Rarities are now 31 common, 27 uncommon and 15 rare.
+- `test_mothbinder.gd` still passes all 243 checks against version 117's cards through `card_revisions.gd`, so saved runs replay unchanged. `test_mothbinder_brood.gd` adds 27 checks for the new rules and cards, reading tuned values from the card list.
+- `bench_card_pool.gd` on Final measure, seeds 5000 to 6599: version 117 won 35.9% (1,000 seeds); version 118 wins 26.0% (416 of 1,600). The other three characters measured 25.5% to 31.8% on 400 seeds each at version 118.
+- The first build won 60%. Damage, Block and Poison outside Pattern bonuses were cut by about 30%, Pattern bonuses were raised, Patterns were changed to read the last cards across turns, the two cheapest Pupate cards now wait two turns, and Moth Balm, Smothering Dust and Night Dust were trimmed. Starting HP drops from 62 to 56 from version 118.
+- Grouping 1,000 bot runs by the plan with the most cards in the final deck: Molting decks won 47%, Plague 39%, Patterns 35%, and decks with no plan of three or more cards 4%. Many of the last group died before they could draft, so this overstates the gap, but drafting toward a plan clearly pays.
+- The new synergy-drafting bot (`bench_card_pool.gd ... final synergy`) adds value for cards that share a plan with the deck. It won 25.6% against the plain bot's 25.8% on the same seeds. Versions that forced one plan did worse (about 42% against 48% at an earlier tuning). The bot plays one card at a time and does not plan turns ahead, so it cannot show how strong a well-sequenced deck is; a person should be able to do better.
+
 ## December 15, 2026 — Showcases for the last eight card batches
 
 - `showcase_3d.gd -- --batch=KEY` plays any of the eight batches that had a lab deck but no showcase: Brimwork, Annealing, Rotsilk, Eclosion, Pealwork, Recasting, Alignment and Lodestar. Each uses the batch's own lab deck, its character's lab relic and Overwound Spring, 70 of 80 HP, and the Guild Hall duet on seed 1. It passes only on a victory with at least five of the batch's first eight deck cards played.

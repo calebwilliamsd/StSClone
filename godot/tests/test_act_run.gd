@@ -214,6 +214,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	if planner != null:
 		planner.cards = Content.cards(version)
+		planner.synergy = config.get("synergy", false)
 	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
 	var preference_act: int = config.get("route_preference_act", -1)
 	var sampled_act: int = config.get("track_fight_act", -1)

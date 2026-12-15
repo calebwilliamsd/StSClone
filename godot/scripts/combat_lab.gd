@@ -727,6 +727,18 @@ func _render() -> void:
 		# The smaller size keeps a counted label from widening the hero panel.
 		follow_label.add_theme_font_size_override("font_size", 18 if current.follows > 0 else 21)
 		follow_label.tooltip_text = "The last card type you played this turn. The number counts cards that Followed this turn."
+		if previous_type == "wild":
+			follow_label.text = follow_label.text.replace("Wild", "Any")
+		if current.has("turn_types"):
+			var woven: Array = current.turn_types.slice(maxi(0, current.turn_types.size() - 3)).map(
+				func(kind): return "Any" if kind == "wild" else str(kind).capitalize())
+			if not woven.is_empty():
+				follow_label.text += "\n%s" % " → ".join(woven)
+			if current.patterns > 0:
+				follow_label.text += "  PATTERN ×%d" % current.patterns
+			for cocoon in current.cocoons:
+				follow_label.text += "\nPUPA  %s (%s)" % [cocoon.name, "next turn" if cocoon.wait <= 1 else "%d turns" % cocoon.wait]
+			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
@@ -1280,11 +1292,13 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Held"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and CombatRules.follow_ready(effect.after, previous_type)):
 			ready = "Follow"
+		elif current.has("turn_types") and card.effects.any(func(effect): return effect.kind == "pattern" and CombatRules.pattern_ready(effect.order, current.turn_types)):
+			ready = "Pattern"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"]):
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1711,7 +1725,39 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"attack_empty_draw":
 				parts.append("Deal %d damage\n+%d if draw pile empty" % [amount, effect.bonus])
 			"copy_poison":
-				parts.append("Copy up to %d Poison" % amount)
+				parts.append("Spread up to %d Poison" % amount)
+			"pattern":
+				var woven := effect_text(effect.effects, definitions, compact)
+				var order := " → ".join(effect.order.map(func(kind): return "Any" if kind == "any" else str(kind).capitalize()))
+				parts.append(("Pattern %s: %s" if compact else "Pattern %s:\n%s") % [order, woven.replace("\n", " · ") if compact else woven])
+			"pupate":
+				var when := "1 turn" if amount == 1 else "%d turns" % amount
+				var repeated := "Pupate (%s)" % when
+				if not parts.is_empty() and parts[-1].ends_with("(%s)" % when) and parts[-1].begins_with("Pupate"):
+					var count := 2 if parts[-1] == repeated else int(parts[-1].get_slice(" ", 1)) + 1
+					parts[-1] = "Pupate %d cards (%s)" % [count, when]
+				else:
+					parts.append(repeated)
+			"attack_plays":
+				parts.append("Deal %d damage\n+%d per other card played this turn" % [amount, effect.bonus])
+			"block_plays":
+				parts.append("Gain %d Block\n+%d per other card played this turn" % [amount, effect.bonus])
+			"attack_patterns":
+				parts.append("Deal %d damage\n+%d per Pattern this turn" % [amount, effect.bonus])
+			"block_patterns":
+				parts.append("Gain %d Block\n+%d per Pattern this turn" % [amount, effect.bonus])
+			"attack_emerged":
+				parts.append("Deal %d damage\n+%d per card emerged this fight" % [amount, effect.bonus])
+			"attack_rot":
+				parts.append("Deal %d damage\n+%s" % [amount, "the target's Poison" if effect.bonus == 1 else "%d per Poison on target" % effect.bonus])
+			"on_pattern":
+				parts.append("When you complete a Pattern:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"on_emerge":
+				parts.append("When a Pupated card returns:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"spore_count":
+				parts.append("Cards that apply Poison\ncount as any type")
+			"blast":
+				parts.append("Deal %d to all" % amount)
 			"breach_bonus":
 				parts.append("If this card breaks Block:\n%s" % effect_text(effect.effects, definitions, true).replace("\n", " · "))
 			"area":
@@ -1957,6 +2003,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nFollow: The previous card you played this turn must be the listed type."
 	if card.effects.any(func(effect): return effect.kind == "follow" and effect.after == "any"):
 		detail += "\nFollow any card: Works after any card you played this turn."
+	if CombatRules.uses_kinds(card, ["pattern"]):
+		detail += "\nPattern: The last cards you played before this one, oldest first, must match the listed types. Last turn's cards count."
+	if CombatRules.uses_kinds(card, ["pupate"]):
+		detail += "\nPupate: Set aside the top card of your discard pile. It returns to your hand upgraded, and costs 0 that turn."
+	if CombatRules.uses_kinds(card, ["copy_poison"]):
+		detail += "\nSpread: Each other living enemy gains that much of the target's Poison. The target keeps its Poison."
+	if card.effects.any(func(effect): return effect.kind == "spore_count"):
+		detail += "\nA card that applies Poison counts as an Attack, a Skill or a Power for the next Follow and for Patterns."
 	if card.effects.any(func(effect): return effect.kind in ["attack_thread", "block_thread", "attack_thread_hits"]):
 		detail += "\nCounts cards that Followed earlier this turn. This card does not count itself."
 	if card.effects.any(func(effect): return effect.kind == "burst_poison"):
@@ -1973,9 +2027,6 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
 	if card.effects.any(func(effect): return effect.kind == "create" and effect.card == "mothMote"):
 		detail += "\nDust Mote: 0-cost Skill. Gain 2 Block, apply 1 Poison, Exhaust."
-	if card.effects.any(func(effect): return effect.kind == "follow" and effect.effects.any(
-			func(item): return item.kind == "copy_poison")):
-		detail += "\nAfter Follow, copy Poison from the chosen enemy.\nEach other living enemy gains that many stacks.\nThe source keeps its Poison."
 	if card.effects.any(func(effect): return effect.kind == "follow_guard"):
 		detail += "\nWhile active, gain this Block after your first Follow each turn.\nDexterity applies to the Block."
 	if card.effects.any(func(effect): return effect.kind == "omen" and effect.has("dawns")):

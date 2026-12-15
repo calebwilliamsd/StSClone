@@ -42,7 +42,16 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast",
 	"hasten", "far_guard", "far_strength",
 	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold",
-	"brim", "fester", "peal", "aligned", "annealed"]
+	"brim", "fester", "peal", "aligned", "annealed",
+	"pattern", "pupate", "attack_plays", "block_plays", "attack_patterns", "block_patterns", "attack_emerged", "attack_rot",
+	"on_pattern", "on_emerge", "spore_count"]
+# Card kinds of the Mothbinder rework. A fight tracks Patterns and Pupated cards only when its deck uses one.
+const BROOD_EFFECTS := ["pattern", "pupate", "attack_patterns", "block_patterns", "attack_emerged", "on_pattern", "on_emerge", "spore_count"]
+const PLAY_COUNT_EFFECTS := ["attack_plays", "block_plays"]
+# Effects that a Power may repeat when a Pattern completes or a Pupated card returns. None needs a target.
+const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal"]
+const PATTERN_TYPES := ["attack", "skill", "power", "any"]
+const PUPATE_LIMIT := 3
 # Festering asks for at least this much Poison on one living enemy.
 const FESTER_LIMIT := 20
 # Pealing asks for this card to be at least the Nth card played this turn.
@@ -51,7 +60,7 @@ const ALIGN_LIMIT := 6
 const ANNEAL_LIMIT := 40
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
-const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
+const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
 	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
 	"turn_set", "kept_blast", "turn_mote", "mote_blast", "far_guard", "far_strength",
@@ -140,8 +149,15 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed"]:
+	if effect.kind in ["on_pattern", "on_emerge"]:
+		return allow_conditional and effect.get("amount") == 1 and effect.get("effects") is Array and not effect.effects.is_empty() \
+			and effect.effects.all(func(bonus): return bonus is Dictionary and bonus.get("kind") in TRIGGERED_EFFECTS \
+				and (_natural(bonus.get("amount")) and bonus.amount > 0 if bonus.kind == "blast" else _valid_card_effect(bonus, status_names, false)))
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+			return false
+		if effect.kind == "pattern" and (not effect.get("order") is Array or effect.order.size() < 2 or effect.order.size() > 3 \
+				or not effect.order.all(func(kind): return kind in PATTERN_TYPES)):
 			return false
 		if effect.kind in ["temper", "brim"] and (not _natural(effect.get("amount")) or effect.amount == 0 \
 				or effect.amount > Characters.HEAT_LIMIT):
@@ -188,6 +204,12 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount == 1
 		"burst_poison", "smelt", "attack_drain", "set_block":
 			return effect.amount > 0
+		"pupate":
+			return effect.amount > 0 and effect.amount <= PUPATE_LIMIT
+		"attack_plays", "block_plays", "attack_patterns", "block_patterns", "attack_emerged", "attack_rot":
+			return _natural(effect.get("bonus")) and effect.bonus > 0
+		"spore_count":
+			return allow_conditional and effect.amount == 1
 		"attack_heavy":
 			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 1
 		"attack_thread", "block_thread", "attack_scorch", "attack_fault":
@@ -412,6 +434,11 @@ func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> i
 
 func _card_of(instance: Dictionary) -> Dictionary:
 	var base: Dictionary = definitions[instance["card"]]
+	if instance.get("free", false):
+		var free_card: Dictionary = _card_of(instance.merged({"free": false}, true))
+		free_card = free_card.duplicate(true)
+		free_card["cost"] = 0
+		return free_card
 	if not instance["upgraded"]:
 		return base
 	var card: Dictionary = base.duplicate(true)
@@ -436,16 +463,28 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
 		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_fault", "double_vulnerable",
+				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
 
+# A wild card (Spore Count) stands in for any type.
 static func follow_ready(after: String, previous_type: String) -> bool:
-	return not previous_type.is_empty() if after == "any" else after == previous_type
+	return not previous_type.is_empty() if after == "any" or previous_type == "wild" else after == previous_type
+
+# Patterns compare the cards played just before this one this turn, oldest first.
+static func pattern_ready(order: Array, played: Array) -> bool:
+	if played.size() < order.size():
+		return false
+	var tail := played.slice(played.size() - order.size())
+	for index in range(order.size()):
+		if order[index] != "any" and tail[index] != "wild" and tail[index] != order[index]:
+			return false
+	return true
 
 func _add_card(state: Dictionary, card_id: String, upgraded: bool = false) -> Dictionary:
 	var item := {"card": card_id, "upgraded": upgraded, "uid": state["nextUid"]}
@@ -668,6 +707,55 @@ func _copy_poison(state: Dictionary, source_index: int, limit: int) -> void:
 	for enemy in recipients:
 		_give_status(state, enemy, "poison", amount)
 
+# Pupate sets the top card of the discard pile aside. It comes back upgraded and free for that turn.
+func _pupate(state: Dictionary, turns: int) -> void:
+	if not state.has("cocoons") or state.piles.discard.is_empty():
+		return
+	var instance: Dictionary = state.piles.discard.pop_back()
+	state.cocoons.append({"instance": instance, "wait": turns})
+	_log(state, "pupate", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "turns": turns})
+
+func _emerge_cocoons(state: Dictionary) -> void:
+	if state.get("cocoons", []).is_empty():
+		return
+	var waiting := []
+	var emerging := []
+	for cocoon in state.cocoons:
+		cocoon.wait -= 1
+		(emerging if cocoon.wait <= 0 else waiting).append(cocoon)
+	state.cocoons = waiting
+	for cocoon in emerging:
+		var instance: Dictionary = cocoon.instance
+		instance["upgraded"] = instance.upgraded or definitions[instance.card].has("upgrade")
+		instance["free"] = true
+		var pile: Array = state.piles.hand if state.piles.hand.size() < HAND_LIMIT else state.piles.discard
+		pile.append(instance)
+		state.emerged = int(state.get("emerged", 0)) + 1
+		_log(state, "emerge", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid})
+		for power in _power_triggers(state, "on_emerge"):
+			if state.player.hp > 0:
+				_queue_item_effects(state, power.effects, power.source)
+
+# Powers that repeat a list of effects, one entry per copy in play.
+func _power_triggers(state: Dictionary, kind: String) -> Array:
+	var found := []
+	for instance in state.piles.powers:
+		var card := _card_of(instance)
+		for effect in card.effects:
+			if effect.kind == kind:
+				found.append({"source": card.name, "effects": effect.effects})
+	return found
+
+static func uses_kinds(definition: Dictionary, kinds: Array) -> bool:
+	var effects: Array = definition.get("effects", []) + definition.get("upgrade", {}).get("effects", [])
+	return _effects_use(effects, kinds)
+
+static func _effects_use(effects: Array, kinds: Array) -> bool:
+	for effect in effects:
+		if effect is Dictionary and (effect.get("kind") in kinds or (effect.get("effects") is Array and _effects_use(effect.effects, kinds))):
+			return true
+	return false
+
 func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index: int) -> void:
 	for key in ["poison", "scorch"]:
 		var amount: int = target["status"][key]
@@ -712,6 +800,9 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
 		state["follows"] = 0
+	if state.has("turnTypes"):
+		# A Pattern reads your latest cards across turns, so the end of one turn can set up the next.
+		state.patterns = 0
 	if state.has("omensKept"):
 		state.omensKept = 0
 	if state.has("mimicType"):
@@ -753,6 +844,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			draw_count -= lulled
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
+	_emerge_cocoons(state)
 	_log(state, "turn", {"turn": state["turn"]})
 	_flush_relic_triggers(state)
 	for id in state.relics:
@@ -1068,6 +1160,30 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			_strike(state, player, [enemy_index], amount + bonus, effect.get("hits", 1))
 		"attack_thread":
 			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.get("follows", 0)))
+		"attack_plays":
+			# The card being played already counts as one of this turn's plays.
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * maxi(0, int(state.get("turnPlays", 1)) - 1), effect.get("hits", 1))
+		"block_plays":
+			_gain_block(state, player, maxi(0, amount + int(effect.bonus) * maxi(0, int(state.get("turnPlays", 1)) - 1) + int(player.status.dexterity)))
+		"attack_patterns":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.get("patterns", 0)), effect.get("hits", 1))
+		"block_patterns":
+			_gain_block(state, player, maxi(0, amount + int(effect.bonus) * int(state.get("patterns", 0)) + int(player.status.dexterity)))
+		"attack_emerged":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.get("emerged", 0)), effect.get("hits", 1))
+		"attack_rot":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(state.enemies[enemy_index].status.poison), effect.get("hits", 1))
+		"pupate":
+			_pupate(state, amount)
+		"pattern":
+			if pattern_ready(effect.order, state.get("turnTypes", [])):
+				state.patterns = int(state.get("patterns", 0)) + 1
+				state.patternsFight = int(state.get("patternsFight", 0)) + 1
+				_log(state, "pattern", {"actor": player.name, "order": effect.order})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+				for power in _power_triggers(state, "on_pattern"):
+					for bonus in power.effects:
+						state.actionQueue.append({"type": "item_effect", "source": power.source, "effect": bonus.duplicate(true), "target": -1})
 		"attack_thread_hits":
 			_strike(state, player, [enemy_index], amount, 1 + mini(effect.limit, int(state.get("follows", 0))))
 		"block_thread":
@@ -1666,6 +1782,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	# A card counts the turns it was held only until it is played.
 	var held: int = instance.get("held", 0)
 	instance.erase("held")
+	instance.erase("free")
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
@@ -1714,6 +1831,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		state.mimicType = card.type
 	if state.has("lastCardType"):
 		state["lastCardType"] = card.type
+		if state.has("turnTypes"):
+			# Spore Count lets a card that applied Poison stand in for any type.
+			if not _power_effects(state, "spore_count").is_empty() and state.events.slice(first_effect).any(
+					func(event): return event.kind == "status" and event.key == "poison" and event.amount > 0 and event.actor != state.player.name):
+				state.lastCardType = "wild"
+			state.turnTypes.append(state.lastCardType)
+			if state.turnTypes.size() > 3:
+				state.turnTypes.pop_front()
 		if _play_emitted_event(state, first_effect, "follow"):
 			state.follows += 1
 			_trigger_relics(state, "first_follow")
@@ -1964,6 +2089,7 @@ func _end_turn(state: Dictionary) -> void:
 	var hand_size: int = state.piles.hand.size()
 	var retained := []
 	for instance in state["piles"]["hand"]:
+		instance.erase("free")
 		var card := _card_of(instance)
 		if card.get("ethereal", false):
 			state["piles"]["exhaust"].append(instance)
@@ -2168,8 +2294,14 @@ func start(options: Dictionary) -> Dictionary:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
 		# Only fights with a Pealing card count plays, so older fights keep their exact state.
-		if not state.has("turnPlays") and _uses_peal(definitions[item["card"]]):
+		if not state.has("turnPlays") and (_uses_peal(definitions[item["card"]]) or uses_kinds(definitions[item.card], PLAY_COUNT_EFFECTS)):
 			state["turnPlays"] = 0
+		if state.has("lastCardType") and not state.has("turnTypes") and uses_kinds(definitions[item.card], BROOD_EFFECTS):
+			state["turnTypes"] = []
+			state["patterns"] = 0
+			state["patternsFight"] = 0
+			state["cocoons"] = []
+			state["emerged"] = 0
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -2548,6 +2680,15 @@ func view(state: Dictionary) -> Dictionary:
 		var rewards := _power_effects(state, "thread_reward").filter(func(power): return power.amount > state.follows)
 		if not rewards.is_empty():
 			visible["thread_rewards"] = rewards.map(func(power): return power.amount)
+		if state.has("turnTypes"):
+			visible["turn_types"] = state.turnTypes.duplicate()
+			visible["patterns"] = state.patterns
+			visible["emerged"] = state.emerged
+			visible["cocoons"] = state.cocoons.map(func(cocoon): return {"name": _card_of(cocoon.instance).name, "wait": cocoon.wait})
+			visible["spore_count"] = not _power_effects(state, "spore_count").is_empty()
+			var pattern_rewards := _power_triggers(state, "on_pattern").map(func(power): return power.effects)
+			if not pattern_rewards.is_empty():
+				visible["pattern_rewards"] = pattern_rewards
 		var ready_guard := 0
 		for power in _ready_turn_powers(state, "follow_guard"):
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)

@@ -47,6 +47,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
+		if visible.has("turn_types"):
+			setup += _pattern_order(card, hand, visible)
 		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
 			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
@@ -291,6 +293,42 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 
 # Pealing bonuses count cards played this turn, so a card whose bonus is not yet met waits
 # behind other affordable cards, and a card that brings a waiting bonus within reach goes first.
+# How many of a Pattern's steps the latest card types already match, from its first step.
+static func _pattern_progress(order: Array, played: Array) -> int:
+	for count in range(mini(order.size(), played.size()), 0, -1):
+		if Rules.pattern_ready(order.slice(0, count), played):
+			return count
+	return 0
+
+static func _pattern_orders(card: Dictionary) -> Array:
+	return card.effects.filter(func(effect): return effect.kind == "pattern").map(func(effect): return effect.order)
+
+# Build toward a Pattern in hand, and hold a Pattern card while its Pattern can still be completed this turn.
+static func _pattern_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var played: Array = visible.turn_types
+	var woven: Array = played + [card.type]
+	var score := 0.0
+	for next in hand:
+		if next.uid == card.uid or next.get("unplayable", false) or next.cost > visible.energy - card.cost:
+			continue
+		for order in _pattern_orders(next):
+			var before := _pattern_progress(order, played)
+			var after := _pattern_progress(order, woven)
+			if after == order.size():
+				score = maxf(score, 3.5)
+			elif after > before:
+				score = maxf(score, 1.8 * after)
+	for order in _pattern_orders(card):
+		if Rules.pattern_ready(order, played):
+			continue
+		var spare: int = visible.energy - card.cost
+		var helpers := hand.filter(func(other): return other.uid != card.uid and not other.get("unplayable", false) \
+			and other.cost <= spare)
+		if helpers.size() >= order.size() - _pattern_progress(order, played) and spare >= 0 \
+				and helpers.any(func(other): return _pattern_progress(order, played + [other.type]) > _pattern_progress(order, played)):
+			score -= 3.0
+	return score
+
 static func _peal_threshold(card: Dictionary) -> int:
 	for effect in card.effects:
 		if effect.kind == "peal":
@@ -785,6 +823,24 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"pattern":
+				if Rules.pattern_ready(effect.order, visible.get("turn_types", [])):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+					for reward in visible.get("pattern_rewards", []):
+						_insert_effects(steps, cursor, reward, -1)
+			"pupate":
+				# The returning card is upgraded and free, so it is worth about a card and an Energy later.
+				if visible.counts.discard > 0:
+					score += 3.2 if amount == 1 else 2.6
+			"on_pattern", "on_emerge", "spore_count":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += 6.0 if longer_fight else 0.5
+			"blast":
+				for enemy in enemies:
+					if enemy.hp > 0:
+						var dealt := mini(enemy.hp, maxi(0, amount - enemy.block))
+						enemy.hp -= dealt
+						score += dealt
 			"peal":
 				if int(visible.get("turn_plays", 0)) + 1 >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -832,7 +888,13 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_fault":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_fault", "attack_plays", "attack_patterns", "attack_emerged", "attack_rot":
+				if effect.kind == "attack_plays":
+					amount += int(effect.bonus) * int(visible.get("turn_plays", 0))
+				if effect.kind == "attack_patterns":
+					amount += int(effect.bonus) * int(visible.get("patterns", 0))
+				if effect.kind == "attack_emerged":
+					amount += int(effect.bonus) * int(visible.get("emerged", 0))
 				if effect.kind in ["attack_motes", "area_motes"]:
 					amount += Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0)))
 					score -= _motes_waiting(visible, effect) * 3.0
@@ -884,6 +946,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
 						if effect.kind == "attack_poison":
 							bonus = mini(effect.bonus, enemy.status.poison)
+						if effect.kind == "attack_rot":
+							bonus = int(effect.bonus) * int(enemy.status.poison)
 						if effect.kind == "attack_fault":
 							bonus = int(effect.bonus) if enemy.status.vulnerable > 0 else 0
 						if effect.kind == "attack_scorch":
@@ -920,6 +984,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
 			"block_thread":
 				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("follows", 0)) + int(player.status.dexterity))
+			"block_plays":
+				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("turn_plays", 0)) + int(player.status.dexterity))
+			"block_patterns":
+				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("patterns", 0)) + int(player.status.dexterity))
 			"block_motes":
 				block_gain += maxi(0, amount + Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0))) + int(player.status.dexterity))
 				score -= _motes_waiting(visible, effect) * 3.0

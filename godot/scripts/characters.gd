@@ -44,6 +44,10 @@ const LODESTAR_REWARDS_VERSION := 114
 # The Glasswright starts with 6 more maximum HP.
 const GLASSWRIGHT_VITALITY_VERSION := 117
 const GLASSWRIGHT_VITALITY_HP := 6
+# The Mothbinder's cards were rebuilt around Patterns, Poison and Pupate.
+const MOTHBINDER_BROOD_VERSION := 118
+# From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
+const MOTHBINDER_BROOD_HP := -6
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
 const HEAT_LIMIT := 6
 const QUENCH_BLOCK_PER_HEAT := 2
@@ -78,6 +82,8 @@ static func profile(id: String) -> Dictionary:
 
 static func starting_max_hp(id: String, version: int) -> int:
 	var bonus := GLASSWRIGHT_VITALITY_HP if id == GLASSWRIGHT and version >= GLASSWRIGHT_VITALITY_VERSION else 0
+	if id == MOTHBINDER and version >= MOTHBINDER_BROOD_VERSION:
+		bonus += MOTHBINDER_BROOD_HP
 	return PROFILES[id].max_hp + bonus
 
 static func available_in(id: Variant, version: int) -> bool:

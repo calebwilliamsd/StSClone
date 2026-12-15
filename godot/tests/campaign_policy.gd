@@ -5,6 +5,8 @@ const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 
 var cards := Content.cards()
+# A synergy drafter takes cards that share a plan with the deck it already has.
+var synergy := false
 
 func route(visible: Dictionary, legal: Array, preferred_kind := "") -> String:
 	var preference := {"event": 8.0, "elite": 26.0}
@@ -102,7 +104,19 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"area_status":
 				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5, "poison": 1.9}.get(effect.status, 0.0)
 				score += amount * value
-			"copy_poison": score += amount * 0.62
+			"copy_poison": score += minf(amount, 8) * 0.62
+			"pattern": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.05 * _kind_cards(visible.deck, ["pattern"]), 0.3, 0.7)
+			"pupate": score += (2.6 if amount == 1 else 2.1) + minf(2.5, _kind_cards(visible.deck, ["on_emerge", "attack_emerged"]) * 0.8)
+			"attack_plays": score += (amount + effect.bonus * 1.5) * 0.56
+			"block_plays": score += (amount + effect.bonus * 1.5) * defensive
+			"attack_patterns": score += (amount + effect.bonus * minf(3.0, 0.35 * _kind_cards(visible.deck, ["pattern"]))) * 0.56
+			"block_patterns": score += (amount + effect.bonus * minf(3.0, 0.35 * _kind_cards(visible.deck, ["pattern"]))) * defensive
+			"attack_emerged": score += (amount + effect.bonus * minf(3.0, 0.6 * _kind_cards(visible.deck, ["pupate"]))) * 0.56
+			"attack_rot": score += (amount + effect.bonus * minf(10.0, 1.3 * _poison_cards(visible.deck))) * 0.56
+			"on_pattern": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.45 * _kind_cards(visible.deck, ["pattern"]))
+			"on_emerge": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.7 * _kind_cards(visible.deck, ["pupate"]))
+			"spore_count": score += 1.0 + minf(5.0, 0.3 * minf(_poison_cards(visible.deck), _kind_cards(visible.deck, ["pattern"])) * 2.0)
+			"blast": score += amount
 			"attack_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * 0.56
 			"block_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * defensive
 			"attack_thread_hits": score += amount * (1.0 + minf(effect.limit, _typical_follows(visible.deck))) * 0.56
@@ -308,7 +322,46 @@ func card_value(id: String, visible: Dictionary) -> float:
 	for entry in visible.deck:
 		var entry_id: String = entry if entry is String else entry.card
 		copies += int(entry_id == id)
-	return _value(card, card.effects, visible) - maxf(0, copies - 1) * 1.0
+	var value := _value(card, card.effects, visible) - maxf(0, copies - 1) * 1.0
+	if synergy:
+		value += _fit(card, visible.deck)
+	return value
+
+const PLAN_KINDS := {
+	"order": ["pattern", "attack_patterns", "block_patterns", "on_pattern", "attack_plays", "block_plays", "spore_count"],
+	"poison": ["copy_poison", "turn_poison", "attack_rot", "spore_count"],
+	"molt": ["pupate", "attack_emerged", "on_emerge"],
+}
+
+# Which plans a card serves, read from its effects.
+func _plans(card: Dictionary) -> Array:
+	var found := []
+	for plan in PLAN_KINDS:
+		if Rules.uses_kinds(card, PLAN_KINDS[plan]):
+			found.append(plan)
+	if "poison" not in found and _applies_status(card.effects, "poison"):
+		found.append("poison")
+	return found
+
+# A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
+func _fit(card: Dictionary, deck: Array) -> float:
+	var plans := _plans(card)
+	var counts := {}
+	for entry in deck:
+		var id: String = entry if entry is String else entry.card
+		for plan in _plans(cards[id]):
+			counts[plan] = counts.get(plan, 0) + 1
+	if plans.is_empty():
+		return 0.0
+	var best := 0.0
+	for plan in plans:
+		best = maxf(best, 0.0 if counts.get(plan, 0) < 2 else minf(5.0, counts.get(plan, 0) * 0.5))
+	return best + 0.3 * (plans.size() - 1)
+
+func _kind_cards(deck: Array, kinds: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return Rules.uses_kinds(cards[id], kinds)).size()
 
 func reward(visible: Dictionary, offers: Array) -> String:
 	var best := "skip"
