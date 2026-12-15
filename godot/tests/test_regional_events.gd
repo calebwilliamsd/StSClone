@@ -288,8 +288,8 @@ func _verify_more() -> void:
 	_check("the kiln counts the HP cost before saying the maximum cuts current HP", not _choice(shown, "reach").detail.contains("Current HP falls to"))
 	var kiln := _event(1, "cracked_kiln", {"hp": 50, "maxHp": 60})
 	var fired: String = _choice(kiln, "reach").reward.relic
-	_check("reaching into the kiln costs 5 HP and 2 maximum HP for a relic", kiln.choose_event("reach").ok and kiln.state.hp == 45
-		and kiln.state.maxHp == 58 and fired in kiln.state.relics)
+	_check("reaching into the kiln costs 4 HP and 1 maximum HP for a relic", kiln.choose_event("reach").ok and kiln.state.hp == 46
+		and kiln.state.maxHp == 59 and fired in kiln.state.relics)
 	var sealed := _event(1, "cracked_kiln", {"gold": 5, "potions": ["emberTonic", null, null]})
 	_check("sealing the kiln spends a potion for 40 gold", sealed.choose_event("seal", 0).ok and sealed.state.gold == 45
 		and sealed.state.potions == [null, null, null])
@@ -320,7 +320,7 @@ func _verify_more() -> void:
 
 	var loft := _event(2, "rope_loft", {"hp": 30, "potions": [null, null, null]})
 	before = _upgraded_count(loft)
-	_check("climbing the ropes costs 5 HP for a potion and an upgrade", loft.choose_event("climb").ok and loft.state.hp == 25
+	_check("climbing the ropes costs 3 HP for a potion and an upgrade", loft.choose_event("climb").ok and loft.state.hp == 27
 		and loft.state.potions[0] != null and _upgraded_count(loft) == before + 1)
 	var splice := _event(2, "rope_loft", {"maxHp": 60, "hp": 40})
 	_check("splicing a rope upgrades the chosen card for 2 maximum HP", splice.choose_event("splice", 0).ok and splice.state.maxHp == 58
@@ -328,11 +328,11 @@ func _verify_more() -> void:
 
 	var bell := _event(2, "muffled_bell", {"hp": 50, "maxHp": 60})
 	var reliquary: String = _choice(bell, "unwrap").reward.relic
-	_check("unwrapping the bell costs 4 HP and 4 maximum HP for a relic", bell.choose_event("unwrap").ok and bell.state.hp == 46
-		and bell.state.maxHp == 56 and reliquary in bell.state.relics)
+	_check("unwrapping the bell costs 3 HP and 3 maximum HP for a relic", bell.choose_event("unwrap").ok and bell.state.hp == 47
+		and bell.state.maxHp == 57 and reliquary in bell.state.relics)
 	var felt := _event(2, "muffled_bell", {"maxHp": 60, "hp": 60})
 	var cards_before: int = felt.state.deck.size()
-	_check("wearing the felt gives 8 maximum HP and a Silt Knot", felt.choose_event("felt").ok and felt.state.maxHp == 68
+	_check("wearing the felt gives 10 maximum HP and a Silt Knot", felt.choose_event("felt").ok and felt.state.maxHp == 70
 		and felt.state.hp == 60 and felt.state.deck.size() == cards_before + 1 and felt.state.deck.back() == Events.SILT_KNOT)
 
 	var alms := _event(2, "alms_box", {"gold": 45, "deck": deck.duplicate()})
@@ -340,7 +340,7 @@ func _verify_more() -> void:
 		and alms.state.deck == ["bellHammer", "bellHammer"])
 	_check("alms need 40 gold", _refused(_event(2, "alms_box", {"gold": 39}), "give", 0))
 	var signer := _event(2, "alms_box", {"maxHp": 60, "hp": 60, "deck": deck.duplicate()})
-	_check("signing the book copies the chosen card for 4 maximum HP", signer.choose_event("take", 1).ok and signer.state.maxHp == 56
+	_check("signing the book copies the chosen card for 3 maximum HP", signer.choose_event("take", 1).ok and signer.state.maxHp == 57
 		and signer.state.deck.size() == 4 and signer.state.deck.back() == "closeShutters")
 
 	var foundry := _event(2, "founders_workshop", {"relics": ["copperLatch"]})
@@ -428,7 +428,7 @@ func _verify_last() -> void:
 	_check("the diver trades a held potion for an unowned relic", pearl not in diver.state.relics and diver.choose_event("swap", 1).ok
 		and diver.state.potions == [null, null, null] and pearl in diver.state.relics)
 	var oil := _event(0, "pearl_diver", {"gold": 50, "maxHp": 60, "hp": 40})
-	_check("her oil gives 5 maximum HP for 45 gold", oil.choose_event("oil").ok and oil.state.gold == 5 and oil.state.maxHp == 65
+	_check("her oil gives 5 maximum HP for 35 gold", oil.choose_event("oil").ok and oil.state.gold == 15 and oil.state.maxHp == 65
 		and oil.state.hp == 40)
 
 	var chapel := _event(0, "harbor_chapel", {"maxHp": 60, "hp": 60})
@@ -458,11 +458,10 @@ func _verify_last() -> void:
 	_check("the strike fund heals 10 and upgrades 1 random card for 30 gold", fund.choose_event("fund").ok and fund.state.gold == 0
 		and fund.state.hp == 40 and _upgraded_count(fund) == before + 1)
 
-	var assay := _upgraded_deck(_event(1, "assay_office", {"deck": deck.duplicate(), "potions": [null, null, null]}))
-	assay._refresh_event_choices(assay.state.offers)
-	_check("the assay takes an upgraded card for a potion", assay.choose_event("assay", 0).ok
-		and assay.state.deck == ["closeShutters", "bellHammer"] and assay.state.potions[0] != null)
-	_check("the assay needs an upgraded card", _refused(_event(1, "assay_office", {"deck": deck.duplicate()}), "assay", 0))
+	var assay := _event(1, "assay_office", {"deck": deck.duplicate(), "gold": 0, "potions": [null, null, null]})
+	_check("the assay removes the chosen card for 15 gold and a potion", assay.choose_event("assay", 1).ok
+		and assay.state.deck == ["bellHammer", "bellHammer"] and assay.state.gold == 15 and assay.state.potions[0] != null)
+	_check("the assay needs a free potion slot", _refused(_event(1, "assay_office", {"potions": ["emberTonic", "emberTonic", "emberTonic"]}), "assay", 0))
 	var recast := _event(1, "assay_office", {"deck": deck.duplicate()})
 	_check("a recast copies the chosen card and adds a Silt Knot", recast.choose_event("cast", 1).ok
 		and recast.state.deck == ["bellHammer", "closeShutters", "bellHammer", "closeShutters", Events.SILT_KNOT])
@@ -480,15 +479,15 @@ func _verify_last() -> void:
 	_check("the organ takes an upgraded card for 6 maximum HP", organ.choose_event("silence", 0).ok
 		and organ.state.deck == ["closeShutters", "bellHammer"] and organ.state.maxHp == 66)
 	var played := _event(2, "hollow_organ", {"deck": deck.duplicate(), "maxHp": 60, "hp": 60})
-	_check("playing the organ costs 4 HP to change a card and gives 3 maximum HP", played.choose_event("play", 1).ok
-		and played.state.hp == 56 and played.state.maxHp == 63 and played.state.deck.size() == 3 and played.state.deck[1] != "closeShutters")
+	_check("playing the organ costs 2 HP to change a card and gives 3 maximum HP", played.choose_event("play", 1).ok
+		and played.state.hp == 58 and played.state.maxHp == 63 and played.state.deck.size() == 3 and played.state.deck[1] != "closeShutters")
 
 	var crows := _event(2, "tower_crows", {"relics": ["copperLatch"]})
 	var shiny: String = _choice(crows, "feed").reward.card
 	_check("the crows trade a relic for an upgraded card", shiny in ["neutralBriarScreen", "neutralFallowWard", "neutralInkknife", "neutralForkedGust"]
 		and crows.choose_event("feed", 0).ok and crows.state.relics.is_empty() and crows.state.deck.back() == {"card": shiny, "upgraded": true})
 	var chased := _event(2, "tower_crows", {"hp": 30, "maxHp": 60, "potions": [null, null, null]})
-	_check("chasing the crows costs 4 HP for a potion and 2 maximum HP", chased.choose_event("shoo").ok and chased.state.hp == 26
+	_check("chasing the crows costs 2 HP for a potion and 2 maximum HP", chased.choose_event("shoo").ok and chased.state.hp == 28
 		and chased.state.maxHp == 62 and chased.state.potions[0] != null)
 
 	var pew := _event(2, "empty_pews", {"hp": 20, "maxHp": 60})

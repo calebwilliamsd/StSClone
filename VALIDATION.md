@@ -58,12 +58,14 @@
 - Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 111 regional event, 56 Belfry event, 18 Kilnward event, 148 act, 654 combat, 4 display, 257 Glasswright, 250 Starreader, 324 Bellkeeper, 243 Mothbinder, 161 oath, 102 neutral card, 38 campaign relic, 22 save and 153 slice checks passed, along with the map and campaign screen checks.
 - An independent review found that a heal with a maximum HP cost was shown and capped against the old maximum, which is now fixed. It also found a random upgrade that could be shown with nothing left to upgrade, and two choices too close to older ones; both choices were redone. The planner test now also gives the bot relics, a potion and an upgraded card to trade. Event text now uses American spelling throughout.
 
-| Final values | v114 | v115 | v116 |
-|---|---:|---:|---:|
-| Final measure, Bellkeeper, 40000–44199 | 1,470 (35.0%) | 1,426 (34.0%) | 1,421 (33.8%) |
-| Final measure, Mothbinder, 40000–44199 | 1,422 (33.9%) | 1,352 (32.2%) | 1,371 (32.6%) |
+| Final values | v114 | v115 | v116 before balance | v116 |
+|---|---:|---:|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,470 (35.0%) | 1,426 (34.0%) | 1,421 (33.8%) | 1,449 (34.5%) |
+| Final measure, Mothbinder, 40000–44199 | 1,422 (33.9%) | 1,352 (32.2%) | 1,371 (32.6%) | 1,405 (33.5%) |
+| Final measure, Mothbinder, 60000–64199 | 1,393 (33.2%) | 1,342 (32.0%) | | 1,384 (33.0%) |
 
-- Wins out of 4,200. The last eleven events leave win rates about where version 115 had them. Together, the 23 events of versions 115 and 116 make runs about 1 point harder on these seeds. That is an open balance item for a later pass over all 50 events.
+- Wins out of 4,200. Before the balance pass, the 23 events of versions 115 and 116 made runs about 1 point harder.
+- Balance pass: a tally of the bot's event choices over 4,200 runs (`tests/bench_events.gd`) showed it leaving the Assay Office, the Cracked Kiln, the Muffled Bell and the Pearl Diver untouched most of the time, so those rooms gave nothing. Their offers were raised, and four Mute Belfry choices that cost HP before the last boss were made cheaper. Version 116 now sits within half a point of version 114 on all three ranges.
 
 ## December 15, 2026 — Four more events in each region
 

@@ -130,7 +130,7 @@ const TIDEWORKS := [
 		"description": "A diver trades what she finds on the harbor floor. She wants remedies for the cold, or coin for the oil she rubs into her own skin.",
 		"choices": [
 			{"id": "swap", "label": "Trade her a potion", "selection": "potion", "reward": {"relic": null}},
-			{"id": "oil", "label": "Buy a flask of her oil", "cost": {"gold": 45}, "reward": {"max_hp": 5}}
+			{"id": "oil", "label": "Buy a flask of her oil", "cost": {"gold": 35}, "reward": {"max_hp": 5}}
 		]
 	},
 	{
@@ -218,7 +218,7 @@ const KILNWARD := [
 		"id": "cracked_kiln", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Cracked Kiln",
 		"description": "A kiln has split down one side and still glows. Through the crack you can see something fired on the shelf. The potter will pay for anything that cools fast enough to seal it.",
 		"choices": [
-			{"id": "reach", "label": "Reach through the crack", "cost": {"hp": 5, "max_hp": 2}, "reward": {"relic": null}},
+			{"id": "reach", "label": "Reach through the crack", "cost": {"hp": 4, "max_hp": 1}, "reward": {"relic": null}},
 			{"id": "seal", "label": "Seal it with a potion", "selection": "potion", "reward": {"gold": 40}}
 		]
 	},
@@ -264,9 +264,9 @@ const KILNWARD := [
 	},
 	{
 		"id": "assay_office", "since": Campaign.LAST_EVENTS_VERSION, "title": "The Assay Office",
-		"description": "A clerk tests metal for purity and pays in medicine. For a fee in nerve, she will cast a second of anything, flaw and all.",
+		"description": "A clerk buys scrap for testing and pays in coin and medicine. For a fee in nerve, she will cast a second of anything, flaw and all.",
 		"choices": [
-			{"id": "assay", "label": "Have a card assayed", "selection": "sell", "reward": {"potion": null}},
+			{"id": "assay", "label": "Have a card assayed", "selection": "remove", "reward": {"gold": 15, "potion": null}},
 			{"id": "cast", "label": "Have a card recast", "selection": "copy", "reward": {"card": SILT_KNOT}}
 		]
 	},
@@ -355,7 +355,7 @@ const BELFRY := [
 		"id": "rope_loft", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Rope Loft",
 		"description": "Bell ropes hang in coils from the rafters, some frayed through. The ringers kept their stores on the floor above, and the ropes are the quick way up.",
 		"choices": [
-			{"id": "climb", "label": "Climb the ropes", "cost": {"hp": 5}, "reward": {"potion": null, "upgrade_random": 1}},
+			{"id": "climb", "label": "Climb the ropes", "cost": {"hp": 3}, "reward": {"potion": null, "upgrade_random": 1}},
 			{"id": "splice", "label": "Splice a frayed rope", "selection": "upgrade", "cost": {"max_hp": 2}}
 		]
 	},
@@ -363,8 +363,8 @@ const BELFRY := [
 		"id": "muffled_bell", "since": Campaign.MORE_EVENTS_VERSION, "title": "The Muffled Bell",
 		"description": "Someone wrapped the great bell in felt so it could never ring again. A reliquary hangs from the clapper inside. The felt itself is thick and warm, though knotted through with river weed.",
 		"choices": [
-			{"id": "unwrap", "label": "Unwrap the bell", "cost": {"hp": 4, "max_hp": 4}, "reward": {"relic": null}},
-			{"id": "felt", "label": "Wear the felt", "reward": {"max_hp": 8, "card": SILT_KNOT}}
+			{"id": "unwrap", "label": "Unwrap the bell", "cost": {"hp": 3, "max_hp": 3}, "reward": {"relic": null}},
+			{"id": "felt", "label": "Wear the felt", "reward": {"max_hp": 10, "card": SILT_KNOT}}
 		]
 	},
 	{
@@ -372,7 +372,7 @@ const BELFRY := [
 		"description": "A verger keeps an alms box by the door. Pilgrims pay to leave a burden behind. Those who sign his book in their own blood may take a second of something they carry.",
 		"choices": [
 			{"id": "give", "label": "Leave coins in the box", "selection": "remove", "cost": {"gold": 40}},
-			{"id": "take", "label": "Sign the book", "selection": "copy", "cost": {"max_hp": 4}}
+			{"id": "take", "label": "Sign the book", "selection": "copy", "cost": {"max_hp": 3}}
 		]
 	},
 	{
@@ -388,7 +388,7 @@ const BELFRY := [
 		"description": "The belfry organ has lost half its pipes. Lay a fine piece of work in its throat and it breathes again. Play it yourself and it changes what you know.",
 		"choices": [
 			{"id": "silence", "label": "Lay down your best work", "selection": "sell", "reward": {"max_hp": 6}},
-			{"id": "play", "label": "Play the organ", "selection": "transform", "cost": {"hp": 4}, "reward": {"max_hp": 3}}
+			{"id": "play", "label": "Play the organ", "selection": "transform", "cost": {"hp": 2}, "reward": {"max_hp": 3}}
 		]
 	},
 	{
@@ -396,7 +396,7 @@ const BELFRY := [
 		"description": "Crows nest in the broken louvers and hoard bright things. They trade fairly for anything that glitters, and do not like being chased off.",
 		"choices": [
 			{"id": "feed", "label": "Trade them a relic", "selection": "relic", "card_pool": ["neutralBriarScreen", "neutralFallowWard", "neutralInkknife", "neutralForkedGust"], "reward": {"card": null, "upgraded": true}},
-			{"id": "shoo", "label": "Chase them off the nest", "cost": {"hp": 4}, "reward": {"potion": null, "max_hp": 2}}
+			{"id": "shoo", "label": "Chase them off the nest", "cost": {"hp": 2}, "reward": {"potion": null, "max_hp": 2}}
 		]
 	},
 	{
