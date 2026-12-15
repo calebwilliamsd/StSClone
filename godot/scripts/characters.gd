@@ -41,6 +41,9 @@ const ANNEALING_REWARDS_VERSION := 110
 const RECASTING_REWARDS_VERSION := 112
 const ECLOSION_REWARDS_VERSION := 113
 const LODESTAR_REWARDS_VERSION := 114
+# The Glasswright starts with 6 more maximum HP.
+const GLASSWRIGHT_VITALITY_VERSION := 117
+const GLASSWRIGHT_VITALITY_HP := 6
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
 const HEAT_LIMIT := 6
 const QUENCH_BLOCK_PER_HEAT := 2
@@ -72,6 +75,10 @@ static func valid(id: Variant) -> bool:
 
 static func profile(id: String) -> Dictionary:
 	return PROFILES[id]
+
+static func starting_max_hp(id: String, version: int) -> int:
+	var bonus := GLASSWRIGHT_VITALITY_HP if id == GLASSWRIGHT and version >= GLASSWRIGHT_VITALITY_VERSION else 0
+	return PROFILES[id].max_hp + bonus
 
 static func available_in(id: Variant, version: int) -> bool:
 	return valid(id) and PROFILES[id].get("introduced_in", 0) <= version

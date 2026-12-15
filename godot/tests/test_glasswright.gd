@@ -8,7 +8,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 
-const EXPECTED_CHECKS := 257
+const EXPECTED_CHECKS := 260
 
 var checks := 0
 var failures := 0
@@ -137,7 +137,7 @@ func _initialize() -> void:
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
 	_check("campaign selects the character deck, relic and HP", campaign.character_id() == Characters.GLASSWRIGHT
 		and campaign.state.deck == Content.starting_deck(Characters.GLASSWRIGHT)
-		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
+		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 66)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
 		campaign._reward_pool().size() == 73 and campaign._reward_pool().all(func(id): return id in glass_cards)
@@ -180,6 +180,14 @@ func _initialize() -> void:
 	var ledger := Ledger.record(Ledger.fresh(), "glasswright-test", completed, "2026-12-03")
 	_check("run history associates results with the correct character", Ledger.valid(ledger)
 		and ledger.history[0].character == Characters.GLASSWRIGHT)
+	var hardy := Run.new(42, [], 3, 0, Characters.GLASSWRIGHT_VITALITY_VERSION, Characters.GLASSWRIGHT)
+	var earlier := Run.new(42, [], 3, 0, Characters.GLASSWRIGHT_VITALITY_VERSION - 1, Characters.GLASSWRIGHT)
+	_check("from version 117 the Glasswright starts at 66 HP, and older runs keep 60", hardy.state.hp == 66 and hardy.state.maxHp == 66
+		and earlier.state.hp == 60 and earlier.state.maxHp == 60)
+	_check("the extra starting HP is the Glasswright's alone", Characters.IDS.all(func(id): return (id == Characters.GLASSWRIGHT
+		or Run.new(42, [], 3, 0, Characters.GLASSWRIGHT_VITALITY_VERSION, id).state.maxHp == Characters.profile(id).max_hp)))
+	var restored := Snapshot.restore(Snapshot.take(hardy))
+	_check("a version 117 Glasswright run restores at 66 HP", restored.ok and restored.run.state.maxHp == 66)
 	# A script error ends a section early without failing it, so the count is checked too.
 	_check("every Glasswright check ran", checks == EXPECTED_CHECKS - 1)
 	print("Glasswright checks: %d total, %d failed" % [checks, failures])

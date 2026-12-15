@@ -1194,7 +1194,7 @@ The Still Engine starts at 136 HP. Its four-turn cycle is Return Stroke, two 9-d
 
 ## The Glasswright
 
-The Glasswright starts at 60 HP with four Score the Pane, four Silica Apron, one Kiln Tap, one Baffle Plate and the Banked Crucible. The Crucible starts every fight with 2 Heat. Heat stores up to 6 across turns. It resets at the next fight. Heat and Energy are separate resources.
+The Glasswright starts at 66 HP (60 in runs from before version 117) with four Score the Pane, four Silica Apron, one Kiln Tap, one Baffle Plate and the Banked Crucible. The Crucible starts every fight with 2 Heat. Heat stores up to 6 across turns. It resets at the next fight. Heat and Energy are separate resources.
 
 Temper resolves in printed order. It spends the listed Heat if the full amount is available, then resolves its bonus effects in order. Otherwise the bonuses are skipped. Base effects still resolve. For example, Anneal the Edge gains 1 Heat before its Temper 3 check. Bright Seam applies Vulnerable before the second hit. Target forecasts use the same resolution path as real plays.
 

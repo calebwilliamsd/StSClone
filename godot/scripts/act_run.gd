@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.LAST_EVENTS_VERSION
+const VERSION := Characters.GLASSWRIGHT_VITALITY_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -87,7 +87,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	state = {
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
-		"hp": profile.max_hp, "maxHp": profile.max_hp,
+		"hp": Characters.starting_max_hp(character, version), "maxHp": Characters.starting_max_hp(character, version),
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - _oath_rules.gold_penalty,
 		"relics": profile.relics.duplicate(), "potions": belt, "offers": {},
 		"result": null, "roomsCleared": 0

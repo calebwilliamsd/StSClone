@@ -52,6 +52,19 @@
 
 - Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
 
+## December 15, 2026 — Glasswright starting HP
+
+- Campaign version 117 gives the Glasswright 66 starting HP, up from 60. Older runs keep 60. The other characters are unchanged.
+- A tally of where bot campaigns end (`tests/bench_losses.gd`, 2,100 seeds each) showed the Glasswright losing more often than the Mothbinder at nearly every boss, most of all the Saltcoil and the Kiln Matron, and a little more often in ordinary Kilnward fights. A general weakness like that suits a general fix, so the change is to starting HP rather than to particular cards.
+- All suites passed, including 260 Glasswright checks, which now cover the starting HP by version, that no other character changes, and that a version 117 run restores at 66 HP.
+
+| Final measure, Glasswright | v116 | v117 |
+|---|---:|---:|
+| 40000–44199 | 974 of 4,200 (23.2%) | 1,194 of 4,200 (28.4%) |
+| 60000–64199 | 953 of 4,200 (22.7%) | 1,198 of 4,200 (28.5%) |
+
+- For comparison at version 116 on 40000–44199: Starreader 1,239 (29.5%), Mothbinder 1,405 (33.5%), Bellkeeper 1,449 (34.5%). The Glasswright is now within about a point of the Starreader, and the four characters span about 6 points instead of 11.
+
 ## December 15, 2026 — The last eleven events
 
 - Campaign version 116 adds eleven events, completing the 50: four each in the Tideworks and the Kilnward and three in the Mute Belfry. New pairings include a removal or an upgraded card's sale for a potion, maximum HP or healing, a transform that also pays out, and gold or an upgrade paid for with a curse.
