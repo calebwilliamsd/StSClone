@@ -156,6 +156,8 @@ The Mothbinder's Rotsilk cards pay off once any enemy carries enough Poison. Try
 
 The Mothbinder's Eclosion cards mix its earlier ideas: Follow, Dimmed, Festering and Dust Motes. Try the "Mothbinder · Eclosion" deck in the combat lab.
 
+The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
+
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.
 
 The Bellkeeper's Faultline cards make enemies Vulnerable and then hit them harder for it. `dist/Bellwrought-Faultline-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Bellkeeper · Faultline" deck in the combat lab.

@@ -2,6 +2,22 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Lodestar cards
+
+- Campaign version 114 adds the last seven Starreader cards, completing its 75 and the character card target. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 250 Starreader, 243 Mothbinder, 324 Bellkeeper, 41 regional event, 257 Glasswright, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Lamplighter, which first gave Block, Unsealed and drew on Fulfilled, was close to Counterglow and beat it when upgraded; it now pays on both Fulfilled and Aligned instead. It found that the test bot could play a Fulfilled card before an Unseal card, or Unseal the Omens an Aligned card needed; the bot now orders both, so version 113 was measured again with the new bot. It also found test gaps (the restore test never proved a condition fired, Sky Unbound with an Omen resolved earlier, upgraded bonuses). All were fixed.
+- Sky Unbound and Open the Sky, Slow Meteor and Distant Storm, and Night Tally and Pale Wick were judged close but distinct; each pair differs in rarity, rider or upgrade.
+
+| Final values | v113 | v114 |
+|---|---:|---:|
+| Final measure, Starreader, 40000–44199 (tuning range) | 1,187 of 4,200 (28.3%) | 1,261 of 4,200 (30.0%) |
+| Final measure, Starreader, 60000–64199 | 1,146 of 4,200 (27.3%) | 1,228 of 4,200 (29.2%) |
+| Pilgrim with replay and save checks, Starreader, 32600–32695 | 85 of 96 | 87 of 96 |
+| Final measure with replay and save checks, Starreader, 32600–32695 | 26 of 96 | 25 of 96 |
+
+- Every report run replayed and restored exactly. The Starreader won the fewest Final measure campaigns of the three completed characters, so a gain of about 2 points brings it closer to them.
+
 ## December 15, 2026 — Eclosion cards
 
 - Campaign version 113 adds the last seven Mothbinder cards, completing its 75. They add no new rule: each mixes earlier Mothbinder ideas (Follow, Dimmed, Festering and Dust Motes).

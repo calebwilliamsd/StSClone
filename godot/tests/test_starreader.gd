@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Save = preload("res://scripts/run_save.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 
-const EXPECTED_CHECKS := 219
+const EXPECTED_CHECKS := 250
 
 var checks := 0
 var failures := 0
@@ -41,8 +41,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers sixty-eight cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 68 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers seventy-five cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 75 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -138,7 +138,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 66 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 73 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -167,6 +167,7 @@ func _exercise() -> void:
 	_verify_kept_stars(rules)
 	_verify_long_night(rules)
 	_verify_alignment(rules)
+	_verify_lodestar(rules)
 	await _exercise_screen()
 	# A script error ends a section early without failing it, so the count is checked too.
 	_check("every Starreader check ran", checks == EXPECTED_CHECKS - 1)
@@ -1083,3 +1084,162 @@ func _exercise_screen() -> void:
 				and battle.stage.home[battle.stage.hero].dead)
 	screen.queue_free()
 	Save.remove(save_path)
+
+func _drawn(fight: Dictionary, count := 2) -> void:
+	for index in range(count):
+		fight.piles.draw.append({"card": "starWard", "upgraded": false, "uid": 950 + index})
+
+func _verify_lodestar(rules: RefCounted) -> void:
+	var low := _sky_fight(rules, ["starLowStar", "starLowStar"])
+	var energy: int = low.energy
+	_check("Low Star is free and hits for 3 when no Omen has resolved", _play(rules, low, "starLowStar", 0)
+		and low.energy == energy and low.enemies[0].hp == 57 and _events(low, "fulfilled").is_empty())
+	low.omensKept = 1
+	_check("Low Star previews its Fulfilled hit", rules.preview(low, _hand(rules, low, "starLowStar"), 0).map(func(hit): return hit.amount) == [3, 4])
+	_check("Low Star hits for 3 and 4 once an Omen has resolved", _play(rules, low, "starLowStar", 0) and low.enemies[0].hp == 50)
+
+	var lamps := [_seeded(rules, ["starHarborLamp"], 1), _seeded(rules, ["starHarborLamp"], 2)]
+	_check("Harbor Lamp gives 6 Block, and refunds its Energy with two Omens waiting",
+		lamps.all(func(fight): return _play(rules, fight, "starHarborLamp"))
+		and lamps[0].player.block == 6 and lamps[0].energy == 11 and lamps[1].player.block == 6 and lamps[1].energy == 12)
+
+	var meteor := _sky_fight(rules, ["starSlowMeteor"], "rookery")
+	_play(rules, meteor, "starSlowMeteor", 0)
+	_check("Slow Meteor hits one enemy for 5 and sets a Far Omen", meteor.enemies[0].hp == 55 and meteor.enemies[1].hp == 60
+		and meteor.omens.size() == 1 and meteor.omens[0].effects == [{"kind": "area", "amount": 8}])
+	meteor.player.block = 99
+	rules.dispatch(meteor, {"type": "end"})
+	var first_dawn := _events(meteor, "damage").filter(func(event): return event.target >= 0 and event.amount + event.absorbed == 8).size()
+	_check("the Far Omen waits through the first dawn", first_dawn == 0 and meteor.omens.size() == 1)
+	meteor.player.block = 99
+	var seen: int = meteor.events.size()
+	rules.dispatch(meteor, {"type": "end"})
+	var expected := 6 if meteor.player.status.get("weak", 0) > 0 else 8
+	_check("and hits every enemy for 8 at the second, less while Weak", meteor.omens.is_empty()
+		and meteor.events.slice(seen).filter(func(event): return (event.kind == "damage" and event.target >= 0
+			and event.amount + event.absorbed == expected)).size() == 2)
+
+	var dark := _seeded(rules, ["starLamplighter"], 0)
+	_drawn(dark)
+	_check("Lamplighter with no Omen waiting or resolved gives 5 Block and draws nothing", _play(rules, dark, "starLamplighter")
+		and dark.player.block == 5 and dark.piles.hand.is_empty() and _events(dark, "fulfilled").is_empty())
+	var waiting := _seeded(rules, ["starLamplighter"], 1)
+	_drawn(waiting)
+	_check("with an Omen waiting it draws 1 but gains no more Block", _play(rules, waiting, "starLamplighter")
+		and waiting.player.block == 5 and waiting.piles.hand.size() == 1 and waiting.omens.size() == 1)
+	var kept := _seeded(rules, ["starLamplighter"], 0)
+	_drawn(kept)
+	kept.omensKept = 1
+	_check("with an Omen resolved this turn it gains 5 more Block but draws nothing", _play(rules, kept, "starLamplighter")
+		and kept.player.block == 10 and kept.piles.hand.is_empty())
+	var both := _seeded(rules, ["starLamplighter"], 1)
+	_drawn(both)
+	both.omensKept = 1
+	_check("with both it gains 10 Block and draws 1", _play(rules, both, "starLamplighter")
+		and both.player.block == 10 and both.piles.hand.size() == 1)
+	var tally := _seeded(rules, ["starNightTally"], 0)
+	_drawn(tally)
+	energy = tally.energy
+	_check("Night Tally alone is free, gives 3 Block, sets a Far Omen and draws nothing", _play(rules, tally, "starNightTally")
+		and tally.energy == energy and tally.player.block == 3 and tally.omens.size() == 1 and tally.piles.hand.is_empty())
+	var tallied := _seeded(rules, ["starNightTally"], 1)
+	_drawn(tallied)
+	_check("its own Far Omen makes the second, so it draws 2", _play(rules, tallied, "starNightTally")
+		and tallied.piles.hand.size() == 2 and tallied.omens.size() == 2)
+	for _dawn in range(2):
+		tally.player.block = 99
+		rules.dispatch(tally, {"type": "end"})
+	_check("Night Tally's Far Omen gives 1 Energy at the second dawn", tally.omens.is_empty() and tally.energy == 4)
+
+	var volleys := [_sky_fight(rules, ["starDaybreakVolley"], "rookery"), _sky_fight(rules, ["starDaybreakVolley"], "rookery")]
+	volleys[1].omensKept = 1
+	_check("Daybreak Volley hits every enemy for 9, and 9 more once an Omen has resolved",
+		volleys.all(func(fight): return _play(rules, fight, "starDaybreakVolley"))
+		and volleys[0].enemies.all(func(enemy): return enemy.hp == 51) and volleys[1].enemies.all(func(enemy): return enemy.hp == 42))
+
+	var closed := _seeded(rules, ["starSkyUnbound"], 0)
+	_drawn(closed)
+	_check("Sky Unbound with no Omen waiting gains and draws nothing, then Exhausts", _play(rules, closed, "starSkyUnbound")
+		and closed.energy == 11 and closed.piles.hand.is_empty() and closed.piles.exhaust.size() == 1)
+	var unbound := _seeded(rules, ["starSkyUnbound"], 2)
+	_drawn(unbound)
+	_check("Sky Unbound releases every Omen, then gains 1 Energy and draws 2", _play(rules, unbound, "starSkyUnbound")
+		and unbound.omens.is_empty() and unbound.player.block == 2 and unbound.energy == 12 and unbound.piles.hand.size() == 2)
+
+	var better := _seeded(rules, [{"card": "starLowStar", "upgraded": true}, {"card": "starHarborLamp", "upgraded": true},
+		{"card": "starSlowMeteor", "upgraded": true}, {"card": "starNightTally", "upgraded": true}], 0)
+	better.enemies[0].hp = 200
+	better.omensKept = 1
+	_play(rules, better, "starLowStar", 0)
+	_play(rules, better, "starHarborLamp")
+	_play(rules, better, "starSlowMeteor", 0)
+	_play(rules, better, "starNightTally")
+	_check("upgraded Low Star hits 5 and 5, Harbor Lamp gives 9, Slow Meteor hits 7 and sets 11, Night Tally gives 6",
+		better.enemies[0].hp == 200 - 10 - 7 and better.player.block == 15 and better.omens[0].effects == [{"kind": "area", "amount": 11}])
+	var bright := _seeded(rules, [{"card": "starLamplighter", "upgraded": true}], 1)
+	_drawn(bright)
+	bright.omensKept = 1
+	_check("Lamplighter+ gives 7 and 7 Block and still draws 1", _play(rules, bright, "starLamplighter") and bright.player.block == 14
+		and bright.piles.hand.size() == 1)
+	var louder := _sky_fight(rules, [{"card": "starDaybreakVolley", "upgraded": true}], "rookery")
+	louder.omensKept = 1
+	_check("Daybreak Volley+ hits every enemy for 12 and 11", _play(rules, louder, "starDaybreakVolley")
+		and louder.enemies.all(func(enemy): return enemy.hp == 37))
+	var free := _seeded(rules, [{"card": "starSkyUnbound", "upgraded": true}], 1)
+	_drawn(free)
+	energy = free.energy
+	_check("Sky Unbound+ costs 0, still gains 1 Energy and draws 2, and Exhausts", _play(rules, free, "starSkyUnbound")
+		and free.energy == energy + 1 and free.piles.hand.size() == 2 and free.piles.exhaust.size() == 1)
+	var later := _seeded(rules, ["starSkyUnbound"], 0)
+	_drawn(later)
+	later.omensKept = 1
+	_check("Sky Unbound with no Omen waiting still pays if one resolved earlier this turn", _play(rules, later, "starSkyUnbound")
+		and later.energy == 12 and later.piles.hand.size() == 2)
+	var harbor := _seeded(rules, [{"card": "starHarborLamp", "upgraded": true}, {"card": "starNightTally", "upgraded": true}], 2)
+	_drawn(harbor)
+	_play(rules, harbor, "starHarborLamp")
+	_play(rules, harbor, "starNightTally")
+	_check("upgraded Harbor Lamp and Night Tally keep their Aligned Energy and draw", harbor.energy == 12
+		and harbor.player.block == 15 and harbor.piles.hand.size() == 2)
+
+	var aims := _sky_fight(rules, ["starLowStar", "starHarborLamp", "starSlowMeteor", "starLamplighter", "starNightTally", "starDaybreakVolley", "starSkyUnbound"])
+	aims.piles.hand.append_array(aims.piles.draw)
+	aims.piles.draw = []
+	_check("Low Star and Slow Meteor need a target and the others do not",
+		["starLowStar", "starSlowMeteor"].all(func(id): return _hand(rules, aims, id).target)
+		and ["starHarborLamp", "starLamplighter", "starNightTally", "starDaybreakVolley", "starSkyUnbound"].all(func(id): return not _hand(rules, aims, id).target))
+	var costs := Content.cards()
+	_check("the Lodestar cards cost what they say", ["starLowStar", "starHarborLamp", "starSlowMeteor", "starLamplighter", "starNightTally",
+		"starDaybreakVolley", "starSkyUnbound"].map(func(id): return costs[id].cost) == [0, 1, 1, 1, 0, 2, 1])
+
+	var prior := Run.new(42, [], 3, 0, Characters.ECLOSION_REWARDS_VERSION, Characters.STARREADER)
+	var current := Run.new(42, [], 3, 0, Characters.LODESTAR_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v114 adds exactly seven Starreader offers beside the same starter and map", old_pool.size() == 66 and added.size() == 7
+		and prior.initial_deck == current.initial_deck and added.all(func(id): return id in Content.deck_presets().lodestar)
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v114 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.ECLOSION_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.LODESTAR_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().lodestar, 3, 0, Characters.LODESTAR_REWARDS_VERSION, Characters.STARREADER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.ECLOSION_REWARDS_VERSION
+	_check("v113 rejects a version 114 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v114 campaign fight with Lodestar cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["fulfilled", "aligned"]))

@@ -866,6 +866,24 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Lodestar cards
+
+Campaign version 114 adds the last seven Starreader cards, for 75 of 75. Version 113 and older journals keep their original card pool. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Low Star | Attack, common, 0 | Deal 3 damage. Fulfilled: deal 4 more. | 5, then 5 |
+| Harbor Lamp | Skill, common, 1 | Gain 6 Block. Aligned 2: gain 1 Energy. | 9 Block |
+| Slow Meteor | Attack, common, 1 | Deal 5 damage. Far Omen: deal 8 damage to every enemy. | 7, then 11 |
+| Lamplighter | Skill, uncommon, 1 | Gain 5 Block. Fulfilled: gain 5 more. Aligned 1: draw 1 card. | 7, then 7 |
+| Night Tally | Skill, uncommon, 0 | Gain 3 Block. Far Omen: gain 1 Energy. Aligned 2: draw 2 cards. | 6 Block |
+| Daybreak Volley | Attack, rare, 2 | Deal 9 damage to every enemy. Fulfilled: deal 9 more to every enemy. | 12, then 11 |
+| Sky Unbound | Skill, rare, 1, Exhaust | Unseal every Omen. Fulfilled: gain 1 Energy and draw 2 cards. | Costs 0 |
+
+- Sky Unbound Unseals before it checks Fulfilled, so an Omen it releases counts. With no Omen waiting and none resolved this turn, it gives no bonus.
+- Lamplighter pays most when one Omen has already resolved this turn and another still waits, such as a Far Omen.
+- Night Tally's own Far Omen counts toward its Aligned check, so one other waiting Omen is enough.
+
 ## Eclosion cards
 
 Campaign version 113 adds the last seven Mothbinder cards, completing its 75. Version 112 and older journals keep their original card pool. They mix the Mothbinder's earlier ideas, Follow, Dimmed, Festering, Weak, Poison and Dust Motes, and add no new rule.

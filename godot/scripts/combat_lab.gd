@@ -287,6 +287,8 @@ const LAB_DECKS := [
 		"relics": ["dawnCompass"]},
 	{"key": "alignment", "label": "Starreader · Alignment", "character": Characters.STARREADER,
 		"relics": ["dawnCompass"]},
+	{"key": "lodestar", "label": "Starreader · Lodestar", "character": Characters.STARREADER,
+		"relics": ["dawnCompass"]},
 	{"key": "astralvigil", "label": "Starreader · Own Relics", "character": Characters.STARREADER,
 		"relics": ["starChart", "foldedAlmanac", "secondSight"]}
 ]

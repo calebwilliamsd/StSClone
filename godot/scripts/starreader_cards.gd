@@ -425,6 +425,48 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
 			"effects": [_omen([_effect("energy", 1)]), _aligned(2, [_effect("energy", 2)])],
 			"upgrade": {"effects": [_omen([_effect("energy", 2)]), _aligned(2, [_effect("energy", 2)])]}
+		},
+		"starLowStar": {
+			"name": "Low Star", "type": "attack", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_hit(3), _fulfilled([_hit(4)])],
+			"upgrade": {"effects": [_hit(5), _fulfilled([_hit(5)])]}
+		},
+		"starHarborLamp": {
+			"name": "Harbor Lamp", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _aligned(2, [_effect("energy", 1)])],
+			"upgrade": {"effects": [_effect("block", 9), _aligned(2, [_effect("energy", 1)])]}
+		},
+		"starSlowMeteor": {
+			"name": "Slow Meteor", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_hit(5), _far([_effect("area", 8)])],
+			"upgrade": {"effects": [_hit(7), _far([_effect("area", 11)])]}
+		},
+		"starLamplighter": {
+			"name": "Lamplighter", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_effect("block", 5), _fulfilled([_effect("block", 5)]), _aligned(1, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 7), _fulfilled([_effect("block", 7)]), _aligned(1, [_effect("draw", 1)])]}
+		},
+		"starNightTally": {
+			"name": "Night Tally", "type": "skill", "rarity": "uncommon", "cost": 0,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_effect("block", 3), _far([_effect("energy", 1)]), _aligned(2, [_effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 6), _far([_effect("energy", 1)]), _aligned(2, [_effect("draw", 2)])]}
+		},
+		"starDaybreakVolley": {
+			"name": "Daybreak Volley", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_effect("area", 9), _fulfilled([_effect("area", 9)])],
+			"upgrade": {"effects": [_effect("area", 12), _fulfilled([_effect("area", 11)])]}
+		},
+		"starSkyUnbound": {
+			"name": "Sky Unbound", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.LODESTAR_REWARDS_VERSION,
+			"effects": [_effect("unseal_all", 1), _fulfilled([_effect("energy", 1), _effect("draw", 2)])],
+			"upgrade": {"cost": 0, "effects": [_effect("unseal_all", 1), _fulfilled([_effect("energy", 1), _effect("draw", 2)])]}
 		}
 	}
 
@@ -473,5 +515,9 @@ static func deck_presets() -> Dictionary:
 		"alignment": [
 			"starSextant", "starOrrery", "starLantern", "starTransit", "starStarwheel", "starAzimuth",
 			"starGrandCross", "starZenith", "starRise", "starShelter", "starRing", "starSurveyor", "starVesper", "starCounterglow"
+		],
+		"lodestar": [
+			"starLowStar", "starHarborLamp", "starSlowMeteor", "starLamplighter", "starNightTally", "starDaybreakVolley",
+			"starSkyUnbound", "starRise", "starShelter", "starLantern", "starSextant", "starCounterglow", "starMorningEdge", "starHour"
 		]
 	}

@@ -48,7 +48,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 					setup = 3.0
 					break
 		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
-			+ _dim_order(card, hand, visible)
+			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -419,6 +419,34 @@ static func _dim_order(card: Dictionary, hand: Array, visible: Dictionary) -> fl
 		if waits and _gives_weak(other) and not _has_dimmed(other):
 			best = minf(best, -3.0)
 	return best
+
+static func _unseals(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"])
+
+static func _has_fulfilled(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind in ["fulfilled", "attack_fulfilled"])
+
+# With Omens waiting and none resolved yet, Unseal before Fulfilled cards, but not before an Aligned card it would turn off.
+static func _fulfil_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if not visible.has("omens") or visible.omens.is_empty() or int(visible.get("omens_kept", 0)) > 0:
+		return 0.0
+	var energy := int(visible.energy)
+	var waiting: int = visible.omens.size()
+	var opens := _unseals(card)
+	var waits := _has_fulfilled(card) and not opens
+	var lift := 0.0
+	var hold := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false) or other.cost > energy - card.cost:
+			continue
+		if opens and _has_fulfilled(other) and not _unseals(other):
+			lift = 2.5
+		if waits and _unseals(other):
+			hold = -3.0
+		var need := _align_threshold(other)
+		if opens and need > 0 and need <= waiting + _sets_omens(other):
+			hold = minf(hold, -2.0)
+	return lift + hold
 
 static func _anneal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
 	var held := int(visible.player.block)
