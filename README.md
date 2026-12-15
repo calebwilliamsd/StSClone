@@ -124,6 +124,8 @@ Six Breakwater relics reward the first enemy turn that your Block stops complete
 
 Six Abacus relics count cards or turns and pay out every time the count fills. `--script res://tests/showcase_3d.gd -- --abacus-relics` plays a seeded fight with all six and is recorded in `dist/Bellwrought-Abacus-Relics.mp4`.
 
+The eight later card batches share one showcase. `--script res://tests/showcase_3d.gd -- --batch=KEY`, with KEY one of brimwork, annealing, rotsilk, eclosion, pealwork, recasting, alignment or lodestar, plays that batch's lab deck against the two-enemy Guild Hall fight and fails unless the hero wins after playing at least five of the batch's cards. Add `--seed=N` for another fight. To record one, add `--fixed-fps 30 --write-movie dist/Bellwrought-Brimwork.avi` before `--script`.
+
 Each act boss offers a bargain relic with an upside and a cost. `dist/Bellwrought-Bargain-Relics.mp4` shows three staged boss passages and a seeded fight with four combat bargains held, including Glass Heart.
 
 Each character also has three relics of its own. `dist/Bellwrought-Character-Relics.mp4` shows one seeded fight per character with all three held. Try them in the combat lab with the "Own Relics" decks.

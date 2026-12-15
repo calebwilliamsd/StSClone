@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Showcases for the last eight card batches
+
+- `showcase_3d.gd -- --batch=KEY` plays any of the eight batches that had a lab deck but no showcase: Brimwork, Annealing, Rotsilk, Eclosion, Pealwork, Recasting, Alignment and Lodestar. Each uses the batch's own lab deck, its character's lab relic and Overwound Spring, 70 of 80 HP, and the Guild Hall duet on seed 1. It passes only on a victory with at least five of the batch's first eight deck cards played.
+- All eight passed at 1440×900 on seed 1. The bot played 6 to 8 different batch cards in each fight and won on turns 2 to 4. Rotsilk ended with the lowest HP, 59.
+- All eight were recorded at 1440×900 and 30 FPS with `--write-movie`, 10 to 15 seconds each, and saved outside the repository as `Bellwrought-Brimwork.mp4` and so on. The fights are short, so they show the cards rather than a hard battle.
+
 ## December 15, 2026 — Automatic tests on GitHub
 
 - `tools/run_godot_tests.sh` runs all 20 Godot test suites headless and fails on any failed check, script error, non-zero exit or a suite that stalls past 15 minutes. All 20 passed here in about 3.5 minutes on Linux with Godot 4.7.2; the oath ladder suite takes the longest, about 106 seconds.
