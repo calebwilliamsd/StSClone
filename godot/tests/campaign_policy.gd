@@ -142,6 +142,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"attack_shatter": score += (amount + minf(effect.limit, 6.0)) * 0.56 - 2.0
 			"peal": score += _effect_value(effect.effects, visible) * clampf(1.1 - 0.2 * effect.amount + 0.03 * _cheap_cards(visible.deck), 0.15, 0.9)
 			"fester": score += _effect_value(effect.effects, visible) * clampf(0.55 - 0.05 * effect.amount + 0.06 * _poison_cards(visible.deck), 0.1, 0.6)
+			"annealed": score += _effect_value(effect.effects, visible) * clampf(0.6 - 0.03 * effect.amount + 0.02 * _block_cards(visible.deck), 0.15, 0.65)
 			"aligned": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.12 * effect.amount + 0.05 * _omen_cards(visible.deck), 0.1, 0.6)
 			"brim": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.08 * effect.amount + 0.03 * _heat_makers(visible.deck) - 0.05 * _heat_spenders(visible.deck), 0.1, 0.5)
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
@@ -289,6 +290,11 @@ func _retain_cards(deck: Array) -> int:
 func _far_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
 		func(effect): return effect.kind == "omen" and effect.has("dawns"))).size()
+
+func _block_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind in ["block", "block_heat"])).size()
 
 func _omen_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

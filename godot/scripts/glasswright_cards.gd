@@ -30,6 +30,10 @@ static func _alight(effects: Array) -> Dictionary:
 static func _brim(heat: int, effects: Array) -> Dictionary:
 	return {"kind": "brim", "amount": heat, "effects": effects}
 
+# Annealed effects need at least that much Block held when they resolve, counting Block this card gave first.
+static func _annealed(block: int, effects: Array) -> Dictionary:
+	return {"kind": "annealed", "amount": block, "effects": effects}
+
 # Kept effects need Block that Set carried over from last turn.
 static func _kept(effects: Array) -> Dictionary:
 	return {"kind": "kept", "effects": effects}
@@ -424,6 +428,48 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
 			"effects": [_effect("double_heat", 1), _brim(6, [_effect("energy", 2), _effect("draw", 1)])],
 			"upgrade": {"cost": 0, "effects": [_effect("double_heat", 1), _brim(6, [_effect("energy", 2), _effect("draw", 1)])]}
+		},
+		"glassBulwarkLens": {
+			"name": "Bulwark Lens", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _annealed(10, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 9), _annealed(10, [_effect("draw", 2)])]}
+		},
+		"glassHotSlab": {
+			"name": "Hot Slab", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_hit(7), _effect("heat", 1), _annealed(6, [_hit(5)])],
+			"upgrade": {"effects": [_hit(9), _effect("heat", 1), _annealed(6, [_hit(7)])]}
+		},
+		"glassMarver": {
+			"name": "Marver", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_effect("block", 4), _annealed(8, [_effect("heat", 2)])],
+			"upgrade": {"effects": [_effect("block", 6), _annealed(8, [_effect("heat", 2)])]}
+		},
+		"glassStressCrack": {
+			"name": "Stress Crack", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_effect("area", 5), _annealed(8, [_effect("area", 5)])],
+			"upgrade": {"effects": [_effect("area", 7), _annealed(8, [_effect("area", 6)])]}
+		},
+		"glassAnnealingOven": {
+			"name": "Annealing Oven", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_effect("block", 9), _effect("heat", 1), _annealed(12, [_effect("energy", 1)])],
+			"upgrade": {"effects": [_effect("block", 11), _effect("heat", 1), _annealed(12, [_effect("energy", 1), _effect("draw", 1)])]}
+		},
+		"glassLehr": {
+			"name": "Lehr", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_hit(16), _annealed(12, [_hit(16)])],
+			"upgrade": {"effects": [_hit(20), _annealed(12, [_hit(20)])]}
+		},
+		"glassToughenedPane": {
+			"name": "Toughened Pane", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.ANNEALING_REWARDS_VERSION,
+			"effects": [_effect("block", 12), _annealed(16, [_effect("energy", 2), _effect("draw", 2)])],
+			"upgrade": {"effects": [_effect("block", 15), _annealed(16, [_effect("energy", 2), _effect("draw", 3)])]}
 		}
 	}
 
@@ -479,5 +525,9 @@ static func deck_presets() -> Dictionary:
 			"glassMoltenLip", "glassGatheringRod", "glassHotPunty", "glassBankedCoals", "glassOverflow", "glassCrucibleWall",
 			"glassCrownGlass", "glassFullGather", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
 			"glassStokeSleeve", "glassQuenchSeal"
+		],
+		"annealing": [
+			"glassBulwarkLens", "glassHotSlab", "glassMarver", "glassStressCrack", "glassAnnealingOven", "glassLehr",
+			"glassToughenedPane", "glassCrucibleWall", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate", "glassQuenchSeal"
 		]
 	}

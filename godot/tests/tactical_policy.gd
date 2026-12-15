@@ -47,7 +47,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
-		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible)
+		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -375,6 +375,60 @@ static func _align_order(card: Dictionary, hand: Array, visible: Dictionary) -> 
 	return unlocks
 
 
+static func _anneal_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "annealed":
+			return int(effect.amount)
+	return 0
+
+
+# Block a card gives from plain Block effects listed before its Annealed check.
+static func _plain_block(card: Dictionary, dexterity: int, heat := 0) -> int:
+	var total := 0
+	for effect in card.effects:
+		if effect.kind == "annealed":
+			break
+		if effect.kind == "block":
+			total += maxi(0, int(effect.amount) + dexterity)
+		elif effect.kind == "block_heat":
+			total += maxi(0, int(effect.amount) + heat + dexterity)
+	return total
+
+
+static func _anneal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var held := int(visible.player.block)
+	var dexterity := int(visible.player.status.get("dexterity", 0))
+	var energy := int(visible.energy)
+	var own := _anneal_threshold(card)
+	var heat := int(visible.player.get("heat", 0))
+	var gives := _plain_block(card, dexterity, heat)
+	var sources: Array = []
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var other_gives := _plain_block(other, dexterity, heat)
+		var need := _anneal_threshold(other)
+		if gives > 0 and need > held + other_gives and need <= held + gives + other_gives \
+				and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5)
+		if other_gives > 0:
+			sources.append([int(other.cost), other_gives])
+	if own > held + gives:
+		# Wait only if Block cards that fit beside this one in the Energy left can reach the mark.
+		sources.sort_custom(func(a, b): return a[1] * (b[0] + 1) > b[1] * (a[0] + 1))
+		var budget: int = energy - int(card.cost)
+		var reach := held + gives
+		for source in sources:
+			if source[0] <= budget:
+				budget -= source[0]
+				reach += source[1]
+				if reach >= own:
+					return -4.0
+		return 0.0
+	return unlocks
+
+
 static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
 	var remaining_block := current_block
@@ -683,6 +737,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"fester":
 				if Rules.most_poison(enemies) >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"annealed":
+				if int(player.block) + block_gain >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"aligned":
 				if omens_waiting >= amount:

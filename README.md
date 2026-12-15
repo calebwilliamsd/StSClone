@@ -146,6 +146,8 @@ The Starreader's Long Night cards set Far Omens, which take two turns to arrive 
 
 The Starreader's Alignment cards pay off while enough Omens are waiting. Try the "Starreader · Alignment" deck in the combat lab.
 
+The Glasswright's Annealing cards pay off while you hold enough Block. Try the "Glasswright · Annealing" deck in the combat lab.
+
 The Bellkeeper's Pealwork cards grow stronger the more cards you have already played that turn. Try the "Bellkeeper · Pealwork" deck in the combat lab.
 
 The Mothbinder's Rotsilk cards pay off once any enemy carries enough Poison. Try the "Mothbinder · Rotsilk" deck in the combat lab.

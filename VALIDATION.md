@@ -2,6 +2,34 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Annealing cards
+
+- Campaign version 110 adds the last seven Glasswright cards, completing its 75. They add a new condition, Annealed: a bonus that happens only while you hold at least that much Block, counting Block the same card gave first. It rewards stacking Block before a payoff instead of only blocking what is coming.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 257 Glasswright, 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects: Set Block waiting for next turn does not count, Block kept from last turn does, and previews show the bonus hit only when it will land. It found that the bot left Block from other Annealed cards and Heat-scaled Block out when deciding to hold a card back, that three upgrades met their own check from 0 Block, that draft values ignored how much Block the deck makes, and test gaps (upgraded bonuses, Set Block, a missed preview). All were fixed.
+- The first values gained under 1 point (830 against 838 of 4,200, seeds 40000–44199). The thresholds fell by about a fifth and the bot now holds an Annealed card back while Block cards it can afford would reach the mark.
+
+| Final values | v109 | v110 |
+|---|---:|---:|
+| Final measure, Glasswright, 40000–44199 (tuning range) | 830 of 4,200 (19.8%) | 984 of 4,200 (23.4%) |
+| Final measure, Glasswright, 60000–64199 | 850 of 4,200 (20.2%) | 965 of 4,200 (23.0%) |
+| Pilgrim, Glasswright, 52000–56199 | 3,494 of 4,200 (83.2%) | 3,616 of 4,200 (86.1%) |
+| Final measure with replay and save checks, 31800–31895 | 19 of 96 | 19 of 96 |
+| Pilgrim with replay and save checks, 31800–31895 | 79 of 96 | 77 of 96 |
+
+- The batch gains about 3 points on both 4,200-seed ranges, bringing the Glasswright into the 23% to 34% band of the other characters. The 96-seed report swings much more; read the 4,200-seed rows. The other characters' pools are unchanged.
+- Bots draft Hot Slab, Stress Crack, Annealing Oven, Lehr and Toughened Pane almost every time, and Bulwark Lens and Marver less than half the time. Judge those two in human play.
+
+| Card | Reward offers, Final measure (31800–31895) | Drafted |
+|---|---:|---:|
+| Bulwark Lens | 27 | 11 |
+| Hot Slab | 29 | 23 |
+| Marver | 36 | 21 |
+| Stress Crack | 14 | 12 |
+| Annealing Oven | 16 | 16 |
+| Lehr | 7 | 7 |
+| Toughened Pane | 2 | 2 |
+
 ## December 15, 2026 — Alignment cards
 
 - Campaign version 109 adds eight Starreader cards, for 68 of 75. They add a new condition, Aligned: a bonus that happens only while at least that many Omens are waiting, counting Omens the same card set first. It rewards setting several Omens in one turn instead of only waiting for them.

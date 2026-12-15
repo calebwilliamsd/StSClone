@@ -242,6 +242,8 @@ const LAB_DECKS := [
 		"relics": ["bankedCrucible"]},
 	{"key": "brimwork", "label": "Glasswright · Brimwork", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
+	{"key": "annealing", "label": "Glasswright · Annealing", "character": Characters.GLASSWRIGHT,
+		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
@@ -1006,6 +1008,8 @@ func _render() -> void:
 			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "annealed":
+			lines.append("Annealed  ·  %d+ Block held" % event.amount)
 		elif event.kind == "aligned":
 			lines.append("Aligned  ·  %d+ Omen%s waiting" % [event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "peal":
@@ -1220,6 +1224,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Pealing"
 		elif current.has("omens") and _omen_condition_ready(card.effects, current.omens.size()):
 			ready = "Aligned"
+		elif _block_condition_ready(card.effects, int(current.player.block), int(current.player.status.get("dexterity", 0))):
+			ready = "Annealed"
 		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
 			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
@@ -1242,7 +1248,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1383,6 +1389,15 @@ func _poison_condition_ready(effects: Array, enemies: Array) -> bool:
 		if effect.get("status", "") == "poison" and effect.kind in ["status", "area_status"] and effect.get("target", "enemy") == "enemy":
 			most += int(effect.amount)
 		elif effect.kind == "fester" and most >= effect.amount:
+			return true
+	return false
+
+# Adds Block the card gives before its Annealed check, as the rules do.
+func _block_condition_ready(effects: Array, block: int, dexterity: int) -> bool:
+	for effect in effects:
+		if effect.kind == "block":
+			block += maxi(0, int(effect.amount) + dexterity)
+		elif effect.kind == "annealed" and block >= effect.amount:
 			return true
 	return false
 
@@ -1694,6 +1709,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"cold":
 				var chill := effect_text(effect.effects, definitions, compact)
 				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"annealed":
+				var pane := effect_text(effect.effects, definitions, compact)
+				parts.append("Annealed %d: %s" % [amount, pane.replace("\n", ", ")])
 			"aligned":
 				var sky := effect_text(effect.effects, definitions, compact)
 				parts.append("Aligned %d: %s" % [amount, sky.replace("\n", ", ")])
@@ -1971,6 +1989,8 @@ Its targeted effects require the chosen enemy to survive."
 		detail += "\nYou lose only the Block it uses. With no Block, it deals its base damage."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "annealed"):
+		detail += "\nAnnealed: This happens only if you hold at least that much Block at that point, counting Block this card has already given. Set Block waiting for next turn does not count. It spends no Block."
 	if card.effects.any(func(effect): return effect.kind == "aligned"):
 		detail += "\nAligned: This happens only if at least that many Omens are waiting at that point, counting any this card has already set. Far Omens count; Omens released by Unseal do not."
 	if card.effects.any(func(effect): return effect.kind == "peal"):

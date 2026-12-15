@@ -842,6 +842,24 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Annealing cards
+
+Campaign version 110 adds seven Glasswright cards, completing its 75. Version 109 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Bulwark Lens | Skill, common, 1 | Gain 8 Block. Annealed 10: draw 1 card. | 9 Block; Annealed draws 2 |
+| Hot Slab | Attack, common, 1 | Deal 7 damage. Gain 1 Heat. Annealed 6: deal 5 more. | 9, then 7 |
+| Marver | Skill, common, 0 | Gain 4 Block. Annealed 8: gain 2 Heat. | 6 Block |
+| Stress Crack | Attack, uncommon, 1 | Deal 5 damage to every enemy. Annealed 8: deal 5 more to every enemy. | 7, then 6 |
+| Annealing Oven | Skill, uncommon, 1 | Gain 9 Block. Gain 1 Heat. Annealed 12: gain 1 Energy. | 11 Block; Annealed also draws 1 |
+| Lehr | Attack, rare, 2 | Deal 16 damage. Annealed 12: deal 16 more. | 20, then 20 |
+| Toughened Pane | Skill, rare, 1, Exhaust | Gain 12 Block. Annealed 16: gain 2 Energy and draw 2 cards. | 15 Block; Annealed draws 3 |
+
+- **Annealed N** effects work only if you hold at least N Block when they resolve. The check happens in the card's own order, so Block the same card gave first counts, with Dexterity. The check spends no Block.
+- Block kept from last turn counts. Set Block waiting for next turn does not, because you do not hold it yet.
+- No card meets its own Annealed check from 0 Block, upgraded or not.
+
 ## Alignment cards
 
 Campaign version 109 adds eight Starreader cards, for 68 of 75. Version 108 and older journals keep their original card pool.

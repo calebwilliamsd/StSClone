@@ -882,6 +882,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31600, 96)
 	if "--alignment-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31700, 96)
+	if "--annealing-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31800, 96)
+	if "--annealing-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31900, 96)
 	if "--rotsilk-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31200, 96)
 	if "--rotsilk-fresh-b" in OS.get_cmdline_user_args():
