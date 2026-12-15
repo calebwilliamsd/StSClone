@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Bellkeeper rule-bending cards (version 131)
+
+- Version 131 rewrites 16 Bellkeeper cards with rule-bending effects (Twin and Refract Peals, Turncoat, swapped Block, stolen Strength, Fate, skipped moves, Autoplay). Older journals keep the old cards through `card_revisions.gd`.
+- `test_rule_bending.gd` adds four Bellkeeper checks: old saves keep the old cards, Breach Plate trades Block, a Peal twins Bellows Ram's Strength steal, and a fight with the new cards replays exactly. `test_combat.gd` pins version 130 cards for its old Ratchet Step and Breach Plate checks, and `test_act_screen.gd` reads Deep Toll's new text. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Bellkeeper 30.8% at version 130, 42.8% at version 131.
+
 ## December 15, 2026 — Starreader rule-bending cards (version 130)
 
 - Version 130 rewrites 24 Starreader cards and adds Fate (an enemy loses again, at the next dawn, the HP it lost since the mark, up to a cap). Omens may now hold Mirror, Twin, Refract, Autoplay, Intent hit and Fate. Older journals keep the old cards through `card_revisions.gd`.

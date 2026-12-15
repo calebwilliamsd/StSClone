@@ -65,6 +65,7 @@ const KINDRED_RELICS_VERSION := 127
 const MOTH_BENDING_VERSION := 128
 const GLASS_BENDING_VERSION := 129
 const STAR_BENDING_VERSION := 130
+const BELL_BENDING_VERSION := 131
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

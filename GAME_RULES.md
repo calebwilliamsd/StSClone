@@ -776,7 +776,7 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 
 ## Rule-bending cards
 
-From campaign version 128 the Mothbinder's cards bend the rules of a fight, from version 129 the Glasswright's do too, and from version 130 the Starreader's. Older journals keep their old card values through `card_revisions.gd`. Later versions give the other characters the same treatment. The new card effects are:
+From campaign version 128 the Mothbinder's cards bend the rules of a fight, from version 129 the Glasswright's, from version 130 the Starreader's and from version 131 the Bellkeeper's. Older journals keep their old card values through `card_revisions.gd`.  The new card effects are:
 
 | Effect | What it does |
 |---|---|

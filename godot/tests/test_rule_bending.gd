@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Checks the rule-bending effects (version 128 onward) and the Mothbinder, Glasswright and Starreader cards built on them.
+# Checks the rule-bending effects (version 128 onward) and the cards of all four characters built on them.
 const Characters = preload("res://scripts/characters.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Lab = preload("res://scripts/combat_lab.gd")
 const Policy = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 39
+const EXPECTED_CHECKS := 43
 
 var checks := 0
 var failures := 0
@@ -258,6 +258,33 @@ func _initialize() -> void:
 			rules.dispatch(star_state, {"type": "end"})
 	var star_restored := Snapshot.restore(Snapshot.take(star_run, star_state.commands))
 	_check("a fight with Starreader rule-bending cards replays exactly", star_restored.ok and star_restored.combat == star_state)
+
+	# Bellkeeper (version 131): Peals that twin, swapped Block, stolen Strength and tolls that turn enemies.
+	var star_era := Content.cards(Characters.STAR_BENDING_VERSION)
+	_check("saved runs before version 131 keep the old Bellkeeper cards", star_era.deepToll.effects[0].kind == "attack_heavy"
+		and cards.deepToll.effects.any(func(effect): return effect.kind == "turncoat"))
+	combat = _fight(rules, ["breachPlate", "changeRinger", "bellowsRam"], "rookery", Characters.BELLKEEPER)
+	combat.player.block = 0
+	combat.enemies[0].block = 10
+	combat.enemies[0].hp = 80
+	combat.enemies[0].maxHp = 80
+	_play(rules, combat, "breachPlate", 0)
+	_check("Breach Plate trades Block with the enemy, then adds its own", combat.player.block == 14 and combat.enemies[0].block == 0)
+	_play(rules, combat, "changeRinger", 0)
+	_play(rules, combat, "bellowsRam", 0)
+	_check("a Peal can twin the next card: Bellows Ram steals Strength twice", int(combat.player.status.strength) == 2)
+	var bell_run := Run.new(42, ["changeRinger", "bellowsRam", "deepToll", "grandsire", "ropeSally", "ratchetStep"],
+		3, 0, Run.VERSION, Characters.BELLKEEPER)
+	bell_run.enter(bell_run.legal_rooms()[0])
+	var bell_state: Dictionary = rules.start(bell_run.combat_options())
+	for _step in range(60):
+		if bell_state.result != null:
+			break
+		var move: Dictionary = Policy.choose(rules.view(bell_state))
+		if move.is_empty() or not rules.dispatch(bell_state, move).ok:
+			rules.dispatch(bell_state, {"type": "end"})
+	var bell_restored := Snapshot.restore(Snapshot.take(bell_run, bell_state.commands))
+	_check("a fight with Bellkeeper rule-bending cards replays exactly", bell_restored.ok and bell_restored.combat == bell_state)
 
 	# Saves
 	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],

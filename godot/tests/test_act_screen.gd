@@ -639,7 +639,7 @@ func _exercise_old_cards(save_path: String) -> bool:
 	screen.ledger_path = ""
 	root.add_child(screen)
 	await process_frame
-	var current: bool = screen.run.state.version == ActRun.VERSION and screen.cards == Content.cards() 		and "18" in screen._describe_card("deepToll")
+	var current: bool = screen.run.state.version == ActRun.VERSION and screen.cards == Content.cards() 		and "ally" in screen._describe_card("deepToll")
 	screen._enter_room(screen.run.legal_rooms()[0])
 	current = current and screen.battle != null and screen.battle.card_version == ActRun.VERSION
 	screen.queue_free()

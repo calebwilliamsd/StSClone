@@ -965,12 +965,14 @@ func _verify_mill_relics(rules: RefCounted) -> void:
 	var deep: Dictionary = rules.start(deep_options)
 	rules.dispatch(deep, end)
 	_check("a draw pile that still has cards does not reshuffle", deep.turn == 2 and not deep.relicUsed.millwheel)
+	# Ratchet Step drew a card until the version 131 rework.
+	var legacy := Rules.new(Content.cards(Characters.STAR_BENDING_VERSION))
 	var mid_options := _options(["ratchetStep", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "rookery")
 	mid_options.relics = ["spindle"]
 	mid_options.openingHandSize = 6
-	var mid: Dictionary = rules.start(mid_options)
+	var mid: Dictionary = legacy.start(mid_options)
 	_check("a reshuffle inside Ratchet Step's draw triggers Spindle during the turn", mid.piles.draw.is_empty()
-		and _play(rules, mid, "bellHammer", 1) and _play(rules, mid, "ratchetStep", 1) and mid.turn == 1
+		and _play(legacy, mid, "bellHammer", 1) and _play(legacy, mid, "ratchetStep", 1) and mid.turn == 1
 		and mid.relicUsed.spindle and mid.player.status.strength == 1 and not mid.has("reshufflePending"))
 
 func _verify_keeper_relics(rules: RefCounted) -> void:
@@ -1437,15 +1439,17 @@ func _verify_guild_relics(rules: RefCounted) -> void:
 		and _play(rules, breach, "bellHammer") and breach.enemies[0].block == 0 and breach.enemies[0].hp == 32
 		and breach.events.back() == {"kind": "draw", "source": "fractureGauge", "amount": 1}
 		and rules.replay(breach_options, breach.commands) == breach)
+	# Breach Plate stripped Block until the version 131 rework.
+	var legacy := Rules.new(Content.cards(Characters.STAR_BENDING_VERSION))
 	var strip_options := _options(["breachPlate", "breachPlate"], "rookery")
 	strip_options.merge({"relics": ["fractureGauge"], "enemyStartBlock": 7})
-	var strip: Dictionary = rules.start(strip_options)
+	var strip: Dictionary = legacy.start(strip_options)
 	_check("removing Block without a hit triggers Fracture Gauge once even with another target",
-		_play(rules, strip, "breachPlate", 0) and _play(rules, strip, "breachPlate", 1)
+		_play(legacy, strip, "breachPlate", 0) and _play(legacy, strip, "breachPlate", 1)
 		and strip.enemies[0].hp == 22 and strip.enemies[1].hp == 27
 		and strip.enemies.all(func(enemy): return enemy.block == 0)
 		and strip.events.filter(func(event): return event.kind == "relic").size() == 1
-		and rules.replay(strip_options, strip.commands) == strip)
+		and legacy.replay(strip_options, strip.commands) == strip)
 
 	var rout_options := _options([upgraded_hammer, upgraded_hammer, "copperSplinter", "bitterOil"], "rookery")
 	rout_options.relics = ["routStandard"]
@@ -1595,7 +1599,7 @@ func _verify_tideglass_patrol(rules: RefCounted) -> void:
 		and rules.view(pressured).enemies[0].intent.amount == 11)
 	var counter := intact.duplicate(true)
 	_check("Breach Plate removes the whole ward and activates Fracture Gauge but leaves a 6-point Undertow",
-		_play(rules, counter, "breachPlate") and counter.enemies[0].block == 0 and counter.relicUsed.fractureGauge
+		_play(Rules.new(Content.cards(Characters.STAR_BENDING_VERSION)), counter, "breachPlate") and counter.enemies[0].block == 0 and counter.relicUsed.fractureGauge
 		and rules.view(counter).enemies[0].intent.amount == 6 and rules.view(counter).enemies[0].intent.kind == "undertow"
 		and not counter.events.any(func(event): return event.kind == "guard_break"))
 	_check("Solvent also removes the ward without spending the played-card relic",
