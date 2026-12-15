@@ -257,6 +257,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "dustwing", "label": "Mothbinder · Dustwing", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "rotsilk", "label": "Mothbinder · Rotsilk", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Own Relics", "character": Characters.MOTHBINDER,
 		"relics": ["silkBobbin", "wingDust", "twinSpool"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
@@ -1001,6 +1003,8 @@ func _render() -> void:
 			lines.append("Scorch on %s stays at %d" % [event.actor, event.amount])
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
+		elif event.kind == "fester":
+			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
 			lines.append("Brimming  ·  %d+ Heat held" % event.amount)
 		elif event.kind == "set_block":
@@ -1203,6 +1207,8 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Cold"
 		elif current.player.has("heat") and _heat_condition_ready(card.effects, int(current.player.heat), "brim"):
 			ready = "Brimming"
+		elif card.effects.any(func(effect): return effect.kind == "fester" and CombatRules.most_poison(current.enemies) >= effect.amount):
+			ready = "Festering"
 		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
 			ready = "Kept"
 		elif CombatRules.any_scorched(current.enemies) and card.effects.any(func(effect): return effect.kind == "alight"):
@@ -1225,7 +1231,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1649,6 +1655,9 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"cold":
 				var chill := effect_text(effect.effects, definitions, compact)
 				parts.append("Cold (no Heat): %s" % chill.replace("\n", ", "))
+			"fester":
+				var rot := effect_text(effect.effects, definitions, compact)
+				parts.append("Festering (%d+ Poison): %s" % [amount, rot.replace("\n", ", ")])
 			"brim":
 				var full := effect_text(effect.effects, definitions, compact)
 				parts.append("Brimming (%d+ Heat): %s" % [amount, full.replace("\n", ", ")])
@@ -1917,6 +1926,8 @@ Its targeted effects require the chosen enemy to survive."
 		detail += "\nYou lose only the Block it uses. With no Block, it deals its base damage."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
+	if card.effects.any(func(effect): return effect.kind == "fester"):
+		detail += "\nFestering: This happens only if one living enemy has at least that much Poison at that point."
 	if card.effects.any(func(effect): return effect.kind == "brim"):
 		detail += "\nBrimming: This happens only if you hold at least that much Heat at that point. It spends no Heat."
 	if card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS):

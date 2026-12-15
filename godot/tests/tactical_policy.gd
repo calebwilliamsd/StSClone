@@ -588,6 +588,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"fester":
+				if Rules.most_poison(enemies) >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"brim":
 				if heat >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)

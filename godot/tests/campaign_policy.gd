@@ -140,6 +140,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"kept": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.2 * _set_cards(visible.deck), 0.2, 0.85)
 			"kept_blast": score += amount * minf(1.4, 0.2 + 0.35 * _set_cards(visible.deck))
 			"attack_shatter": score += (amount + minf(effect.limit, 6.0)) * 0.56 - 2.0
+			"fester": score += _effect_value(effect.effects, visible) * clampf(0.55 - 0.05 * effect.amount + 0.06 * _poison_cards(visible.deck), 0.1, 0.6)
 			"brim": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.08 * effect.amount + 0.03 * _heat_makers(visible.deck) - 0.05 * _heat_spenders(visible.deck), 0.1, 0.5)
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
 			"attack_heat": score += (amount + maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))) * 0.56

@@ -42,7 +42,9 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"attack_motes", "area_motes", "block_motes", "turn_mote", "mote_blast",
 	"hasten", "far_guard", "far_strength",
 	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold",
-	"brim"]
+	"brim", "fester"]
+# Festering asks for at least this much Poison on one living enemy.
+const FESTER_LIMIT := 20
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
@@ -134,11 +136,13 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"]:
+	if effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"]:
 		if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 			return false
 		if effect.kind in ["temper", "brim"] and (not _natural(effect.get("amount")) or effect.amount == 0 \
 				or effect.amount > Characters.HEAT_LIMIT):
+			return false
+		if effect.kind == "fester" and (not _natural(effect.get("amount")) or effect.amount == 0 or effect.amount > FESTER_LIMIT):
 			return false
 		if effect.kind == "follow" and effect.get("after") not in ["attack", "skill", "any"]:
 			return false
@@ -424,7 +428,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
 			return true
-		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
+		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
 			return true
 	return false
@@ -668,6 +672,14 @@ static func any_weak(enemies: Array) -> bool:
 
 static func any_vulnerable(enemies: Array) -> bool:
 	return enemies.any(func(enemy): return enemy.hp > 0 and enemy.status.vulnerable > 0)
+
+# The most Poison on any living enemy, for Festering checks.
+static func most_poison(enemies: Array) -> int:
+	var most := 0
+	for enemy in enemies:
+		if enemy.hp > 0:
+			most = maxi(most, int(enemy.status.poison))
+	return most
 
 static func any_scorched(enemies: Array) -> bool:
 	return enemies.any(func(enemy): return enemy.hp > 0 and enemy.status.scorch > 0)
@@ -1190,6 +1202,10 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"alight":
 			if any_scorched(state.enemies):
 				_log(state, "alight", {"actor": player.name})
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"fester":
+			if most_poison(state.enemies) >= amount:
+				_log(state, "fester", {"actor": player.name, "amount": amount})
 				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"brim":
 			# Brimming checks held Heat without spending it, unlike Temper.
