@@ -2,6 +2,13 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Kindred relics (version 127)
+
+- The six bargains from version 90 and the twelve character relics from version 91 leave new runs, and 18 Kindred relics replace them; the starting relics stay. All twelve character relics are rule relics: Echo Clapper, Splinter Quiver, Tolling Hammer (Bellkeeper), Shardstorm Lens, Overheated Core, Mirror Kiln (Glasswright), Silk Loom, Carrion Bloom, Chrysalis Pin (Mothbinder), Candle Stub, Tallow Crown, Eclipse Glass (Starreader). The bargains are Red Ledger, Twinned Soul, Debt Collector, Glutton's Spoon, Hermit's Lantern and Sleepless Eye. A new `_on_enemy_fall` hook in `combat_rules.gd` runs the relics that act when an enemy dies.
+- `_bargain_offer` now skips retired bargains, so a version 127 boss only offers the new ones.
+- `test_kindred_relics.gd` adds 116 checks. All 30 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 126 to 127: Bellkeeper 32.0% to 30.8%, Glasswright 28.0% to 29.5%, Mothbinder 26.8% to 26.2%, Starreader 29.5% to 28.8%. No relic was weakened.
+
 ## December 15, 2026 — Wayside relics (version 126)
 
 - The 24 shared relics from versions 86 to 89 leave the pools of new runs and 24 Wayside relics replace them. Twelve act between fights. Relics on merchant, event, rest and victory triggers may now use `max_hp`, `upgrade`, `potion`, `remove_basic` and `duplicate` as well as gold and healing; older relics only ever used gold and healing, so older saves play the same. `remove_basic` takes a random starting Strike or Defend and never leaves fewer than 5 cards; `duplicate` copies a random card that is not one. Six are rule relics: Steady Drip (enemy Poison wears down only on odd turns), Sapper's Ring (hits count double against Block), Pinfeather Charm (2 Block per 0-cost card), Overcharge Coil (4 damage per unspent Energy), Stoic Mask (enemy hits deal 2 less while you have no Block) and Spite Lens (Weak or Vulnerable you gain goes to every enemy too).

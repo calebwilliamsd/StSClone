@@ -774,6 +774,31 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 | Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
 | Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
 
+## Kindred relics
+
+Campaign version 127 retires the six bargains from version 90 and the twelve character relics from version 91, and adds 18 Kindred relics. The starting relics stay. Version 126 and older journals keep their original pools. Each character's three relics appear only for that character, four times as often as a shared relic. The six bargains are offered only at boss passages, and each has the cost written on it; a boss never offers a retired bargain.
+
+| Relic | Effect |
+| --- | --- |
+| Echo Clapper | Cards you Recast come back upgraded for the rest of the fight. |
+| Splinter Quiver | Whenever an enemy dies, add 2 Copper Splinters to your hand. |
+| Tolling Hammer | Whenever you apply Vulnerable to an enemy, apply 1 more. |
+| Shardstorm Lens | Whenever you play a Glass Shard, deal 2 damage to every enemy. |
+| Overheated Core | Heat you would gain past your limit deals 3 damage per Heat to the enemy with the most HP. |
+| Mirror Kiln | Whenever a Glass Shard is exhausted, gain 1 Heat. |
+| Silk Loom | Whenever you complete a Pattern, Pupate the top card of your discard pile for 1 turn. |
+| Carrion Bloom | When a poisoned enemy dies, every other enemy gains its Poison. |
+| Chrysalis Pin | Whenever a card emerges from Pupate, draw 1 card. |
+| Candle Stub | Whenever you Burn Omens, gain 3 Block for each Omen burnt. |
+| Tallow Crown | Whenever you set an Omen, Wax every waiting Omen by 1. |
+| Eclipse Glass | When your last waiting Omen resolves, it resolves twice. |
+| Red Ledger | Your attack hits deal half again as much damage. Cost: start each fight with 2 Weak. |
+| Twinned Soul | The first card you play each turn resolves a second time. Cost: lose 12 maximum HP when you take this. |
+| Debt Collector | Whenever an enemy dies, gain 1 Energy and draw 2 cards. Cost: resting heals 8 less HP. |
+| Glutton's Spoon | When you take this, add copies of 3 random cards in your deck that are not starting Strikes or Defends. Cost: resting heals 10 less HP. |
+| Hermit's Lantern | When you take this, remove 5 random starting Strike or Defend cards from your deck. Cost: lose all your gold. |
+| Sleepless Eye | At the start of your turn, gain 2 Block for each card in your hand. Cost: every enemy starts each fight with 2 Strength. |
+
 ## Wayside relics
 
 Campaign version 126 retires the 24 shared relics introduced in versions 86 to 89 and adds 24 Wayside relics in their place. Version 125 and older journals keep their original pools and relic rules. The first twelve act between fights. From version 126 relics on merchant, event, rest and victory triggers may also raise maximum HP, upgrade cards, fill potion slots, remove a starting Strike or Defend (never below 5 cards), or copy a card that is not one. The next six are rule relics; the last six act on a first event or a running count.
