@@ -78,6 +78,13 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
 			"block_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * defensive + 2.0
+			"attack_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * 0.56 + 2.0
+			"area_shards": score += amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)
+			"block_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * defensive + 2.0
+			"turn_shard": score += amount * (4.2 + minf(3.0, _shard_payoffs(visible.deck) * 0.8))
+			"on_shard": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.6 * _shard_sources(visible.deck))
+			"kept_heat": score += minf(5.0, 0.9 * _set_cards(visible.deck)) * 4.0 / amount
+			"heat_cap": score += amount * minf(2.0, 0.3 * _heat_spenders(visible.deck) + 0.2 * _kind_cards(visible.deck, ["attack_heat", "block_heat", "area_vent", "brim"]))
 			"turn_mote": score += amount * (4.2 + minf(3.0, _mote_payoffs(visible.deck) * 0.8))
 			"mote_blast": score += amount * minf(4.0, 1.3 + _mote_sources(visible.deck) * 0.5)
 			"attack_heavy": score += (amount + effect.bonus * minf(3.0, _strength_sources(visible.deck) * 1.1)) * 0.56
@@ -196,7 +203,8 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					return cards[id].type == effect.card_type and not cards[id].get("exhaust", false)).size()
 				score += minf(3.1, 0.6 * matching)
 			"heal": score += amount * 0.9
-			"create": score += amount * (1.72 + (minf(1.6, _mote_payoffs(visible.deck) * 0.4) if effect.card == Rules.MOTE else 0.0))
+			"create": score += amount * (1.72 + (minf(1.6, _mote_payoffs(visible.deck) * 0.4) if effect.card == Rules.MOTE else 0.0)
+				+ (minf(1.6, _shard_payoffs(visible.deck) * 0.4) if effect.card == Rules.SHARD else 0.0))
 			"energy": score += amount * 2.8
 			"draw": score += amount * 1.05
 			"heat": score += amount * 1.1
@@ -252,6 +260,14 @@ func _mote_sources(deck: Array) -> int:
 func _mote_payoffs(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
 		func(effect): return effect.kind in ["attack_motes", "area_motes", "block_motes", "mote_blast"])).size()
+
+func _shard_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return (effect.kind == "turn_shard" or effect.get("card", "") == Rules.SHARD
+			or (effect.get("effects") is Array and effect.effects.any(func(inner): return inner.get("card", "") == Rules.SHARD))))).size()
+
+func _shard_payoffs(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return Rules.uses_kinds(cards[id], ["attack_shards", "area_shards", "block_shards", "on_shard"])).size()
 
 func _scorch_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "scorch")).size()
@@ -331,6 +347,9 @@ const PLAN_KINDS := {
 	"order": ["pattern", "attack_patterns", "block_patterns", "on_pattern", "attack_plays", "block_plays", "spore_count"],
 	"poison": ["copy_poison", "turn_poison", "attack_rot", "spore_count"],
 	"molt": ["pupate", "attack_emerged", "on_emerge"],
+	"inferno": ["attack_heat", "block_heat", "heat_cap", "double_heat", "area_vent", "brim", "temper_blast", "opening_heat"],
+	"shards": ["attack_shards", "area_shards", "block_shards", "on_shard", "turn_shard"],
+	"anneal": ["set_block", "turn_set", "kept", "kept_blast", "annealed", "kept_heat"],
 }
 
 # Which plans a card serves, read from its effects.
@@ -341,6 +360,8 @@ func _plans(card: Dictionary) -> Array:
 			found.append(plan)
 	if "poison" not in found and _applies_status(card.effects, "poison"):
 		found.append("poison")
+	if "shards" not in found and JSON.stringify(card.effects).contains(Rules.SHARD):
+		found.append("shards")
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.

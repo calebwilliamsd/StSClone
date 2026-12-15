@@ -9,6 +9,8 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 
 const EXPECTED_CHECKS := 260
+# These checks cover the cards that saved runs before the rework still use. test_glass_furnace.gd covers the new ones.
+const OLD := Characters.GLASS_FURNACE_VERSION - 1
 
 var checks := 0
 var failures := 0
@@ -34,9 +36,9 @@ func _play(rules: RefCounted, combat: Dictionary, id: String, target: int = -1) 
 	return not card.is_empty() and rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": target}).ok
 
 func _initialize() -> void:
-	var rules := Rules.new()
-	var cards := Content.cards()
-	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
+	var rules := Rules.new(Content.cards(OLD))
+	var cards := Content.cards(OLD)
+	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT and not cards[id].get("combat_only", false))
 	_check("75 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
 		and glass_cards.size() == 75 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
@@ -308,10 +310,10 @@ func _verify_kiln_reserve(rules: RefCounted) -> void:
 	_check("Opening Poison can end combat before Kiln Reserve grants Heat",
 		lethal.result == "defeat" and lethal.player.heat == 2
 		and lethal.events.all(func(event): return event.kind != "opening_heat"))
-	var definitions := Content.cards()
+	var definitions := Content.cards(OLD)
 	definitions.glassWaterline.effects[1].draw_at = 4
 	_check("Quench rejects a draw threshold above the amount it can spend", not Rules.new(definitions).validation_error.is_empty())
-	definitions = Content.cards()
+	definitions = Content.cards(OLD)
 	definitions.glassHeatSink.effects[0].kind = "opening_heat"
 	_check("Opening Heat requires a Power", not Rules.new(definitions).validation_error.is_empty())
 
@@ -435,7 +437,7 @@ func _verify_coldfire(rules: RefCounted) -> void:
 		and husks.actionQueue.is_empty() and (husks.result == "defeat") == (husks.player.hp == 0))
 	for bad in [["glassColdChisel", {"kind": "cold", "effects": []}], ["glassFlashover", {"kind": "area_vent", "amount": 5, "bonus": 0}],
 			["glassColdStart", {"kind": "temper_blast", "amount": 3}], ["glassRekindle", {"kind": "double_heat", "amount": 2}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
 
@@ -571,7 +573,7 @@ func _verify_emberwork(rules: RefCounted) -> void:
 
 	for bad in [["glassCracklingEdge", {"kind": "alight", "effects": []}], ["glassDrawFlame", {"kind": "attack_scorch", "amount": 5, "bonus": 0}],
 			["glassEverlit", {"kind": "scorch_hold", "amount": 2}], ["glassKilnMitts", {"kind": "scorch_hold", "amount": 1}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -765,7 +767,7 @@ func _verify_leadwork(rules: RefCounted) -> void:
 	for bad in [["glassThickPane", {"kind": "set_block", "amount": 0}], ["glassShatter", {"kind": "attack_shatter", "amount": 6}],
 			["glassClearView", {"kind": "kept", "effects": []}], ["glassRoseWindow", {"kind": "kept_blast", "amount": 0}],
 			["glassLeadLine", {"kind": "turn_set", "amount": 0}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
 
@@ -862,7 +864,7 @@ func _verify_brimwork(rules: RefCounted) -> void:
 		and gather.player.heat == 6 and gather.energy == 4 and gather.piles.hand.size() == 1 and gather.piles.exhaust.size() == 1)
 	var short := _warm(rules, ["glassFullGather"], 2)
 	_check("Full Gather from 2 Heat reaches only 4", _play(rules, short, "glassFullGather") and short.player.heat == 4 and short.energy == 2)
-	var bell := Rules.new()
+	var bell := Rules.new(Content.cards(OLD))
 	var plain: Dictionary = bell.start(_options(["glassMoltenLip"]))
 	plain.player.erase("heat")
 	_check("Brimming never fires for a fighter without Heat", _play(bell, plain, "glassMoltenLip", 0) and plain.enemies[0].hp == 32)
@@ -880,7 +882,7 @@ func _verify_brimwork(rules: RefCounted) -> void:
 			{"kind": "brim", "amount": 7, "effects": [{"kind": "draw", "amount": 1}]},
 			{"kind": "brim", "amount": 3, "effects": []},
 			{"kind": "brim", "amount": 3, "effects": [{"kind": "brim", "amount": 3, "effects": [{"kind": "draw", "amount": 1}]}]}]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions["glassHotPunty"].effects[1] = bad
 		_check("malformed Brimming %s is rejected" % str(bad.amount), not Rules.new(definitions).validation_error.is_empty())
 
@@ -1006,10 +1008,10 @@ func _verify_annealing(rules: RefCounted) -> void:
 			{"kind": "annealed", "amount": 41, "effects": [{"kind": "draw", "amount": 1}]},
 			{"kind": "annealed", "amount": 12, "effects": []},
 			{"kind": "annealed", "amount": 12, "effects": [{"kind": "annealed", "amount": 12, "effects": [{"kind": "draw", "amount": 1}]}]}]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions["glassBulwarkLens"].effects[1] = bad
 		_check("malformed Annealed %s is rejected" % str(bad.amount), not Rules.new(definitions).validation_error.is_empty())
-	var widest := Content.cards()
+	var widest := Content.cards(OLD)
 	widest["glassBulwarkLens"].effects[1].amount = 40
 	_check("Annealed 40 is allowed", Rules.new(widest).validation_error.is_empty())
 
@@ -1049,7 +1051,7 @@ func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var old_pool: Array = prior._reward_pool()
 	var presets := Content.deck_presets()
 	var added: Array = campaign._reward_pool().filter(func(id): return id not in old_pool)
-	var cards := Content.cards()
+	var cards := Content.cards(OLD)
 	_check("v35 adds six Glasswright offers beside the same starter and complete neutral pool",
 		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == campaign.initial_deck
 		and added.all(func(id): return id in presets.kilnreserve \
@@ -1060,7 +1062,7 @@ func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	legacy.version = Characters.CINDERWORK_REWARDS_VERSION
 	_check("v34 rejects a version 35 card in its starter journal", not Snapshot.restore(legacy).ok)
 	replayed.enter(replayed.legal_rooms()[0])
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(OLD))
 	var combat := rules.start(replayed.combat_options())
 	var played := _play(rules, combat, "glassKilnReserve") and _play(rules, combat, "glassHeatSink") \
 		and _play(rules, combat, "glassWaterline")

@@ -166,6 +166,8 @@ The Mothbinder's Eclosion cards mix its earlier ideas: Follow, Dimmed, Festering
 
 From version 118 the Mothbinder's cards follow three plans that work together. **Patterns** reward playing card types in a set order, and your last cards from the previous turn count. **Pupate** sets the top card of your discard pile aside; it comes back upgraded and costs 0 that turn. **Spread** copies Poison from the target to every other enemy. Spore Count lets Poison cards stand in for any type in a Pattern, and Silk Husk and Loom of Hours turn the other plans into Poison.
 
+From version 119 the Glasswright gains a third plan. **Glass Shards** are free attacks that deal 4 and exhaust. Many cards make them, some cards hit or block harder for each Shard played this fight, Laminate gives Block and Set the Mold gives Heat whenever you play one. **Thermal Mass** turns kept Block into Heat each turn, and **Refractory Shell** raises the Heat cap above 6.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

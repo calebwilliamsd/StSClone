@@ -46,6 +46,7 @@ const GLASSWRIGHT_VITALITY_VERSION := 117
 const GLASSWRIGHT_VITALITY_HP := 6
 # The Mothbinder's cards were rebuilt around Patterns, Poison and Pupate.
 const MOTHBINDER_BROOD_VERSION := 118
+const GLASS_FURNACE_VERSION := 119
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
 const MOTHBINDER_BROOD_HP := -6
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]

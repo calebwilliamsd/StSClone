@@ -714,7 +714,7 @@ func _render() -> void:
 		oath_label.tooltip_text += "\nAfter your fourth played card each turn finishes resolving, each living enemy gains %d Block." % fourth_card_block
 	heat_label.visible = player.has("heat")
 	if heat_label.visible:
-		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
+		heat_label.text = "HEAT  %d / %d" % [player.heat, current.get("heat_limit", Characters.HEAT_LIMIT)]
 		if current.get("set_block", 0) > 0:
 			heat_label.text += "\nSET  %d" % current.set_block
 		stage.set_hero_heat(player.heat)
@@ -1086,6 +1086,8 @@ func _render() -> void:
 			lines.append("%s  ·  Follow %d, +1 Energy and draw 1" % [event.source, event.follows])
 		elif event.kind == "burst_poison":
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
+		elif event.kind == "turn_shard":
+			lines.append("%s  ·  Create %d Glass Shard%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "turn_mote":
 			lines.append("%s  ·  Create %d Dust Mote%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "mote_blast":
@@ -1752,6 +1754,20 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage\n+%s" % [amount, "the target's Poison" if effect.bonus == 1 else "%d per Poison on target" % effect.bonus])
 			"on_pattern":
 				parts.append("When you complete a Pattern:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"on_shard":
+				parts.append("When you play a Glass Shard:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"attack_shards":
+				parts.append("Deal %d damage\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"area_shards":
+				parts.append("Deal %d to all\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"block_shards":
+				parts.append("Gain %d Block\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"turn_shard":
+				parts.append("Each later turn:\nCreate %d Glass Shard%s" % [amount, "" if amount == 1 else "s"])
+			"kept_heat":
+				parts.append("Each turn: +1 Heat\nper %d Block kept" % amount)
+			"heat_cap":
+				parts.append("Heat cap +%d" % amount)
 			"on_emerge":
 				parts.append("When a Pupated card returns:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
 			"spore_count":
@@ -2025,6 +2041,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAt the start of each later turn, before drawing."
 	if card.effects.any(func(effect): return effect.kind == "mote_blast"):
 		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
+	if card.effects.any(func(effect): return effect.kind in ["attack_shards", "area_shards", "block_shards"]):
+		detail += "\nCounts every Glass Shard you have played this fight."
+	if JSON.stringify(card.effects).contains("glassShard") or card.effects.any(func(effect): return effect.kind == "turn_shard"):
+		detail += "\nGlass Shard: 0-cost Attack. Deal 3 damage, Exhaust."
+	if card.effects.any(func(effect): return effect.kind == "kept_heat"):
+		detail += "\nAt the start of each turn, after Set keeps your Block. Only Block that Set keeps counts."
+	if card.effects.any(func(effect): return effect.kind == "heat_cap"):
+		detail += "\nRaises the most Heat you can hold for the rest of the fight. Copies add up to +6."
 	if card.effects.any(func(effect): return effect.kind == "create" and effect.card == "mothMote"):
 		detail += "\nDust Mote: 0-cost Skill. Gain 2 Block, apply 1 Poison, Exhaust."
 	if card.effects.any(func(effect): return effect.kind == "follow_guard"):

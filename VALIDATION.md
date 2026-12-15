@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Glasswright rework (version 119)
+
+- Eighteen Glasswright cards were rebuilt around a third plan beside Temper/Kept Block and Heat: **Glass Shards**, free 4-damage attacks that exhaust. Polish the Bevel, Undercut, Bright Seam, Cinder Etch, Set the Mold, Sun Furnace and the Temper, Kept and Brim bonuses on Quench Seal, Afterglow and Rivet Lens make Shards. Glass Filament, Deadlight Lens, Flue Draft, Glass Umbrella and Blowback grow with each Shard played this fight. Laminate (Block per Shard) and Set the Mold (Heat per Shard) tie Shards to the Block and Heat plans, Thermal Mass turns kept Block into Heat each turn, and Refractory Shell raises the Heat cap above 6.
+- `test_glasswright.gd` still passes all 260 checks against version 118's cards through `card_revisions.gd`. `test_glass_furnace.gd` adds 18 checks for the new rules and cards, including a replay and save check.
+- `bench_card_pool.gd` on Final measure from seed 5000: version 118 won 28.2% (400 seeds); version 119 wins 26.4% (264 of 1,000). The synergy bot won 26.2% against the plain bot's 25.5% on the same 400 seeds. The first build won 20.8%, so the Glass Shard's damage went from 3 to 4.
+
 ## December 15, 2026 — Mothbinder rework (version 118)
 
 - The Mothbinder's 70 non-starter cards were rebuilt around three plans that feed each other: Patterns (the order of your last cards), Plague (Poison and Spread) and Molting (Pupate, which sets a card aside to return upgraded and free). Spore Count, Threadbare, Silk Husk and Loom of Hours join the plans. Rarities are now 31 common, 27 uncommon and 15 rare.

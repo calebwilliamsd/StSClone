@@ -38,8 +38,23 @@ static func _annealed(block: int, effects: Array) -> Dictionary:
 static func _kept(effects: Array) -> Dictionary:
 	return {"kind": "kept", "effects": effects}
 
+# Glass Shards are 0-cost attacks that exhaust, so the Exhaust pile counts the ones played this fight.
+static func _shards(amount: int) -> Dictionary:
+	return {"kind": "create", "card": "glassShard", "amount": amount}
+
+static func _per_shard(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
+	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
+
+static func _on_shard(effects: Array) -> Dictionary:
+	return {"kind": "on_shard", "amount": 1, "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
+		"glassShard": {
+			"name": "Glass Shard", "plural": "Glass Shards", "type": "attack", "rarity": "common", "cost": 0,
+			"exhaust": true, "combat_only": true, "introduced_in": Characters.GLASS_FURNACE_VERSION,
+			"effects": [_hit(4)]
+		},
 		"glassScore": {
 			"name": "Score the Pane", "type": "attack", "rarity": "common", "cost": 1,
 			"effects": [_hit(6), _effect("heat", 1)],
@@ -72,13 +87,13 @@ static func cards() -> Dictionary:
 		},
 		"glassBrightSeam": {
 			"name": "Bright Seam", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"effects": [_hit(4), _temper(2, [_status("enemy", "vulnerable", 2), _hit(3)])],
-			"upgrade": {"effects": [_hit(6), _temper(2, [_status("enemy", "vulnerable", 3), _hit(3)])]}
+			"effects": [_hit(5), _shards(2)],
+			"upgrade": {"effects": [_hit(7), _shards(2)]}
 		},
 		"glassQuenchSeal": {
 			"name": "Quench Seal", "type": "skill", "rarity": "common", "cost": 1,
-			"exhaust": true, "effects": [_effect("block", 8), _effect("heat", 2)],
-			"upgrade": {"effects": [_effect("block", 11), _effect("heat", 2)]}
+			"effects": [_effect("block", 7), _temper(2, [_shards(2)])],
+			"upgrade": {"effects": [_effect("block", 10), _temper(2, [_shards(2)])]}
 		},
 		"glassColdSpare": {
 			"name": "Cold Spare", "type": "skill", "rarity": "uncommon", "cost": 0,
@@ -86,19 +101,19 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 3), _temper(2, [_effect("draw", 2)])]}
 		},
 		"glassAnneal": {
-			"name": "Anneal the Edge", "type": "power", "rarity": "uncommon", "cost": 1,
-			"effects": [_effect("heat", 1), _temper(3, [_status("self", "strength", 3)])],
-			"upgrade": {"effects": [_effect("heat", 2), _temper(3, [_status("self", "strength", 3)])]}
+			"name": "Thermal Mass", "type": "power", "rarity": "uncommon", "cost": 1,
+			"effects": [_effect("block", 5), _effect("kept_heat", 4)],
+			"upgrade": {"effects": [_effect("block", 7), _effect("kept_heat", 3)]}
 		},
 		"glassPolish": {
 			"name": "Polish the Bevel", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_effect("draw", 2), _effect("heat", 1)],
-			"upgrade": {"effects": [_effect("draw", 3), _effect("heat", 1)]}
+			"effects": [_effect("draw", 2), _shards(1)],
+			"upgrade": {"effects": [_effect("draw", 3), _shards(1)]}
 		},
 		"glassRefractory": {
-			"name": "Refractory Shell", "type": "power", "rarity": "rare", "cost": 2,
-			"effects": [_effect("block", 11), _temper(4, [_status("self", "dexterity", 3)])],
-			"upgrade": {"effects": [_effect("block", 13), _temper(3, [_status("self", "dexterity", 3)])]}
+			"name": "Refractory Shell", "type": "power", "rarity": "rare", "cost": 1,
+			"effects": [_effect("heat_cap", 3), _effect("heat", 2)],
+			"upgrade": {"effects": [_effect("heat_cap", 3), _effect("heat", 4)]}
 		},
 		"glassKilnFan": {
 			"name": "Kiln Fan", "type": "attack", "rarity": "common", "cost": 1,
@@ -111,10 +126,9 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_hit(6, 2), _temper(4, [_hit(9, 2)])]}
 		},
 		"glassQuickGlaze": {
-			"name": "Quick Glaze", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"effects": [_status("enemy", "weak", 1), _effect("block", 6), _temper(2, [_effect("draw", 1)])],
-			"upgrade": {"effects": [_status("enemy", "weak", 2), _effect("block", 8),
-				_temper(2, [_effect("draw", 1)])]}
+			"name": "Laminate", "type": "power", "rarity": "uncommon", "cost": 1,
+			"effects": [_on_shard([_effect("block", 2)])],
+			"upgrade": {"effects": [_on_shard([_effect("block", 3)])]}
 		},
 		"glassThermalBond": {
 			"name": "Thermal Bond", "type": "skill", "rarity": "common", "cost": 1,
@@ -128,52 +142,56 @@ static func cards() -> Dictionary:
 		},
 		"glassDeadlight": {
 			"name": "Deadlight Lens", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"effects": [_hit(7), _temper(2, [_status("enemy", "poison", 4)])],
-			"upgrade": {"effects": [_hit(8), _temper(2, [_status("enemy", "poison", 5)])]}
+			"effects": [_per_shard("area_shards", 4, 1, 8)],
+			"upgrade": {"effects": [_per_shard("area_shards", 6, 2, 12)]}
 		},
 		"glassUndercut": {
-			"name": "Undercut", "type": "skill", "rarity": "common", "cost": 1, "introduced_in": 8,
-			"effects": [_effect("strip_block", 7), _temper(2, [_effect("strip_block", 7)])],
-			"upgrade": {"effects": [_effect("strip_block", 9), _temper(2, [_effect("strip_block", 8)])]}
+			"name": "Undercut", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_effect("strip_block", 7), _shards(1)],
+			"upgrade": {"effects": [_effect("strip_block", 9), _shards(2)]}
 		},
 		"glassFilament": {
-			"name": "Filament", "type": "attack", "rarity": "common", "cost": 1, "introduced_in": 8,
-			"effects": [_hit(4), _effect("draw", 1), _temper(2, [_effect("block", 6)])],
-			"upgrade": {"effects": [_hit(6), _effect("draw", 1), _temper(2, [_effect("block", 7)])]}
+			"name": "Glass Filament", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_per_shard("attack_shards", 5, 2, 12)],
+			"upgrade": {"effects": [_per_shard("attack_shards", 7, 3, 15)]}
 		},
 		"glassAfterglow": {
-			"name": "Afterglow", "type": "skill", "rarity": "common", "cost": 1, "introduced_in": 8,
-			"exhaust": true, "effects": [_effect("block", 8), _temper(2, [_effect("heal", 3)])],
-			"upgrade": {"effects": [_effect("block", 10), _temper(2, [_effect("heal", 4)])]}
+			"name": "Afterglow", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_effect("block", 7), _kept([_shards(2)])],
+			"upgrade": {"effects": [_effect("block", 10), _kept([_shards(2)])]}
 		},
 		"glassUmbrella": {
-			"name": "Glass Umbrella", "type": "skill", "rarity": "uncommon", "cost": 1, "introduced_in": 8,
-			"effects": [_effect("block", 6), _temper(2, [_effect("area", 4)])],
-			"upgrade": {"effects": [_effect("block", 8), _temper(2, [_effect("area", 5)])]}
+			"name": "Glass Umbrella", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_per_shard("block_shards", 6, 2, 14)],
+			"upgrade": {"effects": [_per_shard("block_shards", 9, 2, 16)]}
 		},
 		"glassRivetLens": {
-			"name": "Rivet Lens", "type": "attack", "rarity": "uncommon", "cost": 1, "introduced_in": 8,
-			"effects": [_effect("selfLoss", 2), _hit(7), _effect("heat", 2)],
-			"upgrade": {"effects": [_effect("selfLoss", 1), _hit(9), _effect("heat", 2)]}
+			"name": "Rivet Lens", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_hit(7), _brim(3, [_shards(2)])],
+			"upgrade": {"effects": [_hit(9), _brim(3, [_shards(2)])]}
 		},
 		"glassSetMold": {
-			"name": "Set the Mold", "type": "power", "rarity": "rare", "cost": 1, "introduced_in": 8,
-			"effects": [_effect("heat", 2), _temper(4, [_status("self", "strength", 2),
-				_status("self", "dexterity", 2)])],
-			"upgrade": {"effects": [_effect("heat", 3), _temper(4, [_status("self", "strength", 2),
-				_status("self", "dexterity", 2)])]}
+			"name": "Set the Mold", "type": "power", "rarity": "rare", "cost": 1,
+			"introduced_in": 8,
+			"effects": [_shards(2), _on_shard([_effect("heat", 1)])],
+			"upgrade": {"effects": [_shards(3), _on_shard([_effect("heat", 1)])]}
 		},
 		"glassFlueDraft": {
 			"name": "Flue Draft", "type": "skill", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _effect("heat", 1), _effect("draw", 1)],
-			"upgrade": {"effects": [_effect("block", 8), _effect("heat", 1), _effect("draw", 1)]}
+			"effects": [_per_shard("block_shards", 5, 1, 8), _shards(1)],
+			"upgrade": {"effects": [_per_shard("block_shards", 7, 1, 10), _shards(1)]}
 		},
 		"glassCinderEtch": {
-			"name": "Cinder Etch", "type": "attack", "rarity": "common", "cost": 0, "exhaust": true,
+			"name": "Cinder Etch", "type": "attack", "rarity": "common", "cost": 0,
 			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
-			"effects": [_hit(4), _effect("heat", 1)],
-			"upgrade": {"effects": [_hit(6), _effect("heat", 2)]}
+			"exhaust": true, "effects": [_hit(4), _shards(1)],
+			"upgrade": {"effects": [_hit(6), _shards(1)]}
 		},
 		"glassBasin": {
 			"name": "Quench Basin", "type": "skill", "rarity": "common", "cost": 1,
@@ -194,10 +212,10 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 5), _effect("heat", 2), _temper(2, [_effect("energy", 1), _effect("draw", 2)])]}
 		},
 		"glassSunFurnace": {
-			"name": "Sun Furnace", "type": "attack", "rarity": "rare", "cost": 1,
+			"name": "Sun Furnace", "type": "power", "rarity": "rare", "cost": 1,
 			"introduced_in": Characters.GLASSWRIGHT_REWARDS_VERSION,
-			"effects": [_hit(7), _temper(3, [_status("enemy", "scorch", 4)])],
-			"upgrade": {"effects": [_hit(10), _temper(3, [_status("enemy", "scorch", 5)])]}
+			"effects": [_shards(1), _effect("turn_shard", 1)],
+			"upgrade": {"effects": [_shards(2), _effect("turn_shard", 1)]}
 		},
 		"glassHeatSink": {
 			"name": "Heat Sink", "type": "skill", "rarity": "common", "cost": 1,
@@ -250,7 +268,7 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 12), _cold([_effect("heat", 3)])]}
 		},
 		"glassRadiantShard": {
-			"name": "Radiant Shard", "type": "attack", "rarity": "common", "cost": 1,
+			"name": "Molten Gob", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.COLDFIRE_REWARDS_VERSION,
 			"effects": [_effect("attack_heat", 8)],
 			"upgrade": {"effects": [_effect("attack_heat", 11)]}
@@ -330,8 +348,8 @@ static func cards() -> Dictionary:
 		"glassBlowback": {
 			"name": "Blowback", "type": "attack", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.EMBERWORK_REWARDS_VERSION,
-			"effects": [_effect("area", 9), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])],
-			"upgrade": {"effects": [_effect("area", 12), {"kind": "area_status", "status": "scorch", "amount": 2}, _temper(3, [{"kind": "area_status", "status": "scorch", "amount": 3}])]}
+			"effects": [_shards(2), _per_shard("area_shards", 7, 2, 16)],
+			"upgrade": {"effects": [_shards(2), _per_shard("area_shards", 10, 2, 20)]}
 		},
 		"glassLeadEdge": {
 			"name": "Leaded Edge", "type": "attack", "rarity": "common", "cost": 1,
