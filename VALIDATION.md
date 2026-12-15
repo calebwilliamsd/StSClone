@@ -16,7 +16,7 @@
 | Pilgrim with replay and save checks, Starreader, 32600–32695 | 85 of 96 | 87 of 96 |
 | Final measure with replay and save checks, Starreader, 32600–32695 | 26 of 96 | 25 of 96 |
 
-- Every report run replayed and restored exactly. The Starreader won the fewest Final measure campaigns of the three completed characters, so a gain of about 2 points brings it closer to them.
+- Every report run replayed and restored exactly. The Starreader wins fewer Final measure campaigns than the Bellkeeper and Mothbinder (about 34%), so a gain of about 2 points brings it closer to them.
 
 ## December 15, 2026 — Eclosion cards
 
