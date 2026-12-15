@@ -1629,7 +1629,7 @@ static func _alchemy_score(id: String, visible: Dictionary, living: Array[int], 
 			return best
 		"plumbShot":
 			return {"score": minf(20.0, total_hp) * 0.5 if total_hp >= 30 else 0.0}
-		"bankedEmber":
+		"kindlingJar":
 			return {"score": 6.4 if _cards_waiting(visible, 1) or (fresh_turn and visible.turn <= 2) else 0.0}
 		"creditBrandy":
 			return {"score": 6.6 if player.hp > 15 and _cards_waiting(visible, 3) else 0.0}

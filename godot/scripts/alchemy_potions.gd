@@ -52,7 +52,7 @@ static func potions() -> Dictionary:
 		"plumbShot": _potion("Plumb Shot", 45,
 			"Deal 4 damage 5 times. Each hit strikes the enemy with the most HP.",
 			[{"kind": "heavy_hits", "amount": 4, "hits": 5}]),
-		"bankedEmber": _potion("Banked Ember", 40,
+		"kindlingJar": _potion("Kindling Jar", 40,
 			"Gain 1 Energy now and 2 at the start of your next turn.",
 			[{"kind": "energy", "amount": 1}, _next_turn([{"kind": "energy", "amount": 2}])]),
 		"creditBrandy": _potion("Credit Brandy", 35,

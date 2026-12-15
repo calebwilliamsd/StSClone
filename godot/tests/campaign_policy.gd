@@ -912,7 +912,7 @@ func potion_value(id: String, visible: Dictionary) -> float:
 		"mimicWine": return 4.4
 		"rotBloom": return 3.6
 		"plumbShot": return 4.9 if visible.act < 2 else 4.4
-		"bankedEmber": return 4.5
+		"kindlingJar": return 4.5
 		"creditBrandy": return 4.3
 		"quicksilver": return 4.6
 		"amberSyrup": return 4.0
