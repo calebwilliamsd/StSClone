@@ -886,6 +886,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31800, 96)
 	if "--annealing-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31900, 96)
+	if "--events-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Campaign.REGIONAL_EVENTS_VERSION, 32000, 96)
+	if "--events-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Campaign.REGIONAL_EVENTS_VERSION, 32100, 96)
 	if "--rotsilk-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31200, 96)
 	if "--rotsilk-fresh-b" in OS.get_cmdline_user_args():
@@ -3549,8 +3553,9 @@ func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
 				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
 
 # A seeded pending room lets the edge checks set exact resource boundaries.
+# Pinned to version 110 so these fixed rooms keep rolling the events they were written for.
 func _event_fixture(seed: int, room_id: String, changes := {}, difficulty := 0) -> RefCounted:
-	var run := Run.new(seed, [], 3, difficulty)
+	var run := Run.new(seed, [], 3, difficulty, Characters.ANNEALING_REWARDS_VERSION)
 	run.state.merge(changes, true)
 	run.state.phase = "event"
 	run.state.current = room_id

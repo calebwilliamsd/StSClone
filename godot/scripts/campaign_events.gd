@@ -32,6 +32,48 @@ const TIDEWORKS := [
 			{"id": "unseal", "label": "Open the case", "cost": {"max_hp": 8}, "reward": {"relic": null}},
 			{"id": "buy_potion", "label": "Buy the bottle", "cost": {"gold": 24}, "reward": {"potion": null}}
 		]
+	},
+	{
+		"id": "salvage_barge", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Salvage Barge",
+		"description": "A barge rides low in the water with a crate lashed below the waterline. The crew will let you dive for it, or pay you to help sort the morning's nets.",
+		"choices": [
+			{"id": "dive", "label": "Dive for the crate", "cost": {"hp": 11}, "reward": {"relic": null}},
+			{"id": "nets", "label": "Sort the nets", "cost": {"hp": 4}, "reward": {"gold": 32}}
+		]
+	},
+	{
+		"id": "brine_font", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Brine Font",
+		"description": "Salt water fills a basin carved into the harbour wall. Dockhands pour their remedies into it for luck. A boy sells clean cups for a coin or two.",
+		"choices": [
+			{"id": "offer", "label": "Pour in a potion", "selection": "potion", "reward": {"heal": 6, "max_hp": 6}},
+			{"id": "cup", "label": "Buy a cup", "cost": {"gold": 18}, "reward": {"heal": 12}}
+		]
+	},
+	{
+		"id": "pilots_chart", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Pilot’s Chart",
+		"description": "A harbour pilot redraws her charts with every tide. She will buy a page of your notes and hand you one of hers with the change. A finished chart, already marked up, hangs for sale.",
+		"choices": [
+			{"id": "trade", "label": "Trade notes with her", "selection": "transform", "reward": {"gold": 18}},
+			{"id": "chart", "label": "Buy the finished chart", "cost": {"gold": 38},
+				"card_pool": ["neutralWaypostLantern", "neutralAnchorPin", "neutralCrossingToll", "neutralShelterRoll"],
+				"reward": {"card": null, "upgraded": true}}
+		]
+	},
+	{
+		"id": "wreckers_lantern", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Wrecker’s Lantern",
+		"description": "A lantern swings over the rocks where ships once ran aground. Its keeper is long gone, but whatever drew the ships in still burns inside it. The drowned are said to accept offerings left on the rocks.",
+		"choices": [
+			{"id": "take", "label": "Take the lantern", "cost": {"max_hp": 8}, "reward": {"relic": null}},
+			{"id": "offering", "label": "Leave an offering", "selection": "remove", "cost": {"hp": 5}}
+		]
+	},
+	{
+		"id": "gull_market", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Gull Market",
+		"description": "Traders on the jetty buy anything that has seen use and sell anything that floats. The gulls take whatever is left.",
+		"choices": [
+			{"id": "barter", "label": "Sell a finished card", "selection": "sell", "reward": {"gold": 35}},
+			{"id": "bottle", "label": "Buy a corked bottle", "cost": {"gold": 22}, "reward": {"potion": null}}
+		]
 	}
 ]
 
@@ -62,6 +104,48 @@ const KILNWARD := [
 			{"id": "stamp", "label": "Buy the finished imprint", "cost": {"gold": 34},
 				"card_pool": ["neutralCloudbrace", "neutralSplinterArc", "neutralFuseCoil", "neutralHookline"],
 				"reward": {"card": null, "upgraded": true}}
+		]
+	},
+	{
+		"id": "slag_heap", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Slag Heap",
+		"description": "Cooling slag covers a whole yard. Diggers pick through it for anything the furnace spat out whole. One of them offers to sell a find.",
+		"choices": [
+			{"id": "dig", "label": "Dig with your hands", "cost": {"hp": 7}, "reward": {"gold": 18, "potion": null}},
+			{"id": "hire", "label": "Pay a digger", "cost": {"gold": 26}, "reward": {"potion": null}}
+		]
+	},
+	{
+		"id": "apprentice_bench", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Apprentice’s Bench",
+		"description": "A glassblower's apprentice needs practice and has no glass of her own. She will rework one of your cards for nothing if you hold the hot pipe. Her master's work sits on the shelf behind her.",
+		"choices": [
+			{"id": "practice", "label": "Hold the pipe for her", "selection": "transform", "cost": {"hp": 7}, "reward": {"upgraded": true}},
+			{"id": "shelf", "label": "Buy from the shelf", "cost": {"gold": 36},
+				"card_pool": ["neutralCoalMark", "neutralTravelingForge", "neutralRivetBurst", "neutralBulwarkLash"],
+				"reward": {"card": null, "upgraded": true}}
+		]
+	},
+	{
+		"id": "bellows_shrine", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Bellows Shrine",
+		"description": "Workers stop at an old pair of bellows to give a few pumps for luck. The air that comes out stings, and somehow leaves you steadier. A bowl beside them takes what you no longer need.",
+		"choices": [
+			{"id": "pump", "label": "Work the bellows", "cost": {"hp": 7}, "reward": {"max_hp": 4}},
+			{"id": "bowl", "label": "Leave a card in the bowl", "selection": "remove", "reward": {"heal": 7}}
+		]
+	},
+	{
+		"id": "ash_cartographer", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Ash Cartographer",
+		"description": "An old surveyor maps the kilns by the colour of their ash. She pays well for relics she can study, and sells what she has already finished with.",
+		"choices": [
+			{"id": "trade", "label": "Sell her a relic", "selection": "relic", "reward": {"gold": 75}},
+			{"id": "commission", "label": "Buy her best find", "cost": {"gold": 56}, "reward": {"relic": null}}
+		]
+	},
+	{
+		"id": "quench_barrel", "since": Campaign.REGIONAL_EVENTS_VERSION, "title": "The Quench Barrel",
+		"description": "A barrel of oily water stands by the anvils. Smiths plunge their work into it and come away with scalded arms and harder tools. The bench beside it is a good place to sit.",
+		"choices": [
+			{"id": "plunge", "label": "Plunge your tools in", "cost": {"hp": 9}, "reward": {"upgrade_random": 2}},
+			{"id": "sit", "label": "Sit and catch your breath", "reward": {"heal": 9}}
 		]
 	}
 ]

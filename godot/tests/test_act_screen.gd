@@ -299,7 +299,7 @@ func _exercise_belfry_events() -> bool:
 	screen.room_actions.get_child(1).pressed.emit()
 	screen.removal_list.select(1)
 	screen.removal_list.item_selected.emit(1)
-	if screen.removal_choices != [0, 1] or screen.removal_dialog.ok_button_text != "Change selected card" 			or not screen.removal_preview.text.contains("random card") or not screen.removal_preview.text.contains("Pay 30 gold"):
+	if screen.removal_choices != [0, 1] or screen.removal_dialog.ok_button_text != "Change selected card" 			or not screen.removal_preview.text.contains("random upgraded card") or not screen.removal_preview.text.contains("Pay 30 gold"):
 		_fail("The Choir must offer every card and say that the result is random.")
 		return false
 	screen.removal_dialog.confirmed.emit()
@@ -330,6 +330,32 @@ func _exercise_belfry_events() -> bool:
 	if screen.run.state.relics.slice(0, 2) != ["copperLatch", offered] or screen.run.journal.back().args != ["exchange", 1]:
 		_fail("The Reliquary must trade exactly the chosen relic.")
 		return false
+	if not _stage_event(screen, "ash_cartographer", 1, {"relics": ["copperLatch", "harborBell"], "gold": 0}):
+		_fail("Could not stage the Ash Cartographer.")
+		return false
+	screen.room_actions.get_child(0).pressed.emit()
+	screen.removal_list.select(1)
+	screen.removal_list.item_selected.emit(1)
+	if not screen.removal_dialog.title.contains("Gain 75 gold") or screen.removal_dialog.ok_button_text != "Sell selected relic" \
+			or not screen.removal_preview.text.contains(screen.relics.harborBell.name) or screen.removal_preview.text.contains("Taking"):
+		_fail("The Cartographer must show the relic you sell and the gold it pays.")
+		return false
+	screen.removal_dialog.confirmed.emit()
+	screen.removal_dialog.hide()
+	if screen.run.state.relics != ["copperLatch"] or screen.run.state.gold != 75:
+		_fail("The Cartographer must buy exactly the chosen relic.")
+		return false
+	if not _stage_event(screen, "apprentice_bench", 1, {"deck": ["bellHammer", "closeShutters"], "hp": 30}):
+		_fail("Could not stage the Apprentice's Bench.")
+		return false
+	screen.room_actions.get_child(0).pressed.emit()
+	screen.removal_list.select(0)
+	screen.removal_list.item_selected.emit(0)
+	if not screen.removal_preview.text.contains("random upgraded card"):
+		_fail("The Apprentice must say the new card comes upgraded.")
+		return false
+	screen._cancel_selection()
+	screen.removal_dialog.hide()
 	if not _stage_event(screen, "silver_vestments", 2, {"potions": [null, "wardglass", null]}):
 		_fail("Could not stage the Moth-Eaten Vestments.")
 		return false

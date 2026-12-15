@@ -2,6 +2,22 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — More Tideworks and Kilnward events
+
+- Campaign version 111 adds five events each to the Tideworks and the Kilnward, so each region rotates nine and the game has 27 of 50 events. They reuse the existing event terms; selling a relic for gold at the Ash Cartographer is the one new pairing.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 41 regional event, 257 Glasswright, 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks, which now cover the Cartographer and the Apprentice's Bench.
+- The fixed-room event checks in `test_act_run.gd` are pinned to version 110, so their rooms keep rolling the events they were written for.
+- An independent review found two defects, both fixed: the test bot could pick the Gull Market sale without naming a card, and the event screen assumed a relic choice always gives a relic back. It also found the Gull Market, Wrecker's Lantern, Bellows Shrine, Apprentice's Bench and the Brine Font's cup cheaper than the nearest existing events; those prices were raised.
+
+| Final values | v110 | v111 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,397 of 4,200 (33.3%) | 1,403 of 4,200 (33.4%) |
+| Final measure, Mothbinder, 40000–44199 | 1,464 of 4,200 (34.9%) | 1,435 of 4,200 (34.2%) |
+| Final measure with replay and save checks, Bellkeeper, 32000–32095 | 34 of 96 | 31 of 96 |
+| Final measure with replay and save checks, Glasswright, 32100–32195 | 17 of 96 | 28 of 96 |
+
+- Events change win rates little, as intended. The 96-seed rows were measured before the price changes and mainly confirm that every run replays and restores exactly; read the 4,200-seed rows for balance.
+
 ## December 15, 2026 — Annealing cards
 
 - Campaign version 110 adds the last seven Glasswright cards, completing its 75. They add a new condition, Annealed: a bonus that happens only while you hold at least that much Block, counting Block the same card gave first. It rewards stacking Block before a payoff instead of only blocking what is coming.

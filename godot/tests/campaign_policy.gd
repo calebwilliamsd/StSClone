@@ -471,6 +471,9 @@ func _event_terms(choice: Dictionary, visible: Dictionary) -> Dictionary:
 		"copy":
 			index = _event_pick(choice.indices, func(slot): return -_event_card_value(visible.deck[slot], visible))
 			score += _event_card_value(visible.deck[index], visible) - 2.3 - maxf(0, visible.deck.size() - 14) * 0.15
+		"sell":
+			index = _event_pick(choice.indices, func(slot): return _event_card_value(visible.deck[slot], visible))
+			score += maxf(0, visible.deck.size() - 14) * 0.16 - _event_card_value(visible.deck[index], visible) * 0.88
 		"remove", "transform":
 			index = _event_pick(choice.indices, func(slot): return _event_removal_value(visible.deck[slot], visible))
 			var lowest := _event_removal_value(visible.deck[index], visible)
