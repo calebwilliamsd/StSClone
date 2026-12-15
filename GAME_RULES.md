@@ -208,6 +208,53 @@ Version 111 adds five events to each of the Tideworks and the Kilnward, so each 
 - A removal or sale needs at least two cards in the deck.
 - Healing stops at the maximum HP you had before the event raised it.
 
+## The last eleven events
+
+Version 116 adds four events each to the Tideworks and the Kilnward and three to the Mute Belfry, completing the 50. The Tideworks and the Kilnward now rotate seventeen events and the Mute Belfry sixteen. Version 115 and older runs keep their rotations.
+
+| Event | Region | Choices |
+|---|---|---|
+| The Ballast Hold | Tideworks | Remove a chosen card for the named potion. Or pay 24 gold to upgrade 2 random cards. |
+| The Tidecaller’s Debt | Tideworks | Gain 80 gold and a Silt Knot. Or upgrade a chosen card and take a Silt Knot. |
+| The Pearl Diver | Tideworks | Spend a chosen potion for the named unowned relic. Or pay 35 gold for 5 maximum HP. |
+| The Harbor Chapel | Tideworks | Lose 2 maximum HP to upgrade 2 random cards. Or remove a chosen upgraded card to recover 20 HP and gain 3 maximum HP. |
+| The Bone Kiln | Kilnward | Give up a chosen relic for 8 maximum HP. Or turn a chosen card into a random class card and take the named potion. |
+| The Smelters’ Strike | Kilnward | Take a Silt Knot to upgrade 2 random cards. Or pay 30 gold to recover 10 HP and upgrade 1 random card. |
+| The Assay Office | Kilnward | Remove a chosen card for 15 gold and the named potion. Or copy a chosen card and take a Silt Knot. |
+| The Cinder Road | Kilnward | Spend a chosen potion for the named upgraded travel card. Or lose 5 HP to upgrade a chosen card and take the named potion. |
+| The Hollow Organ | Mute Belfry | Remove a chosen upgraded card for 6 maximum HP. Or lose 2 HP to turn a chosen card into a random class card and gain 3 maximum HP. |
+| The Tower Crows | Mute Belfry | Give up a chosen relic for the named upgraded card. Or lose 2 HP for the named potion and 2 maximum HP. |
+| The Empty Pews | Mute Belfry | Lose 3 maximum HP to recover 25 HP. Or remove a chosen card for 3 maximum HP. |
+
+- The Cinder Road's porter offers one seeded upgrade from Packframe, Trail Rations, Waystone and Ridge Line. The crows offer one from Briar Screen, Fallow Ward, Inkknife and Forked Gust.
+- A heal that comes with a maximum HP cost is shown and paid against the lower maximum, and is refused if it would heal nothing.
+- No event in the Mute Belfry pays in gold.
+
+## Four more events in each region
+
+Version 115 adds four events to each region, so the Tideworks and the Kilnward rotate thirteen and the Mute Belfry twelve besides its last bellrope. The room seed determines the event and each offer. Version 114 and older runs keep their rotations.
+
+| Event | Region | Choices |
+|---|---|---|
+| The Drowned Buoy | Tideworks | Take the named unowned relic and a Silt Knot. Or recover 10 HP. |
+| The Net Mender | Tideworks | Spend a chosen potion to upgrade 2 random cards. Or pay 28 gold to upgrade a chosen card. |
+| The Customs House | Tideworks | Pay 48 gold for the named unowned relic. Or lose 2 maximum HP to gain 55 gold. |
+| The Lighthouse Larder | Tideworks | Recover 14 HP. Or lose 8 HP to add the named upgraded watch card. |
+| The Cracked Kiln | Kilnward | Lose 4 HP and 1 maximum HP for the named unowned relic. Or spend a chosen potion for 40 gold. |
+| The Glassblowers’ Wager | Kilnward | Lose 5 HP for 15 gold and 1 random upgrade. Or pay 30 gold for the named potion and 1 random upgrade. |
+| The Tinder Market | Kilnward | Give up a chosen relic for the named potion, 15 HP and 3 maximum HP. Or recover 9 HP. |
+| The Furnace Grate | Kilnward | Lose 2 maximum HP to remove a chosen card. Or lose 3 HP for the named potion. |
+| The Rope Loft | Mute Belfry | Lose 3 HP for the named potion and 1 random upgrade. Or lose 2 maximum HP to upgrade a chosen card. |
+| The Muffled Bell | Mute Belfry | Lose 3 HP and 3 maximum HP for the named unowned relic. Or gain 10 maximum HP and a Silt Knot. |
+| The Alms Box | Mute Belfry | Pay 40 gold to remove a chosen card. Or lose 3 maximum HP to copy a chosen card. |
+| The Founder’s Workshop | Mute Belfry | Give up a chosen relic to upgrade 3 random cards. Or recover 9 HP. |
+
+- Every event can be left for free, and you must survive any HP payment.
+- No new Mute Belfry event pays in gold. The Alms Box takes gold instead, which is often all that is left to spend it on there.
+- The Larder offers one seeded upgrade from Nightwatch Standard, Last Light, Camp Beacon and Signal Fire.
+- When a choice costs both HP and maximum HP, its text says your current HP falls only if the lower maximum would still cut it after the HP payment.
+- A choice is refused whole if any part of it cannot happen, for example a random upgrade with nothing left to upgrade or a potion with no free slot.
+
 ## Mute Belfry events
 
 Version 105 rotates Mute Belfry event rooms among the last bellrope, the region's old three-choice bargain, and eight new events. The room seed determines the event and each offer.
@@ -1147,7 +1194,7 @@ The Still Engine starts at 136 HP. Its four-turn cycle is Return Stroke, two 9-d
 
 ## The Glasswright
 
-The Glasswright starts at 60 HP with four Score the Pane, four Silica Apron, one Kiln Tap, one Baffle Plate and the Banked Crucible. The Crucible starts every fight with 2 Heat. Heat stores up to 6 across turns. It resets at the next fight. Heat and Energy are separate resources.
+The Glasswright starts at 66 HP (60 in runs from before version 117) with four Score the Pane, four Silica Apron, one Kiln Tap, one Baffle Plate and the Banked Crucible. The Crucible starts every fight with 2 Heat. Heat stores up to 6 across turns. It resets at the next fight. Heat and Energy are separate resources.
 
 Temper resolves in printed order. It spends the listed Heat if the full amount is available, then resolves its bonus effects in order. Otherwise the bonuses are skipped. Base effects still resolve. For example, Anneal the Edge gains 1 Heat before its Temper 3 check. Bright Seam applies Vulnerable before the second hit. Target forecasts use the same resolution path as real plays.
 

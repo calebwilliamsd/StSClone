@@ -543,7 +543,7 @@ func _path_to_event(run: RefCounted) -> Array:
 	return []
 
 func _exercise_live_event_save(save_path: String) -> bool:
-	var live := ActRun.new(42, Content.deck_presets().pressure)
+	var live := ActRun.new(42, Content.deck_presets().pressure, 3, 0, Characters.LODESTAR_REWARDS_VERSION)
 	var rules := CombatRules.new()
 	var path := _path_to_event(live)
 	for room_id in path:
@@ -705,7 +705,7 @@ func _exercise_glasswright(save_path: String) -> bool:
 	var character_index: int = Characters.IDS.find(Characters.GLASSWRIGHT)
 	screen.character_picker.select(character_index)
 	screen.character_picker.item_selected.emit(character_index)
-	if screen.run.character_id() != Characters.GLASSWRIGHT or screen.run.state.hp != 60:
+	if screen.run.character_id() != Characters.GLASSWRIGHT or screen.run.state.hp != Characters.starting_max_hp(Characters.GLASSWRIGHT, screen.run.state.version):
 		_fail("Selecting the Glasswright at the map should prepare the character and the starter HP.")
 		return false
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()

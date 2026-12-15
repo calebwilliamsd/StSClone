@@ -52,6 +52,50 @@
 
 - Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
 
+## December 15, 2026 — Glasswright starting HP
+
+- Campaign version 117 gives the Glasswright 66 starting HP, up from 60. Older runs keep 60. The other characters are unchanged.
+- A tally of where bot campaigns end (`tests/bench_losses.gd`, 2,100 seeds each) showed the Glasswright losing more often than the Mothbinder at nearly every boss, most of all the Saltcoil and the Kiln Matron, and a little more often in ordinary Kilnward fights. A general weakness like that suits a general fix, so the change is to starting HP rather than to particular cards.
+- All suites passed, including 260 Glasswright checks, which now cover the starting HP by version, that no other character changes, and that a version 117 run restores at 66 HP.
+
+| Final measure, Glasswright | v116 | v117 |
+|---|---:|---:|
+| 40000–44199 | 974 of 4,200 (23.2%) | 1,194 of 4,200 (28.4%) |
+| 60000–64199 | 953 of 4,200 (22.7%) | 1,198 of 4,200 (28.5%) |
+
+- For comparison at version 116 on 40000–44199: Starreader 1,239 (29.5%), Mothbinder 1,405 (33.5%), Bellkeeper 1,449 (34.5%). The Glasswright is now within about a point of the Starreader, and the four characters span about 6 points instead of 11.
+
+## December 15, 2026 — The last eleven events
+
+- Campaign version 116 adds eleven events, completing the 50: four each in the Tideworks and the Kilnward and three in the Mute Belfry. New pairings include a removal or an upgraded card's sale for a potion, maximum HP or healing, a transform that also pays out, and gold or an upgrade paid for with a curse.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 111 regional event, 56 Belfry event, 18 Kilnward event, 148 act, 654 combat, 4 display, 257 Glasswright, 250 Starreader, 324 Bellkeeper, 243 Mothbinder, 161 oath, 102 neutral card, 38 campaign relic, 22 save and 153 slice checks passed, along with the map and campaign screen checks.
+- An independent review found that a heal with a maximum HP cost was shown and capped against the old maximum, which is now fixed. It also found a random upgrade that could be shown with nothing left to upgrade, and two choices too close to older ones; both choices were redone. The planner test now also gives the bot relics, a potion and an upgraded card to trade. Event text now uses American spelling throughout.
+
+| Final values | v114 | v115 | v116 before balance | v116 |
+|---|---:|---:|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,470 (35.0%) | 1,426 (34.0%) | 1,421 (33.8%) | 1,449 (34.5%) |
+| Final measure, Mothbinder, 40000–44199 | 1,422 (33.9%) | 1,352 (32.2%) | 1,371 (32.6%) | 1,405 (33.5%) |
+| Final measure, Mothbinder, 60000–64199 | 1,393 (33.2%) | 1,342 (32.0%) | | 1,384 (33.0%) |
+
+- Wins out of 4,200. Before the balance pass, the 23 events of versions 115 and 116 made runs about 1 point harder.
+- Balance pass: a tally of the bot's event choices over 4,200 runs (`tests/bench_events.gd`) showed it leaving the Assay Office, the Cracked Kiln, the Muffled Bell and the Pearl Diver untouched most of the time, so those rooms gave nothing. Their offers were raised, and four Mute Belfry choices that cost HP before the last boss were made cheaper. Version 116 now sits within half a point of version 114 on all three ranges.
+
+## December 15, 2026 — Four more events in each region
+
+- Campaign version 115 adds four events to each region, for 39 of 50. They reuse the existing event terms. New pairings are a relic with a curse, an HP cost together with a maximum HP cost, and gold or maximum HP paid for a chosen removal or copy.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 78 regional event, 56 Belfry event, 18 Kilnward event, 148 act, 654 combat, 4 display, 257 Glasswright, 250 Starreader, 324 Bellkeeper, 243 Mothbinder, 161 oath, 102 neutral card, 38 campaign relic, 22 save and 153 slice checks passed, along with the map and campaign screen checks.
+- The seeded Silt Sieve checks in `test_act_run.gd` and `test_act_screen.gd` are pinned to version 114, so seed 42 still reaches the event they were written for.
+- The first measure came out 1 to 1.5 points lower, so the healing on five choices was raised and three costs were cut.
+- An independent review found that a choice costing both HP and maximum HP showed the wrong current HP, that the test bot valued a curse at only 2 points against 6 elsewhere, and that four test names claimed more than they checked. All are fixed. It also found the Alms Box, the Muffled Bell's felt and the Customs House's crates too close to older events; all three were redone.
+
+| Final values | v114 | v115 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,470 of 4,200 (35.0%) | 1,426 of 4,200 (34.0%) |
+| Final measure, Mothbinder, 40000–44199 | 1,422 of 4,200 (33.9%) | 1,352 of 4,200 (32.2%) |
+| Final measure, Mothbinder, 60000–64199 | 1,393 of 4,200 (33.2%) | 1,342 of 4,200 (32.0%) |
+
+- The new events make runs about 1 to 1.5 points harder on these seeds. Each difference is about one to one and a half standard errors, but all three point the same way, so treat it as real. It is an open balance item to revisit once all 50 events are in.
+
 ## December 15, 2026 — More Tideworks and Kilnward events
 
 - Campaign version 111 adds five events each to the Tideworks and the Kilnward, so each region rotates nine and the game has 27 of 50 events. They reuse the existing event terms; selling a relic for gold at the Ash Cartographer is the one new pairing.

@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.LODESTAR_REWARDS_VERSION
+const VERSION := Characters.GLASSWRIGHT_VITALITY_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -87,7 +87,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	state = {
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
-		"hp": profile.max_hp, "maxHp": profile.max_hp,
+		"hp": Characters.starting_max_hp(character, version), "maxHp": Characters.starting_max_hp(character, version),
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - _oath_rules.gold_penalty,
 		"relics": profile.relics.duplicate(), "potions": belt, "offers": {},
 		"result": null, "roomsCleared": 0
@@ -501,7 +501,9 @@ func _event_offers(room: Dictionary) -> Dictionary:
 			choice.reward = choice.get("reward", {})
 			choice.selection = choice.get("selection", "")
 			if choice.reward.has("heal"):
-				choice.reward.heal = mini(choice.reward.heal, state.maxHp - state.hp)
+				# A maximum HP cost lowers the ceiling before the heal lands.
+				var ceiling: int = state.maxHp - choice.cost.get("max_hp", 0)
+				choice.reward.heal = mini(choice.reward.heal, maxi(0, ceiling - mini(state.hp, ceiling)))
 			if choice.reward.has("relic"):
 				var relics := _available_relics()
 				if not relics.is_empty():
@@ -534,7 +536,8 @@ func _event_choice_detail(choice: Dictionary) -> String:
 	if cost.has("max_hp"):
 		details.append("Lose %d maximum HP." % cost.max_hp)
 		var remaining_max: int = state.maxHp - cost.max_hp
-		if remaining_max > 0 and state.hp > remaining_max:
+		var after_hp: int = state.hp - cost.get("hp", 0)
+		if remaining_max > 0 and after_hp > remaining_max:
 			details.append("Current HP falls to %d." % remaining_max)
 	match choice.selection:
 		"remove": details.append("Remove a card.")

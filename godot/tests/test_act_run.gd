@@ -3658,7 +3658,7 @@ func _verify_tideworks_events() -> void:
 			all_declined = all_declined and skipped.state[key] == unchanged[key]
 	_check("Each new event can be left without changing inventory, health, gold or reward RNG", all_declined)
 
-	var live := Run.new(42, Content.deck_presets().pressure)
+	var live := Run.new(42, Content.deck_presets().pressure, 3, 0, Characters.LODESTAR_REWARDS_VERSION)
 	var reached := false
 	for room_id in _path_to_kind(live, "event"):
 		if not live.enter(room_id).ok:
