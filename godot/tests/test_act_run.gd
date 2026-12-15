@@ -878,6 +878,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31400, 96)
 	if "--pealwork-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31500, 96)
+	if "--alignment-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31600, 96)
+	if "--alignment-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31700, 96)
 	if "--rotsilk-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31200, 96)
 	if "--rotsilk-fresh-b" in OS.get_cmdline_user_args():

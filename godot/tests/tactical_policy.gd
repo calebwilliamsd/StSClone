@@ -47,7 +47,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
-		setup += _peal_order(card, hand, visible)
+		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -326,6 +326,42 @@ static func _peal_order(card: Dictionary, hand: Array, visible: Dictionary) -> f
 	return unlocks
 
 
+# Aligned bonuses count waiting Omens, so a card whose bonus is not yet met waits while
+# affordable Omen cards are in hand, and an Omen card that brings one within reach goes first.
+static func _align_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "aligned":
+			return int(effect.amount)
+	return 0
+
+
+static func _sets_omens(card: Dictionary) -> int:
+	return card.effects.filter(func(effect): return effect.kind == "omen").size()
+
+
+static func _align_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if not visible.has("omens"):
+		return 0.0
+	var waiting: int = visible.omens.size()
+	var energy := int(visible.energy)
+	var own := _align_threshold(card)
+	var setters := 0
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var need := _align_threshold(other)
+		var gives := _sets_omens(card)
+		if gives > 0 and need > waiting + _sets_omens(other) and need <= waiting + gives + _sets_omens(other) \
+				and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5)
+		if _sets_omens(other) > 0 and need == 0 and other.cost + card.cost <= energy:
+			setters += _sets_omens(other)
+	if own > waiting + _sets_omens(card):
+		return -4.0 if waiting + _sets_omens(card) + setters >= own else 0.0
+	return unlocks
+
+
 static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
 	var remaining_block := current_block
@@ -446,6 +482,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var compass := _relic_ready(visible, "dawnCompass")
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
+	var omens_waiting: int = visible.get("omens", []).size()
 	var scorch_taken: int = player.status.get("scorch", 0)
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
@@ -464,6 +501,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"omen":
+				omens_waiting += 1
 				var far: bool = effect.has("dawns")
 				score += _omen_value(effect.effects, effect_target, enemies, player) * (FAR_VALUE if far else 1.0) + float(visible.get("omen_ward", 0)) * 0.6
 				if far:
@@ -632,6 +670,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"fester":
 				if Rules.most_poison(enemies) >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"aligned":
+				if omens_waiting >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"brim":
 				if heat >= amount:
