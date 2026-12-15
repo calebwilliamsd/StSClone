@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Lab = preload("res://scripts/combat_lab.gd")
 const Policy = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 43
+const EXPECTED_CHECKS := 46
 
 var checks := 0
 var failures := 0
@@ -285,6 +285,27 @@ func _initialize() -> void:
 			rules.dispatch(bell_state, {"type": "end"})
 	var bell_restored := Snapshot.restore(Snapshot.take(bell_run, bell_state.commands))
 	_check("a fight with Bellkeeper rule-bending cards replays exactly", bell_restored.ok and bell_restored.combat == bell_state)
+
+	# Tougher enemies (version 132).
+	var plain_fight: Dictionary = rules.start({"seed": 7, "encounter": "rookery", "deck": ["closeShutters"]})
+	var tough_fight: Dictionary = rules.start({"seed": 7, "encounter": "rookery", "deck": ["closeShutters"], "enemyHpPercent": 130})
+	var scaled: bool = plain_fight.enemies.size() == tough_fight.enemies.size()
+	for index in range(plain_fight.enemies.size()):
+		var expected: int = (int(plain_fight.enemies[index].maxHp) * 130 + 50) / 100
+		scaled = scaled and tough_fight.enemies[index].maxHp == expected and tough_fight.enemies[index].hp == expected
+	_check("enemyHpPercent scales every enemy's HP with rounding", scaled
+		and rules.setup_error({"seed": 7, "encounter": "rookery", "deck": ["closeShutters"], "enemyHpPercent": 99}) == "Invalid enemy HP percent")
+	var old_run := Run.new(42, [], 3, 0, Characters.BELL_BENDING_VERSION, Characters.GLASSWRIGHT)
+	old_run.enter(old_run.legal_rooms()[0])
+	var new_run := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	new_run.enter(new_run.legal_rooms()[0])
+	_check("version 132 runs face tougher enemies and older saves do not", not old_run.combat_options().has("enemyHpPercent")
+		and new_run.combat_options().enemyHpPercent == Run.ENEMY_HP_PERCENT
+		and new_run.combat_options().enemyAttackBonus == old_run.combat_options().enemyAttackBonus + Run.ENEMY_ATTACK_EXTRA)
+	_check("version 132 evens starting HP and keeps the Bellkeeper at 64",
+		Characters.starting_max_hp(Characters.BELLKEEPER, Run.VERSION) == 64
+		and Characters.starting_max_hp(Characters.MOTHBINDER, Run.VERSION) == Characters.starting_max_hp(Characters.MOTHBINDER, Characters.BELL_BENDING_VERSION) - 10
+		and Characters.starting_max_hp(Characters.STARREADER, Run.VERSION) == Characters.starting_max_hp(Characters.STARREADER, Characters.BELL_BENDING_VERSION) + 12)
 
 	# Saves
 	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],

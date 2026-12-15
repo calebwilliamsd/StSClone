@@ -74,7 +74,7 @@ func _verify_choir() -> void:
 		var taken: bool = run.choose_event("rehearse", 2).ok
 		var changed: Variant = run.state.deck[2]
 		_check("a curse becomes a plain card from the %s pool" % character, taken and changed is String and changed in run._reward_pool()
-			and run.state.deck.slice(0, 2) == deck.slice(0, 2) and run.state.hp == 49 and run.state.rng == rng)
+			and run.state.deck.slice(0, 2) == deck.slice(0, 2) and run.state.hp == mini(49, run.state.maxHp) and run.state.rng == rng)
 		_check("the note names both cards (%s)" % character, run.state.relicNotes == [{"event": true, "kind": "transform",
 			"names": ["Silt Knot", run._cards[changed].name]}])
 	var paid := _event("broken_choir", {"gold": 30, "deck": deck})

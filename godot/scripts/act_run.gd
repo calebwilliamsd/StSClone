@@ -20,7 +20,10 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.BELL_BENDING_VERSION
+const VERSION := Characters.TOUGH_ENEMIES_VERSION
+# From version 132 every enemy has more HP and hits harder, tuned so the synergy test bot wins about 10% of Final measure runs.
+const ENEMY_HP_PERCENT := 130
+const ENEMY_ATTACK_EXTRA := 1
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -726,6 +729,9 @@ func combat_options() -> Dictionary:
 		"potions": state["potions"].duplicate(true),
 		"enemyAttackBonus": _oath_rules.attack_bonus
 	}
+	if state.version >= Characters.TOUGH_ENEMIES_VERSION:
+		options["enemyHpPercent"] = ENEMY_HP_PERCENT
+		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + ENEMY_ATTACK_EXTRA)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":

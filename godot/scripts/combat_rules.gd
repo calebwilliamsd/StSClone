@@ -3256,6 +3256,9 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid enemy attack bonus"
 	if not _natural(options.get("enemyStartBlock", 0)):
 		return "Invalid opening enemy Block"
+	var hp_percent: Variant = options.get("enemyHpPercent", 100)
+	if not _natural(hp_percent) or hp_percent < 100 or hp_percent > 400:
+		return "Invalid enemy HP percent"
 	if not _natural(options.get("playerStartWeak", 0)):
 		return "Invalid opening player Weak"
 	var opening_hand: Variant = options.get("openingHandSize", TURN_DRAW)
@@ -3382,8 +3385,10 @@ func start(options: Dictionary) -> Dictionary:
 			if relic_definitions[id].get("once_per_turn", false):
 				state["tallyPaidTurn"] = {}
 	var opening_block: int = options.get("enemyStartBlock", 0)
+	var hp_percent: int = options.get("enemyHpPercent", 100)
 	for enemy in fights[encounter]:
-		var actor := _actor(enemy["name"], enemy["hp"])
+		# Tougher enemies (version 132) scale every enemy's HP, rounding to the nearest point.
+		var actor := _actor(enemy["name"], (int(enemy["hp"]) * hp_percent + 50) / 100)
 		if enemy.has("shell"):
 			actor["shell"] = enemy.shell
 		if enemy.has("burst"):

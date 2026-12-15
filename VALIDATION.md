@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Tougher enemies (version 132)
+
+- Version 132 raises every enemy's HP to 130% (rounded) and adds 1 to enemy attack damage on top of the Oath, capped at 12. The Mothbinder starts with 10 less HP (46) and the Starreader with 12 more (77) so the four characters land near the same win rate. The Bellkeeper stays at 64 and the Glasswright at 66. Older saves keep their enemies and starting HP.
+- `test_rule_bending.gd` adds three checks: enemy HP scales with rounding and a bad percent is refused, version 132 runs pass the tougher settings while older runs do not, and starting HP per character. `test_act_run.gd`, `test_mothbinder.gd` and `test_belfry_events.gd` now expect the new attack bonus and Mothbinder HP. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, at version 132: Mothbinder 17.2%, Glasswright 10.2%, Starreader 4.2%, Bellkeeper 9.0%, about 10% on average. At version 131 the same bench gave 46.2% to 37.5% and above for every character. Tried and rejected: 140% HP with +2 damage (Starreader 0%, Bellkeeper 1.5%) and 120% with +1 (Mothbinder 41%).
+
 ## December 15, 2026 — Bellkeeper rule-bending cards (version 131)
 
 - Version 131 rewrites 16 Bellkeeper cards with rule-bending effects (Twin and Refract Peals, Turncoat, swapped Block, stolen Strength, Fate, skipped moves, Autoplay). Older journals keep the old cards through `card_revisions.gd`.
