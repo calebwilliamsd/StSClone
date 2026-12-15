@@ -48,9 +48,21 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"on_pattern", "on_emerge", "spore_count",
 	"attack_shards", "area_shards", "block_shards", "turn_shard", "on_shard", "kept_heat", "heat_cap",
 	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn",
-	"recast", "attack_vuln", "on_splinter"]
+	"recast", "attack_vuln", "on_splinter",
+	"bend", "mirror", "turncoat", "intent_hit", "intent_block", "loan", "cast_top", "rewind", "hatch", "metamorph",
+	"rot_lock", "thread_carry", "block_poison", "invert_block", "twin_next", "swap_block"]
+# Rule-bending kinds (version 128 onward). A card may run any potion or relic effect through "bend", with its own text.
+const BEND_KINDS := ["replay_turn", "echo_last", "block_burst", "skip_move", "steal_strength", "heal_lost",
+	"strength_per_turn", "transfer_debuffs", "discard_energy", "copy_costliest", "spread_poison", "cost_cut",
+	"keep_hand", "lye_wash", "per_hand", "encore_heal", "lose_hp", "recast", "missing_hp_hit", "play_block",
+	"per_type_energy", "draw_to", "double_block", "ash_pact", "crack_block", "skip_all", "guard_attackers",
+	"clone_last", "redraw", "temper_hand", "hand_guard", "steal_block", "next_turn", "heavy_hits", "drain",
+	"per_attacker", "second_wind", "sap", "cleanse", "exhaust_pile_block"]
+const BEND_TARGET_KINDS := ["skip_move", "steal_strength", "transfer_debuffs", "spread_poison", "missing_hp_hit", "crack_block"]
+const METAMORPH_LIMIT := 3
 # Card kinds of the Mothbinder rework. A fight tracks Patterns and Pupated cards only when its deck uses one.
-const BROOD_EFFECTS := ["pattern", "pupate", "attack_patterns", "block_patterns", "attack_emerged", "on_pattern", "on_emerge", "spore_count"]
+const BROOD_EFFECTS := ["pattern", "pupate", "attack_patterns", "block_patterns", "attack_emerged", "on_pattern", "on_emerge", "spore_count",
+	"hatch", "thread_carry"]
 const PLAY_COUNT_EFFECTS := ["attack_plays", "block_plays"]
 # Effects that a Power may repeat when a Pattern completes, a Pupated card returns or a Glass Shard is played. None needs a target.
 const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal", "heat", "wax", "status"]
@@ -113,7 +125,7 @@ const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_sh
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
 	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
 	"turn_set", "kept_blast", "turn_mote", "mote_blast", "far_guard", "far_strength",
-	"fault_guard", "vulnerable_hold"]
+	"fault_guard", "vulnerable_hold", "rot_lock", "thread_carry"]
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn", "fault_guard": "faultGuardTurn", "held_guard": "heldGuardTurn"}
@@ -328,6 +340,22 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "hasten", "rechart", "dawn_echo", "scorch_hold", "vulnerable_hold", "double_vulnerable":
 			return allow_conditional and effect.amount == 1
+		"bend":
+			var inner: Variant = effect.get("effect")
+			return inner is Dictionary and inner.get("kind") in BEND_KINDS and str(effect.get("text", "")).length() > 0 \
+				and (_valid_item_effects([inner], false, true) or inner.kind in ["next_turn", "drain", "per_attacker", "second_wind", "heavy_hits"])
+		"mirror", "loan", "cast_top", "rewind", "twin_next":
+			return effect.amount > 0 and effect.amount <= 5
+		"turncoat", "hatch", "invert_block", "swap_block":
+			return effect.amount == 1
+		"rot_lock", "thread_carry":
+			return allow_conditional and effect.amount == 1
+		"intent_hit", "intent_block":
+			return not effect.has("limit") or (_natural(effect.limit) and effect.limit > 0)
+		"block_poison":
+			return _natural(effect.get("limit")) and effect.limit > 0
+		"metamorph":
+			return effect.amount > 0 and effect.amount <= METAMORPH_LIMIT and effect.get("rarity") in ["common", "uncommon", "rare"]
 	return true
 
 func validate_content() -> String:
@@ -556,8 +584,8 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
 		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_vuln", "attack_fault", "double_vulnerable",
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
-				"strip_block", "breach_bonus", "copy_poison"] \
-				or effect.get("target") == "enemy":
+				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block"] \
+				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -774,6 +802,8 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 					base += _hero_hit_bonus(state)
 				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
 					base = maxi(0, base + _foe_hit_change(state, source))
+				if index == -1 and not is_same(source, state.player) and _bent_strike(state, source, base):
+					continue
 				var dealt := _attack_value(base, source, target)
 				if index >= 0 and is_same(source, state.player) and int(target.block) > 0 \
 						and not _rule_relic(state, "sappers_ring").is_empty():
@@ -793,6 +823,30 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				_hit_with_block(state, target, dealt, index, source["name"])
 				if dealt > 0 and index >= 0 and is_same(source, state.player) and target.hp > 0 and target.get("mantle", 0) > 0:
 					_shed_mantle(state, target, index)
+
+# Mirror sends a hit back at its attacker; a Turncoat enemy's hits land on another enemy instead.
+func _bent_strike(state: Dictionary, source: Dictionary, base: int) -> bool:
+	var source_index := -1
+	for foe_index in range(state.enemies.size()):
+		if is_same(state.enemies[foe_index], source):
+			source_index = foe_index
+	if source_index < 0:
+		return false
+	if int(state.get("mirror", 0)) > 0:
+		state.mirror -= 1
+		_log(state, "mirrored", {"actor": source.name, "target": source_index})
+		_hit_with_block(state, source, _attack_value(base, source, source), source_index, state.player.name)
+		return true
+	if source.get("turncoat", false):
+		var victim := source_index
+		for foe_index in range(state.enemies.size()):
+			var other: Dictionary = state.enemies[foe_index]
+			if foe_index != source_index and other.hp > 0 and (victim == source_index or other.hp > state.enemies[victim].hp):
+				victim = foe_index
+		_log(state, "turncoat_strike", {"actor": source.name, "target": victim})
+		_hit_with_block(state, state.enemies[victim], _attack_value(base, source, state.enemies[victim]), victim, source.name)
+		return true
+	return false
 
 # Fulcrum Weight adds Dexterity to each hit; Grievance Ledger spends its stored HP on the next one.
 func _hero_hit_bonus(state: Dictionary) -> int:
@@ -990,6 +1044,9 @@ func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index:
 			_damage(state, target, amount, target_index, true, "", key)
 			if key == "scorch" and target_index >= 0 and target.hp > 0 and not _power_effects(state, "scorch_hold").is_empty():
 				_log(state, "scorch_hold", {"actor": target.name, "target": target_index, "amount": amount})
+			elif key == "poison" and target_index >= 0 and target.hp > 0 and not _power_effects(state, "rot_lock").is_empty():
+				# Rot Lock: enemy Poison never wears down.
+				pass
 			elif key == "poison" and target_index >= 0 and int(state.turn) % 2 == 0 and target.hp > 0 \
 					and not _rule_relic(state, "steady_drip").is_empty():
 				# Steady Drip: enemy Poison only wears down on odd turns.
@@ -1035,8 +1092,17 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.alchemy.lastPlay = {}
 		state.alchemy.playBlock = 0
 	_keep_set_block(state)
+	if state.has("mirror"):
+		state.mirror = 0
+	if state.has("twinNext"):
+		state.twinNext = 0
+	for foe in state.enemies:
+		if foe.has("turncoat"):
+			foe.erase("turncoat")
 	if state.has("lastCardType"):
-		state["lastCardType"] = ""
+		# Thread Memory keeps the last card's type, so a Follow can answer last turn's card.
+		if _power_effects(state, "thread_carry").is_empty():
+			state["lastCardType"] = ""
 		state["follows"] = 0
 	if state.has("turnTypes"):
 		# A Pattern reads your latest cards across turns, so the end of one turn can set up the next.
@@ -1541,6 +1607,71 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 				_gain_block(state, player, drained)
 		"attack_fault":
 			_strike(state, player, [enemy_index], amount + (int(effect.bonus) if state.enemies[enemy_index].status.vulnerable > 0 else 0))
+		"bend":
+			_apply_item_effect(state, effect.effect, "card", enemy_index)
+		"mirror":
+			state["mirror"] = int(state.get("mirror", 0)) + amount
+			_log(state, "mirror", {"actor": player.name, "amount": state.mirror})
+		"turncoat":
+			var turned: Dictionary = state.enemies[enemy_index]
+			if turned.hp > 0:
+				turned["turncoat"] = true
+				_log(state, "turncoat", {"actor": turned.name, "target": enemy_index})
+		"intent_hit":
+			_strike(state, player, [enemy_index], amount + intended_damage(state, enemy_index, int(effect.get("limit", 0))))
+		"intent_block":
+			var incoming := 0
+			for foe_index in range(state.enemies.size()):
+				incoming += intended_damage(state, foe_index)
+			if effect.has("limit"):
+				incoming = mini(incoming, int(effect.limit))
+			_gain_block(state, player, amount + incoming)
+		"loan":
+			_draw(state, amount)
+			state["lull"] = int(state.get("lull", 0)) + amount
+			_log(state, "loan", {"actor": player.name, "amount": amount})
+		"cast_top":
+			for _cast in range(amount):
+				if state.piles.draw.is_empty() or player.hp <= 0 or not state.enemies.any(func(foe): return foe.hp > 0):
+					break
+				_cast_free(state, state.piles.draw.pop_back(), enemy_index)
+		"rewind":
+			var rewound := 0
+			for _step in range(amount):
+				if state.piles.discard.is_empty():
+					break
+				state.piles.draw.append(state.piles.discard.pop_back())
+				rewound += 1
+			_log(state, "rewind", {"actor": player.name, "amount": rewound})
+		"hatch":
+			for cocoon in state.get("cocoons", []):
+				cocoon.wait = 1
+			_emerge_cocoons(state)
+		"metamorph":
+			_metamorph(state, amount, str(effect.rarity))
+		"block_poison":
+			var rot := 0
+			for foe in state.enemies:
+				if foe.hp > 0:
+					rot += int(foe.status.poison)
+			_gain_block(state, player, amount + mini(rot, int(effect.limit)))
+		"invert_block":
+			var shelled: Dictionary = state.enemies[enemy_index]
+			var shell: int = shelled.block
+			if shelled.hp > 0 and shell > 0:
+				_strip_block(state, enemy_index, shell)
+				_give_status(state, shelled, "poison", shell)
+		"twin_next":
+			state["twinNext"] = int(state.get("twinNext", 0)) + amount
+			_log(state, "twin_next", {"actor": player.name, "amount": state.twinNext})
+		"swap_block":
+			var other: Dictionary = state.enemies[enemy_index]
+			if other.hp > 0:
+				var mine: int = player.block
+				var theirs: int = other.block
+				player.block = theirs
+				other.block = mine
+				_log(state, "swap_block", {"actor": player.name, "target": enemy_index, "mine": theirs, "theirs": mine})
 		"double_vulnerable":
 			var split: Dictionary = state.enemies[enemy_index]
 			if split.hp > 0 and split.status.vulnerable > 0:
@@ -2053,6 +2184,76 @@ func _siphon_amount(state: Dictionary, move: Dictionary) -> int:
 		return maxi(0, amount - 1)
 	return amount
 
+# The damage an enemy means to deal this turn, before your Block, for intent cards.
+func intended_damage(state: Dictionary, index: int, limit := 0) -> int:
+	var foe: Dictionary = state.enemies[index]
+	if foe.hp <= 0 or foe.get("slumber", false):
+		return 0
+	var move := _enemy_move(state, index)
+	if move.kind not in ATTACK_MOVES:
+		return 0
+	var total: int = maxi(0, int(move.get("amount", 0)) + int(foe.status.strength)) * int(move.get("hits", 1))
+	return mini(total, limit) if limit > 0 else total
+
+# Plays a card from outside the hand for free: its effects resolve now, then it goes where a play would send it.
+func _cast_free(state: Dictionary, instance: Dictionary, enemy_index: int) -> void:
+	var card := _played_card(state, instance)
+	if card.get("unplayable", false) or card.type in ["status", "curse"]:
+		state.piles.discard.append(instance)
+		return
+	if card.type == "power":
+		# A power cannot resolve out of turn order, so it goes to your hand and costs 0.
+		instance["free"] = true
+		(state.piles.hand if state.piles.hand.size() < HAND_LIMIT else state.piles.discard).append(instance)
+		return
+	var aim := enemy_index
+	if aim < 0 or aim >= state.enemies.size() or state.enemies[aim].hp <= 0:
+		aim = _first_living(state)
+	_log(state, "cast", {"actor": state.player.name, "card": card.name, "uid": instance.uid})
+	for card_effect in card.effects:
+		if card_effect.kind in PASSIVE_POWER_EFFECTS:
+			continue
+		var action := {"type": "card_effect", "effect": card_effect.duplicate(true), "target": aim}
+		if card_effect.kind in HELD_EFFECTS:
+			action.effect["held"] = 0
+		if card_effect.kind == "breach_bonus":
+			action["block_before_play"] = state.enemies[aim].block if aim >= 0 else 0
+		state.actionQueue.append(action)
+	state.piles["exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard"].append(instance)
+
+# Metamorph turns cards from the right end of your hand into random upgraded cards of your own of one rarity, for this fight.
+func _metamorph(state: Dictionary, amount: int, rarity: String) -> void:
+	var owner: String = state.get("character", "")
+	var pool := []
+	for id in definitions:
+		var card: Dictionary = definitions[id]
+		var mine: bool = card.get("character", "") == owner if not owner.is_empty() else not card.has("character")
+		if mine and card.get("rarity", "") == rarity and card.type in ["attack", "skill", "power"] \
+				and not card.get("combat_only", false) and not uses_kinds(card, ["metamorph"]):
+			pool.append(id)
+	pool.sort()
+	if pool.is_empty():
+		return
+	var hand: Array = state.piles.hand
+	for step in range(mini(amount, hand.size())):
+		var index := hand.size() - 1 - step
+		var old: Dictionary = hand[index]
+		var chosen: String = pool[_roll(state, pool.size())]
+		var shaped := _add_card(state, chosen, not definitions[chosen].get("upgrade", {}).is_empty())
+		shaped["vanish"] = true
+		hand[index] = shaped
+		_log(state, "metamorph", {"actor": state.player.name, "from": _card_of(old).name, "card": _card_of(shaped).name, "uid": shaped.uid})
+
+# A whole number below count, from the fight's own seed.
+func _roll(state: Dictionary, count: int) -> int:
+	var rng: Dictionary = state.rng
+	rng["shuffle"] = (int(rng["shuffle"]) + 0x6d2b79f5) & UINT32_MASK
+	var sample: int = rng["shuffle"]
+	sample = _mul32(sample ^ (sample >> 15), sample | 1)
+	sample = (sample ^ ((sample + _mul32(sample ^ (sample >> 7), sample | 61)) & UINT32_MASK)) & UINT32_MASK
+	var unit := float((sample ^ (sample >> 14)) & UINT32_MASK) / 4294967296.0
+	return mini(count - 1, int(floor(unit * float(count))))
+
 func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, target: int) -> void:
 	match effect["kind"]:
 		"energy":
@@ -2545,6 +2746,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		# Steeping Jar: a Retained attack hits harder for every turn it waited.
 		state["steep"] = STEEPING_BONUS * held
 		_log(state, "relic", {"id": state.rules.steeping_jar})
+	var twinned: bool = int(state.get("twinNext", 0)) > 0 and card.type != "power"
+	if twinned:
+		state.twinNext -= 1
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
 		if effect.kind in PASSIVE_POWER_EFFECTS:
@@ -2556,6 +2760,20 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
+	if twinned and state.player.hp > 0 and state.result == null:
+		_log(state, "twinned", {"card": card.name})
+		var aim := enemy_index
+		if _needs_target(card.effects, "") and (aim < 0 or state.enemies[aim].hp <= 0):
+			aim = _first_living(state)
+		if aim >= 0 or not _needs_target(card.effects, ""):
+			for effect in card.effects:
+				if effect.kind in PASSIVE_POWER_EFFECTS:
+					continue
+				var again := {"type": "card_effect", "effect": effect.duplicate(true), "target": aim}
+				if effect.kind == "breach_bonus":
+					again["block_before_play"] = state.enemies[aim].block
+				state.actionQueue.append(again)
+			_drain_action_queue(state)
 	state.erase("steep")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
@@ -3173,6 +3391,8 @@ func start(options: Dictionary) -> Dictionary:
 	for entry in deck:
 		var item: Variant = {"card": entry} if typeof(entry) == TYPE_STRING else entry
 		state["piles"]["draw"].append(_add_card(state, item["card"], item.get("upgraded", false)))
+		if not state.has("alchemy") and _bends_alchemy(definitions[item.card]):
+			state["alchemy"] = {"played": [], "lastTurn": [], "lastPlay": {}, "playBlock": 0, "keepHand": false, "nextTurn": []}
 		# Only fights with a Pealing card count plays, so older fights keep their exact state.
 		if not state.has("turnPlays") and (_uses_peal(definitions[item["card"]]) or uses_kinds(definitions[item.card], PLAY_COUNT_EFFECTS)):
 			state["turnPlays"] = 0
@@ -3194,6 +3414,22 @@ func start(options: Dictionary) -> Dictionary:
 	if state.player.hp * 2 <= int(state.player.maxHp):
 		_trigger_relics(state, "first_bloodied")
 	return state
+
+# A card that bends an alchemy kind (or can turn into one) needs the alchemy record from the first turn.
+static func _bends_alchemy(definition: Dictionary) -> bool:
+	if uses_kinds(definition, ["metamorph"]):
+		return true
+	return _effects_bend(definition.get("effects", []) + definition.get("upgrade", {}).get("effects", []))
+
+static func _effects_bend(effects: Array) -> bool:
+	for effect in effects:
+		if not effect is Dictionary:
+			continue
+		if effect.get("kind") == "bend" and effect.get("effect") is Dictionary and effect.effect.get("kind") in ALCHEMY_STATE_KINDS:
+			return true
+		if effect.get("effects") is Array and _effects_bend(effect.effects):
+			return true
+	return false
 
 # Bargain costs are part of the opening state, so gaining Weak or enemy Strength here triggers no relic.
 # HP lost here can still leave the hero at half HP, which the opening check in start() then sees.

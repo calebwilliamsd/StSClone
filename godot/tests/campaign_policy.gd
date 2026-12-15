@@ -140,6 +140,24 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"burst_poison": score += amount * minf(3.0, _poison_cards(visible.deck) * 0.6) * 0.5
 			"thread_reward": score += 2.2 + 3.4 * _typical_follows(visible.deck) / amount
 			"turn_poison": score += amount * 4.2
+			"bend": score += {"skip_move": 4.5, "skip_all": 7.0, "keep_hand": 2.2, "replay_turn": 7.5, "play_block": 1.6 * amount,
+				"spread_poison": 1.6 * amount + 2.0, "transfer_debuffs": 3.4 * amount, "sap": 1.6 * amount, "steal_strength": 2.6 * amount,
+				"heal_lost": 0.5 * amount}.get(effect.effect.kind, 2.5)
+			"mirror": score += amount * 4.0
+			"turncoat": score += 3.2
+			"intent_hit": score += (amount + 7.0) * 0.56
+			"intent_block": score += (amount + minf(float(effect.get("limit", 12)), 9.0)) * defensive
+			"loan": score += amount * 0.9
+			"cast_top": score += amount * 3.6
+			"rewind": score += amount * 0.6
+			"hatch": score += 1.2 + minf(3.0, _kind_cards(visible.deck, ["pupate"]) * 0.7)
+			"metamorph": score += amount * {"common": 0.8, "uncommon": 1.8, "rare": 3.0}.get(effect.rarity, 1.0)
+			"rot_lock": score += 2.0 + minf(9.0, _poison_cards(visible.deck) * 1.2)
+			"thread_carry": score += 1.0 + minf(3.0, _typical_follows(visible.deck) * 1.0)
+			"block_poison": score += (amount + minf(effect.limit, _poison_cards(visible.deck) * 1.6)) * defensive
+			"invert_block": score += 1.4
+			"twin_next": score += amount * 3.0
+			"swap_block": score += 2.0
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive

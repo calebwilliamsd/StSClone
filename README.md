@@ -184,6 +184,8 @@ From version 126 the relics from versions 86 to 89 make way for Wayside relics. 
 
 From version 127 the bargains and the character relics make way for Kindred relics. Each character gets three relics that lean on its own plan: Splinter Quiver and Tolling Hammer for the Bellkeeper, Shardstorm Lens and Overheated Core for the Glasswright, Silk Loom and Carrion Bloom for the Mothbinder, Candle Stub and Tallow Crown for the Starreader. The six new bargains ask more and give more: Twinned Soul plays your first card each turn twice for 12 maximum HP, and Hermit's Lantern strips five starting Strikes and Defends for all your gold.
 
+From version 128 the Mothbinder's cards bend the rules of a fight. Eclipse Wings sends the next two hits back at their attackers, Awl Thrust turns an enemy on its ally, Undying Rot stops enemy Poison from wearing off, Unspool replays last turn's cards for free, and Final Molt turns cards in hand into random upgraded rares.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

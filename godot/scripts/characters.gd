@@ -61,6 +61,8 @@ const LANTERN_RELICS_VERSION := 125
 const WAYSIDE_RELICS_VERSION := 126
 # The bargains and the character relics from versions 90 and 91 were replaced by the Kindred relics at this version.
 const KINDRED_RELICS_VERSION := 127
+# Rule-bending card reworks: each character's cards bend a rule of the fight.
+const MOTH_BENDING_VERSION := 128
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

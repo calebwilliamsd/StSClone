@@ -1,0 +1,210 @@
+extends SceneTree
+
+# Checks the rule-bending effects (version 128 onward) and the Mothbinder cards built on them.
+const Characters = preload("res://scripts/characters.gd")
+const Content = preload("res://scripts/game_content.gd")
+const Rules = preload("res://scripts/combat_rules.gd")
+const Run = preload("res://scripts/act_run.gd")
+const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Lab = preload("res://scripts/combat_lab.gd")
+const Policy = preload("res://tests/tactical_policy.gd")
+
+const EXPECTED_CHECKS := 28
+
+var checks := 0
+var failures := 0
+
+func _check(label: String, result: bool) -> void:
+	checks += 1
+	if not result:
+		failures += 1
+		push_error("FAIL: " + label)
+
+func _hand(rules: RefCounted, combat: Dictionary, id: String) -> Dictionary:
+	for card in rules.view(combat).hand:
+		if card.card == id:
+			return card
+	return {}
+
+func _play(rules: RefCounted, combat: Dictionary, id: String, target := -1) -> bool:
+	var card := _hand(rules, combat, id)
+	return not card.is_empty() and rules.dispatch(combat, {"type": "play", "uid": card.uid, "target": target}).ok
+
+# Starts a fight with exactly these cards in hand, in this order, and a quiet draw pile under them.
+func _fight(rules: RefCounted, hand: Array, encounter := "rookery", character := Characters.MOTHBINDER) -> Dictionary:
+	var filler := "mothGuard" if character == Characters.MOTHBINDER else "closeShutters"
+	var combat: Dictionary = rules.start({"seed": 7, "encounter": encounter, "character": character,
+		"deck": hand + [filler, filler, filler, filler, filler, filler, filler], "openingHandSize": 0})
+	combat.piles.hand = []
+	for id in hand:
+		combat.piles.hand.append(rules._add_card(combat, id))
+	combat.energy = 9
+	return combat
+
+func _top(rules: RefCounted, combat: Dictionary, id: String) -> void:
+	combat.piles.draw.append(rules._add_card(combat, id))
+
+func _initialize() -> void:
+	var rules := Rules.new()
+	var cards := Content.cards()
+	var group := Rules.new({}, Content.encounters())
+	_check("the rule-bending cards are valid", rules.validation_error.is_empty())
+	var old := Content.cards(Characters.KINDRED_RELICS_VERSION)
+	_check("saved runs before version 128 keep the old Mothbinder cards", old.mothUnspool.type == "attack"
+		and cards.mothUnspool.type == "skill" and old.mothHungryBrood.effects[0].kind == "turn_poison"
+		and old.mothTack.introduced_in == cards.mothTack.introduced_in)
+
+	# Mirror sends the next hit back at its attacker.
+	var combat := _fight(rules, ["mothThickDust"])
+	var hp: int = combat.player.hp
+	var foe_hp: int = combat.enemies[0].hp
+	_play(rules, combat, "mothThickDust")
+	rules._strike(combat, combat.enemies[0], [-1], 6)
+	_check("Mirror turns a hit back on the attacker", combat.player.hp == hp and combat.enemies[0].hp == foe_hp - 6
+		and combat.mirror == 0)
+	rules._strike(combat, combat.enemies[0], [-1], 6)
+	_check("Mirror covers only the hits it names", combat.enemies[0].hp == foe_hp - 6)
+
+	# Turncoat makes an enemy hit its ally.
+	combat = _fight(group, ["mothAwl", "mothNick", "mothGuard"], "kiln_choir")
+	_play(group, combat, "mothNick", 0)
+	_play(group, combat, "mothGuard")
+	_play(group, combat, "mothAwl", 0)
+	hp = combat.player.hp
+	foe_hp = combat.enemies[1].hp
+	group._strike(combat, combat.enemies[0], [-1], 7)
+	_check("a Turncoat's hit lands on another enemy", combat.enemies[0].turncoat and combat.player.hp == hp
+		and combat.enemies[1].hp == foe_hp - 7)
+	group.dispatch(combat, {"type": "end"})
+	_check("Turncoat ends with the round", not combat.enemies[0].has("turncoat"))
+
+	# Loan draws now and draws less next turn.
+	combat = _fight(rules, ["mothSlipstitch"])
+	_play(rules, combat, "mothSlipstitch")
+	_check("Loan draws now", combat.piles.hand.size() == 2 and combat.lull == 2)
+	rules.dispatch(combat, {"type": "end"})
+	_check("Loan takes the draws back next turn", combat.piles.hand.size() == Rules.TURN_DRAW - 2)
+
+	# Casting plays the top card of the draw pile for free.
+	combat = _fight(rules, ["mothSwarm"])
+	_top(rules, combat, "mothNick")
+	foe_hp = combat.enemies[0].hp
+	var energy: int = combat.energy
+	_play(rules, combat, "mothSwarm", 0)
+	_check("Shake the Wings plays the top card free", combat.enemies[0].hp == foe_hp - 6 and combat.energy == energy - 1
+		and combat.piles.discard.any(func(card): return card.card == "mothNick"))
+
+	# Rewind puts the discard pile's top card back on the draw pile.
+	combat = _fight(rules, ["mothNick", "mothLooseThread"])
+	_play(rules, combat, "mothNick", 0)
+	_play(rules, combat, "mothLooseThread", 0)
+	_check("Loose Thread puts the last discard back on the draw pile", combat.piles.draw[-1].card == "mothNick")
+
+	# Hatch brings Pupated cards back now.
+	combat = _fight(rules, ["mothNick", "mothSnapThread", "mothHatching"])
+	_play(rules, combat, "mothNick", 0)
+	_play(rules, combat, "mothSnapThread", 0)
+	var waiting: int = combat.cocoons.size()
+	_play(rules, combat, "mothHatching", 0)
+	_check("Hatching brings Pupated cards back at once, upgraded and free", waiting == 1 and combat.cocoons.is_empty()
+		and combat.piles.hand.any(func(card): return card.card == "mothNick" and card.upgraded and card.get("free", false)))
+
+	# Metamorph turns cards in hand into random upgraded cards of one rarity.
+	combat = _fight(rules, ["mothMolting"])
+	combat.piles.hand.append(rules._add_card(combat, "mothNick"))
+	_play(rules, combat, "mothMolting")
+	var shaped: Dictionary = combat.piles.hand[-1]
+	_check("Shed Skin turns the last card in hand into an upgraded uncommon", combat.piles.hand.size() == 1
+		and cards[shaped.card].rarity == "uncommon" and cards[shaped.card].character == Characters.MOTHBINDER
+		and shaped.upgraded and shaped.vanish)
+	var twin := _fight(rules, ["mothMolting"])
+	twin.piles.hand.append(rules._add_card(twin, "mothNick"))
+	_play(rules, twin, "mothMolting")
+	_check("Metamorph follows the fight's seed", twin.piles.hand[-1].card == shaped.card)
+
+	# Undying Rot keeps enemy Poison from wearing down.
+	combat = _fight(rules, ["mothHungryBrood"])
+	_play(rules, combat, "mothHungryBrood")
+	combat.enemies[0].status.poison = 5
+	rules.dispatch(combat, {"type": "end"})
+	_check("Undying Rot holds enemy Poison", combat.enemies[0].status.poison == 5)
+
+	# Silken Rhythm remembers the last card of the turn.
+	combat = _fight(rules, ["mothSilkenRhythm", "mothNick"])
+	_play(rules, combat, "mothSilkenRhythm")
+	_play(rules, combat, "mothNick", 0)
+	rules.dispatch(combat, {"type": "end"})
+	_check("Follow remembers last turn's final card", combat.lastCardType == "attack")
+
+	# Block from enemy Poison, and Block turned into Poison.
+	combat = _fight(rules, ["mothSporeQuilt", "mothSeamRipper"])
+	combat.enemies[0].status.poison = 6
+	_play(rules, combat, "mothSporeQuilt")
+	_check("Spore Quilt counts enemy Poison as Block", combat.player.block == cards.mothSporeQuilt.effects[0].amount + 6)
+	combat.enemies[0].block = 8
+	foe_hp = combat.enemies[0].hp
+	_play(rules, combat, "mothSeamRipper", 0)
+	_check("Seam Ripper turns Block into Poison before it hits", combat.enemies[0].status.poison == 14
+		and combat.enemies[0].block == 0 and combat.enemies[0].hp == foe_hp - 7)
+
+	# Twin makes the next card resolve twice.
+	combat = _fight(rules, ["mothWingbeat", "mothNick"])
+	_play(rules, combat, "mothWingbeat")
+	foe_hp = combat.enemies[0].hp
+	_play(rules, combat, "mothNick", 0)
+	_check("Wingbeat makes the next card resolve twice", combat.enemies[0].hp == foe_hp - 12 and combat.twinNext == 0)
+
+	# Intent damage.
+	combat = _fight(rules, ["mothGuard", "mothGuard", "mothDarningLunge"])
+	_play(rules, combat, "mothGuard")
+	_play(rules, combat, "mothGuard")
+	var intended: int = rules.intended_damage(combat, 0)
+	foe_hp = combat.enemies[0].hp
+	_play(rules, combat, "mothDarningLunge", 0)
+	_check("Darning Lunge adds the damage the target intends", combat.enemies[0].hp == maxi(0, foe_hp - 5 - 10 - intended))
+
+	# Potion and relic effects on cards.
+	combat = _fight(rules, ["mothRotLure"])
+	combat.enemies[0].status.poison = 8
+	_play(rules, combat, "mothRotLure", 0)
+	_check("Rot Lure puts a Festering enemy to sleep", combat.enemies[0].get("slumber", false))
+	combat = _fight(rules, ["mothGatheredSilk"])
+	_check("a deck with a bend card keeps the alchemy record", combat.has("alchemy"))
+	_play(rules, combat, "mothGatheredSilk")
+	_check("Gathered Silk keeps the hand", combat.alchemy.keepHand)
+	combat = _fight(rules, ["mothNick", "mothGuard", "mothUnspool"])
+	_play(rules, combat, "mothNick", 0)
+	_play(rules, combat, "mothGuard")
+	rules.dispatch(combat, {"type": "end"})
+	combat.piles.hand.append(rules._add_card(combat, "mothUnspool"))
+	combat.energy = 3
+	_play(rules, combat, "mothUnspool")
+	_check("Unspool returns last turn's cards free", combat.piles.hand.filter(func(card): return card.get("free", false)).size() == 2)
+
+	# Text
+	_check("Mirror and Loan read plainly", Lab.effect_text(cards.mothThickDust.effects, cards).contains("bounces")
+		and Lab.effect_text(cards.mothSlipstitch.effects, cards).contains("Draw 2 now, -2 next turn"))
+	_check("a bend card shows its own text", Lab.effect_text(cards.mothUnspool.effects, cards).contains("return to hand"))
+	var silent := []
+	for id in cards:
+		for effect in cards[id].effects:
+			if effect.kind in Rules.CARD_EFFECTS.slice(Rules.CARD_EFFECTS.find("bend")) and Lab.effect_text([effect], cards).is_empty():
+				silent.append(id)
+	_check("every new kind has text", silent.is_empty())
+
+	# Saves
+	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],
+		3, 0, Run.VERSION, Characters.MOTHBINDER)
+	run.enter(run.legal_rooms()[0])
+	var state: Dictionary = rules.start(run.combat_options())
+	for _step in range(60):
+		if state.result != null:
+			break
+		var action: Dictionary = Policy.choose(rules.view(state))
+		if action.is_empty() or not rules.dispatch(state, action).ok:
+			rules.dispatch(state, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(run, state.commands))
+	_check("a fight with rule-bending cards replays exactly", restored.ok and restored.combat == state)
+	_check("every rule-bending check ran", checks == EXPECTED_CHECKS - 1)
+	print("Rule-bending checks: %d total, %d failed" % [checks, failures])
+	quit(1 if failures > 0 else 0)

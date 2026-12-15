@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Mothbinder rule-bending cards (version 128)
+
+- 62 Mothbinder cards change; their version 127 values are in `card_revisions.gd`. Sixteen new card effect kinds are validated, shown in card text and scored by both test bots.
+- `test_rule_bending.gd` adds 28 checks. `test_mothbinder_brood.gd` now checks the version 127 cards it was written for. The card text of every card still fits its frame.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Mothbinder 26.2% at version 127, 69.5% at version 128. Enemy toughness is tuned once every character is reworked.
+
 ## December 15, 2026 — Kindred relics (version 127)
 
 - The six bargains from version 90 and the twelve character relics from version 91 leave new runs, and 18 Kindred relics replace them; the starting relics stay. All twelve character relics are rule relics: Echo Clapper, Splinter Quiver, Tolling Hammer (Bellkeeper), Shardstorm Lens, Overheated Core, Mirror Kiln (Glasswright), Silk Loom, Carrion Bloom, Chrysalis Pin (Mothbinder), Candle Stub, Tallow Crown, Eclipse Glass (Starreader). The bargains are Red Ledger, Twinned Soul, Debt Collector, Glutton's Spoon, Hermit's Lantern and Sleepless Eye. A new `_on_enemy_fall` hook in `combat_rules.gd` runs the relics that act when an enemy dies.

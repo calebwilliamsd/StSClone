@@ -774,6 +774,30 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 | Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
 | Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
 
+## Rule-bending cards
+
+From campaign version 128 the Mothbinder's cards bend the rules of a fight. Version 127 and older journals keep their old card values through `card_revisions.gd`. Later versions give the other characters the same treatment. The new card effects are:
+
+| Effect | What it does |
+|---|---|
+| Mirror | The next hit on you, or the next few, goes back at the enemy that swung it instead of at you. Mirror ends when your turn starts. |
+| Turncoat | The target's attacks this round hit its living ally with the most HP. With no ally left, it hits itself. |
+| Intent hit | Deal the printed damage plus the damage the target intends this turn. |
+| Intent block | Gain the printed Block plus all the damage enemies intend this turn, up to the cap. |
+| Loan | Draw now; next turn you draw that many fewer (at least 1). |
+| Autoplay | Play the top card of your draw pile free. A power goes to your hand free; a status or curse goes to the discard. |
+| Rewind | Put the last discarded cards back on top of your draw pile. |
+| Hatch | Every Pupated card returns at once, upgraded and free. |
+| Morph | The rightmost cards in hand turn into random upgraded cards of your character and the named rarity. They vanish when played. The fight's seed picks them. |
+| Undying Rot | Enemy Poison deals its damage but no longer counts down. |
+| Follow memory | Follow and Patterns still see the last card of your previous turn. |
+| Rot guard | Gain Block plus 1 per Poison on all enemies, up to the cap. |
+| Block to Poison | The target's Block is stripped and becomes that much Poison. |
+| Twin | The next card you play this turn resolves twice. The twinned card cannot twin itself. |
+| Swap Block | You and the target trade Block. |
+
+Some cards also use effects from the relics and potions, such as skipping an enemy's move, keeping your hand, returning last turn's cards free or stealing Strength. Those work exactly as they do on a relic or potion.
+
 ## Kindred relics
 
 Campaign version 127 retires the six bargains from version 90 and the twelve character relics from version 91, and adds 18 Kindred relics. The starting relics stay. Version 126 and older journals keep their original pools. Each character's three relics appear only for that character, four times as often as a shared relic. The six bargains are offered only at boss passages, and each has the cost written on it; a boss never offers a retired bargain.

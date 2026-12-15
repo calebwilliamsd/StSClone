@@ -2025,6 +2025,38 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
+			"bend":
+				parts.append(str(effect.text))
+			"mirror":
+				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
+			"turncoat":
+				parts.append("It hits its ally")
+			"intent_hit":
+				parts.append("Deal %d + its intent%s" % [amount, " (max %d)" % effect.limit if effect.has("limit") else ""])
+			"intent_block":
+				parts.append(("Block = incoming%s" if amount == 0 else ("Gain %d Block + incoming damage" % amount) + "%s") % [" (max %d)" % effect.limit if effect.has("limit") else ""])
+			"loan":
+				parts.append("Draw %d now, -%d next turn" % [amount, amount])
+			"cast_top":
+				parts.append("Autoplay your top card" if amount == 1 else "Autoplay your top %d cards" % amount)
+			"rewind":
+				parts.append("Last discard back on top" if amount == 1 else "Last %d discards back on top" % amount)
+			"hatch":
+				parts.append("Pupated cards hatch now")
+			"metamorph":
+				parts.append("Morph last %s to random %s" % ["card" if amount == 1 else "%d cards" % amount, effect.rarity])
+			"rot_lock":
+				parts.append("Enemy Poison no longer wears down")
+			"thread_carry":
+				parts.append("Follow remembers last turn")
+			"block_poison":
+				parts.append("Gain %d Block\n+1 per enemy Poison (max +%d)" % [amount, effect.limit])
+			"invert_block":
+				parts.append("Its Block becomes Poison")
+			"twin_next":
+				parts.append("Next card plays twice" if amount == 1 else "Next %d cards play twice" % amount)
+			"swap_block":
+				parts.append("Swap Block with it")
 	return "\n".join(parts)
 
 # A held card shows what it is worth now. Other cards keep their printed effects.

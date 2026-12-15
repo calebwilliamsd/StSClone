@@ -1081,6 +1081,116 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					hand_space -= 1
 					adds_to_hand = true
 					score += 2.7
+			"intent_hit":
+				var aimed: Dictionary = enemies[effect_target]
+				var intended := 0
+				if aimed.intent != null and _direct_attack(aimed.intent) and not aimed.get("slumber", false):
+					intended = int(aimed.intent.amount) * int(aimed.intent.get("hits", 1))
+				if effect.has("limit"):
+					intended = mini(intended, int(effect.limit))
+				_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + intended}], effect_target)
+			"intent_block":
+				var intended := _incoming(enemies, 0)
+				if effect.has("limit"):
+					intended = mini(intended, int(effect.limit))
+				block_gain += amount + intended
+			"block_poison":
+				var rot := 0
+				for enemy in enemies:
+					if enemy.hp > 0:
+						rot += int(enemy.status.get("poison", 0))
+				block_gain += amount + mini(rot, int(effect.limit))
+			"invert_block":
+				var shell: int = enemies[effect_target].block
+				if shell > 0:
+					_insert_effects(steps, cursor, [{"kind": "strip_block", "amount": shell},
+						{"kind": "status", "target": "enemy", "status": "poison", "amount": shell}], effect_target)
+			"mirror":
+				for _bounce in range(amount):
+					var heaviest := -1
+					for index in range(enemies.size()):
+						var enemy: Dictionary = enemies[index]
+						if enemy.hp > 0 and enemy.intent != null and _direct_attack(enemy.intent) and not enemy.get("slumber", false) \
+								and (heaviest < 0 or int(enemy.intent.amount) > int(enemies[heaviest].intent.amount)):
+							heaviest = index
+					if heaviest < 0:
+						break
+					var bounced: Dictionary = enemies[heaviest]
+					score += _hit_value(bounced, int(bounced.intent.amount))
+					if int(bounced.intent.get("hits", 1)) > 1:
+						bounced.intent.hits = int(bounced.intent.hits) - 1
+					else:
+						bounced["slumber"] = true
+			"turncoat":
+				var turned: Dictionary = enemies[effect_target]
+				if enemies.filter(func(enemy): return enemy.hp > 0).size() > 1 and turned.intent != null \
+						and _direct_attack(turned.intent) and not turned.get("slumber", false):
+					score += int(turned.intent.amount) * int(turned.intent.get("hits", 1)) * 0.8
+					turned["slumber"] = true
+			"loan":
+				var lent := mini(amount, mini(hand_space, draw_available))
+				adds_to_hand = adds_to_hand or lent > 0
+				score += lent * 2.0 - amount * 1.2
+			"cast_top":
+				if visible.counts.draw > 0:
+					score += mini(amount, visible.counts.draw) * 5.0
+			"rewind":
+				score += mini(amount, visible.counts.discard) * 0.8
+			"hatch":
+				var pods = visible.get("cocoons", [])
+				score += 2.0 + float(pods.size() if pods is Array else int(pods)) * 4.0
+			"metamorph":
+				score += mini(amount, visible.hand.size() - 1) * {"common": 1.5, "uncommon": 3.0, "rare": 5.0}.get(effect.rarity, 2.0)
+			"rot_lock":
+				var rot := 0
+				for enemy in enemies:
+					if enemy.hp > 0:
+						rot += int(enemy.status.get("poison", 0))
+				score += 4.0 + rot * 0.8
+			"thread_carry":
+				score += 3.0
+			"twin_next":
+				score += amount * (4.0 if remaining_energy > 0 and visible.hand.size() > 1 else 0.5)
+			"swap_block":
+				var theirs: int = enemies[effect_target].block
+				block_gain += theirs - int(player.block)
+				enemies[effect_target].block = int(player.block)
+			"bend":
+				var inner: Dictionary = effect.effect
+				match inner.kind:
+					"skip_move":
+						var sleeper: Dictionary = enemies[effect_target]
+						if sleeper.hp > 0 and not sleeper.get("slumber", false):
+							sleeper["slumber"] = true
+							score += 2.0
+					"skip_all":
+						for enemy in enemies:
+							enemy["slumber"] = true
+						score += 3.0
+					"keep_hand":
+						score += 2.0 + maxi(0, visible.hand.size() - 2) * 0.6
+					"replay_turn":
+						score += 9.0
+					"play_block":
+						score += inner.amount * 1.6
+					"spread_poison":
+						var spread: int = enemies[effect_target].status.get("poison", 0) + int(inner.amount)
+						score += inner.amount * 1.4 + spread * maxi(0, enemies.filter(func(enemy): return enemy.hp > 0).size() - 1) * 0.9
+					"transfer_debuffs":
+						score += inner.amount * 3.6 + (int(player.status.get("poison", 0)) + int(player.status.get("weak", 0))) * 1.0
+					"sap", "steal_strength":
+						score += inner.amount * 2.4
+					"heal_lost":
+						score += mini(int(inner.amount), player.maxHp - player.hp) * 0.9
+					"double_block":
+						block_gain += int(player.block)
+					"steal_block":
+						var richest := 0
+						for enemy in enemies:
+							richest = maxi(richest, int(enemy.block))
+						block_gain += richest
+					_:
+						score += 3.0
 			"heal":
 				score += mini(amount, player.maxHp - player.hp) * 1.15
 			"selfLoss":

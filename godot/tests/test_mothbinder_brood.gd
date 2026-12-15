@@ -40,8 +40,9 @@ func _fight(rules: RefCounted, hand: Array, encounter := "rookery") -> Dictionar
 	return combat
 
 func _initialize() -> void:
-	var rules := Rules.new()
-	var cards := Content.cards()
+	# These checks cover the Brood cards as they stood before the rule-bending rework (version 128).
+	var cards := Content.cards(Characters.KINDRED_RELICS_VERSION)
+	var rules := Rules.new(cards)
 	_check("the reworked cards are valid", rules.validation_error.is_empty())
 	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false) and id not in ["mothNick", "mothGuard"])
 	var counts := {"common": 0, "uncommon": 0, "rare": 0}
@@ -149,7 +150,7 @@ func _initialize() -> void:
 
 	# Plague
 	var encounters := Content.encounters()
-	var group := Rules.new({}, encounters)
+	var group := Rules.new(cards, encounters)
 	combat = _fight(group, ["mothSporeRelay", "mothBloomburst"], "kiln_choir")
 	var relay: Array = cards.mothSporeRelay.effects
 	var dose: int = relay[0].amount
@@ -176,14 +177,15 @@ func _initialize() -> void:
 	# Saves
 	var run := Run.new(42, ["mothSealedHem", "mothFinalMolt", "mothDustCloak"], 3, 0, Run.VERSION, Characters.MOTHBINDER)
 	run.enter(run.legal_rooms()[0])
-	var state: Dictionary = rules.start(run.combat_options())
+	var live := Rules.new()
+	var state: Dictionary = live.start(run.combat_options())
 	var policy := preload("res://tests/tactical_policy.gd")
 	for _step in range(40):
 		if state.result != null:
 			break
-		var action: Dictionary = policy.choose(rules.view(state))
-		if action.is_empty() or not rules.dispatch(state, action).ok:
-			rules.dispatch(state, {"type": "end"})
+		var action: Dictionary = policy.choose(live.view(state))
+		if action.is_empty() or not live.dispatch(state, action).ok:
+			live.dispatch(state, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(run, state.commands))
 	_check("a fight with the reworked cards replays exactly", restored.ok and restored.combat == state)
 	_check("every rework check ran", checks == EXPECTED_CHECKS - 1)
