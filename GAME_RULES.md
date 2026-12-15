@@ -774,6 +774,49 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 | Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
 | Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
 
+## Lantern relics
+
+Campaign version 125 retires the 36 shared relics introduced in versions 80 to 85 and adds 36 Lantern relics in their place, so new runs still offer 151 relics. Version 124 and older journals keep their original pools and relic rules. The first ten are rule relics; the rest act on a set turn, a first event or a running count. Three new effect kinds arrive with them: upgrading the whole hand for the fight, Block for each card in hand, and taking an enemy's Block.
+
+| Relic | Effect |
+| --- | --- |
+| Spillway | Healing past your maximum HP becomes Block instead. |
+| Quickwater Charm | Your Weak, Vulnerable, Poison and Scorch wear off twice as fast. |
+| Steeping Jar | Each attack hit from a card you Retained deals 3 more damage for each turn you held it. |
+| Spinning Top | When you play the last card in your hand, draw 2 cards. Twice each turn. |
+| Dinner Gong | At the end of your turn, deal 1 damage to every enemy for each card you played this turn. |
+| Second Shadow | The first time you would die each fight, you stay at 1 HP and gain 15 Block instead. |
+| Cracked Loupe | Vulnerable enemies take 75% more damage from your attacks instead of 50%. |
+| Numbing Net | Enemies that have Poison deal 2 less damage with each hit. |
+| Ember Heart | Whenever you heal, deal that much damage to the enemy with the most HP. |
+| Glass Knuckles | Your attack hits deal 2 more damage. Enemy attack hits deal 1 more damage to you. |
+| Whetstone Ring | On turn 2, upgrade every card in your hand for the rest of the fight. |
+| Smith's Tongs | The first time your discard pile is shuffled into your draw pile each fight, upgrade every card in your hand for the rest of the fight. |
+| Tempering Oil | After your first Power each fight, upgrade every card in your hand for the rest of the fight. |
+| Cinder Whet | Every 4th card you exhaust in a fight, upgrade every card in your hand for the rest of the fight. |
+| Magpie Hook | At the start of your turn, take all Block from the enemy holding the most Block. |
+| Quilted Vest | At the start of your turn, gain 1 Block for each card in your hand. |
+| Saver's Quilt | The first time you end a turn with unspent Energy each fight, gain 3 Block for each card in your hand. |
+| Spiteful Needle | The first time you are debuffed each fight, take 2 Strength from the enemy with the most HP. |
+| Ironwood Splint | The first time you fall to half HP each fight, gain 1 Strength plus 1 for each turn so far, up to 4. |
+| Lull Chime | Every 10th card you play in a fight, every enemy sleeps through its next move. |
+| Doubled Seal | The first Skill you play each fight resolves a second time. |
+| Soot Stencil | After your first card that Exhausts each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Second Helping | After your first kill each fight, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Pall Cloth | The first time you kill an enemy while another still stands each fight, every enemy sleeps through its next move. |
+| Poppy Stopper | After your first potion each fight, every enemy sleeps through its next move. |
+| Gilded Stencil | After the first upgraded card you play each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Breaker's Due | The first time you break an enemy's Block each fight, take 2 Strength from the enemy with the most HP. |
+| Unbroken Seal | The first time your Block stops every hit in a round each fight, the cards in your hand cost 1 less on your next turn. |
+| Counting Sheep | The first time you play a fourth card in one turn each fight, the enemy with the most HP sleeps through its next move. |
+| Siesta Bell | On turn 3, the enemy with the most HP sleeps through its next move. |
+| Pyre Clock | On turn 4, exhaust your hand and deal 4 damage to every enemy for each card. |
+| Morning Whetstone | At the start of each fight, upgrade every card in your opening hand for the rest of the fight. |
+| Scribe's Bead | Every 5th Skill you play in a fight, the cards in your hand cost 1 less that turn. |
+| Stunning Weight | Every 5th Attack you play in a fight, the enemy with the most HP sleeps through its next move. |
+| Siege Ledger | Every 2nd time you break an enemy's Block in a fight, take 1 Strength from the enemy with the most HP. |
+| Gilt Echo | Every 3rd upgraded card you play in a fight resolves a second time. |
+
 ## Ballast relics
 
 Campaign version 124 retires the 36 shared relics introduced in versions 74 to 79 and adds 36 Ballast relics in their place, so new runs still offer 151 relics. Version 123 and older journals keep their original pools and relic rules. The first ten are rule relics, which change a rule for the whole fight; the rest act on a set turn, a first event or a running count.

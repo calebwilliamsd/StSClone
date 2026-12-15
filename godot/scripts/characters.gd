@@ -55,6 +55,8 @@ const ALCHEMY_VERSION := 122
 const CLOCKWORK_RELICS_VERSION := 123
 # The shared relics from versions 74 to 79 were replaced by the Ballast relics at this version.
 const BALLAST_RELICS_VERSION := 124
+# The shared relics from versions 80 to 85 were replaced by the Lantern relics at this version.
+const LANTERN_RELICS_VERSION := 125
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

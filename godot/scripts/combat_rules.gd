@@ -76,17 +76,26 @@ const NEXT_TURN_KINDS := ["energy", "draw", "block", "blast", "drain", "lose_hp"
 const ALCHEMY_STATE_KINDS := ["replay_turn", "echo_last", "keep_hand", "play_block", "next_turn", "encore_heal", "heal_lost",
 	"clone_last"]
 # The clockwork relics (version 123) may use the alchemy kinds plus these of their own.
-const RELIC_ONLY_KINDS := ["skip_all", "guard_attackers", "pendulum", "clone_last", "redraw"]
+const RELIC_ONLY_KINDS := ["skip_all", "guard_attackers", "pendulum", "clone_last", "redraw", "temper_hand", "hand_guard",
+	"steal_block"]
 # Kinds that give cards or Energy or change the hand. A trigger that can land outside your own turn may not use them.
 const HAND_KINDS := ["draw", "energy", "draw_to", "discard_energy", "per_type_energy", "per_attacker", "replay_turn",
-	"echo_last", "copy_costliest", "cost_cut", "keep_hand", "recast", "create", "pendulum", "redraw"]
+	"echo_last", "copy_costliest", "cost_cut", "keep_hand", "recast", "create", "pendulum", "redraw", "temper_hand"]
 # Rule relics change how the fight works instead of resolving effects on a trigger.
 const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shepherds_crook", "resonance_fork",
 	"grudge_mirror", "overflow_valve", "glass_lung", "ballast_keel", "mourning_veil", "changeling_bead", "undertow",
-	"fulcrum", "cinder_pollen", "envy_gauge", "grievance", "kiln_mouth", "morning_coin"]
+	"fulcrum", "cinder_pollen", "envy_gauge", "grievance", "kiln_mouth", "morning_coin", "spillway", "quickwater",
+	"steeping_jar", "spinning_top", "dinner_gong", "second_shadow", "cracked_loupe", "numbing_net", "ember_heart",
+	"glass_knuckles"]
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3
+const STEEPING_BONUS := 3
+const SPINNING_DRAW := 2
+const SPINNING_LIMIT := 2
+const SHADOW_GUARD := 15
+const NUMBING_CUT := 2
+const KNUCKLE_BONUS := 2
 const BORROWED_LIMIT := 6
 const OVERFLOW_FLOOR := 10
 const OVERFLOW_LIMIT := 12
@@ -646,6 +655,12 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		moored = maxi(0, loss - maxi(0, int(defender.moorings) - int(defender.moored_taken)))
 		loss -= moored
 		defender.moored_taken += loss
+	var shadowed := false
+	if loss > 0 and loss >= int(defender.hp) and is_same(defender, state.player) and state.get("shadow", false):
+		# Second Shadow: the first blow that would kill you leaves you standing at 1 HP.
+		loss = int(defender.hp) - 1
+		state.shadow = false
+		shadowed = true
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
 	if loss > 0 and is_same(defender, state.player) and defender.hp > 0 and defender.hp * 2 <= int(defender.maxHp) \
@@ -664,6 +679,9 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if moored > 0:
 		hit["moored"] = moored
 	_log(state, "damage", hit)
+	if shadowed:
+		_log(state, "relic", {"id": state.rules.second_shadow})
+		_gain_block(state, defender, SHADOW_GUARD)
 	if loss > 0 and is_same(defender, state.player) and state.get("grudge", -1) >= 0:
 		# Grudge Mirror: the acting enemy's own attack comes back at it.
 		var attacker: Dictionary = state.enemies[state.grudge]
@@ -743,7 +761,13 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				var base := amount
 				if index >= 0 and is_same(source, state.player) and state.has("rules"):
 					base += _hero_hit_bonus(state)
+				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
+					base = maxi(0, base + _foe_hit_change(state, source))
 				var dealt := _attack_value(base, source, target)
+				if index >= 0 and is_same(source, state.player) and int(target.status.vulnerable) > 0 \
+						and not _rule_relic(state, "cracked_loupe").is_empty():
+					# Cracked Loupe: Vulnerable takes three quarters more instead of half more.
+					dealt = (dealt * 7) / 6
 				if index >= 0 and is_same(source, state.player) and not _rule_relic(state, "undertow").is_empty() \
 						and int(target.status.weak) > 0 and int(target.status.vulnerable) == 0:
 					# Undertow Charm: a Weak enemy takes the Vulnerable share of the hit.
@@ -761,7 +785,20 @@ func _hero_hit_bonus(state: Dictionary) -> int:
 		_log(state, "relic", {"id": state.rules.grievance})
 		bonus += int(state.grievance)
 		state.grievance = 0
+	if int(state.get("steep", 0)) > 0:
+		bonus += int(state.steep)
+	if state.rules.has("glass_knuckles"):
+		bonus += KNUCKLE_BONUS
 	return bonus
+
+# Glass Knuckles makes enemy hits land harder; Numbing Net blunts poisoned attackers.
+func _foe_hit_change(state: Dictionary, source: Dictionary) -> int:
+	var change := 0
+	if state.rules.has("glass_knuckles"):
+		change += 1
+	if state.rules.has("numbing_net") and int(source.status.poison) > 0:
+		change -= NUMBING_CUT
+	return change
 
 # Each damaging player attack hit that leaves a Mantled enemy standing strips one
 # layer and burns the attacker with 1 Scorch. Lethal hits shed nothing.
@@ -898,6 +935,8 @@ func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index:
 				_log(state, "scorch_hold", {"actor": target.name, "target": target_index, "amount": amount})
 			else:
 				target["status"][key] -= 1
+				if target_index < 0 and target["status"][key] > 0 and state.has("rules") and state.rules.has("quickwater"):
+					target["status"][key] -= 1
 
 static func any_weak(enemies: Array) -> bool:
 	return enemies.any(func(enemy): return enemy.hp > 0 and enemy.status.weak > 0)
@@ -1001,6 +1040,10 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
 		state.bead = {"type": "", "draws": 0}
+	if state.has("top"):
+		state.top = 0
+	if state.has("gong"):
+		state.gong = 0
 	var coin := _rule_relic(state, "morning_coin")
 	if not coin.is_empty() and not state.piles.hand.is_empty() and int(state.turn) % 2 == 1:
 		# Morning Coin: on odd turns the opening hand is cheaper until the first card of the turn is played.
@@ -1549,6 +1592,15 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			player["hp"] += restored
 			if restored > 0:
 				_log(state, "heal", {"actor": player["name"], "amount": restored})
+			var spillway := _rule_relic(state, "spillway")
+			if not spillway.is_empty() and amount > restored and player.hp > 0:
+				_log(state, "relic", {"id": spillway})
+				_gain_block(state, player, amount - restored)
+			var ember := _rule_relic(state, "ember_heart")
+			var burned := _heaviest_enemy(state) if restored > 0 and not ember.is_empty() else -1
+			if burned >= 0:
+				_log(state, "relic", {"id": ember})
+				_damage(state, state.enemies[burned], restored, burned, false, player.name)
 		"heat":
 			_gain_heat(state, amount)
 		"double_heat":
@@ -1965,6 +2017,15 @@ func _hit_all(state: Dictionary, amount: int) -> void:
 		if enemy.hp > 0 and state.player.hp > 0 and amount > 0:
 			_hit_with_block(state, enemy, amount, index, state.player.name)
 
+# Magpie Hook takes from the enemy holding the most Block.
+func _richest_block(state: Dictionary) -> int:
+	var richest := -1
+	for index in range(state.enemies.size()):
+		var enemy: Dictionary = state.enemies[index]
+		if enemy.hp > 0 and enemy.block > 0 and (richest < 0 or enemy.block > state.enemies[richest].block):
+			richest = index
+	return richest
+
 func _heaviest_enemy(state: Dictionary) -> int:
 	var heaviest := -1
 	for index in range(state.enemies.size()):
@@ -2202,6 +2263,22 @@ func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, targe
 				state.piles.draw.append(_add_card(state, model.card, model.upgraded))
 			_shuffle(state.piles.draw, state.rng)
 			_alchemy_note(state, source, "A copy of %s joins your draw pile" % _card_of({"card": model.card, "upgraded": model.upgraded}).name)
+		"temper_hand":
+			var tempered := 0
+			for instance in hand:
+				if not instance.upgraded and not definitions[instance.card].get("upgrade", {}).is_empty():
+					instance.upgraded = true
+					tempered += 1
+			_alchemy_note(state, source, "Upgraded %d cards" % tempered)
+		"hand_guard":
+			if not hand.is_empty():
+				_gain_block(state, player, amount * hand.size())
+		"steal_block":
+			var vault := _richest_block(state)
+			if vault >= 0:
+				var taken: int = state.enemies[vault].block
+				_strip_block(state, vault, taken)
+				_gain_block(state, player, taken)
 		"redraw":
 			var count: int = hand.size()
 			for instance in hand:
@@ -2290,6 +2367,10 @@ func _pays_nothing(state: Dictionary, effect: Dictionary) -> bool:
 			return state.piles.exhaust.is_empty()
 		"heat":
 			return state.player.get("heat", 0) >= heat_limit(state)
+		"steal_block":
+			return _richest_block(state) < 0
+		"hand_guard":
+			return state.piles.hand.is_empty()
 	return false
 
 func _events_since(state: Dictionary, first: int, kind: String) -> Array:
@@ -2367,6 +2448,10 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				if intent.kind == "backpressure" and state.turnAttacks <= intent.limit:
 					_log(state, "pressure_rise", {"actor": enemy.name, "charges": intent.charges, "limit": intent.limit})
 	var first_effect: int = state.events.size()
+	if held > 0 and card.type == "attack" and state.has("rules") and state.rules.has("steeping_jar"):
+		# Steeping Jar: a Retained attack hits harder for every turn it waited.
+		state["steep"] = STEEPING_BONUS * held
+		_log(state, "relic", {"id": state.rules.steeping_jar})
 	# The resolving card stays outside all piles until queued effects finish.
 	for effect in card["effects"]:
 		if effect.kind in PASSIVE_POWER_EFFECTS:
@@ -2378,6 +2463,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
+	state.erase("steep")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var weakened := _play_weakened_enemy(state, first_effect)
@@ -2402,6 +2488,12 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			state.bead.draws += 1
 			_log(state, "relic", {"id": state.rules.changeling_bead})
 			_queue_item_effects(state, [{"kind": "draw", "amount": 1}], state.rules.changeling_bead)
+	if state.has("gong"):
+		state.gong += 1
+	if state.has("top") and hand.is_empty() and int(state.top) < SPINNING_LIMIT and state.player.hp > 0 and state.result == null:
+		state.top += 1
+		_log(state, "relic", {"id": state.rules.spinning_top})
+		_queue_item_effects(state, [{"kind": "draw", "amount": SPINNING_DRAW}], state.rules.spinning_top)
 	match destination:
 		"exhaust":
 			_trigger_relics(state, "first_played_exhaust")
@@ -2686,6 +2778,11 @@ func _end_turn(state: Dictionary) -> void:
 	if not borrowed.is_empty() and state.energy > 0:
 		_log(state, "relic", {"id": borrowed})
 		state.borrowed.append({"turn": int(state.turn) + 2, "amount": mini(BORROWED_LIMIT, 2 * int(state.energy))})
+	if int(state.get("gong", 0)) > 0 and state.result == null:
+		# Dinner Gong: one damage to every enemy for each card played this turn.
+		_log(state, "relic", {"id": state.rules.dinner_gong})
+		_hit_all(state, int(state.gong))
+		_settle(state)
 	var valve := _rule_relic(state, "overflow_valve")
 	if not valve.is_empty() and int(state.player.block) > OVERFLOW_FLOOR:
 		_log(state, "relic", {"id": valve})
@@ -2705,6 +2802,8 @@ func _end_turn(state: Dictionary) -> void:
 	# Vigil Strength comes from the hero's own end of turn, so its relics resolve before any enemy acts.
 	_flush_deferred(state)
 	_tick_duration(state["player"])
+	if not _rule_relic(state, "quickwater").is_empty():
+		_tick_duration(state["player"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
 	var lung := _rule_relic(state, "glass_lung")
@@ -2884,6 +2983,12 @@ func start(options: Dictionary) -> Dictionary:
 			state["grievance"] = 0
 		if state.rules.has("changeling_bead"):
 			state["bead"] = {"type": "", "draws": 0}
+		if state.rules.has("spinning_top"):
+			state["top"] = 0
+		if state.rules.has("dinner_gong"):
+			state["gong"] = 0
+		if state.rules.has("second_shadow"):
+			state["shadow"] = true
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
@@ -3135,6 +3240,8 @@ func view(state: Dictionary) -> Dictionary:
 	var enemies := []
 	var player_at_enemy_phase: Dictionary = state["player"].duplicate(true)
 	_tick_duration(player_at_enemy_phase)
+	if not _rule_relic(state, "quickwater").is_empty():
+		_tick_duration(player_at_enemy_phase)
 	for index in range(state["enemies"].size()):
 		var enemy: Dictionary = state["enemies"][index]
 		var intent: Variant = null

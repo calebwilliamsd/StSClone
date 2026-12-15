@@ -67,11 +67,11 @@ func _initialize() -> void:
 	for id in relics:
 		names[relics[id].name] = names.get(relics[id].name, 0) + 1
 	_check(names.keys().all(func(name): return names[name] == 1), "every relic name is unique")
-	_check(relics.size() == 220, "the relic list holds every version's relics (got %d)" % relics.size())
+	_check(relics.size() == 256, "the relic list holds every version's relics (got %d)" % relics.size())
 	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER, Characters.STARREADER]:
-		var run := Run.new(42, [], 3, 0, Run.VERSION, character)
+		var run := Run.new(42, [], 3, 0, Characters.BALLAST_RELICS_VERSION, character)
 		var pool: Array = run._available_relics()
-		_check(not pool.any(func(id): return relics[id].has("retired_in")), "new runs offer no retired relic: " + character)
+		_check(not pool.any(func(id): return relics[id].get("retired_in", 9999) <= Characters.BALLAST_RELICS_VERSION), "version 124 runs offer no retired relic: " + character)
 		_check(fresh.keys().all(func(id): return pool.has(id)), "new runs offer every Ballast relic: " + character)
 		_check(pool.has("borrowedHour"), "new runs keep the Clockwork relics: " + character)
 	var old_run := Run.new(42, [], 3, 0, Characters.CLOCKWORK_RELICS_VERSION, Characters.BELLKEEPER)
