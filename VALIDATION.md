@@ -2,6 +2,13 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Bellkeeper rework (version 121)
+
+- Seven Bellkeeper cards were rebuilt so its exhaust, Vulnerable and Copper Splinter plans feed each other. **Recast** returns the newest exhausted card to hand, free this turn (Salvage Run, Lost Wax Casting). Split the Seam, Ring the Fault and Bring It Down deal more damage for each Vulnerable stack on the target. Singing Copper and Copper Mail make Splinters and add Vulnerable or Block each time a Splinter is played.
+- `test_bellkeeper_cards.gd` still passes all 324 checks against version 120's cards through `card_revisions.gd`. `test_bell_foundry.gd` adds 14 checks for the new rules and cards, including a replay check.
+- Three test helpers played older-version fights with current card values, which only showed once a Bellkeeper card changed type. `test_act_run.gd` and `test_act_screen.gd` now build those fights from the run's own version.
+- `bench_card_pool.gd` on Final measure from seed 5000, 1,000 seeds: version 120 won 31.4% and version 121 wins 32.6%. A starting HP cut of 6 brought 400 seeds to 25.0%, but the Bellkeeper's 64 HP is written into about a hundred test checks, so that change is left for a separate pass.
+
 ## December 15, 2026 — Starreader rework (version 120)
 
 - Thirteen Starreader cards were rebuilt around two new uses for the Omen queue. **Wax** raises the damage and Block of every waiting Omen (Moonwash, Winding Key, Brass Pinion, Escapement, Long Fuse, Overwind, and Clockwork Heaven at the end of each turn). **Burn** removes Omens from the front without resolving them, and a Far Omen counts as two (Kindle the Chart, Ash Ward, Wildfire Map, Burn the Chart). Ember Almanac waxes the Omens left after a burn and Pyre of Stars hits every enemy for each Omen burned, so the two plans feed each other and the Far Omen cards.

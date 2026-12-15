@@ -170,6 +170,8 @@ From version 119 the Glasswright gains a third plan. **Glass Shards** are free a
 
 From version 120 the Starreader has two new ways to use its Omens. **Wax** makes every waiting Omen deal and block more, and Clockwork Heaven waxes them at the end of each turn. **Burn** removes Omens without resolving them to power a card; a Far Omen counts as two. Ember Almanac and Pyre of Stars reward each Omen burned.
 
+From version 121 the Bellkeeper can **Recast**: Salvage Run and Lost Wax Casting return the newest exhausted card to hand, free this turn. Split the Seam, Ring the Fault and Bring It Down hit harder for each Vulnerable stack, and Singing Copper and Copper Mail make Copper Splinters that add Vulnerable or Block when played.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

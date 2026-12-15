@@ -33,6 +33,19 @@ static func _peal(count: int, effects: Array) -> Dictionary:
 static func _twice(amount: int) -> Dictionary:
 	return {"kind": "attack", "amount": amount, "hits": 2}
 
+# Recast returns the newest exhausted card to hand, free this turn.
+static func _recast(amount: int) -> Dictionary:
+	return {"kind": "recast", "amount": amount}
+
+static func _per_vulnerable(amount: int, bonus: int, limit: int, hits := 1) -> Dictionary:
+	var effect := {"kind": "attack_vuln", "amount": amount, "bonus": bonus, "limit": limit}
+	if hits > 1:
+		effect["hits"] = hits
+	return effect
+
+static func _on_splinter(effects: Array) -> Dictionary:
+	return {"kind": "on_splinter", "amount": 1, "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"wedgeStrike": {
@@ -47,8 +60,8 @@ static func cards() -> Dictionary:
 		},
 		"ringTheFault": {
 			"name": "Ring the Fault", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"effects": [_status("enemy", "vulnerable", 1), _effect("attack", 4)],
-			"upgrade": {"effects": [_status("enemy", "vulnerable", 2), _effect("attack", 5)]}
+			"effects": [_status("enemy", "vulnerable", 1), _per_vulnerable(2, 2, 6, 2)],
+			"upgrade": {"effects": [_status("enemy", "vulnerable", 1), _per_vulnerable(3, 2, 8, 2)]}
 		},
 		"hangingWeight": {
 			"name": "Hanging Weight", "type": "attack", "rarity": "common", "cost": 2,
@@ -56,9 +69,9 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("attack", 19)]}
 		},
 		"backwash": {
-			"name": "Backwash", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"effects": [_effect("area", 4), _status("enemy", "poison", 3)],
-			"upgrade": {"effects": [_effect("area", 5), _status("enemy", "poison", 5)]}
+			"name": "Copper Mail", "type": "power", "rarity": "uncommon", "cost": 1,
+			"effects": [_splinters(1), _on_splinter([_effect("block", 2)])],
+			"upgrade": {"effects": [_splinters(2), _on_splinter([_effect("block", 2)])]}
 		},
 		"moltenGasket": {
 			"name": "Molten Gasket", "type": "skill", "rarity": "common", "cost": 1,
@@ -86,9 +99,9 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("attack", 7), _effect("draw", 1)]}
 		},
 		"rivercoat": {
-			"name": "Rivercoat", "type": "power", "rarity": "rare", "cost": 2,
-			"effects": [_status("self", "dexterity", 2), _effect("block", 4)],
-			"upgrade": {"effects": [_status("self", "dexterity", 3), _effect("block", 4)]}
+			"name": "Singing Copper", "type": "power", "rarity": "rare", "cost": 2,
+			"effects": [_splinters(2), _on_splinter([_status("enemy", "vulnerable", 1)])],
+			"upgrade": {"cost": 1, "effects": [_splinters(3), _on_splinter([_status("enemy", "vulnerable", 1)])]}
 		},
 		"bankTheEmbers": {
 			"name": "Bank the Embers", "type": "skill", "rarity": "uncommon", "cost": 1,
@@ -96,14 +109,14 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 7), _effect("energy", 1)]}
 		},
 		"verdigrisPoultice": {
-			"name": "Verdigris Poultice", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"exhaust": true, "effects": [_effect("heal", 3), _effect("block", 3)],
-			"upgrade": {"effects": [_effect("heal", 5), _effect("block", 3)]}
+			"name": "Lost Wax Casting", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"effects": [_effect("block", 3), _recast(2)],
+			"upgrade": {"cost": 0, "effects": [_effect("block", 3), _recast(2)]}
 		},
 		"quietTheRoom": {
-			"name": "Quiet the Room", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_status("enemy", "weak", 2), _effect("block", 4)],
-			"upgrade": {"effects": [_status("enemy", "weak", 2), _effect("block", 6)]}
+			"name": "Salvage Run", "type": "skill", "rarity": "common", "cost": 1,
+			"effects": [_effect("block", 4), _recast(1)],
+			"upgrade": {"effects": [_effect("block", 6), _recast(1)]}
 		},
 		"crownTheClapper": {
 			"name": "Crown the Clapper", "type": "power", "rarity": "rare", "cost": 2,
@@ -258,8 +271,8 @@ static func cards() -> Dictionary:
 		"splitTheSeam": {
 			"name": "Split the Seam", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
-			"effects": [_fault(8, 5)],
-			"upgrade": {"effects": [_fault(10, 7)]}
+			"effects": [_per_vulnerable(5, 2, 10)],
+			"upgrade": {"effects": [_per_vulnerable(8, 3, 14)]}
 		},
 		"shoreUp": {
 			"name": "Shore Up", "type": "skill", "rarity": "common", "cost": 1,
@@ -288,8 +301,8 @@ static func cards() -> Dictionary:
 		"bringItDown": {
 			"name": "Bring It Down", "type": "attack", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.FAULTLINE_REWARDS_VERSION,
-			"effects": [_fault(15, 10)],
-			"upgrade": {"effects": [_fault(19, 14)]}
+			"effects": [_per_vulnerable(9, 4, 21)],
+			"upgrade": {"effects": [_per_vulnerable(12, 5, 27)]}
 		},
 		"endlessTremor": {
 			"name": "Endless Tremor", "type": "power", "rarity": "rare", "cost": 1,

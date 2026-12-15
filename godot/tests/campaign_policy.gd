@@ -83,6 +83,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * defensive + 2.0
 			"turn_shard": score += amount * (4.2 + minf(3.0, _shard_payoffs(visible.deck) * 0.8))
 			"on_shard": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.6 * _shard_sources(visible.deck))
+			"recast": score += amount * minf(5.0, 0.8 + _exhaust_sources(visible.deck) * 0.45)
+			"attack_vuln": score += (amount + minf(effect.limit, effect.bonus * minf(3.0, 0.6 + _vulnerable_sources(visible.deck) * 0.35))) * effect.get("hits", 1) * 0.56
+			"on_splinter": score += 0.5 + _effect_value(effect.effects, visible) * minf(5.0, 0.5 * _kind_cards(visible.deck, ["create"]) + 0.3 * _exhaust_sources(visible.deck))
 			"wax": score += amount * minf(3.0, 0.4 + _omen_cards(visible.deck) * 0.18)
 			"turn_wax": score += amount * minf(7.0, 1.0 + _omen_cards(visible.deck) * 0.45)
 			"burn": score -= 1.0
@@ -356,6 +359,8 @@ const PLAN_KINDS := {
 	"molt": ["pupate", "attack_emerged", "on_emerge"],
 	"inferno": ["attack_heat", "block_heat", "heat_cap", "double_heat", "area_vent", "brim", "temper_blast", "opening_heat"],
 	"shards": ["attack_shards", "area_shards", "block_shards", "on_shard", "turn_shard"],
+	"scrap": ["recast", "on_splinter", "attack_exhaust", "exhaust_strength", "splinter_power"],
+	"fault": ["attack_vuln", "attack_fault", "double_vulnerable", "fault_guard", "cracked"],
 	"clockwork": ["wax", "turn_wax"],
 	"pyre": ["burn", "attack_burnt", "area_burnt", "block_burnt", "on_burn"],
 	"anneal": ["set_block", "turn_set", "kept", "kept_blast", "annealed", "kept_heat"],
@@ -392,6 +397,9 @@ func _fit(card: Dictionary, deck: Array) -> float:
 	for plan in plans:
 		best = maxf(best, 0.0 if counts.get(plan, 0) < 2 else minf(5.0, counts.get(plan, 0) * 0.5))
 	return best + 0.3 * (plans.size() - 1)
+
+func _vulnerable_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "vulnerable")).size()
 
 func _kind_cards(deck: Array, kinds: Array) -> int:
 	return deck.filter(func(entry):

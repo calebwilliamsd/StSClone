@@ -47,12 +47,13 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"pattern", "pupate", "attack_plays", "block_plays", "attack_patterns", "block_patterns", "attack_emerged", "attack_rot",
 	"on_pattern", "on_emerge", "spore_count",
 	"attack_shards", "area_shards", "block_shards", "turn_shard", "on_shard", "kept_heat", "heat_cap",
-	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn"]
+	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn",
+	"recast", "attack_vuln", "on_splinter"]
 # Card kinds of the Mothbinder rework. A fight tracks Patterns and Pupated cards only when its deck uses one.
 const BROOD_EFFECTS := ["pattern", "pupate", "attack_patterns", "block_patterns", "attack_emerged", "on_pattern", "on_emerge", "spore_count"]
 const PLAY_COUNT_EFFECTS := ["attack_plays", "block_plays"]
 # Effects that a Power may repeat when a Pattern completes, a Pupated card returns or a Glass Shard is played. None needs a target.
-const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal", "heat", "wax"]
+const TRIGGERED_EFFECTS := ["energy", "draw", "block", "blast", "area_status", "heal", "heat", "wax", "status"]
 # Heat Cap powers raise the Heat limit up to this much in all.
 const HEAT_CAP_LIMIT := 6
 const PATTERN_TYPES := ["attack", "skill", "power", "any"]
@@ -65,7 +66,7 @@ const ALIGN_LIMIT := 6
 const ANNEAL_LIMIT := 40
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
-const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_shard", "turn_wax", "on_burn", "retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
+const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_shard", "turn_wax", "on_burn", "on_splinter", "retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
 	"turn_splinter", "splinter_power", "break_guard", "scorch_hold", "weak_guard", "omen_ward", "held_guard", "turn_wind",
 	"turn_set", "kept_blast", "turn_mote", "mote_blast", "far_guard", "far_strength",
@@ -154,7 +155,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
 			or (effect.has("hits") and (not _natural(effect.hits) or effect.hits == 0)):
 		return false
-	if effect.kind in ["on_pattern", "on_emerge", "on_shard", "on_burn"]:
+	if effect.kind in ["on_pattern", "on_emerge", "on_shard", "on_burn", "on_splinter"]:
 		return allow_conditional and effect.get("amount") == 1 and effect.get("effects") is Array and not effect.effects.is_empty() \
 			and effect.effects.all(func(bonus): return bonus is Dictionary and bonus.get("kind") in TRIGGERED_EFFECTS \
 				and (_natural(bonus.get("amount")) and bonus.amount > 0 if bonus.kind == "blast" else _valid_card_effect(bonus, status_names, false)))
@@ -243,7 +244,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return allow_conditional and effect.amount > 0
 		"wax":
 			return effect.amount > 0 and effect.amount <= 20
-		"burn":
+		"burn", "recast":
 			return allow_conditional and effect.amount > 0 and effect.amount <= 20
 		"kept_heat":
 			return allow_conditional and effect.amount > 0 and effect.amount <= 20
@@ -251,7 +252,7 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return allow_conditional and effect.amount > 0 and effect.amount <= HEAT_CAP_LIMIT
 		"retain_guard", "exhaust_guard", "block_omens", "attack_omens", "area_omens", "attack_exhaust", "attack_fulfilled", \
 				"attack_held", "block_held", "area_held", "attack_motes", "area_motes", "block_motes", \
-				"attack_shards", "area_shards", "block_shards", "attack_burnt", "area_burnt", "block_burnt":
+				"attack_shards", "area_shards", "block_shards", "attack_burnt", "area_burnt", "block_burnt", "attack_vuln":
 			return allow_conditional and effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit >= effect.bonus
 		"unseal", "unseal_latest", "unseal_all", "echo_omen", "hasten", "rechart", "dawn_echo", "scorch_hold", "vulnerable_hold", "double_vulnerable":
@@ -476,7 +477,7 @@ func _played_card(state: Dictionary, instance: Dictionary) -> Dictionary:
 
 func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
-		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_fault", "double_vulnerable",
+		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_vuln", "attack_fault", "double_vulnerable",
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
 				"strip_block", "breach_bonus", "copy_poison"] \
 				or effect.get("target") == "enemy":
@@ -1267,6 +1268,11 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			_gain_block(state, player, maxi(0, amount + exhaust_bonus(effect, motes_played(state.piles.exhaust)) + int(player.status.dexterity)))
 		"wax":
 			_wax_omens(state, amount, player.name)
+		"recast":
+			_recast(state, amount)
+		"attack_vuln":
+			var stacks: int = state.enemies[enemy_index].status.vulnerable
+			_strike(state, player, [enemy_index], amount + exhaust_bonus(effect, stacks), effect.get("hits", 1))
 		"burn":
 			_burn_omens(state, amount)
 		"attack_burnt":
@@ -1478,6 +1484,24 @@ func _apply_card_bonuses(state: Dictionary, effects: Array, target: int) -> void
 		if state.player.hp == 0:
 			break
 		_card_effect(state, bonus, target)
+
+# Recast returns the newest exhausted cards to hand, free this turn. Copper Splinters and other made cards stay gone.
+func _recast(state: Dictionary, amount: int) -> void:
+	for _index in range(amount):
+		if state.piles.hand.size() >= HAND_LIMIT:
+			return
+		var found := -1
+		for index in range(state.piles.exhaust.size() - 1, -1, -1):
+			if not definitions[state.piles.exhaust[index].card].get("combat_only", false) and state.piles.exhaust[index].card != SPLINTER:
+				found = index
+				break
+		if found < 0:
+			return
+		var instance: Dictionary = state.piles.exhaust.pop_at(found)
+		instance["free"] = true
+		state.piles.hand.append(instance)
+		state["recast"] = int(state.get("recast", 0)) + 1
+		_log(state, "recast", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid})
 
 # Wax raises the damage and Block of every waiting Omen.
 const WAX_KINDS := ["attack", "area", "block"]
@@ -1931,6 +1955,12 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		_trigger_temper_blast(state)
 	if instance.card == MOTE:
 		_trigger_mote_blast(state)
+	var splinter_powers := _power_triggers(state, "on_splinter") if instance.card == SPLINTER and enemy_index >= 0 else []
+	if not splinter_powers.is_empty():
+		for power in splinter_powers:
+			for bonus in power.effects:
+				state.actionQueue.append({"type": "item_effect", "source": power.source, "effect": bonus.duplicate(true), "target": enemy_index})
+		_drain_action_queue(state)
 	if instance.card == SHARD:
 		for power in _power_triggers(state, "on_shard"):
 			for bonus in power.effects:
