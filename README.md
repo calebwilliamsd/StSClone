@@ -172,7 +172,7 @@ In Kilnward, look for **The Copper Auction**, **The Cooling Trough** and **The I
 
 The Mute Belfry has eight events of its own besides the last bellrope. You can trade a card for one you cannot see, swap a relic, or sit with a sleeping ringer. `dist/Bellwrought-Belfry-Events.mp4` walks through all eight.
 
-Each region now has thirteen events. The newest twelve add harder trades, such as a relic that comes with a curse or a removal paid for in gold or maximum HP.
+All 50 events are in: seventeen in each of the first two regions and sixteen in the Mute Belfry. The newest add harder trades, such as a relic that comes with a curse or a removal paid for in gold or maximum HP.
 
 Choose **The Slagwright**, **Guard Break** and seed 3 in the 3D combat demo. After its first turn the Slagwright wears three Mantle layers. Aim Hanging Weight to see the forecast shed one layer and give you 1 Scorch. Two hits cut Slag Cast from 20 to 12. The fight is recorded in `dist/Bellwrought-Slagwright.mp4`. New campaigns can meet the Slagwright in a Kilnward elite room.
 

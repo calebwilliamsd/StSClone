@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Campaign.MORE_EVENTS_VERSION
+const VERSION := Campaign.LAST_EVENTS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -501,7 +501,9 @@ func _event_offers(room: Dictionary) -> Dictionary:
 			choice.reward = choice.get("reward", {})
 			choice.selection = choice.get("selection", "")
 			if choice.reward.has("heal"):
-				choice.reward.heal = mini(choice.reward.heal, state.maxHp - state.hp)
+				# A maximum HP cost lowers the ceiling before the heal lands.
+				var ceiling: int = state.maxHp - choice.cost.get("max_hp", 0)
+				choice.reward.heal = mini(choice.reward.heal, maxi(0, ceiling - mini(state.hp, ceiling)))
 			if choice.reward.has("relic"):
 				var relics := _available_relics()
 				if not relics.is_empty():

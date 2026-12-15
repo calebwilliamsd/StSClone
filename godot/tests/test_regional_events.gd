@@ -6,9 +6,12 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Events = preload("res://scripts/campaign_events.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Policy = preload("res://tests/campaign_policy.gd")
-const EXPECTED_CHECKS := 78
+const EXPECTED_CHECKS := 111
 const TIDE_IDS := ["salvage_barge", "brine_font", "pilots_chart", "wreckers_lantern", "gull_market"]
 const KILN_IDS := ["slag_heap", "apprentice_bench", "bellows_shrine", "ash_cartographer", "quench_barrel"]
+const LAST_IDS := [["ballast_hold", "tidecallers_debt", "pearl_diver", "harbor_chapel"],
+	["bone_kiln", "smelters_strike", "assay_office", "cinder_road"],
+	["hollow_organ", "tower_crows", "empty_pews"]]
 const MORE_IDS := [["drowned_buoy", "net_mender", "customs_house", "lighthouse_larder"],
 	["cracked_kiln", "glass_wager", "tinder_market", "furnace_grate"],
 	["rope_loft", "muffled_bell", "alms_box", "founders_workshop"]]
@@ -22,6 +25,7 @@ func _initialize() -> void:
 	_verify_versions()
 	_verify_policy()
 	_verify_more()
+	_verify_last()
 	# A script error ends a section early without failing it, so the count is checked too.
 	_check("every regional event check ran", checks == EXPECTED_CHECKS - 1)
 	print("Regional event checks: %d total, %d failed" % [checks, failures])
@@ -178,7 +182,7 @@ func _price_relics(run: RefCounted) -> Array:
 func _verify_versions() -> void:
 	var tide_ids: Array = Events.TIDEWORKS.map(func(event): return event.id)
 	var kiln_ids: Array = Events.KILNWARD.map(func(event): return event.id)
-	_check("each of the two regions has thirteen events at version 115", tide_ids.size() == 13 and kiln_ids.size() == 13
+	_check("each of the two regions has seventeen events at version 116", tide_ids.size() == 17 and kiln_ids.size() == 17
 		and TIDE_IDS.all(func(id): return id in tide_ids) and KILN_IDS.all(func(id): return id in kiln_ids))
 	_check("the new events start at version 111", Events.TIDEWORKS.filter(func(event): return event.since == Campaign.REGIONAL_EVENTS_VERSION).size() == 5
 		and Events.KILNWARD.filter(func(event): return event.since == Campaign.REGIONAL_EVENTS_VERSION).size() == 5
@@ -393,3 +397,151 @@ func _verify_more() -> void:
 	_check("the planner takes an offer at most version 115 events", engaged.size() >= 9)
 	var calm := _event(0, "drowned_buoy", {"hp": 60, "maxHp": 60})
 	_check("the planner does not take a curse for a relic lightly", planner.event_choice(_seen(calm), calm.state.offers).id != "pry")
+
+func _upgraded_deck(run: RefCounted) -> RefCounted:
+	run.state.deck[0] = {"card": run.state.deck[0], "upgraded": true}
+	return run
+
+func _verify_last() -> void:
+	var deck := ["bellHammer", "closeShutters", "bellHammer"]
+	var ballast := _event(0, "ballast_hold", {"deck": deck.duplicate(), "potions": [null, null, null]})
+	_check("throwing a card overboard removes it and gives a potion", ballast.choose_event("dump", 1).ok
+		and ballast.state.deck == ["bellHammer", "bellHammer"] and ballast.state.potions[0] != null)
+	_check("the overboard card needs a free potion slot",
+		_refused(_event(0, "ballast_hold", {"potions": ["emberTonic", "emberTonic", "emberTonic"]}), "dump", 0))
+	var stores := _event(0, "ballast_hold", {"gold": 30})
+	var before := _upgraded_count(stores)
+	_check("the stores upgrade 2 random cards for 24 gold", stores.choose_event("stores").ok and stores.state.gold == 6
+		and _upgraded_count(stores) == before + 2)
+
+	var debt := _event(0, "tidecallers_debt", {"gold": 0})
+	var size: int = debt.state.deck.size()
+	_check("the Tidecaller pays 80 gold for a Silt Knot", debt.choose_event("accept").ok and debt.state.gold == 80
+		and debt.state.deck.size() == size + 1 and debt.state.deck.back() == Events.SILT_KNOT)
+	var sharpen := _event(0, "tidecallers_debt")
+	size = sharpen.state.deck.size()
+	_check("she upgrades the chosen card for a Silt Knot", sharpen.choose_event("bargain", 0).ok and sharpen.state.deck[0] is Dictionary
+		and sharpen.state.deck[0].upgraded and sharpen.state.deck.size() == size + 1 and sharpen.state.deck.back() == Events.SILT_KNOT)
+
+	var diver := _event(0, "pearl_diver", {"potions": [null, "emberTonic", null]})
+	var pearl: String = _choice(diver, "swap").reward.relic
+	_check("the diver trades a held potion for an unowned relic", pearl not in diver.state.relics and diver.choose_event("swap", 1).ok
+		and diver.state.potions == [null, null, null] and pearl in diver.state.relics)
+	var oil := _event(0, "pearl_diver", {"gold": 50, "maxHp": 60, "hp": 40})
+	_check("her oil gives 5 maximum HP for 45 gold", oil.choose_event("oil").ok and oil.state.gold == 5 and oil.state.maxHp == 65
+		and oil.state.hp == 40)
+
+	var chapel := _event(0, "harbor_chapel", {"maxHp": 60, "hp": 60})
+	before = _upgraded_count(chapel)
+	_check("a blessing costs 2 maximum HP for 2 random upgrades", chapel.choose_event("pray").ok and chapel.state.maxHp == 58
+		and _upgraded_count(chapel) == before + 2)
+	var altar := _upgraded_deck(_event(0, "harbor_chapel", {"maxHp": 60, "hp": 30, "deck": deck.duplicate()}))
+	altar._refresh_event_choices(altar.state.offers)
+	_check("the altar takes an upgraded card for 20 HP and 3 maximum HP", _choice(altar, "offer").indices == [0]
+		and altar.choose_event("offer", 0).ok and altar.state.deck == ["closeShutters", "bellHammer"] and altar.state.hp == 50
+		and altar.state.maxHp == 63)
+
+	var kiln := _event(1, "bone_kiln", {"maxHp": 60, "hp": 60, "relics": ["copperLatch"]})
+	_check("the bone kiln grinds a relic into 8 maximum HP", kiln.choose_event("grind", 0).ok and kiln.state.relics.is_empty()
+		and kiln.state.maxHp == 68)
+	var fired := _event(1, "bone_kiln", {"deck": deck.duplicate(), "potions": [null, null, null]})
+	_check("firing a card changes it and gives a potion", fired.choose_event("fire", 1).ok and fired.state.deck.size() == 3
+		and fired.state.deck[1] != "closeShutters" and fired.state.potions[0] != null)
+
+	var picket := _event(1, "smelters_strike")
+	before = _upgraded_count(picket)
+	size = picket.state.deck.size()
+	_check("joining the picket gives 2 random upgrades and a Silt Knot", picket.choose_event("join").ok
+		and _upgraded_count(picket) == before + 2 and picket.state.deck.size() == size + 1 and picket.state.deck.back() == Events.SILT_KNOT)
+	var fund := _event(1, "smelters_strike", {"gold": 30, "hp": 30, "maxHp": 60})
+	before = _upgraded_count(fund)
+	_check("the strike fund heals 10 and upgrades 1 random card for 30 gold", fund.choose_event("fund").ok and fund.state.gold == 0
+		and fund.state.hp == 40 and _upgraded_count(fund) == before + 1)
+
+	var assay := _upgraded_deck(_event(1, "assay_office", {"deck": deck.duplicate(), "potions": [null, null, null]}))
+	assay._refresh_event_choices(assay.state.offers)
+	_check("the assay takes an upgraded card for a potion", assay.choose_event("assay", 0).ok
+		and assay.state.deck == ["closeShutters", "bellHammer"] and assay.state.potions[0] != null)
+	_check("the assay needs an upgraded card", _refused(_event(1, "assay_office", {"deck": deck.duplicate()}), "assay", 0))
+	var recast := _event(1, "assay_office", {"deck": deck.duplicate()})
+	_check("a recast copies the chosen card and adds a Silt Knot", recast.choose_event("cast", 1).ok
+		and recast.state.deck == ["bellHammer", "closeShutters", "bellHammer", "closeShutters", Events.SILT_KNOT])
+
+	var road := _event(1, "cinder_road", {"potions": ["emberTonic", null, null]})
+	var kit: String = _choice(road, "barter").reward.card
+	_check("a porter trades a potion for an upgraded travelling card", kit in ["neutralPackframe", "neutralTrailRations", "neutralWaystone", "neutralRidgeLine"]
+		and road.choose_event("barter", 0).ok and road.state.potions == [null, null, null] and road.state.deck.back() == {"card": kit, "upgraded": true})
+	var load := _event(1, "cinder_road", {"hp": 30, "potions": [null, null, null]})
+	_check("helping with the load costs 5 HP to upgrade a card and take a potion", load.choose_event("carry", 0).ok and load.state.hp == 25
+		and load.state.deck[0] is Dictionary and load.state.deck[0].upgraded and load.state.potions[0] != null)
+
+	var organ := _upgraded_deck(_event(2, "hollow_organ", {"deck": deck.duplicate(), "maxHp": 60, "hp": 60}))
+	organ._refresh_event_choices(organ.state.offers)
+	_check("the organ takes an upgraded card for 6 maximum HP", organ.choose_event("silence", 0).ok
+		and organ.state.deck == ["closeShutters", "bellHammer"] and organ.state.maxHp == 66)
+	var played := _event(2, "hollow_organ", {"deck": deck.duplicate(), "maxHp": 60, "hp": 60})
+	_check("playing the organ costs 4 HP to change a card and gives 3 maximum HP", played.choose_event("play", 1).ok
+		and played.state.hp == 56 and played.state.maxHp == 63 and played.state.deck.size() == 3 and played.state.deck[1] != "closeShutters")
+
+	var crows := _event(2, "tower_crows", {"relics": ["copperLatch"]})
+	var shiny: String = _choice(crows, "feed").reward.card
+	_check("the crows trade a relic for an upgraded card", shiny in ["neutralBriarScreen", "neutralFallowWard", "neutralInkknife", "neutralForkedGust"]
+		and crows.choose_event("feed", 0).ok and crows.state.relics.is_empty() and crows.state.deck.back() == {"card": shiny, "upgraded": true})
+	var chased := _event(2, "tower_crows", {"hp": 30, "maxHp": 60, "potions": [null, null, null]})
+	_check("chasing the crows costs 4 HP for a potion and 2 maximum HP", chased.choose_event("shoo").ok and chased.state.hp == 26
+		and chased.state.maxHp == 62 and chased.state.potions[0] != null)
+
+	var pew := _event(2, "empty_pews", {"hp": 20, "maxHp": 60})
+	_check("sleeping on a pew costs 3 maximum HP and heals 25", pew.choose_event("rest").ok and pew.state.maxHp == 57 and pew.state.hp == 45)
+	var tired := _event(2, "empty_pews", {"hp": 40, "maxHp": 60})
+	_check("the pew shows the heal the lower maximum allows", _choice(tired, "rest").detail.contains("Recover 17 HP")
+		and tired.choose_event("rest").ok and tired.state.hp == 57)
+	_check("sleeping is refused when the lower maximum leaves nothing to heal", _refused(_event(2, "empty_pews", {"hp": 58, "maxHp": 60}), "rest"))
+	var verse := _event(2, "empty_pews", {"maxHp": 60, "hp": 60, "deck": deck.duplicate()})
+	_check("scratching out a verse removes the chosen card for 3 maximum HP", verse.choose_event("carve", 1).ok
+		and verse.state.deck == ["bellHammer", "bellHammer"] and verse.state.maxHp == 63)
+
+	_check("no last Mute Belfry event pays gold", Events.BELFRY.filter(func(event): return event.id in LAST_IDS[2]).all(
+		func(event): return event.choices.all(func(choice): return not choice.get("reward", {}).has("gold"))))
+	var pools := [Events.TIDEWORKS, Events.KILNWARD, Events.BELFRY]
+	_check("the regions gain four, four and three events at version 116", range(3).all(func(act): return pools[act].filter(
+		func(event): return event.since == Campaign.LAST_EVENTS_VERSION).map(func(event): return event.id) == LAST_IDS[act]))
+	_check("the game has all 50 events", pools.reduce(func(sum, pool): return sum + pool.size(), 0) == 50)
+	var older_only := true
+	var reached := {}
+	for seed in range(80):
+		for version in [Campaign.MORE_EVENTS_VERSION, Campaign.LAST_EVENTS_VERSION]:
+			var run := Run.new(seed, [], 3, 0, version)
+			for act in range(3):
+				if act > 0:
+					run.state.act = act
+					run._open_act()
+				for floor in run.state.map:
+					for node in floor:
+						if node.kind != "event":
+							continue
+						var id: String = run._roll_event(run._rooms[node.id]).id
+						if version == Campaign.MORE_EVENTS_VERSION:
+							older_only = older_only and LAST_IDS.all(func(ids): return id not in ids)
+						else:
+							reached[id] = true
+	_check("version 115 runs never roll a version 116 event", older_only)
+	_check("every version 116 event turns up", LAST_IDS.all(func(ids): return ids.all(func(id): return reached.has(id))))
+
+	var planner := Policy.new()
+	var legal := true
+	var engaged := {}
+	for act in range(3):
+		for id in LAST_IDS[act]:
+			for resources in [{"hp": 60, "gold": 120}, {"hp": 20, "gold": 10},
+					{"hp": 30, "gold": 50, "relics": ["copperLatch"], "potions": ["emberTonic", null, null], "deck": deck.duplicate()}]:
+				var run := _event(act, id, resources)
+				if resources.has("relics"):
+					_upgraded_deck(run)
+					run._refresh_event_choices(run.state.offers)
+				var pick := planner.event_choice(_seen(run), run.state.offers)
+				legal = legal and run.choose_event(pick.id, pick.index).ok
+				if pick.id != "leave":
+					engaged[id] = true
+	_check("the planner makes a legal choice at every version 116 event, with relics, potions and upgraded cards to trade", legal)
+	_check("the planner takes an offer at most version 116 events", engaged.size() >= 8)

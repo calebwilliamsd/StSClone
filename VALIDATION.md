@@ -52,6 +52,19 @@
 
 - Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
 
+## December 15, 2026 — The last eleven events
+
+- Campaign version 116 adds eleven events, completing the 50: four each in the Tideworks and the Kilnward and three in the Mute Belfry. New pairings include a removal or an upgraded card's sale for a potion, maximum HP or healing, a transform that also pays out, and gold or an upgrade paid for with a curse.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 111 regional event, 56 Belfry event, 18 Kilnward event, 148 act, 654 combat, 4 display, 257 Glasswright, 250 Starreader, 324 Bellkeeper, 243 Mothbinder, 161 oath, 102 neutral card, 38 campaign relic, 22 save and 153 slice checks passed, along with the map and campaign screen checks.
+- An independent review found that a heal with a maximum HP cost was shown and capped against the old maximum, which is now fixed. It also found a random upgrade that could be shown with nothing left to upgrade, and two choices too close to older ones; both choices were redone. The planner test now also gives the bot relics, a potion and an upgraded card to trade. Event text now uses American spelling throughout.
+
+| Final values | v114 | v115 | v116 |
+|---|---:|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,470 (35.0%) | 1,426 (34.0%) | 1,421 (33.8%) |
+| Final measure, Mothbinder, 40000–44199 | 1,422 (33.9%) | 1,352 (32.2%) | 1,371 (32.6%) |
+
+- Wins out of 4,200. The last eleven events leave win rates about where version 115 had them. Together, the 23 events of versions 115 and 116 make runs about 1 point harder on these seeds. That is an open balance item for a later pass over all 50 events.
+
 ## December 15, 2026 — Four more events in each region
 
 - Campaign version 115 adds four events to each region, for 39 of 50. They reuse the existing event terms. New pairings are a relic with a curse, an HP cost together with a maximum HP cost, and gold or maximum HP paid for a chosen removal or copy.

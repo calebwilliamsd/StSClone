@@ -255,7 +255,7 @@ func _verify_policy() -> void:
 			var before: Dictionary = run.state.duplicate(true)
 			var pick := planner.event_choice(visible, run.state.offers)
 			chosen[id] = chosen.get(id, true) and run.state == before and run.choose_event(pick.id, pick.index).ok
-	_check("the planner makes a legal choice at every Belfry event", chosen.size() == 12 and chosen.values().all(func(ok): return ok))
+	_check("the planner makes a legal choice at every Belfry event", chosen.size() == 15 and chosen.values().all(func(ok): return ok))
 	var room := func(id: String, kind: String, next: Array) -> Dictionary: return {"id": id, "kind": kind, "next": next}
 	var base := {"character": Characters.BELLKEEPER, "act": 2, "current": "a", "hp": 60, "maxHp": 72, "gold": 120, "relics": ["copperLatch"], "potions": [null, null, null],
 		"deck": ["bringItDown", Events.SILT_KNOT, "closeShutters"], "map": [[room.call("a", "event", ["b"])], [room.call("b", "fight", ["c"]), room.call("x", "shop", ["c"])], [room.call("c", "boss", [])]]}
