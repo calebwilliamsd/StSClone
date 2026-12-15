@@ -346,7 +346,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					var best_score := -1
 					if planner == null:
 						for id in offers:
-							var card: Dictionary = Content.cards()[id]
+							var card: Dictionary = Content.cards(version)[id]
 							var score: int = 10 if card["type"] == "attack" else 5
 							if score > best_score:
 								best_score = score
@@ -1231,7 +1231,7 @@ func _verify_trial() -> void:
 		and run.state.relics == before.relics and run.state.potions == before.potions
 		and run.state.hp == mini(before.maxHp, before.hp + Campaign.TRIAL_RECOVERY)
 		and run.state.combatSeed != before.combatSeed and not run.choose_trial(true).ok)
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(run.state.version))
 	var options: Dictionary = run.combat_options()
 	var battle := rules.start(options)
 	rules.dispatch(battle, {"type": "end"})
@@ -3660,6 +3660,7 @@ func _verify_tideworks_events() -> void:
 	_check("Each new event can be left without changing inventory, health, gold or reward RNG", all_declined)
 
 	var live := Run.new(42, Content.deck_presets().pressure, 3, 0, Characters.LODESTAR_REWARDS_VERSION)
+	var live_rules := Rules.new(Content.cards(live.state.version))
 	var reached := false
 	for room_id in _path_to_kind(live, "event"):
 		if not live.enter(room_id).ok:
@@ -3668,8 +3669,8 @@ func _verify_tideworks_events() -> void:
 			reached = true
 			break
 		if live.state.phase == "combat":
-			var battle := rules.start(live.combat_options())
-			if not _play_visible_combat(rules, battle, false, true) or battle.result != "victory" \
+			var battle := live_rules.start(live.combat_options())
+			if not _play_visible_combat(live_rules, battle, false, true) or battle.result != "victory" \
 					or not live.finish_combat(battle).ok or not live.choose_reward("skip").ok:
 				break
 		elif not _finish_fast(live) or not live.continue_route().ok:

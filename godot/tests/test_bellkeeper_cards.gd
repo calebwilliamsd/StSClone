@@ -11,8 +11,10 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Tactics = preload("res://tests/tactical_policy.gd")
 
 const EXPECTED_CHECKS := 324
+# The cards as they were before the Recast rework; test_bell_foundry.gd checks the new ones.
+const OLD := Characters.BELL_FOUNDRY_VERSION - 1
 
-var rules := Rules.new()
+var rules := Rules.new(Content.cards(OLD))
 var checks := 0
 var failures := 0
 
@@ -549,7 +551,7 @@ func _test_copperwork() -> void:
 	for bad in [["scrapHammer", {"kind": "attack_exhaust", "amount": 7, "bonus": 1}], ["deepToll", {"kind": "attack_heavy", "amount": 14, "bonus": 1}],
 			["meltDown", {"kind": "smelt", "amount": 0}], ["patchedHull", {"kind": "turn_splinter", "amount": 1}],
 			["patchedHull", {"kind": "splinter_power", "amount": 1}], ["patchedHull", {"kind": "break_guard", "amount": 1}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s is rejected" % bad[1].kind, Rules.new(definitions).validation_error.ends_with(bad[0]))
 
@@ -706,7 +708,7 @@ func _test_long_watch() -> void:
 	for bad in [["swungBell", {"kind": "attack_held", "amount": 7, "bonus": 4}], ["bracedBeam", {"kind": "block_held", "amount": 6, "bonus": 0, "limit": 9}],
 			["checkTheRopes", {"kind": "wind", "amount": 0}], ["checkTheRopes", {"kind": "held_guard", "amount": 1}],
 			["checkTheRopes", {"kind": "turn_wind", "amount": 1}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], Rules.new(definitions).validation_error.ends_with(bad[0]))
 
@@ -842,7 +844,7 @@ func _test_faultline() -> void:
 	deep.piles.hand = deep.piles.hand.filter(func(item): return item.card != "closeShutters")
 	_play(deep, "widenTheFault")
 	_check("Widen the Fault+ draws 2", deep.piles.hand.size() == 2)
-	var costs := Content.cards()
+	var costs := Content.cards(OLD)
 	_check("the Faultline cards cost what they say", ["hairlineTap", "splitTheSeam", "shoreUp", "widenTheFault", "groundShock", "rubbleWall",
 		"bringItDown", "endlessTremor"].map(func(id): return costs[id].cost) == [1, 1, 1, 0, 1, 1, 2, 1])
 	for plan in [["hairlineTap", "bringItDown"], ["widenTheFault", "splitTheSeam"], ["groundShock", "bringItDown"], ["endlessTremor", "bringItDown"], ["rubbleWall", "hairlineTap"]]:
@@ -867,7 +869,7 @@ func _test_faultline() -> void:
 	for bad in [["splitTheSeam", {"kind": "attack_fault", "amount": 5, "bonus": 0}], ["shoreUp", {"kind": "cracked", "effects": []}],
 			["widenTheFault", {"kind": "double_vulnerable", "amount": 2}], ["rubbleWall", {"kind": "fault_guard", "amount": 0}],
 			["shoreUp", {"kind": "fault_guard", "amount": 3}], ["endlessTremor", {"kind": "vulnerable_hold", "amount": 2}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -1016,7 +1018,7 @@ func _test_pealwork() -> void:
 	_check("Change Ringer and Round of Bells need a target; Rope Sally, Plain Hunt and Call Change do not",
 		_find(aims, "changeRinger").target and _find(aims, "roundOfBells").target and not _find(aims, "ropeSally").target and not _find(aims, "plainHunt").target
 		and not _find(aims, "callChange").target)
-	var costs := Content.cards()
+	var costs := Content.cards(OLD)
 	_check("the Pealwork cards cost what they say", ["changeRinger", "ropeSally", "tenorStrike", "callChange", "roundOfBells", "plainHunt",
 		"grandsire", "quarterPeal"].map(func(id): return costs[id].cost) == [1, 1, 0, 0, 1, 1, 2, 0])
 	for bad in [{"kind": "peal", "amount": 1, "effects": [{"kind": "block", "amount": 1}]},
@@ -1024,10 +1026,10 @@ func _test_pealwork() -> void:
 			{"kind": "peal", "effects": [{"kind": "block", "amount": 1}]},
 			{"kind": "peal", "amount": 3, "effects": []},
 			{"kind": "peal", "amount": 3, "effects": [{"kind": "peal", "amount": 3, "effects": [{"kind": "block", "amount": 1}]}]}]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions.ropeSally.effects[1] = bad
 		_check("malformed Pealing is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
-	var spawner := Content.cards()
+	var spawner := Content.cards(OLD)
 	spawner.ropeSally.effects = [{"kind": "create", "card": "changeRinger", "amount": 1}]
 	_check("no card may create a Pealing card", not Rules.new(spawner).validation_error.is_empty())
 
@@ -1189,7 +1191,7 @@ func _test_recasting() -> void:
 		_find(aims, "openingRound").target and _find(aims, "foundersBell").target and not _find(aims, "shatterToll").target
 		and not _find(aims, "lastChange").target and not _find(more, "mutedClapper").target and not _find(more, "swarfShield").target
 		and not _find(more, "rewindTheFrame").target)
-	var costs := Content.cards()
+	var costs := Content.cards(OLD)
 	_check("the Recasting cards cost what they say and keep what they say", ["mutedClapper", "openingRound", "swarfShield", "shatterToll",
 		"rewindTheFrame", "foundersBell", "lastChange"].map(func(id): return costs[id].cost) == [0, 1, 0, 1, 1, 2, 1]
 		and costs.mutedClapper.retain and costs.foundersBell.retain and costs.lastChange.exhaust)
@@ -1233,7 +1235,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var rewards: Dictionary = Rewards.cards()
-	var all_cards: Dictionary = Content.cards()
+	var all_cards: Dictionary = Content.cards(OLD)
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
 	_check("all sixty-one added cards are included in the seventy-five Bellkeeper definitions",

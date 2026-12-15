@@ -1086,6 +1086,8 @@ func _render() -> void:
 			lines.append("%s  ·  Follow %d, +1 Energy and draw 1" % [event.source, event.follows])
 		elif event.kind == "burst_poison":
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
+		elif event.kind == "recast":
+			lines.append("Recast %s" % event.card)
 		elif event.kind == "wax":
 			lines.append("%s  ·  Wax %d on %d Omen%s" % [event.source, event.amount, event.omens, "" if event.omens == 1 else "s"])
 		elif event.kind == "omen_burn":
@@ -1760,8 +1762,14 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("When you complete a Pattern:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
 			"wax":
 				parts.append("Wax %d" % amount)
+			"recast":
+				parts.append("Recast" if amount == 1 else "Recast %d" % amount)
+			"attack_vuln":
+				parts.append("Deal %d%s\n+%d per Vulnerable (max +%d)" % [amount, " × %d" % effect.hits if effect.get("hits", 1) > 1 else " damage", effect.bonus, effect.limit])
+			"on_splinter":
+				parts.append("Each Splinter:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
 			"burn":
-				parts.append("Burn every Omen" if amount >= 20 else "Burn %d Omen%s" % [amount, "" if amount == 1 else "s"])
+				parts.append("Burn all Omens" if amount >= 20 else "Burn %d Omen%s" % [amount, "" if amount == 1 else "s"])
 			"attack_burnt":
 				parts.append("Deal %d damage\n+%d per Omen burned" % [amount, effect.bonus])
 			"area_burnt":
@@ -2061,6 +2069,8 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
 	if JSON.stringify(card.effects).contains("\"wax\"") or card.effects.any(func(effect): return effect.kind == "turn_wax"):
 		detail += "\nWax: every waiting Omen deals and blocks that much more."
+	if card.effects.any(func(effect): return effect.kind == "recast"):
+		detail += "\nRecast: return the newest exhausted card to your hand. It costs 0 this turn. Copper Splinters stay exhausted."
 	if card.effects.any(func(effect): return effect.kind == "burn"):
 		detail += "\nBurn: remove Omens from the front without resolving them. A Far Omen counts as two."
 	if card.effects.any(func(effect): return effect.kind in ["attack_shards", "area_shards", "block_shards"]):

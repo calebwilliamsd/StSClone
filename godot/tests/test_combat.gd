@@ -180,14 +180,16 @@ func _verify_sounding(rules: RefCounted) -> void:
 	_check("the Anchor remains a legal target when the Saltcoil falls first",
 		_play(rules, rush, "bellHammer", 0) and rush.result == null
 		and _play(rules, rush, "bellHammer", 1) and rush.enemies[1].hp == 15)
+	# Backwash and Rivercoat changed in the Bellkeeper rework, so these fights use the cards from before it.
+	var bell_v120 := Rules.new(Content.cards(Characters.BELL_FOUNDRY_VERSION - 1))
 	var poison_options := _options(["hangingWeight", "backwash", "copperSplinter"], "saltcoil")
-	var poison: Dictionary = rules.start(poison_options)
+	var poison: Dictionary = bell_v120.start(poison_options)
 	_check("an Anchor about to die from Poison still powers the earlier Sounding",
-		_play(rules, poison, "hangingWeight", 1) and _play(rules, poison, "backwash", 1)
-		and _play(rules, poison, "copperSplinter", 1) and poison.enemies[1].hp == 3
-		and rules.dispatch(poison, {"type": "end"}).ok and poison.player.hp == 46 and poison.enemies[1].hp == 0
+		_play(bell_v120, poison, "hangingWeight", 1) and _play(bell_v120, poison, "backwash", 1)
+		and _play(bell_v120, poison, "copperSplinter", 1) and poison.enemies[1].hp == 3
+		and bell_v120.dispatch(poison, {"type": "end"}).ok and poison.player.hp == 46 and poison.enemies[1].hp == 0
 		and poison.events.any(func(event): return event.kind == "sounding_strike" and event.linked)
-		and rules.replay(poison_options, poison.commands) == poison)
+		and bell_v120.replay(poison_options, poison.commands) == poison)
 
 func _verify_spill(rules: RefCounted) -> void:
 	var options := _options(Content.starting_deck(), "dross_saint")
@@ -2664,13 +2666,14 @@ func _initialize() -> void:
 	var relic_state := rules.start(relic_options)
 	_check("Spare Ratchet draws a sixth opening card",
 		relic_state.piles.hand.size() == 6 and relic_state.relicUsed.spareRatchet)
-	var plate_state := rules.start({"seed": 42, "encounter": "carillon",
+	var bell_v120 := Rules.new(Content.cards(Characters.BELL_FOUNDRY_VERSION - 1))
+	var plate_state := bell_v120.start({"seed": 42, "encounter": "carillon",
 		"deck": ["steadyRinging", "rivercoat"], "relics": ["kettlePlate"]})
-	_play(rules, plate_state, "steadyRinging")
+	_play(bell_v120, plate_state, "steadyRinging")
 	_check("Kettle Plate grants fixed Block after the first Power",
 		plate_state.player.block == 8 and plate_state.piles.powers.size() == 1
 		and plate_state.relicUsed.kettlePlate)
-	_play(rules, plate_state, "rivercoat")
+	_play(bell_v120, plate_state, "rivercoat")
 	_check("Kettle Plate does not trigger on the second Power",
 		plate_state.player.block == 15 and plate_state.piles.powers.size() == 2)
 

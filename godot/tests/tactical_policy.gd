@@ -690,6 +690,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"wax":
 				for pending in omens:
 					score += amount * pending.effects.filter(func(bonus): return bonus.kind in ["attack", "area", "block"]).size() * (0.75 if pending.get("wait", 0) > 0 else 0.9)
+			"recast":
+				score += 3.0 * mini(amount, visible.counts.get("exhaust", 0))
 			"burn":
 				burnt_now = 0
 				for _index in range(mini(amount, omens.size())):
@@ -842,7 +844,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				# The returning card is upgraded and free, so it is worth about a card and an Energy later.
 				if visible.counts.discard > 0:
 					score += 3.2 if amount == 1 else 2.6
-			"on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_wax", "on_burn":
+			"on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_wax", "on_burn", "on_splinter":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += 6.0 if longer_fight else 0.5
 			"blast":
@@ -898,7 +900,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_shards", "area_shards", "attack_burnt", "area_burnt", "attack_fault", "attack_plays", "attack_patterns", "attack_emerged", "attack_rot":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_shards", "area_shards", "attack_burnt", "area_burnt", "attack_vuln", "attack_fault", "attack_plays", "attack_patterns", "attack_emerged", "attack_rot":
 				if effect.kind == "attack_plays":
 					amount += int(effect.bonus) * int(visible.get("turn_plays", 0))
 				if effect.kind == "attack_patterns":
@@ -908,6 +910,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				if effect.kind in ["attack_motes", "area_motes"]:
 					amount += Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0)))
 					score -= _motes_waiting(visible, effect) * 3.0
+				if effect.kind == "attack_vuln" and effect_target >= 0:
+					amount += Rules.exhaust_bonus(effect, int(enemies[effect_target].status.get("vulnerable", 0)))
 				if effect.kind in ["attack_burnt", "area_burnt"]:
 					amount += Rules.exhaust_bonus(effect, burnt_now)
 				if effect.kind in ["attack_shards", "area_shards"]:

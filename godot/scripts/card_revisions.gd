@@ -6,6 +6,16 @@ const CURRENT := 0x7fffffff
 # Each entry holds the values that cards had before that campaign version. To change a released card,
 # edit its definition and add the old fields here. Newest entries come first.
 const EARLIER := [
+	# The Bellkeeper rework: Recast, Vulnerable payoffs and Splinter powers.
+	{"version": 121, "cards": {
+		"splitTheSeam": {"name":"Split the Seam","type":"attack","rarity":"common","cost":1,"retain":false,"exhaust":false,"effects":[{"kind":"attack_fault","amount":8,"bonus":5}],"upgrade":{"effects":[{"kind":"attack_fault","amount":10,"bonus":7}]}},
+		"ringTheFault": {"name":"Ring the Fault","type":"attack","rarity":"uncommon","cost":1,"retain":false,"exhaust":false,"effects":[{"kind":"status","target":"enemy","status":"vulnerable","amount":1},{"kind":"attack","amount":4}],"upgrade":{"effects":[{"kind":"status","target":"enemy","status":"vulnerable","amount":2},{"kind":"attack","amount":5}]}},
+		"bringItDown": {"name":"Bring It Down","type":"attack","rarity":"rare","cost":2,"retain":false,"exhaust":false,"effects":[{"kind":"attack_fault","amount":15,"bonus":10}],"upgrade":{"effects":[{"kind":"attack_fault","amount":19,"bonus":14}]}},
+		"quietTheRoom": {"name":"Quiet the Room","type":"skill","rarity":"common","cost":1,"retain":false,"exhaust":false,"effects":[{"kind":"status","target":"enemy","status":"weak","amount":2},{"kind":"block","amount":4}],"upgrade":{"effects":[{"kind":"status","target":"enemy","status":"weak","amount":2},{"kind":"block","amount":6}]}},
+		"verdigrisPoultice": {"name":"Verdigris Poultice","type":"skill","rarity":"uncommon","cost":1,"retain":false,"exhaust":true,"effects":[{"kind":"heal","amount":3},{"kind":"block","amount":3}],"upgrade":{"effects":[{"kind":"heal","amount":5},{"kind":"block","amount":3}]}},
+		"rivercoat": {"name":"Rivercoat","type":"power","rarity":"rare","cost":2,"retain":false,"exhaust":false,"effects":[{"kind":"status","target":"self","status":"dexterity","amount":2},{"kind":"block","amount":4}],"upgrade":{"effects":[{"kind":"status","target":"self","status":"dexterity","amount":3},{"kind":"block","amount":4}]}},
+		"backwash": {"name":"Backwash","type":"attack","rarity":"uncommon","cost":1,"retain":false,"exhaust":false,"effects":[{"kind":"area","amount":4},{"kind":"status","target":"enemy","status":"poison","amount":3}],"upgrade":{"effects":[{"kind":"area","amount":5},{"kind":"status","target":"enemy","status":"poison","amount":5}]}}
+	}},
 	# The Starreader rework: Wax and Burn.
 	{"version": 120, "cards": {
 		"starWash": {"name":"Moonwash","type":"attack","rarity":"common","cost":1,"retain":false,"exhaust":false,"effects":[{"kind":"attack","amount":4},{"kind":"omen","effects":[{"kind":"status","target":"enemy","status":"weak","amount":2}]}],"upgrade":{"effects":[{"kind":"attack","amount":6},{"kind":"omen","effects":[{"kind":"status","target":"enemy","status":"weak","amount":3}]}]}},
