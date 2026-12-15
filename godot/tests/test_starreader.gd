@@ -10,6 +10,8 @@ const Save = preload("res://scripts/run_save.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 
 const EXPECTED_CHECKS := 250
+# The cards as they were before the Wax and Burn rework; test_star_chart.gd checks the new ones.
+const OLD := Characters.STAR_CHART_VERSION - 1
 
 var checks := 0
 var failures := 0
@@ -38,8 +40,8 @@ func _initialize() -> void:
 	call_deferred("_exercise")
 
 func _exercise() -> void:
-	var rules := Rules.new()
-	var cards := Content.cards()
+	var rules := Rules.new(Content.cards(OLD))
+	var cards := Content.cards(OLD)
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
 	_check("Starreader registers seventy-five cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
 		and owned.size() == 75 and owned.all(func(id): return cards[id].has("upgrade"))
@@ -137,7 +139,7 @@ func _exercise() -> void:
 		and original.initial_deck.slice(4) == run.initial_deck.slice(4)
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
-		run.state.relics == ["dawnCompass"] and run.state.hp == 61
+		run.state.relics == ["dawnCompass"] and run.state.hp == Characters.starting_max_hp(Characters.STARREADER, Run.VERSION)
 		and run._reward_pool().size() == 73 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
@@ -334,10 +336,10 @@ func _verify_queued_guard_and_sweep(rules: RefCounted) -> void:
 	_check("The group Omen Weakens survivors and leaves the retained Wick available",
 		group.enemies[0].status.weak == 0 and group.enemies[1].status.weak == 1 and group.omens.is_empty()
 		and _hand(rules, group, "starPaleWick").uid == wick.uid)
-	var malformed := Content.cards()
+	var malformed := Content.cards(OLD)
 	malformed.starAstralVigil.type = "skill"
 	_check("An Omen guard effect requires a Power", not Rules.new(malformed).validation_error.is_empty())
-	malformed = Content.cards()
+	malformed = Content.cards(OLD)
 	malformed.starVigilMantle.effects[0].limit = 1
 	_check("Queued guard rejects a cap below the per-Omen bonus", not Rules.new(malformed).validation_error.is_empty())
 
@@ -486,7 +488,7 @@ func _verify_open_sky(rules: RefCounted) -> void:
 	for bad in [["starPlumbLine", {"kind": "attack_omens", "amount": 6, "bonus": 3}], ["starTwinDawn", {"kind": "echo_omen", "amount": 2}],
 			["starOpenSky", {"kind": "unseal_blast", "amount": 3}], ["starTwinDawn", {"kind": "dawn_echo", "amount": 1}],
 			["starLongComet", {"kind": "omen", "effects": [{"kind": "unseal_all", "amount": 1}]}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
 
@@ -626,7 +628,7 @@ func _verify_kept_stars(rules: RefCounted) -> void:
 
 	for bad in [["starMorningEdge", {"kind": "fulfilled", "effects": []}], ["starReckoning", {"kind": "attack_fulfilled", "amount": 6, "bonus": 4, "limit": 3}],
 			["starDawnkeeper", {"kind": "omen_ward", "amount": 0}], ["starKeptPromise", {"kind": "omen_ward", "amount": 2}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -789,7 +791,7 @@ func _verify_long_night(rules: RefCounted) -> void:
 			and better.player.block == case[2] and (better.omens[0].effects[0].amount if not better.omens.is_empty() else 0) == case[3])
 	for bad in [["starFarArrow", {"kind": "omen", "dawns": 3, "effects": [{"kind": "block", "amount": 1}]}], ["starHasten", {"kind": "hasten", "amount": 2}],
 			["starLongNight", {"kind": "far_guard", "amount": 0}], ["starPolestar", {"kind": "far_strength", "amount": 0}], ["starDeepWard", {"kind": "far_guard", "amount": 3}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -934,7 +936,7 @@ func _verify_alignment(rules: RefCounted) -> void:
 	_check("Sextant Cut, Transit and Grand Cross need a target and the others do not",
 		["starSextant", "starTransit", "starGrandCross"].all(func(id): return _hand(rules, aims, id).target)
 		and ["starOrrery", "starLantern", "starStarwheel", "starAzimuth", "starZenith"].all(func(id): return not _hand(rules, aims, id).target))
-	var costs := Content.cards()
+	var costs := Content.cards(OLD)
 	_check("the Alignment cards cost what they say", ["starSextant", "starOrrery", "starLantern", "starTransit", "starStarwheel", "starAzimuth",
 		"starGrandCross", "starZenith"].map(func(id): return costs[id].cost) == [1, 1, 0, 1, 1, 1, 2, 0])
 	for bad in [{"kind": "aligned", "amount": 0, "effects": [{"kind": "block", "amount": 1}]},
@@ -943,11 +945,11 @@ func _verify_alignment(rules: RefCounted) -> void:
 			{"kind": "aligned", "amount": 2, "effects": []},
 			{"kind": "aligned", "amount": 2, "effects": [{"kind": "omen", "effects": [{"kind": "block", "amount": 1}]}]},
 			{"kind": "aligned", "amount": 2, "effects": [{"kind": "aligned", "amount": 1, "effects": [{"kind": "block", "amount": 1}]}]}]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions.starOrrery.effects[1] = bad
 		_check("malformed Aligned is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
 
-	var widest := Content.cards()
+	var widest := Content.cards(OLD)
 	widest.starOrrery.effects[1] = {"kind": "aligned", "amount": 6, "effects": [{"kind": "block", "amount": 1}]}
 	_check("Aligned 6 is allowed", Rules.new(widest).validation_error.is_empty())
 	var full := _seeded(rules, [{"card": "starTransit", "upgraded": true}, {"card": "starAzimuth", "upgraded": true}, "starWard", "starWard"], 1, "rookery")
@@ -992,7 +994,7 @@ func _verify_alignment(rules: RefCounted) -> void:
 func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)
 	var old_pool: Array = prior._reward_pool()
-	var cards := Content.cards()
+	var cards := Content.cards(OLD)
 	var deck: Array = Content.deck_presets().astralvigil
 	var added: Array = run._reward_pool().filter(func(id): return id not in old_pool)
 	_check("v37 adds six Starreader offers and keeps the starter and neutrals",
@@ -1208,7 +1210,7 @@ func _verify_lodestar(rules: RefCounted) -> void:
 	_check("Low Star and Slow Meteor need a target and the others do not",
 		["starLowStar", "starSlowMeteor"].all(func(id): return _hand(rules, aims, id).target)
 		and ["starHarborLamp", "starLamplighter", "starNightTally", "starDaybreakVolley", "starSkyUnbound"].all(func(id): return not _hand(rules, aims, id).target))
-	var costs := Content.cards()
+	var costs := Content.cards(OLD)
 	_check("the Lodestar cards cost what they say", ["starLowStar", "starHarborLamp", "starSlowMeteor", "starLamplighter", "starNightTally",
 		"starDaybreakVolley", "starSkyUnbound"].map(func(id): return costs[id].cost) == [0, 1, 1, 1, 0, 2, 1])
 

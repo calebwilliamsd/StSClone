@@ -5,6 +5,8 @@ const Characters = preload("res://scripts/characters.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
 
 var cards := Content.cards()
+# A synergy drafter takes cards that share a plan with the deck it already has.
+var synergy := false
 
 func route(visible: Dictionary, legal: Array, preferred_kind := "") -> String:
 	var preference := {"event": 8.0, "elite": 26.0}
@@ -76,6 +78,23 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
 			"block_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * defensive + 2.0
+			"attack_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * 0.56 + 2.0
+			"area_shards": score += amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)
+			"block_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * defensive + 2.0
+			"turn_shard": score += amount * (4.2 + minf(3.0, _shard_payoffs(visible.deck) * 0.8))
+			"on_shard": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.6 * _shard_sources(visible.deck))
+			"recast": score += amount * minf(5.0, 0.8 + _exhaust_sources(visible.deck) * 0.45)
+			"attack_vuln": score += (amount + minf(effect.limit, effect.bonus * minf(3.0, 0.6 + _vulnerable_sources(visible.deck) * 0.35))) * effect.get("hits", 1) * 0.56
+			"on_splinter": score += 0.5 + _effect_value(effect.effects, visible) * minf(5.0, 0.5 * _kind_cards(visible.deck, ["create"]) + 0.3 * _exhaust_sources(visible.deck))
+			"wax": score += amount * minf(3.0, 0.4 + _omen_cards(visible.deck) * 0.18)
+			"turn_wax": score += amount * minf(7.0, 1.0 + _omen_cards(visible.deck) * 0.45)
+			"burn": score -= 1.0
+			"attack_burnt": score += (amount + minf(effect.limit, effect.bonus * minf(2.0, _omen_cards(visible.deck) * 0.22))) * 0.56
+			"area_burnt": score += amount + minf(effect.limit, effect.bonus * minf(3.0, _omen_cards(visible.deck) * 0.22))
+			"block_burnt": score += (amount + minf(effect.limit, effect.bonus * minf(2.0, _omen_cards(visible.deck) * 0.22))) * defensive
+			"on_burn": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.4 * _kind_cards(visible.deck, ["burn"]) + 0.1 * _omen_cards(visible.deck))
+			"kept_heat": score += minf(5.0, 0.9 * _set_cards(visible.deck)) * 4.0 / amount
+			"heat_cap": score += amount * minf(2.0, 0.3 * _heat_spenders(visible.deck) + 0.2 * _kind_cards(visible.deck, ["attack_heat", "block_heat", "area_vent", "brim"]))
 			"turn_mote": score += amount * (4.2 + minf(3.0, _mote_payoffs(visible.deck) * 0.8))
 			"mote_blast": score += amount * minf(4.0, 1.3 + _mote_sources(visible.deck) * 0.5)
 			"attack_heavy": score += (amount + effect.bonus * minf(3.0, _strength_sources(visible.deck) * 1.1)) * 0.56
@@ -102,13 +121,45 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"area_status":
 				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5, "poison": 1.9}.get(effect.status, 0.0)
 				score += amount * value
-			"copy_poison": score += amount * 0.62
+			"copy_poison": score += minf(amount, 8) * 0.62
+			"pattern": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.05 * _kind_cards(visible.deck, ["pattern"]), 0.3, 0.7)
+			"pupate": score += (2.6 if amount == 1 else 2.1) + minf(2.5, _kind_cards(visible.deck, ["on_emerge", "attack_emerged"]) * 0.8)
+			"attack_plays": score += (amount + effect.bonus * 1.5) * 0.56
+			"block_plays": score += (amount + effect.bonus * 1.5) * defensive
+			"attack_patterns": score += (amount + effect.bonus * minf(3.0, 0.35 * _kind_cards(visible.deck, ["pattern"]))) * 0.56
+			"block_patterns": score += (amount + effect.bonus * minf(3.0, 0.35 * _kind_cards(visible.deck, ["pattern"]))) * defensive
+			"attack_emerged": score += (amount + effect.bonus * minf(3.0, 0.6 * _kind_cards(visible.deck, ["pupate"]))) * 0.56
+			"attack_rot": score += (amount + effect.bonus * minf(10.0, 1.3 * _poison_cards(visible.deck))) * 0.56
+			"on_pattern": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.45 * _kind_cards(visible.deck, ["pattern"]))
+			"on_emerge": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.7 * _kind_cards(visible.deck, ["pupate"]))
+			"spore_count": score += 1.0 + minf(5.0, 0.3 * minf(_poison_cards(visible.deck), _kind_cards(visible.deck, ["pattern"])) * 2.0)
+			"blast": score += amount
 			"attack_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * 0.56
 			"block_thread": score += (amount + effect.bonus * _typical_follows(visible.deck)) * defensive
 			"attack_thread_hits": score += amount * (1.0 + minf(effect.limit, _typical_follows(visible.deck))) * 0.56
 			"burst_poison": score += amount * minf(3.0, _poison_cards(visible.deck) * 0.6) * 0.5
 			"thread_reward": score += 2.2 + 3.4 * _typical_follows(visible.deck) / amount
 			"turn_poison": score += amount * 4.2
+			"bend": score += {"skip_move": 4.5, "skip_all": 7.0, "keep_hand": 2.2, "replay_turn": 7.5, "play_block": 1.6 * amount,
+				"spread_poison": 1.6 * amount + 2.0, "transfer_debuffs": 3.4 * amount, "sap": 1.6 * amount, "steal_strength": 2.6 * amount,
+				"heal_lost": 0.5 * amount}.get(effect.effect.kind, 2.5)
+			"mirror": score += amount * 4.0
+			"turncoat": score += 3.2
+			"intent_hit": score += (amount + 7.0) * 0.56
+			"intent_block": score += (amount + minf(float(effect.get("limit", 12)), 9.0)) * defensive
+			"loan": score += amount * 0.9
+			"cast_top": score += amount * 3.6
+			"rewind": score += amount * 0.6
+			"hatch": score += 1.2 + minf(3.0, _kind_cards(visible.deck, ["pupate"]) * 0.7)
+			"metamorph": score += amount * {"common": 0.8, "uncommon": 1.8, "rare": 3.0}.get(effect.rarity, 1.0)
+			"rot_lock": score += 2.0 + minf(9.0, _poison_cards(visible.deck) * 1.2)
+			"thread_carry": score += 1.0 + minf(3.0, _typical_follows(visible.deck) * 1.0)
+			"block_poison": score += (amount + minf(effect.limit, _poison_cards(visible.deck) * 1.6)) * defensive
+			"invert_block": score += 1.4
+			"twin_next": score += amount * 3.0
+			"refract": score += amount * 3.0
+			"fate": score += 2.5
+			"swap_block": score += 2.0
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive
 			"block_exhaust": score += (amount + 3) * defensive
@@ -182,7 +233,8 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 					return cards[id].type == effect.card_type and not cards[id].get("exhaust", false)).size()
 				score += minf(3.1, 0.6 * matching)
 			"heal": score += amount * 0.9
-			"create": score += amount * (1.72 + (minf(1.6, _mote_payoffs(visible.deck) * 0.4) if effect.card == Rules.MOTE else 0.0))
+			"create": score += amount * (1.72 + (minf(1.6, _mote_payoffs(visible.deck) * 0.4) if effect.card == Rules.MOTE else 0.0)
+				+ (minf(1.6, _shard_payoffs(visible.deck) * 0.4) if effect.card == Rules.SHARD else 0.0))
 			"energy": score += amount * 2.8
 			"draw": score += amount * 1.05
 			"heat": score += amount * 1.1
@@ -238,6 +290,14 @@ func _mote_sources(deck: Array) -> int:
 func _mote_payoffs(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
 		func(effect): return effect.kind in ["attack_motes", "area_motes", "block_motes", "mote_blast"])).size()
+
+func _shard_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
+		func(effect): return (effect.kind == "turn_shard" or effect.get("card", "") == Rules.SHARD
+			or (effect.get("effects") is Array and effect.effects.any(func(inner): return inner.get("card", "") == Rules.SHARD))))).size()
+
+func _shard_payoffs(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return Rules.uses_kinds(cards[id], ["attack_shards", "area_shards", "block_shards", "on_shard"])).size()
 
 func _scorch_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "scorch")).size()
@@ -308,7 +368,63 @@ func card_value(id: String, visible: Dictionary) -> float:
 	for entry in visible.deck:
 		var entry_id: String = entry if entry is String else entry.card
 		copies += int(entry_id == id)
-	return _value(card, card.effects, visible) - maxf(0, copies - 1) * 1.0
+	var value := _value(card, card.effects, visible) - maxf(0, copies - 1) * 1.0
+	if synergy:
+		value += _fit(card, visible.deck)
+	return value
+
+const PLAN_KINDS := {
+	"order": ["pattern", "attack_patterns", "block_patterns", "on_pattern", "attack_plays", "block_plays", "spore_count"],
+	"poison": ["copy_poison", "turn_poison", "attack_rot", "spore_count"],
+	"molt": ["pupate", "attack_emerged", "on_emerge"],
+	"inferno": ["attack_heat", "block_heat", "heat_cap", "double_heat", "area_vent", "brim", "temper_blast", "opening_heat"],
+	"shards": ["attack_shards", "area_shards", "block_shards", "on_shard", "turn_shard"],
+	"scrap": ["recast", "on_splinter", "attack_exhaust", "exhaust_strength", "splinter_power"],
+	"fault": ["attack_vuln", "attack_fault", "double_vulnerable", "fault_guard", "cracked"],
+	"clockwork": ["wax", "turn_wax"],
+	"pyre": ["burn", "attack_burnt", "area_burnt", "block_burnt", "on_burn"],
+	"anneal": ["set_block", "turn_set", "kept", "kept_blast", "annealed", "kept_heat"],
+}
+
+# Which plans a card serves, read from its effects.
+func _plans(card: Dictionary) -> Array:
+	var found := []
+	for plan in PLAN_KINDS:
+		if Rules.uses_kinds(card, PLAN_KINDS[plan]):
+			found.append(plan)
+	if "poison" not in found and _applies_status(card.effects, "poison"):
+		found.append("poison")
+	# Every Omen feeds Wax and Burn.
+	if card.effects.any(func(effect): return effect.kind == "omen"):
+		for plan in ["clockwork", "pyre"]:
+			if plan not in found:
+				found.append(plan)
+	if "shards" not in found and JSON.stringify(card.effects).contains(Rules.SHARD):
+		found.append("shards")
+	return found
+
+# A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
+func _fit(card: Dictionary, deck: Array) -> float:
+	var plans := _plans(card)
+	var counts := {}
+	for entry in deck:
+		var id: String = entry if entry is String else entry.card
+		for plan in _plans(cards[id]):
+			counts[plan] = counts.get(plan, 0) + 1
+	if plans.is_empty():
+		return 0.0
+	var best := 0.0
+	for plan in plans:
+		best = maxf(best, 0.0 if counts.get(plan, 0) < 2 else minf(5.0, counts.get(plan, 0) * 0.5))
+	return best + 0.3 * (plans.size() - 1)
+
+func _vulnerable_sources(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return _applies_status(cards[id].effects, "vulnerable")).size()
+
+func _kind_cards(deck: Array, kinds: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return Rules.uses_kinds(cards[id], kinds)).size()
 
 func reward(visible: Dictionary, offers: Array) -> String:
 	var best := "skip"
@@ -751,6 +867,105 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)
+		# The Kindred relics (version 127), each built on its character's own plan.
+		"echoClapper", "splinterQuiver", "tollingHammer", "shardstormLens", "overheatedCore", "mirrorKiln", \
+				"silkLoom", "carrionBloom", "chrysalisPin", "candleStub", "tallowCrown", "eclipseGlass":
+			return {"echoClapper": 4.2, "splinterQuiver": 4.4, "tollingHammer": 4.3, "shardstormLens": 4.5,
+				"overheatedCore": 4.2, "mirrorKiln": 4.2, "silkLoom": 4.3, "carrionBloom": 4.2, "chrysalisPin": 4.3,
+				"candleStub": 4.4, "tallowCrown": 4.3, "eclipseGlass": 4.2}[id]
+		# The Wayside relics (version 126).
+		"pruningKnife", "twinMold", "sappersRing", "overchargeCoil", "crowbar":
+			return 4.6
+		"peddlersScale", "smithsApron", "trophyHook", "tinkersBundle", "notchedBelt", "victorsMantle", "fourthWatchQuilt", \
+				"spiteLens", "stoicMask", "ashPillow":
+			return 4.1
+		"merchantsSatchel", "storytellersCoin", "bandolierOfSpoils", "heirloomThread", "reaversHook", "breakersWhet", \
+				"alchemistsWhet", "pinfeatherCharm":
+			return 3.7
+		"steadyDrip":
+			var drippers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect):
+					return effect.get("status", "") == "poison" or effect.get("key", "") == "poison")).size()
+			return minf(4.6, 1.6 + drippers * 0.7)
+		# The Lantern relics (version 125).
+		"secondShadow", "whetstoneRing", "morningWhetstone", "magpieHook", "dinnerGong", "spinningTop":
+			return 4.6
+		"crackedLoupe", "glassKnuckles", "quiltedVest", "smithsTongs", "secondHelping", "siestaBell", "pyreClock", \
+				"lullChime", "doubledSeal", "countingSheep", "stunningWeight", "ironwoodSplint":
+			return 4.1
+		"spitefulNeedle", "breakersDue", "unbrokenSeal", "pallCloth", "gildedStencil", "scribesBead", "siegeLedger", \
+				"giltEcho", "saversQuilt", "quickwaterCharm", "temperingOil", "sootStencil":
+			return 3.7
+		"poppyStopper":
+			return 4.0 if visible.potions.any(func(potion): return potion != null) else 3.0
+		"spillway", "emberHeart":
+			return 3.0
+		"numbingNet":
+			var poisoners: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect):
+					return effect.get("status", "") == "poison" or effect.get("key", "") == "poison")).size()
+			return minf(4.4, 1.8 + poisoners * 0.6)
+		"cinderWhet":
+			var exhausting: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("exhaust", false)).size()
+			return minf(4.4, 2.0 + exhausting * 0.6)
+		"steepingJar":
+			var retains: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(4.2, 1.4 + retains * 0.9)
+		# The Ballast relics (version 124).
+		"ballastKeel", "mourningVeil", "nightcap", "morningCoin", "changelingBead", "envyGauge":
+			return 4.6
+		"undertowCharm", "grievanceLedger", "shufflersGlove", "latePost", "tracingPaper", "tideTable", "cascadeGear", \
+				"coiledSpring", "laurelPin", "signetMold":
+			return 4.1
+		"tarnishedHalo", "countingLantern", "graveLantern", "braceBell", "turnkey", "spiteNail", "masonsChisel", \
+				"rampartHorn", "thornbackShell", "riffleCard", "twinEngraving", "ashCenser":
+			return 3.7
+		"hourglassStopper":
+			return 4.0 if visible.potions.any(func(potion): return potion != null) else 3.0
+		"fulcrumWeight":
+			return 3.2
+		"cinderPollen":
+			var burners: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect):
+					return effect.get("status", "") in ["poison", "scorch"] or effect.get("key", "") in ["poison", "scorch"])).size()
+			return minf(4.4, 2.0 + burners * 0.6)
+		"kilnMouth", "patientSpool", "emberLocket":
+			var exhausting: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("exhaust", false)).size()
+			return minf(4.4, 2.0 + exhausting * 0.6)
+		"waxStamp", "heldBreath":
+			var keys: int = visible.deck.filter(func(entry):
+				var card: Dictionary = cards[entry if entry is String else entry.card]
+				return card.type == "power" or card.get("retain", false)).size()
+			return minf(4.2, 1.6 + keys * 0.9)
+		# The clockwork relics (version 123).
+		"shepherdsCrook", "resonanceFork", "plumbLine", "slowFuse", "stoppedClock":
+			return 4.8
+		"twiceBrewedCork":
+			return 4.6 if visible.potions.any(func(potion): return potion != null) else 3.4
+		"invertedPrism":
+			var costly: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect): return effect.kind == "selfLoss")).size()
+			return minf(4.6, 1.8 + costly * 1.2)
+		"grudgeMirror", "weathervane", "gildedPendulum", "tickMetronome", "glassLung":
+			return 4.4
+		"borrowedHour", "mirrorShard", "promissoryNote", "kinshipKnot", "quicksilverThimble", "dogEaredCalendar":
+			return 4.2
+		"overflowValve", "amberLocket", "lullabyBox", "mendingHourglass", "leechClasp", "turncoatMask", "pryBar", \
+				"capturedSquall", "encoreRibbon", "risingSpur", "gleanersNeedle", "twoFacedCoin", "pickpocketsGlove":
+			return 3.9
+		"flintKiss":
+			var powers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].type == "power").size()
+			return minf(4.0, 1.4 + powers * 1.2)
+		"pressedFlower":
+			var retains: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(4.0, 1.4 + retains * 1.2)
+		"lyePouch":
+			return 3.2
 	return INF
 
 # Healthy runs take the bargain; hurt ones recover first. Only the visible offer and HP matter.
@@ -762,6 +977,12 @@ func boss_reward(visible: Dictionary, offers: Dictionary) -> String:
 					return "bargain"
 			"hungryGrindstone":
 				if visible.gold <= 120:
+					return "bargain"
+			"twinnedSoul":
+				if visible.maxHp >= 56:
+					return "bargain"
+			"hermitsLantern":
+				if visible.gold <= 140:
 					return "bargain"
 			_:
 				return "bargain"
@@ -804,6 +1025,41 @@ func potion_value(id: String, visible: Dictionary) -> float:
 		"wardensBalm": return 5.0 if visible.hp < visible.maxHp - 12 else 3.8
 		"brokenSeal": return 4.1 if visible.act != 1 else 3.6
 		"fogInk": return 4.0
+		"bottledYesterday": return 4.6
+		"echoDraught": return 4.4
+		"shatterglassTonic": return 3.8
+		"lullabySyrup": return 5.0 if visible.hp <= 36 else 4.5
+		"leechLacquer": return 4.3
+		"hourglassSand": return 4.6 if visible.hp <= 36 else 4.0
+		"ladderTonic": return 4.4
+		"turnaboutTonic": return 3.7
+		"tradeWinds": return 3.4
+		"mimicWine": return 4.4
+		"rotBloom": return 3.6
+		"plumbShot": return 4.9 if visible.act < 2 else 4.4
+		"kindlingJar": return 4.5
+		"creditBrandy": return 4.3
+		"quicksilver": return 4.6
+		"amberSyrup": return 4.0
+		"lyeWash": return 3.6
+		"bellSalts": return 4.6 if visible.act < 2 else 4.2
+		"encoreTea": return 4.5 if visible.hp <= 36 else 3.9
+		"bloodTithe": return 4.2
+		"glassblowersBreath": return 4.3
+		"copperFilings": return 4.2
+		"bottledStorm": return 4.6
+		"lostAndFound": return 3.9
+		"spiteDraught": return 4.3
+		"secondWind": return 5.0 if visible.hp <= 36 else 4.4
+		"rhythmOil": return 4.3
+		"kinshipSalts": return 4.3
+		"spareHand": return 4.3
+		"doublingDram": return 4.0
+		"pactOfAsh": return 4.2
+		"patienceTea": return 4.3
+		"breakerOil": return 3.9
+		"smellingSalts": return 4.5
+		"slowBalm": return 4.4 if visible.hp <= 36 else 4.0
 	return 0.0
 
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:

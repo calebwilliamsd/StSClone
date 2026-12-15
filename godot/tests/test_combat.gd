@@ -180,14 +180,16 @@ func _verify_sounding(rules: RefCounted) -> void:
 	_check("the Anchor remains a legal target when the Saltcoil falls first",
 		_play(rules, rush, "bellHammer", 0) and rush.result == null
 		and _play(rules, rush, "bellHammer", 1) and rush.enemies[1].hp == 15)
+	# Backwash and Rivercoat changed in the Bellkeeper rework, so these fights use the cards from before it.
+	var bell_v120 := Rules.new(Content.cards(Characters.BELL_FOUNDRY_VERSION - 1))
 	var poison_options := _options(["hangingWeight", "backwash", "copperSplinter"], "saltcoil")
-	var poison: Dictionary = rules.start(poison_options)
+	var poison: Dictionary = bell_v120.start(poison_options)
 	_check("an Anchor about to die from Poison still powers the earlier Sounding",
-		_play(rules, poison, "hangingWeight", 1) and _play(rules, poison, "backwash", 1)
-		and _play(rules, poison, "copperSplinter", 1) and poison.enemies[1].hp == 3
-		and rules.dispatch(poison, {"type": "end"}).ok and poison.player.hp == 46 and poison.enemies[1].hp == 0
+		_play(bell_v120, poison, "hangingWeight", 1) and _play(bell_v120, poison, "backwash", 1)
+		and _play(bell_v120, poison, "copperSplinter", 1) and poison.enemies[1].hp == 3
+		and bell_v120.dispatch(poison, {"type": "end"}).ok and poison.player.hp == 46 and poison.enemies[1].hp == 0
 		and poison.events.any(func(event): return event.kind == "sounding_strike" and event.linked)
-		and rules.replay(poison_options, poison.commands) == poison)
+		and bell_v120.replay(poison_options, poison.commands) == poison)
 
 func _verify_spill(rules: RefCounted) -> void:
 	var options := _options(Content.starting_deck(), "dross_saint")
@@ -399,8 +401,9 @@ func _verify_distinct_relics() -> void:
 	var copies: Array = []
 	var relics: Dictionary = Content.relics()
 	for id in relics:
+		# A rule relic has no effects; its rule name is what makes it its own design.
 		var shape: Array = relics[id].get("effects", []).map(func(effect): return "%s:%s" % [effect.get("kind", ""), effect.get("status", "")])
-		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("counts", "") + "".join(relics[id].get("cost", {}).keys()), shape]
+		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("rule", "") + relics[id].get("counts", "") + "".join(relics[id].get("cost", {}).keys()), shape]
 		# Two pairs shipped in v73 and v76 before this check counted amounts as the same design.
 		# They stay as they are so saved runs keep their rules; nothing new may join them.
 		if seen.has(key) and not ["spareRatchet=saltedLedger", "sextonsCoin=surveyorsRope"].has("%s=%s" % [seen[key], id]):
@@ -509,7 +512,7 @@ func _verify_vocation_relics(rules: RefCounted) -> void:
 	var opener := ""
 	var cards: Dictionary = Content.cards()
 	for id in cards:
-		if cards[id].type == "attack" and cards[id].effects.any(func(effect): return effect.kind == "unseal"):
+		if cards[id].type != "power" and cards[id].effects.any(func(effect): return effect.kind == "unseal"):
 			opener = id
 			break
 	var sight: Dictionary = begin.call(star, ["starChart", "foldedAlmanac", "secondSight"], fill.call(opener))
@@ -962,12 +965,14 @@ func _verify_mill_relics(rules: RefCounted) -> void:
 	var deep: Dictionary = rules.start(deep_options)
 	rules.dispatch(deep, end)
 	_check("a draw pile that still has cards does not reshuffle", deep.turn == 2 and not deep.relicUsed.millwheel)
+	# Ratchet Step drew a card until the version 131 rework.
+	var legacy := Rules.new(Content.cards(Characters.STAR_BENDING_VERSION))
 	var mid_options := _options(["ratchetStep", "bellHammer", "bellHammer", "bellHammer", "bellHammer", "bellHammer"], "rookery")
 	mid_options.relics = ["spindle"]
 	mid_options.openingHandSize = 6
-	var mid: Dictionary = rules.start(mid_options)
+	var mid: Dictionary = legacy.start(mid_options)
 	_check("a reshuffle inside Ratchet Step's draw triggers Spindle during the turn", mid.piles.draw.is_empty()
-		and _play(rules, mid, "bellHammer", 1) and _play(rules, mid, "ratchetStep", 1) and mid.turn == 1
+		and _play(legacy, mid, "bellHammer", 1) and _play(legacy, mid, "ratchetStep", 1) and mid.turn == 1
 		and mid.relicUsed.spindle and mid.player.status.strength == 1 and not mid.has("reshufflePending"))
 
 func _verify_keeper_relics(rules: RefCounted) -> void:
@@ -1434,15 +1439,17 @@ func _verify_guild_relics(rules: RefCounted) -> void:
 		and _play(rules, breach, "bellHammer") and breach.enemies[0].block == 0 and breach.enemies[0].hp == 32
 		and breach.events.back() == {"kind": "draw", "source": "fractureGauge", "amount": 1}
 		and rules.replay(breach_options, breach.commands) == breach)
+	# Breach Plate stripped Block until the version 131 rework.
+	var legacy := Rules.new(Content.cards(Characters.STAR_BENDING_VERSION))
 	var strip_options := _options(["breachPlate", "breachPlate"], "rookery")
 	strip_options.merge({"relics": ["fractureGauge"], "enemyStartBlock": 7})
-	var strip: Dictionary = rules.start(strip_options)
+	var strip: Dictionary = legacy.start(strip_options)
 	_check("removing Block without a hit triggers Fracture Gauge once even with another target",
-		_play(rules, strip, "breachPlate", 0) and _play(rules, strip, "breachPlate", 1)
+		_play(legacy, strip, "breachPlate", 0) and _play(legacy, strip, "breachPlate", 1)
 		and strip.enemies[0].hp == 22 and strip.enemies[1].hp == 27
 		and strip.enemies.all(func(enemy): return enemy.block == 0)
 		and strip.events.filter(func(event): return event.kind == "relic").size() == 1
-		and rules.replay(strip_options, strip.commands) == strip)
+		and legacy.replay(strip_options, strip.commands) == strip)
 
 	var rout_options := _options([upgraded_hammer, upgraded_hammer, "copperSplinter", "bitterOil"], "rookery")
 	rout_options.relics = ["routStandard"]
@@ -1592,7 +1599,7 @@ func _verify_tideglass_patrol(rules: RefCounted) -> void:
 		and rules.view(pressured).enemies[0].intent.amount == 11)
 	var counter := intact.duplicate(true)
 	_check("Breach Plate removes the whole ward and activates Fracture Gauge but leaves a 6-point Undertow",
-		_play(rules, counter, "breachPlate") and counter.enemies[0].block == 0 and counter.relicUsed.fractureGauge
+		_play(Rules.new(Content.cards(Characters.STAR_BENDING_VERSION)), counter, "breachPlate") and counter.enemies[0].block == 0 and counter.relicUsed.fractureGauge
 		and rules.view(counter).enemies[0].intent.amount == 6 and rules.view(counter).enemies[0].intent.kind == "undertow"
 		and not counter.events.any(func(event): return event.kind == "guard_break"))
 	_check("Solvent also removes the ward without spending the played-card relic",
@@ -2664,13 +2671,14 @@ func _initialize() -> void:
 	var relic_state := rules.start(relic_options)
 	_check("Spare Ratchet draws a sixth opening card",
 		relic_state.piles.hand.size() == 6 and relic_state.relicUsed.spareRatchet)
-	var plate_state := rules.start({"seed": 42, "encounter": "carillon",
+	var bell_v120 := Rules.new(Content.cards(Characters.BELL_FOUNDRY_VERSION - 1))
+	var plate_state := bell_v120.start({"seed": 42, "encounter": "carillon",
 		"deck": ["steadyRinging", "rivercoat"], "relics": ["kettlePlate"]})
-	_play(rules, plate_state, "steadyRinging")
+	_play(bell_v120, plate_state, "steadyRinging")
 	_check("Kettle Plate grants fixed Block after the first Power",
 		plate_state.player.block == 8 and plate_state.piles.powers.size() == 1
 		and plate_state.relicUsed.kettlePlate)
-	_play(rules, plate_state, "rivercoat")
+	_play(bell_v120, plate_state, "rivercoat")
 	_check("Kettle Plate does not trigger on the second Power",
 		plate_state.player.block == 15 and plate_state.piles.powers.size() == 2)
 

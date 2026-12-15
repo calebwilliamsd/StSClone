@@ -1376,7 +1376,7 @@ func _play_silken_rhythm_showcase() -> bool:
 				return false
 	var relay: Dictionary = opening.filter(func(card): return card.card == "mothSporeRelay")[0]
 	var rhythm: Dictionary = opening.filter(func(card): return card.card == "mothSilkenRhythm")[0]
-	if not screen.effect_text(relay.effects, screen.card_definitions, true).contains("Copy up to 3 Poison") \
+	if not screen.effect_text(relay.effects, screen.card_definitions, true).contains("Spread up to 3 Poison") \
 			or not screen._card_tooltip(relay).contains("The source keeps its Poison") \
 			or not screen.effect_text(rhythm.effects, screen.card_definitions).contains("First Follow each turn"):
 		return false

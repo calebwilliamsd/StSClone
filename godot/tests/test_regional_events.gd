@@ -426,7 +426,8 @@ func _verify_last() -> void:
 	var diver := _event(0, "pearl_diver", {"potions": [null, "emberTonic", null]})
 	var pearl: String = _choice(diver, "swap").reward.relic
 	_check("the diver trades a held potion for an unowned relic", pearl not in diver.state.relics and diver.choose_event("swap", 1).ok
-		and diver.state.potions == [null, null, null] and pearl in diver.state.relics)
+		# A pickup relic such as Deep Sash may add a slot, so only check that the belt is now empty.
+		and diver.state.potions.all(func(potion): return potion == null) and pearl in diver.state.relics)
 	var oil := _event(0, "pearl_diver", {"gold": 50, "maxHp": 60, "hp": 40})
 	_check("her oil gives 5 maximum HP for 35 gold", oil.choose_event("oil").ok and oil.state.gold == 15 and oil.state.maxHp == 65
 		and oil.state.hp == 40)

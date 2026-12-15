@@ -714,7 +714,7 @@ func _render() -> void:
 		oath_label.tooltip_text += "\nAfter your fourth played card each turn finishes resolving, each living enemy gains %d Block." % fourth_card_block
 	heat_label.visible = player.has("heat")
 	if heat_label.visible:
-		heat_label.text = "HEAT  %d / %d" % [player.heat, Characters.HEAT_LIMIT]
+		heat_label.text = "HEAT  %d / %d" % [player.heat, current.get("heat_limit", Characters.HEAT_LIMIT)]
 		if current.get("set_block", 0) > 0:
 			heat_label.text += "\nSET  %d" % current.set_block
 		stage.set_hero_heat(player.heat)
@@ -727,6 +727,18 @@ func _render() -> void:
 		# The smaller size keeps a counted label from widening the hero panel.
 		follow_label.add_theme_font_size_override("font_size", 18 if current.follows > 0 else 21)
 		follow_label.tooltip_text = "The last card type you played this turn. The number counts cards that Followed this turn."
+		if previous_type == "wild":
+			follow_label.text = follow_label.text.replace("Wild", "Any")
+		if current.has("turn_types"):
+			var woven: Array = current.turn_types.slice(maxi(0, current.turn_types.size() - 3)).map(
+				func(kind): return "Any" if kind == "wild" else str(kind).capitalize())
+			if not woven.is_empty():
+				follow_label.text += "\n%s" % " → ".join(woven)
+			if current.patterns > 0:
+				follow_label.text += "  PATTERN ×%d" % current.patterns
+			for cocoon in current.cocoons:
+				follow_label.text += "\nPUPA  %s (%s)" % [cocoon.name, "next turn" if cocoon.wait <= 1 else "%d turns" % cocoon.wait]
+			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
@@ -821,6 +833,8 @@ func _render() -> void:
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
 		var intent_text := _intent_text(enemy.intent, CombatRules.dawn_omens(current), enemy.name)
+		if enemy.get("slumber", false):
+			intent_text = "Asleep: skips its next move"
 		var predicted_damage := 0
 		var predicted_block := 0
 		var predicted_glaze := 0
@@ -1074,6 +1088,16 @@ func _render() -> void:
 			lines.append("%s  ·  Follow %d, +1 Energy and draw 1" % [event.source, event.follows])
 		elif event.kind == "burst_poison":
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
+		elif event.kind == "recast":
+			lines.append("Recast %s" % event.card)
+		elif event.kind == "alchemy":
+			lines.append(str(event.text))
+		elif event.kind == "wax":
+			lines.append("%s  ·  Wax %d on %d Omen%s" % [event.source, event.amount, event.omens, "" if event.omens == 1 else "s"])
+		elif event.kind == "omen_burn":
+			lines.append("Burned %d Omen%s" % [event.omens, "" if event.omens == 1 else "s"])
+		elif event.kind == "turn_shard":
+			lines.append("%s  ·  Create %d Glass Shard%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "turn_mote":
 			lines.append("%s  ·  Create %d Dust Mote%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "mote_blast":
@@ -1280,11 +1304,13 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Held"
 		elif card.effects.any(func(effect): return effect.kind == "follow" and CombatRules.follow_ready(effect.after, previous_type)):
 			ready = "Follow"
+		elif current.has("turn_types") and card.effects.any(func(effect): return effect.kind == "pattern" and CombatRules.pattern_ready(effect.order, current.turn_types)):
+			ready = "Pattern"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"]):
 			ready = "Unseal"
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
-		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed"])
+		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
 		button.set_meta("card_uid", card.uid)
@@ -1711,7 +1737,73 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 			"attack_empty_draw":
 				parts.append("Deal %d damage\n+%d if draw pile empty" % [amount, effect.bonus])
 			"copy_poison":
-				parts.append("Copy up to %d Poison" % amount)
+				parts.append("Spread up to %d Poison" % amount)
+			"pattern":
+				var woven := effect_text(effect.effects, definitions, compact)
+				var order := " → ".join(effect.order.map(func(kind): return "Any" if kind == "any" else str(kind).capitalize()))
+				parts.append(("Pattern %s: %s" if compact else "Pattern %s:\n%s") % [order, woven.replace("\n", " · ") if compact else woven])
+			"pupate":
+				var when := "1 turn" if amount == 1 else "%d turns" % amount
+				var repeated := "Pupate (%s)" % when
+				if not parts.is_empty() and parts[-1].ends_with("(%s)" % when) and parts[-1].begins_with("Pupate"):
+					var count := 2 if parts[-1] == repeated else int(parts[-1].get_slice(" ", 1)) + 1
+					parts[-1] = "Pupate %d cards (%s)" % [count, when]
+				else:
+					parts.append(repeated)
+			"attack_plays":
+				parts.append("Deal %d damage\n+%d per other card played this turn" % [amount, effect.bonus])
+			"block_plays":
+				parts.append("Gain %d Block\n+%d per other card played this turn" % [amount, effect.bonus])
+			"attack_patterns":
+				parts.append("Deal %d damage\n+%d per Pattern this turn" % [amount, effect.bonus])
+			"block_patterns":
+				parts.append("Gain %d Block\n+%d per Pattern this turn" % [amount, effect.bonus])
+			"attack_emerged":
+				parts.append("Deal %d damage\n+%d per card emerged this fight" % [amount, effect.bonus])
+			"attack_rot":
+				parts.append("Deal %d damage\n+%s" % [amount, "the target's Poison" if effect.bonus == 1 else "%d per Poison on target" % effect.bonus])
+			"on_pattern":
+				parts.append("When you complete a Pattern:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"wax":
+				parts.append("Wax %d" % amount)
+			"recast":
+				parts.append("Recast" if amount == 1 else "Recast %d" % amount)
+			"attack_vuln":
+				parts.append("Deal %d%s\n+%d per Vulnerable (max +%d)" % [amount, " × %d" % effect.hits if effect.get("hits", 1) > 1 else " damage", effect.bonus, effect.limit])
+			"on_splinter":
+				parts.append("Each Splinter:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"burn":
+				parts.append("Burn all Omens" if amount >= 20 else "Burn %d Omen%s" % [amount, "" if amount == 1 else "s"])
+			"attack_burnt":
+				parts.append("Deal %d damage\n+%d per Omen burned" % [amount, effect.bonus])
+			"area_burnt":
+				parts.append("Deal %d to all\n+%d per Omen burned" % [amount, effect.bonus])
+			"block_burnt":
+				parts.append("Gain %d Block\n+%d per Omen burned" % [amount, effect.bonus])
+			"turn_wax":
+				parts.append("End of each turn:\nWax %d" % amount)
+			"on_burn":
+				parts.append("Whenever you burn an Omen:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"on_shard":
+				parts.append("When you play a Glass Shard:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"attack_shards":
+				parts.append("Deal %d damage\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"area_shards":
+				parts.append("Deal %d to all\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"block_shards":
+				parts.append("Gain %d Block\n+%d per Shard played (max +%d)" % [amount, effect.bonus, effect.limit])
+			"turn_shard":
+				parts.append("Each later turn:\nCreate %d Glass Shard%s" % [amount, "" if amount == 1 else "s"])
+			"kept_heat":
+				parts.append("Each turn: +1 Heat\nper %d Block kept" % amount)
+			"heat_cap":
+				parts.append("Heat cap +%d" % amount)
+			"on_emerge":
+				parts.append("When a Pupated card returns:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"spore_count":
+				parts.append("Cards that apply Poison\ncount as any type")
+			"blast":
+				parts.append("Deal %d to all" % amount)
 			"breach_bonus":
 				parts.append("If this card breaks Block:\n%s" % effect_text(effect.effects, definitions, true).replace("\n", " · "))
 			"area":
@@ -1933,6 +2025,42 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
+			"bend":
+				parts.append(str(effect.text))
+			"mirror":
+				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
+			"turncoat":
+				parts.append("It hits its ally")
+			"intent_hit":
+				parts.append("Deal %d + its intent%s" % [amount, " (max %d)" % effect.limit if effect.has("limit") else ""])
+			"intent_block":
+				parts.append(("Block = incoming%s" if amount == 0 else ("Gain %d Block + incoming damage" % amount) + "%s") % [" (max %d)" % effect.limit if effect.has("limit") else ""])
+			"loan":
+				parts.append("Draw %d now, -%d next turn" % [amount, amount])
+			"cast_top":
+				parts.append("Autoplay your top card" if amount == 1 else "Autoplay your top %d cards" % amount)
+			"rewind":
+				parts.append("Last discard back on top" if amount == 1 else "Last %d discards back on top" % amount)
+			"hatch":
+				parts.append("Pupated cards hatch now")
+			"metamorph":
+				parts.append("Morph last %s to random %s" % ["card" if amount == 1 else "%d cards" % amount, effect.rarity])
+			"rot_lock":
+				parts.append("Enemy Poison no longer wears down")
+			"thread_carry":
+				parts.append("Follow remembers last turn")
+			"block_poison":
+				parts.append("Gain %d Block\n+1 per enemy Poison (max +%d)" % [amount, effect.limit])
+			"invert_block":
+				parts.append("Its Block becomes Poison")
+			"refract":
+				parts.append("Next Attack hits all foes" if amount == 1 else "Next %d Attacks hit all foes" % amount)
+			"twin_next":
+				parts.append("Next card plays twice" if amount == 1 else "Next %d cards play twice" % amount)
+			"swap_block":
+				parts.append("Swap Block with it")
+			"fate":
+				parts.append("Fate: echo its HP loss (max %d)" % amount)
 	return "\n".join(parts)
 
 # A held card shows what it is worth now. Other cards keep their printed effects.
@@ -1957,6 +2085,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nFollow: The previous card you played this turn must be the listed type."
 	if card.effects.any(func(effect): return effect.kind == "follow" and effect.after == "any"):
 		detail += "\nFollow any card: Works after any card you played this turn."
+	if CombatRules.uses_kinds(card, ["pattern"]):
+		detail += "\nPattern: The last cards you played before this one, oldest first, must match the listed types. Last turn's cards count."
+	if CombatRules.uses_kinds(card, ["pupate"]):
+		detail += "\nPupate: Set aside the top card of your discard pile. It returns to your hand upgraded, and costs 0 that turn."
+	if CombatRules.uses_kinds(card, ["copy_poison"]):
+		detail += "\nSpread: Each other living enemy gains that much of the target's Poison. The target keeps its Poison."
+	if card.effects.any(func(effect): return effect.kind == "spore_count"):
+		detail += "\nA card that applies Poison counts as an Attack, a Skill or a Power for the next Follow and for Patterns."
 	if card.effects.any(func(effect): return effect.kind in ["attack_thread", "block_thread", "attack_thread_hits"]):
 		detail += "\nCounts cards that Followed earlier this turn. This card does not count itself."
 	if card.effects.any(func(effect): return effect.kind == "burst_poison"):
@@ -1971,11 +2107,22 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAt the start of each later turn, before drawing."
 	if card.effects.any(func(effect): return effect.kind == "mote_blast"):
 		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
+	if JSON.stringify(card.effects).contains("\"wax\"") or card.effects.any(func(effect): return effect.kind == "turn_wax"):
+		detail += "\nWax: every waiting Omen deals and blocks that much more."
+	if card.effects.any(func(effect): return effect.kind == "recast"):
+		detail += "\nRecast: return the newest exhausted card to your hand. It costs 0 this turn. Copper Splinters stay exhausted."
+	if card.effects.any(func(effect): return effect.kind == "burn"):
+		detail += "\nBurn: remove Omens from the front without resolving them. A Far Omen counts as two."
+	if card.effects.any(func(effect): return effect.kind in ["attack_shards", "area_shards", "block_shards"]):
+		detail += "\nCounts every Glass Shard you have played this fight."
+	if JSON.stringify(card.effects).contains("glassShard") or card.effects.any(func(effect): return effect.kind == "turn_shard"):
+		detail += "\nGlass Shard: 0-cost Attack. Deal 4 damage, Exhaust."
+	if card.effects.any(func(effect): return effect.kind == "kept_heat"):
+		detail += "\nAt the start of each turn, after Set keeps your Block. Only Block that Set keeps counts."
+	if card.effects.any(func(effect): return effect.kind == "heat_cap"):
+		detail += "\nRaises the most Heat you can hold for the rest of the fight. Copies add up to +6."
 	if card.effects.any(func(effect): return effect.kind == "create" and effect.card == "mothMote"):
 		detail += "\nDust Mote: 0-cost Skill. Gain 2 Block, apply 1 Poison, Exhaust."
-	if card.effects.any(func(effect): return effect.kind == "follow" and effect.effects.any(
-			func(item): return item.kind == "copy_poison")):
-		detail += "\nAfter Follow, copy Poison from the chosen enemy.\nEach other living enemy gains that many stacks.\nThe source keeps its Poison."
 	if card.effects.any(func(effect): return effect.kind == "follow_guard"):
 		detail += "\nWhile active, gain this Block after your first Follow each turn.\nDexterity applies to the Block."
 	if card.effects.any(func(effect): return effect.kind == "omen" and effect.has("dawns")):

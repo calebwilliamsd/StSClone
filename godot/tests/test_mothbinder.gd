@@ -10,6 +10,8 @@ const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
 
 const EXPECTED_CHECKS := 243
+# These checks cover the cards that saved runs before the rework still use. test_mothbinder_brood.gd covers the new ones.
+const OLD := Characters.MOTHBINDER_BROOD_VERSION - 1
 
 var checks := 0
 var failures := 0
@@ -34,8 +36,8 @@ func _initialize() -> void:
 	call_deferred("_exercise")
 
 func _exercise() -> void:
-	var rules := Rules.new()
-	var cards := Content.cards()
+	var rules := Rules.new(Content.cards(OLD))
+	var cards := Content.cards(OLD)
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
 	_check("75 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
 		and owned.size() == 75 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
@@ -111,7 +113,7 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 62
+	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 56 - 14
 		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 73
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
@@ -212,7 +214,7 @@ func _rhythm_options(deck: Array, encounter := "rookery") -> Dictionary:
 func _verify_spore_relay(rules: RefCounted) -> void:
 	var encounters := Content.encounters()
 	encounters.kiln_choir.append(encounters.rookery[0].duplicate(true))
-	var three_foes := Rules.new({}, encounters)
+	var three_foes := Rules.new(Content.cards(OLD), encounters)
 	var options := _rhythm_options(["mothDustfall", "mothNick", "mothSporeRelay"], "kiln_choir")
 	var cold := three_foes.start(options)
 	_check("Unsequenced Spore Relay blocks and poisons only its target",
@@ -310,10 +312,10 @@ func _verify_rhythm_attacks(rules: RefCounted) -> void:
 	_check("Widowcut+ caps Poison on its second hit before normal damage modifiers",
 		forecast.map(func(hit): return hit.amount) == [8, 15] and _play(rules, poisoned, "mothWidowcut", 0)
 		and poisoned.enemies[0].hp == 15 and poisoned.enemies[0].status.poison == 8)
-	var malformed := Content.cards()
+	var malformed := Content.cards(OLD)
 	malformed.mothSporeRelay.effects[-1].effects[0].amount = 0
 	_check("Poison copy requires a positive cap", not Rules.new(malformed).validation_error.is_empty())
-	malformed = Content.cards()
+	malformed = Content.cards(OLD)
 	malformed.mothSilkenRhythm.type = "skill"
 	_check("Follow guard requires a Power", not Rules.new(malformed).validation_error.is_empty())
 
@@ -434,7 +436,7 @@ func _verify_long_thread(rules: RefCounted) -> void:
 	for bad in [["mothLongStitch", {"kind": "attack_thread", "amount": 5, "bonus": 0}], ["mothUnspool", {"kind": "attack_thread_hits", "amount": 5}],
 			["mothHatching", {"kind": "burst_poison", "amount": 0}], ["mothGatheredSilk", {"kind": "turn_poison", "amount": 2}],
 			["mothLooseThread", {"kind": "follow", "after": "power", "effects": [{"kind": "draw", "amount": 1}]}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s is rejected" % bad[1].kind, not Rules.new(definitions).validation_error.is_empty())
 	_check("a deck cannot contain Dust Motes", not rules.setup_error({"seed": 1, "encounter": "corroded",
@@ -566,7 +568,7 @@ func _verify_duskveil(rules: RefCounted) -> void:
 
 	for bad in [["mothLampSnuffer", {"kind": "dimmed", "effects": []}], ["mothDrainLamp", {"kind": "attack_drain", "amount": 0}],
 			["mothDustCloak", {"kind": "weak_guard", "amount": 0}], ["mothDuskCut", {"kind": "weak_guard", "amount": 3}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -740,7 +742,7 @@ func _verify_dustwing(rules: RefCounted) -> void:
 	for bad in [["mothRisingCloud", {"kind": "attack_motes", "amount": 7, "bonus": 2}], ["mothGreatFlight", {"kind": "area_motes", "amount": 7, "bonus": 0, "limit": 4}],
 			["mothThickDust", {"kind": "block_motes", "amount": 0, "bonus": 2, "limit": 8}], ["mothNursery", {"kind": "turn_mote", "amount": 0}],
 			["mothGlitteringDust", {"kind": "mote_blast", "amount": 0}], ["mothDustShawl", {"kind": "mote_blast", "amount": 3}]]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions[bad[0]].effects[0] = bad[1]
 		_check("malformed %s on %s is rejected" % [bad[1].kind, bad[0]], not Rules.new(definitions).validation_error.is_empty())
 
@@ -889,7 +891,7 @@ func _verify_rotsilk(rules: RefCounted) -> void:
 			{"kind": "fester", "effects": [{"kind": "block", "amount": 1}]},
 			{"kind": "fester", "amount": 3, "effects": []},
 			{"kind": "fester", "amount": 3, "effects": [{"kind": "fester", "amount": 3, "effects": [{"kind": "block", "amount": 1}]}]}]:
-		var definitions := Content.cards()
+		var definitions := Content.cards(OLD)
 		definitions.mothSporeQuilt.effects[1] = bad
 		_check("malformed Festering is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
 
@@ -1016,7 +1018,7 @@ func _verify_eclosion(rules: RefCounted) -> void:
 	heavy.enemies[0].status.weak = 1
 	_check("Imago+ adds 8 Poison beside a Weak enemy", _play(rules, heavy, "mothImago", 0) and heavy.enemies[0].status.poison == 8)
 
-	var cards := Content.cards()
+	var cards := Content.cards(OLD)
 	_check("the Eclosion cards cost what they say", ["mothGauzeJab", "mothAshVeil", "mothPupalShell", "mothWitherLash", "mothMolting",
 		"mothImago", "mothFinalMolt"].map(func(id): return cards[id].cost) == [1, 1, 0, 1, 1, 2, 1]
 		and not cards.mothFinalMolt.get("exhaust", false))
@@ -1057,14 +1059,14 @@ func _verify_eclosion(rules: RefCounted) -> void:
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)
 	var old_pool: Array = prior._reward_pool()
-	var cards := Content.cards()
+	var cards := Content.cards(OLD)
 	var deck: Array = Content.deck_presets().silkenrhythm
 	var added: Array = run._reward_pool().filter(func(id): return id not in old_pool)
 	_check("v36 adds exactly six class cards and keeps the starter and neutral pool",
 		old_pool.size() == 28 and added.size() == 6 and prior.initial_deck == run.initial_deck
 		and added.all(func(id): return id in deck and cards[id].introduced_in == Characters.SILKEN_RHYTHM_REWARDS_VERSION)
 		and prior._draftable_cards(Characters.NEUTRAL) == run._draftable_cards(Characters.NEUTRAL))
-	var actual := Run.new(42, ["mothSilkenRhythm", "mothTack", "mothSporeRelay"], 3, 0, Run.VERSION, Characters.MOTHBINDER)
+	var actual := Run.new(42, ["mothSilkenRhythm", "mothTack", "mothSporeRelay"], 3, 0, OLD, Characters.MOTHBINDER)
 	var old_snapshot := Snapshot.take(actual)
 	old_snapshot.version = Characters.KILN_RESERVE_REWARDS_VERSION
 	_check("A v35 save rejects the v36 starting cards", not Snapshot.restore(old_snapshot).ok)

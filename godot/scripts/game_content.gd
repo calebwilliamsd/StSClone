@@ -7,6 +7,12 @@ const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
+const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
+const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
+const BallastRelics = preload("res://scripts/ballast_relics.gd")
+const LanternRelics = preload("res://scripts/lantern_relics.gd")
+const WaysideRelics = preload("res://scripts/wayside_relics.gd")
+const KindredRelics = preload("res://scripts/kindred_relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -44,7 +50,9 @@ const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "res
 const RELIC_COSTS := ["enemy_strength", "fight_hp", "fight_weak", "max_hp", "rest_heal", "all_gold"]
 # What a "tally" relic can count. It pays out each time its count reaches another multiple of "every".
 const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn", "break", "heat_spent", "follow", "omen", "unseal"]
-const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
+const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion", "remove_basic", "duplicate"]
+# From version 126 relics on the other campaign triggers may use these too; older relics only use gold and heal.
+const CAMPAIGN_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion", "remove_basic", "duplicate"]
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -203,7 +211,45 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
 	]
 
+# Version 123 retires the oldest shared relics from new runs and adds the clockwork set.
 static func relics() -> Dictionary:
+	var result := _legacy_relics()
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) <= ClockworkRelics.RETIRED_THROUGH:
+			relic["retired_in"] = ClockworkRelics.CLOCKWORK_VERSION
+	result.merge(ClockworkRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) > ClockworkRelics.RETIRED_THROUGH \
+				and relic.get("introduced_in", 0) <= BallastRelics.RETIRED_THROUGH:
+			relic["retired_in"] = BallastRelics.BALLAST_VERSION
+	result.merge(BallastRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) > BallastRelics.RETIRED_THROUGH \
+				and relic.get("introduced_in", 0) <= LanternRelics.RETIRED_THROUGH:
+			relic["retired_in"] = LanternRelics.LANTERN_VERSION
+	result.merge(LanternRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) > LanternRelics.RETIRED_THROUGH \
+				and relic.get("introduced_in", 0) <= WaysideRelics.RETIRED_THROUGH:
+			relic["retired_in"] = WaysideRelics.WAYSIDE_VERSION
+	result.merge(WaysideRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.get("starter_only", false) and (relic.get("bargain", false) or relic.has("character")) \
+				and relic.get("introduced_in", 0) <= KindredRelics.RETIRED_THROUGH:
+			relic["retired_in"] = KindredRelics.KINDRED_VERSION
+	result.merge(KindredRelics.relics())
+	return result
+
+static func _legacy_relics() -> Dictionary:
 	return {
 		"bankedCrucible": {
 			"name": "Banked Crucible",
@@ -1125,7 +1171,18 @@ static func relics() -> Dictionary:
 		}
 	}
 
+# Version 122 retires every earlier potion from new runs and adds the alchemy set.
 static func potions() -> Dictionary:
+	var result := {}
+	var legacy := _legacy_potions()
+	for id in legacy:
+		var potion: Dictionary = legacy[id]
+		potion["retired_in"] = AlchemyPotions.ALCHEMY_VERSION
+		result[id] = potion
+	result.merge(AlchemyPotions.potions())
+	return result
+
+static func _legacy_potions() -> Dictionary:
 	return {
 		"sparkVial": {
 			"name": "Spark Vial", "price": 40,

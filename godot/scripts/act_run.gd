@@ -20,7 +20,13 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.GLASSWRIGHT_VITALITY_VERSION
+const VERSION := Characters.ACT_CURVE_VERSION
+# From version 132 every enemy has more HP and hits harder, tuned so the synergy test bot wins about 10% of Final measure runs.
+const ENEMY_HP_PERCENT := 130
+const ENEMY_ATTACK_EXTRA := 1
+# From version 133 toughness rises act by act, so the first boss is no longer a wall and the last act is the hardest.
+const ACT_ENEMY_HP_PERCENT := [100, 130, 200]
+const ACT_ENEMY_ATTACK_EXTRA := [0, 1, 4]
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -267,7 +273,8 @@ func _draftable_cards(owner: String) -> Array:
 func _bargain_offer() -> Variant:
 	var pool := []
 	for id in _relics:
-		if _relics[id].get("bargain", false) and _relics[id].introduced_in <= state.version and not state.relics.has(id):
+		if _relics[id].get("bargain", false) and _relics[id].introduced_in <= state.version and not state.relics.has(id) \
+				and state.version < _relics[id].get("retired_in", 1 << 30):
 			pool.append(id)
 	if pool.is_empty():
 		return null
@@ -281,6 +288,7 @@ func _available_relics() -> Array:
 		if not state["relics"].has(id) and not _relics[id].get("starter_only", false) \
 				and not _relics[id].get("bargain", false) \
 				and _relics[id].get("introduced_in", 0) <= state.version \
+				and state.version < _relics[id].get("retired_in", 1 << 30) \
 				and _relics[id].get("character", character) == character:
 			pool.append(id)
 	pool.sort()
@@ -307,7 +315,7 @@ func _reward_cards(elite: bool) -> Array:
 	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
 func _potion_pool() -> Array:
-	var pool := _potions.keys().filter(func(id): return _potions[id].get("introduced_in", 0) <= state.version)
+	var pool := _potions.keys().filter(func(id): return _potions[id].get("introduced_in", 0) <= state.version and state.version < _potions[id].get("retired_in", 1 << 30))
 	pool.sort()
 	return pool
 
@@ -345,11 +353,18 @@ func _campaign_relics(trigger: String) -> void:
 			continue
 		for effect in _relics[id].effects:
 			var amount: int = effect.amount
-			if effect.kind == "heal":
-				amount = mini(amount, state.maxHp - state.hp)
-				state.hp += amount
-			else:
-				state.gold += amount
+			match effect.kind:
+				"heal":
+					amount = mini(amount, state.maxHp - state.hp)
+					state.hp += amount
+				"gold":
+					state.gold += amount
+				"max_hp":
+					state.maxHp += amount
+					state.hp += amount
+				_:
+					_pickup_random(id, effect.kind, amount)
+					continue
 			_note_relic(id, effect.kind, amount)
 
 func _gain_relic(id: String) -> void:
@@ -381,7 +396,7 @@ func _resolve_pickup(id: String) -> void:
 			"potion_slot":
 				for _slot in range(amount):
 					state.potions.append(null)
-			"upgrade", "potion":
+			"upgrade", "potion", "remove_basic", "duplicate":
 				_pickup_random(id, effect.kind, amount)
 				continue
 		_note_relic(id, effect.kind, amount)
@@ -394,7 +409,23 @@ func _pickup_random(id: String, kind: String, count: int) -> void:
 	var names: Array[String] = []
 	for step in range(count):
 		var roll := _room_roll(_rooms[state.current], PICKUP_SALT + step)
-		if kind == "upgrade":
+		if kind in ["remove_basic", "duplicate"]:
+			# Pruning removes a starting basic; copying picks any card that is not one.
+			var basics: Array = Characters.profile(character_id()).starter_basics
+			var picks := []
+			for index in range(state.deck.size()):
+				if (_card_id(state.deck[index]) in basics) == (kind == "remove_basic"):
+					picks.append(index)
+			if picks.is_empty() or (kind == "remove_basic" and state.deck.size() <= 5):
+				break
+			var picked: int = picks[roll % picks.size()]
+			var entry: Variant = state.deck[picked]
+			names.append(_cards[_card_id(entry)].name + ("+" if _upgraded(entry) else ""))
+			if kind == "remove_basic":
+				state.deck.remove_at(picked)
+			else:
+				state.deck.append(entry.duplicate() if entry is Dictionary else entry)
+		elif kind == "upgrade":
 			var open := _upgradable_indices()
 			if open.is_empty():
 				break
@@ -701,6 +732,15 @@ func combat_options() -> Dictionary:
 		"potions": state["potions"].duplicate(true),
 		"enemyAttackBonus": _oath_rules.attack_bonus
 	}
+	if state.version >= Characters.TOUGH_ENEMIES_VERSION:
+		var hp_percent := ENEMY_HP_PERCENT
+		var attack_extra := ENEMY_ATTACK_EXTRA
+		if state.version >= Characters.ACT_CURVE_VERSION:
+			var act_index: int = clampi(int(state.act), 0, ACT_ENEMY_HP_PERCENT.size() - 1)
+			hp_percent = ACT_ENEMY_HP_PERCENT[act_index]
+			attack_extra = ACT_ENEMY_ATTACK_EXTRA[act_index]
+		options["enemyHpPercent"] = hp_percent
+		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":

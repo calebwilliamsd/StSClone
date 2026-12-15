@@ -493,7 +493,7 @@ func _verify_earlier_settings(previous_version: int, next_version: int) -> void:
 			Campaign.oath(difficulty).name, previous_version, next_version], exact)
 
 func _verify_oath_trials(version: int, difficulty: int, seeds: Dictionary, repeat_shop_purchases := false) -> void:
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(version))
 	for character in Characters.IDS:
 		var seed: int = seeds[character]
 		var config := {"character": character, "tactical": true, "adaptive": true, "stop_at_trial": true,

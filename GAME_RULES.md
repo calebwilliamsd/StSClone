@@ -60,7 +60,7 @@ Version 25 completes the ladder with oaths 16–19. Versions 22–24 support eig
 
 Starting in campaign version 5, all paths meet at one rest site before the boss. Each normal fight rolls three distinct reward cards at 63% common, 30% uncommon and 7% rare per slot. Elites use 50%, 35% and 15%. If the chosen tier is exhausted, the remaining eligible cards form the pool. Bell Hammer and Close Shutters stay in the starter deck pool. The base chance of a potion offer is 35% in normal combat and 55% in elite fights, determined from a separate room seed. Gold and elite relics are awarded immediately. The offered card and potion can be claimed independently before returning to the route.
 
-Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two potions priced at 35 or 40 gold, and an unowned relic for 110 gold if one is available. Removal costs 45 gold plus 10 per earlier removal in the same campaign. It works on a unique or duplicate card, once per merchant, while at least two cards remain. Wardglass grants 10 Block, Ember Tonic restores up to 8 HP, and Spark Vial grants 2 Energy and draws one card. The three-slot belt supports discarding potions between fights. Campaign version 4 uses the original reward tables, shop stock, removal and route map to keep old journals reproducible.
+Each merchant offers three cards priced at 45, 65 or 90 gold by rarity, two potions priced at 35 or 40 gold, and an unowned relic for 110 gold if one is available. Removal costs 45 gold plus 10 per earlier removal in the same campaign. It works on a unique or duplicate card, once per merchant, while at least two cards remain. Wardglass grants 10 Block, Ember Tonic restores up to 8 HP, and Spark Vial grants 2 Energy and draws one card. From campaign version 122 the merchant sells the alchemy potions instead, whose effects are in each potion's description. The three-slot belt supports discarding potions between fights. Campaign version 4 uses the original reward tables, shop stock, removal and route map to keep old journals reproducible.
 
 The two reward types, potion inventory and rare discoveries draw on behavior described by the reference developer. The prices, percentages and level sizes above are Bellwrought tuning values. [Mega Crit's Dealer patch notes](https://steamcommunity.com/games/646570/announcements/detail/1616144864288305862) · [Mega Crit's gameplay patch notes](https://store.steampowered.com/oldnews/?appgroupname=Slay+the+Spire&appids=646570&enddate=1641024000&feed=steam_community_announcements)
 
@@ -732,6 +732,219 @@ Campaign version 91 adds three relics for each character, for 150 relics in all.
 | Starreader | Second Sight | Whenever you Unseal an Omen, draw 1 card. |
 
 Cracked Tongue pays once per card, even if the card breaks several enemies. A card with several Follow effects counts once. When several Omens resolve at the start of a turn, Star Chart pays after the last one. The Omen set by Folded Almanac does not count as setting your first Omen for Dawn Compass.
+
+## Clockwork relics
+
+Campaign version 123 retires the 33 shared relics introduced through version 73 and adds 34 Clockwork relics in their place, for 151 relics in new runs. Version 122 and older journals keep their original pools and relic rules. The first eight are rule relics: they have no trigger and change a rule for the whole fight. The rest act on a fixed turn or the first time something happens in a fight. "The enemy with the most HP" is chosen when the effect resolves; a sleeping enemy skips its next move and shows "Asleep" as its intent.
+
+| Relic | Effect |
+| --- | --- |
+| Borrowed Hour | Energy you leave unspent at the end of your turn comes back doubled two turns later, up to 6. |
+| Twice-Brewed Cork | The first potion you drink each fight works twice. |
+| Inverted Prism | Whenever your own cards or potions make you lose HP, gain twice that much Block. |
+| Shepherd's Crook | When your damage kills an enemy, the damage left over hits the enemy with the least HP. |
+| Resonance Fork | The 5th card you play each turn resolves a second time. |
+| Grudge Mirror | When an enemy's attack makes you lose HP, deal that much damage back to it. |
+| Overflow Valve | At the end of your turn, deal damage to every enemy equal to your Block above 10, up to 12. |
+| Glass Lung | At the end of your turn, gain 2 Block for each card still in your hand. |
+| Gilded Pendulum | On odd turns, draw 1 more card. On even turns, gain 5 Block. |
+| Stopped Clock | On turn 4, every enemy sleeps through its next move. |
+| Mirror Shard | At the start of each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Quicksilver Thimble | On turn 2, cards in your hand cost 1 less that turn. |
+| Amber Locket | On turn 3, keep your whole hand at the end of the turn. |
+| Tick Metronome | Gain 1 Block each time you play a card. |
+| Slow Fuse | At the start of each fight, light a fuse: deal 4 damage to every enemy at the start of each of your next 5 turns. |
+| Weathervane | At the start of your turn, gain 3 Block for each enemy that intends to attack. |
+| Turncoat Mask | The first time you are debuffed each fight, give the enemy with the most HP 1 Weak and 1 Vulnerable, then move all your debuffs onto it. |
+| Lullaby Box | The first time you fall to half HP each fight, the enemy with the most HP sleeps through its next move. |
+| Kinship Knot | On turn 2, gain 1 Energy for each different card type in your hand. |
+| Leech Clasp | The first time an enemy gains Strength each fight, take 2 Strength from the enemy with the most HP. |
+| Mending Hourglass | The first time you fall to half HP each fight, heal the HP you lost since the start of your last turn, at least 5 and up to 15. |
+| Captured Squall | After your first potion each fight, deal 10 damage to every enemy at the start of your next turn. |
+| Encore Ribbon | Every 7th card you play resolves a second time. |
+| Plumb Line | At the start of your turn, deal 4 damage to the enemy with the most HP. |
+| Promissory Note | At the start of each fight, gain 2 Energy. Next turn, start with 1 less Energy. |
+| Dog-Eared Calendar | On turn 3, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Lye Pouch | At the start of each fight, exhaust every Status and Curse in your piles and gain 3 Block for each. |
+| Flint Kiss | After you play your first Power each fight, gain 2 Energy at the start of your next turn. |
+| Rising Spur | The first time enemies hit only your Block in a round, gain 1 Strength plus 1 for each turn so far, up to 4. |
+| Pressed Flower | After you play your first Retain card each fight, keep your whole hand at the end of that turn. |
+| Gleaner's Needle | After your first kill each fight, heal 2 HP plus 1 for each card you have played this fight, up to 10. |
+| Two-Faced Coin | On turn 2, heal 8 if you are at half HP or less. Otherwise gain 8 Block. |
+| Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
+| Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
+
+## Rule-bending cards
+
+From campaign version 132 every enemy starts with 130% of its listed HP, rounded, and each enemy attack deals 1 more damage on top of the Oath's bonus (12 at most). The Mothbinder starts with 46 HP and the Starreader with 77; the Bellkeeper keeps 64 and the Glasswright 66.
+
+From campaign version 133 the toughness depends on the act: act 1 enemies have their listed HP and no extra damage, act 2 enemies have 130% HP and 1 more damage, and act 3 enemies have 200% HP and 4 more damage, all on top of the Oath (12 extra damage at most). The Mothbinder starts with 42 HP.
+
+From campaign version 128 the Mothbinder's cards bend the rules of a fight, from version 129 the Glasswright's, from version 130 the Starreader's and from version 131 the Bellkeeper's. Older journals keep their old card values through `card_revisions.gd`.  The new card effects are:
+
+| Effect | What it does |
+|---|---|
+| Mirror | The next hit on you, or the next few, goes back at the enemy that swung it instead of at you. Mirror ends when your turn starts. |
+| Turncoat | The target's attacks this round hit its living ally with the most HP. With no ally left, it hits itself. |
+| Intent hit | Deal the printed damage plus the damage the target intends this turn. |
+| Intent block | Gain the printed Block plus all the damage enemies intend this turn, up to the cap. |
+| Loan | Draw now; next turn you draw that many fewer (at least 1). |
+| Autoplay | Play the top card of your draw pile free. A power goes to your hand free; a status or curse goes to the discard. |
+| Rewind | Put the last discarded cards back on top of your draw pile. |
+| Hatch | Every Pupated card returns at once, upgraded and free. |
+| Morph | The rightmost cards in hand turn into random upgraded cards of your character and the named rarity. They vanish when played. The fight's seed picks them. |
+| Undying Rot | Enemy Poison deals its damage but no longer counts down. |
+| Follow memory | Follow and Patterns still see the last card of your previous turn. |
+| Rot guard | Gain Block plus 1 per Poison on all enemies, up to the cap. |
+| Block to Poison | The target's Block is stripped and becomes that much Poison. |
+| Twin | The next card you play this turn resolves twice. The twinned card cannot twin itself. |
+| Swap Block | You and the target trade Block. |
+| Refract | Your next Attack, or the next few, hits every enemy instead of one. Refract ends when your turn starts. |
+| Fate | Mark an enemy. At your next dawn, after any Omens, it loses again all the HP it lost since the mark, up to the card's cap. Block does not stop it. |
+
+From version 130 an Omen can also hold Mirror, Twin, Refract, Autoplay, Intent hit or Fate, so the bend lands at the next dawn. Some cards also use effects from the relics and potions, such as skipping an enemy's move, keeping your hand, returning last turn's cards free, stealing Strength, doubling your Block, firing your Block at every enemy, replaying your last card or upgrading your hand. Those work exactly as they do on a relic or potion.
+
+## Kindred relics
+
+Campaign version 127 retires the six bargains from version 90 and the twelve character relics from version 91, and adds 18 Kindred relics. The starting relics stay. Version 126 and older journals keep their original pools. Each character's three relics appear only for that character, four times as often as a shared relic. The six bargains are offered only at boss passages, and each has the cost written on it; a boss never offers a retired bargain.
+
+| Relic | Effect |
+| --- | --- |
+| Echo Clapper | Cards you Recast come back upgraded for the rest of the fight. |
+| Splinter Quiver | Whenever an enemy dies, add 2 Copper Splinters to your hand. |
+| Tolling Hammer | Whenever you apply Vulnerable to an enemy, apply 1 more. |
+| Shardstorm Lens | Whenever you play a Glass Shard, deal 2 damage to every enemy. |
+| Overheated Core | Heat you would gain past your limit deals 3 damage per Heat to the enemy with the most HP. |
+| Mirror Kiln | Whenever a Glass Shard is exhausted, gain 1 Heat. |
+| Silk Loom | Whenever you complete a Pattern, Pupate the top card of your discard pile for 1 turn. |
+| Carrion Bloom | When a poisoned enemy dies, every other enemy gains its Poison. |
+| Chrysalis Pin | Whenever a card emerges from Pupate, draw 1 card. |
+| Candle Stub | Whenever you Burn Omens, gain 3 Block for each Omen burnt. |
+| Tallow Crown | Whenever you set an Omen, Wax every waiting Omen by 1. |
+| Eclipse Glass | When your last waiting Omen resolves, it resolves twice. |
+| Red Ledger | Your attack hits deal half again as much damage. Cost: start each fight with 2 Weak. |
+| Twinned Soul | The first card you play each turn resolves a second time. Cost: lose 12 maximum HP when you take this. |
+| Debt Collector | Whenever an enemy dies, gain 1 Energy and draw 2 cards. Cost: resting heals 8 less HP. |
+| Glutton's Spoon | When you take this, add copies of 3 random cards in your deck that are not starting Strikes or Defends. Cost: resting heals 10 less HP. |
+| Hermit's Lantern | When you take this, remove 5 random starting Strike or Defend cards from your deck. Cost: lose all your gold. |
+| Sleepless Eye | At the start of your turn, gain 2 Block for each card in your hand. Cost: every enemy starts each fight with 2 Strength. |
+
+## Wayside relics
+
+Campaign version 126 retires the 24 shared relics introduced in versions 86 to 89 and adds 24 Wayside relics in their place. Version 125 and older journals keep their original pools and relic rules. The first twelve act between fights. From version 126 relics on merchant, event, rest and victory triggers may also raise maximum HP, upgrade cards, fill potion slots, remove a starting Strike or Defend (never below 5 cards), or copy a card that is not one. The next six are rule relics; the last six act on a first event or a running count.
+
+| Relic | Effect |
+| --- | --- |
+| Peddler's Scale | Whenever you reach a merchant, upgrade a random card in your deck. |
+| Merchant's Satchel | Whenever you reach a merchant, fill up to 2 empty potion slots with random potions. |
+| Storyteller's Coin | Whenever you reach an event, gain 3 maximum HP. |
+| Ash Pillow | Whenever you rest to recover, also remove a random starting Strike or Defend card from your deck. |
+| Smith's Apron | Whenever you upgrade a card at a rest site, also upgrade a random card in your deck. |
+| Notched Belt | Whenever you win a fight, gain 1 maximum HP. |
+| Trophy Hook | Whenever you defeat an elite encounter, add a copy of a random card in your deck that is not a starting Strike or Defend. |
+| Bandolier of Spoils | Whenever you defeat an elite encounter, fill an empty potion slot with a random potion. |
+| Twin Mold | When you take this, add copies of 2 random cards in your deck that are not starting Strikes or Defends. |
+| Pruning Knife | When you take this, remove 3 random starting Strike or Defend cards from your deck. |
+| Heirloom Thread | When you take this, gain 1 potion slot and fill an empty slot with a random potion. |
+| Tinker's Bundle | When you take this, upgrade 2 random cards in your deck and heal 10 HP. |
+| Steady Drip | Enemy Poison only wears down on odd turns. |
+| Sapper's Ring | Your attack hits count double against enemy Block. |
+| Pinfeather Charm | Whenever you play a card that costs 0, gain 2 Block. |
+| Overcharge Coil | At the end of your turn, deal 4 damage to the enemy with the most HP for each unspent Energy. |
+| Stoic Mask | While you have no Block, enemy attack hits deal 2 less damage to you. |
+| Spite Lens | Whenever you gain Weak or Vulnerable, every enemy gains the same. |
+| Victor's Mantle | After your first kill each fight, gain 2 Block for each card in your hand. |
+| Alchemist's Whet | After your first potion each fight, upgrade every card in your hand for the rest of the fight. |
+| Crowbar | After your first Attack each fight, take all Block from the enemy holding the most Block. |
+| Reaver's Hook | The first time an enemy gains Strength each fight, take all Block from the enemy holding the most Block. |
+| Fourth Watch Quilt | On turn 4, gain 3 Block for each card in your hand. |
+| Breaker's Whet | Every 3rd time you break an enemy's Block in a fight, upgrade every card in your hand for the rest of the fight. |
+
+## Lantern relics
+
+Campaign version 125 retires the 36 shared relics introduced in versions 80 to 85 and adds 36 Lantern relics in their place, so new runs still offer 151 relics. Version 124 and older journals keep their original pools and relic rules. The first ten are rule relics; the rest act on a set turn, a first event or a running count. Three new effect kinds arrive with them: upgrading the whole hand for the fight, Block for each card in hand, and taking an enemy's Block.
+
+| Relic | Effect |
+| --- | --- |
+| Spillway | Healing past your maximum HP becomes Block instead. |
+| Quickwater Charm | Your Weak, Vulnerable, Poison and Scorch wear off twice as fast. |
+| Steeping Jar | Each attack hit from a card you Retained deals 3 more damage for each turn you held it. |
+| Spinning Top | When you play the last card in your hand, draw 2 cards. Twice each turn. |
+| Dinner Gong | At the end of your turn, deal 1 damage to every enemy for each card you played this turn. |
+| Second Shadow | The first time you would die each fight, you stay at 1 HP and gain 15 Block instead. |
+| Cracked Loupe | Vulnerable enemies take 75% more damage from your attacks instead of 50%. |
+| Numbing Net | Enemies that have Poison deal 2 less damage with each hit. |
+| Ember Heart | Whenever you heal, deal that much damage to the enemy with the most HP. |
+| Glass Knuckles | Your attack hits deal 2 more damage. Enemy attack hits deal 1 more damage to you. |
+| Whetstone Ring | On turn 2, upgrade every card in your hand for the rest of the fight. |
+| Smith's Tongs | The first time your discard pile is shuffled into your draw pile each fight, upgrade every card in your hand for the rest of the fight. |
+| Tempering Oil | After your first Power each fight, upgrade every card in your hand for the rest of the fight. |
+| Cinder Whet | Every 4th card you exhaust in a fight, upgrade every card in your hand for the rest of the fight. |
+| Magpie Hook | At the start of your turn, take all Block from the enemy holding the most Block. |
+| Quilted Vest | At the start of your turn, gain 1 Block for each card in your hand. |
+| Saver's Quilt | The first time you end a turn with unspent Energy each fight, gain 3 Block for each card in your hand. |
+| Spiteful Needle | The first time you are debuffed each fight, take 2 Strength from the enemy with the most HP. |
+| Ironwood Splint | The first time you fall to half HP each fight, gain 1 Strength plus 1 for each turn so far, up to 4. |
+| Lull Chime | Every 10th card you play in a fight, every enemy sleeps through its next move. |
+| Doubled Seal | The first Skill you play each fight resolves a second time. |
+| Soot Stencil | After your first card that Exhausts each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Second Helping | After your first kill each fight, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Pall Cloth | The first time you kill an enemy while another still stands each fight, every enemy sleeps through its next move. |
+| Poppy Stopper | After your first potion each fight, every enemy sleeps through its next move. |
+| Gilded Stencil | After the first upgraded card you play each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Breaker's Due | The first time you break an enemy's Block each fight, take 2 Strength from the enemy with the most HP. |
+| Unbroken Seal | The first time your Block stops every hit in a round each fight, the cards in your hand cost 1 less on your next turn. |
+| Counting Sheep | The first time you play a fourth card in one turn each fight, the enemy with the most HP sleeps through its next move. |
+| Siesta Bell | On turn 3, the enemy with the most HP sleeps through its next move. |
+| Pyre Clock | On turn 4, exhaust your hand and deal 4 damage to every enemy for each card. |
+| Morning Whetstone | At the start of each fight, upgrade every card in your opening hand for the rest of the fight. |
+| Scribe's Bead | Every 5th Skill you play in a fight, the cards in your hand cost 1 less that turn. |
+| Stunning Weight | Every 5th Attack you play in a fight, the enemy with the most HP sleeps through its next move. |
+| Siege Ledger | Every 2nd time you break an enemy's Block in a fight, take 1 Strength from the enemy with the most HP. |
+| Gilt Echo | Every 3rd upgraded card you play in a fight resolves a second time. |
+
+## Ballast relics
+
+Campaign version 124 retires the 36 shared relics introduced in versions 74 to 79 and adds 36 Ballast relics in their place, so new runs still offer 151 relics. Version 123 and older journals keep their original pools and relic rules. The first ten are rule relics, which change a rule for the whole fight; the rest act on a set turn, a first event or a running count.
+
+| Relic | Effect |
+| --- | --- |
+| Ballast Keel | At the start of your turn, keep a third of your Block instead of losing all of it. |
+| Mourning Veil | When an enemy dies, every other enemy takes damage equal to a fifth of its maximum HP. |
+| Changeling Bead | When you play a card of a different type than the card you played before it this turn, draw 1 card. Up to 2 times each turn. |
+| Undertow Charm | Your attacks treat Weak enemies as Vulnerable. |
+| Fulcrum Weight | Your Dexterity also adds to the damage of each attack hit. |
+| Cinder Pollen | When an enemy gains Poison, it also gains 1 Scorch. When an enemy gains Scorch, it also gains 1 Poison. |
+| Envy Gauge | Whenever an enemy gains Block, you gain half as much. |
+| Grievance Ledger | HP you lose on the enemies' turn is added to your next attack hit, up to 15. |
+| Kiln Mouth | Whenever one of your cards is exhausted, deal 3 damage to the enemy with the most HP. |
+| Morning Coin | On odd turns, the cards in your hand cost 1 less until you play a card. |
+| Signet Mold | After your first Attack each fight, shuffle a copy of it into your draw pile. |
+| Wax Stamp | After your first Power each fight, shuffle a copy of it into your draw pile. |
+| Shuffler's Glove | On turn 2, discard your hand, then draw that many cards plus 1. |
+| Riffle Card | The first time your discard pile is shuffled into your draw pile each fight, the cards in your hand cost 1 less that turn. |
+| Coiled Spring | The first time an enemy's turn costs you HP each fight, gain 1 Energy and draw 2 more cards on your next turn. |
+| Tarnished Halo | The first time you fall to half HP each fight, deal damage to every enemy equal to your Block. |
+| Counting Lantern | The first time you end a turn with unspent Energy each fight, double your Block. |
+| Patient Spool | Every 3rd card you exhaust in a fight returns to your hand, free that turn. |
+| Grave Lantern | The first time you kill an enemy while another still stands each fight, give the enemy with the most HP 3 Poison, then give every other enemy as much Poison as it has. |
+| Cascade Gear | The first time you play a fourth card in one turn each fight, the cards in your hand cost 1 less that turn. |
+| Brace Bell | The first time an enemy gains Strength each fight, double your Block. |
+| Turnkey | The first time you break an enemy's Block each fight, the enemy with the most HP sleeps through its next move. |
+| Laurel Pin | After your first kill each fight, the cards in your hand cost 1 less that turn. |
+| Ember Locket | After your first card that Exhausts each fight, deal 5 damage to every enemy at the start of your next 3 turns. |
+| Twin Engraving | The first upgraded card you play each fight resolves a second time. |
+| Hourglass Stopper | After your first potion each fight, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Nightcap | At the start of each fight, the enemy with the most HP sleeps through its first move. |
+| Tracing Paper | On turn 3, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Late Post | On turn 4, draw cards until you hold 7. |
+| Spite Nail | The first time you fall to half HP each fight, deal damage to the enemy with the most HP equal to your missing HP, up to 30. |
+| Mason's Chisel | Every 4th Attack you play in a fight removes all Block from the enemy with the most HP, then deals 3 damage plus the Block removed to it. |
+| Ash Censer | The first time you end a turn with unspent Energy each fight, exhaust your hand and deal 3 damage to every enemy for each card. |
+| Rampart Horn | Every 4th Skill you play in a fight, deal damage to every enemy equal to your Block. |
+| Held Breath | After your first Retain card each fight, deal 2 damage to every enemy for each card in your hand. |
+| Tide Table | At the start of every 3rd turn, the cards in your hand cost 1 less that turn. |
+| Thornback Shell | The first time you are debuffed each fight, double your Block. |
 
 ## Coldfire cards
 

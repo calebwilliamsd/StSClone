@@ -44,6 +44,36 @@ const LODESTAR_REWARDS_VERSION := 114
 # The Glasswright starts with 6 more maximum HP.
 const GLASSWRIGHT_VITALITY_VERSION := 117
 const GLASSWRIGHT_VITALITY_HP := 6
+# The Mothbinder's cards were rebuilt around Patterns, Poison and Pupate.
+const MOTHBINDER_BROOD_VERSION := 118
+const GLASS_FURNACE_VERSION := 119
+const STAR_CHART_VERSION := 120
+const BELL_FOUNDRY_VERSION := 121
+# Every potion was replaced by the alchemy set at this version.
+const ALCHEMY_VERSION := 122
+# The oldest shared relics were replaced by rule-bending relics at this version.
+const CLOCKWORK_RELICS_VERSION := 123
+# The shared relics from versions 74 to 79 were replaced by the Ballast relics at this version.
+const BALLAST_RELICS_VERSION := 124
+# The shared relics from versions 80 to 85 were replaced by the Lantern relics at this version.
+const LANTERN_RELICS_VERSION := 125
+# The shared relics from versions 86 to 89 were replaced by the Wayside relics at this version.
+const WAYSIDE_RELICS_VERSION := 126
+# The bargains and the character relics from versions 90 and 91 were replaced by the Kindred relics at this version.
+const KINDRED_RELICS_VERSION := 127
+# Rule-bending card reworks: each character's cards bend a rule of the fight.
+const MOTH_BENDING_VERSION := 128
+const GLASS_BENDING_VERSION := 129
+const STAR_BENDING_VERSION := 130
+const BELL_BENDING_VERSION := 131
+const TOUGH_ENEMIES_VERSION := 132
+const TOUGH_ENEMIES_HP := {MOTHBINDER: -10, STARREADER: 12}
+const ACT_CURVE_VERSION := 133
+const ACT_CURVE_HP := {MOTHBINDER: -4}
+# From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
+const STAR_CHART_HP := 4
+# From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
+const MOTHBINDER_BROOD_HP := -6
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
 const HEAT_LIMIT := 6
 const QUENCH_BLOCK_PER_HEAT := 2
@@ -78,6 +108,16 @@ static func profile(id: String) -> Dictionary:
 
 static func starting_max_hp(id: String, version: int) -> int:
 	var bonus := GLASSWRIGHT_VITALITY_HP if id == GLASSWRIGHT and version >= GLASSWRIGHT_VITALITY_VERSION else 0
+	if id == MOTHBINDER and version >= MOTHBINDER_BROOD_VERSION:
+		bonus += MOTHBINDER_BROOD_HP
+	if id == STARREADER and version >= STAR_CHART_VERSION:
+		bonus += STAR_CHART_HP
+	if version >= TOUGH_ENEMIES_VERSION:
+		# Version 132 evens the characters out against tougher enemies without weakening any card.
+		bonus += TOUGH_ENEMIES_HP.get(id, 0)
+	if version >= ACT_CURVE_VERSION:
+		# Version 133 trims the Mothbinder again once the first boss is gentler.
+		bonus += ACT_CURVE_HP.get(id, 0)
 	return PROFILES[id].max_hp + bonus
 
 static func available_in(id: Variant, version: int) -> bool:

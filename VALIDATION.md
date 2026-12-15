@@ -2,6 +2,114 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Difficulty rises act by act (version 133)
+
+- Playtest at version 132 (`bench_losses.gd`, 80 seeds per character): 55% to 75% of runs ended at the first act's boss, so most runs never saw acts 2 and 3. The Sluiceheart and the Drowned Carillon alone ended about half of all runs.
+- Version 133 scales enemies by act instead: 100% HP and no extra damage in act 1, 130% HP and +1 damage in act 2, 200% HP and +4 damage in act 3. The Mothbinder starts with 4 less HP (42). Older saves keep their enemies and HP.
+- `test_rule_bending.gd` adds two checks (each act's toughness, and starting HP). `test_act_run.gd` and `test_mothbinder.gd` expect the new values. All 31 suites pass.
+- `bench_losses.gd` on Final measure from seed 5000, 160 seeds per character, synergy bot, at version 133: Mothbinder 16.3%, Glasswright 11.3%, Starreader 8.1%, Bellkeeper 8.1%, 10.9% on average. Runs now end 25% in act 1, 37% in act 2 and 27% in act 3; about a third of runs that reach act 3 win. Tried: 105/140/175% with +0/+1/+3 (14% average, act 3 too easy) and 105/140/200% (8% average).
+
+## December 15, 2026 — Tougher enemies (version 132)
+
+- Version 132 raises every enemy's HP to 130% (rounded) and adds 1 to enemy attack damage on top of the Oath, capped at 12. The Mothbinder starts with 10 less HP (46) and the Starreader with 12 more (77) so the four characters land near the same win rate. The Bellkeeper stays at 64 and the Glasswright at 66. Older saves keep their enemies and starting HP.
+- `test_rule_bending.gd` adds three checks: enemy HP scales with rounding and a bad percent is refused, version 132 runs pass the tougher settings while older runs do not, and starting HP per character. `test_act_run.gd`, `test_mothbinder.gd` and `test_belfry_events.gd` now expect the new attack bonus and Mothbinder HP. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, at version 132: Mothbinder 17.2%, Glasswright 10.2%, Starreader 4.2%, Bellkeeper 9.0%, about 10% on average. At version 131 the same bench gave 46.2% to 37.5% and above for every character. Tried and rejected: 140% HP with +2 damage (Starreader 0%, Bellkeeper 1.5%) and 120% with +1 (Mothbinder 41%).
+
+## December 15, 2026 — Bellkeeper rule-bending cards (version 131)
+
+- Version 131 rewrites 16 Bellkeeper cards with rule-bending effects (Twin and Refract Peals, Turncoat, swapped Block, stolen Strength, Fate, skipped moves, Autoplay). Older journals keep the old cards through `card_revisions.gd`.
+- `test_rule_bending.gd` adds four Bellkeeper checks: old saves keep the old cards, Breach Plate trades Block, a Peal twins Bellows Ram's Strength steal, and a fight with the new cards replays exactly. `test_combat.gd` pins version 130 cards for its old Ratchet Step and Breach Plate checks, and `test_act_screen.gd` reads Deep Toll's new text. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Bellkeeper 30.8% at version 130, 42.8% at version 131.
+
+## December 15, 2026 — Starreader rule-bending cards (version 130)
+
+- Version 130 rewrites 24 Starreader cards and adds Fate (an enemy loses again, at the next dawn, the HP it lost since the mark, up to a cap). Omens may now hold Mirror, Twin, Refract, Autoplay, Intent hit and Fate. Older journals keep the old cards through `card_revisions.gd`.
+- `test_rule_bending.gd` adds five Starreader checks: old saves keep the old cards, Fate tracks loss after the mark, Fate strikes at dawn for its cap and clears, an Omen can twin the next turn's first card, and a fight with the new cards replays exactly. `test_combat.gd` now finds its Unseal opener among skills too. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Starreader 28.8% at version 129, 37.5% at version 130.
+
+## December 15, 2026 — Glasswright rule-bending cards (version 129)
+
+- Version 129 rewrites 35 Glasswright cards with rule-bending effects and adds Refract (the next Attack hits every enemy). Version 128 and older journals keep the old cards through `card_revisions.gd`; `test_glass_furnace.gd` and the version 35 save check in `test_glasswright.gd` now pin version 128 cards.
+- `test_rule_bending.gd` adds six Glasswright checks: old saves keep the old cards, Refract spreads one hit and only the named count, Set the Mold charges a Refract per Shard, the text reads plainly, and a fight with the new cards replays exactly. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Glasswright 29.5% at version 128, 46.2% at version 129.
+
+## December 15, 2026 — Mothbinder rule-bending cards (version 128)
+
+- 62 Mothbinder cards change; their version 127 values are in `card_revisions.gd`. Sixteen new card effect kinds are validated, shown in card text and scored by both test bots.
+- `test_rule_bending.gd` adds 28 checks. `test_mothbinder_brood.gd` now checks the version 127 cards it was written for. The card text of every card still fits its frame.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Mothbinder 26.2% at version 127, 69.5% at version 128. Enemy toughness is tuned once every character is reworked.
+
+## December 15, 2026 — Kindred relics (version 127)
+
+- The six bargains from version 90 and the twelve character relics from version 91 leave new runs, and 18 Kindred relics replace them; the starting relics stay. All twelve character relics are rule relics: Echo Clapper, Splinter Quiver, Tolling Hammer (Bellkeeper), Shardstorm Lens, Overheated Core, Mirror Kiln (Glasswright), Silk Loom, Carrion Bloom, Chrysalis Pin (Mothbinder), Candle Stub, Tallow Crown, Eclipse Glass (Starreader). The bargains are Red Ledger, Twinned Soul, Debt Collector, Glutton's Spoon, Hermit's Lantern and Sleepless Eye. A new `_on_enemy_fall` hook in `combat_rules.gd` runs the relics that act when an enemy dies.
+- `_bargain_offer` now skips retired bargains, so a version 127 boss only offers the new ones.
+- `test_kindred_relics.gd` adds 116 checks. All 30 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 126 to 127: Bellkeeper 32.0% to 30.8%, Glasswright 28.0% to 29.5%, Mothbinder 26.8% to 26.2%, Starreader 29.5% to 28.8%. No relic was weakened.
+
+## December 15, 2026 — Wayside relics (version 126)
+
+- The 24 shared relics from versions 86 to 89 leave the pools of new runs and 24 Wayside relics replace them. Twelve act between fights. Relics on merchant, event, rest and victory triggers may now use `max_hp`, `upgrade`, `potion`, `remove_basic` and `duplicate` as well as gold and healing; older relics only ever used gold and healing, so older saves play the same. `remove_basic` takes a random starting Strike or Defend and never leaves fewer than 5 cards; `duplicate` copies a random card that is not one. Six are rule relics: Steady Drip (enemy Poison wears down only on odd turns), Sapper's Ring (hits count double against Block), Pinfeather Charm (2 Block per 0-cost card), Overcharge Coil (4 damage per unspent Energy), Stoic Mask (enemy hits deal 2 less while you have no Block) and Spite Lens (Weak or Vulnerable you gain goes to every enemy too).
+- Retired relics carry `retired_in` 126. The elite reward check in `test_campaign_relics.gd` now uses Trophy Hook, since Bounty Ledger has left new runs.
+- `test_wayside_relics.gd` adds 85 checks. All 29 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 125 to 126: Bellkeeper 28.8% to 32.0%, Glasswright 29.5% to 28.0%, Mothbinder 28.2% to 26.8%, Starreader 29.8% to 29.5%. The planned balance pass is called off: the owner asked that no relic be weakened.
+
+## December 15, 2026 — Lantern relics (version 125)
+
+- The 36 shared relics from versions 80 to 85 leave the pools of new runs and 36 Lantern relics replace them. Ten are rule relics: Spillway turns healing past full into Block, Quickwater Charm wears off your Weak, Vulnerable, Poison and Scorch twice as fast, Steeping Jar adds 3 damage per turn held to Retained attacks, Spinning Top draws 2 when you play your last card (twice a turn), Dinner Gong deals 1 damage to every enemy per card played at the end of your turn, Second Shadow saves you once a fight at 1 HP with 15 Block, Cracked Loupe raises Vulnerable to 75%, Numbing Net makes poisoned enemies hit 2 softer, Ember Heart turns healing into damage to the enemy with the most HP, and Glass Knuckles adds 2 to your hits and 1 to enemy hits. Three new effect kinds: `temper_hand` (upgrade the hand for the fight), `hand_guard` (Block per card in hand) and `steal_block` (take an enemy's Block).
+- Retired relics carry `retired_in` 125. The Ballast relic test now checks pools at version 124.
+- `test_lantern_relics.gd` adds 151 checks: validation, pools, six turns with each relic, and known outcomes for 15 relics. All 28 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 124 to 125: Bellkeeper 28.5% to 28.8%, Glasswright 29.2% to 29.5%, Mothbinder 26.0% to 28.2%, Starreader 26.2% to 29.8%. The gap to 25% is left for one balance pass after the last relic batch.
+
+## December 15, 2026 — Ballast relics (version 124)
+
+- The 36 shared relics from versions 74 to 79 leave the pools of new runs and 36 Ballast relics replace them. Ten are rule relics: Ballast Keel keeps a third of your Block between turns, Mourning Veil wounds every other enemy by a fifth of a fallen enemy's maximum HP, Changeling Bead draws when you switch card types (twice a turn), Undertow Charm treats Weak enemies as Vulnerable, Fulcrum Weight adds Dexterity to attack hits, Cinder Pollen pairs Poison and Scorch, Envy Gauge gives you half of every enemy's Block, Grievance Ledger adds HP lost on the enemies' turn to your next hit (up to 15), Kiln Mouth deals 3 damage per exhausted card, and Morning Coin cuts the hand's cost on odd turns until you play a card. Two new effect kinds: `clone_last` (Signet Mold, Wax Stamp) and `redraw` (Shuffler's Glove).
+- Retired relics carry `retired_in` 124. The Clockwork relic test now checks only the relics retired at version 123, and the Pearl Diver check allows a pickup relic that adds a potion slot.
+- `test_ballast_relics.gd` adds 154 checks: validation, pools, six turns with each relic, and known outcomes for 15 relics. All 27 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 123 to 124: Bellkeeper 27.5% to 28.5%, Glasswright 26.0% to 29.2%, Mothbinder 25.2% to 26.0%, Starreader 27.8% to 26.2%. A first build with half-Block Ballast Keel, quarter-HP Mourning Veil and every-turn Morning Coin measured 28.8%, 29.0%, 26.2% and 26.8%, so those three were toned down. The remaining gap to 25% is left for one balance pass after the last relic batch.
+
+## December 15, 2026 — Clockwork relics (version 123)
+
+- The 33 oldest shared relics (introduced through version 73) leave the pools of new runs and are replaced by 34 rule-bending relics. Eight are **rule relics** with no trigger of their own: Borrowed Hour returns unspent Energy doubled two turns later, Twice-Brewed Cork makes the first potion work twice, Inverted Prism turns self-inflicted HP loss into double Block, Shepherd's Crook carries overkill to the weakest enemy, Resonance Fork repeats the 5th card each turn, Grudge Mirror reflects HP lost to an attack, Overflow Valve turns Block above 10 into damage to all, and Glass Lung gives Block for cards left in hand. The other 26 reuse the alchemy effects on fixed turns or first events: sleeping enemies, kept hands, replayed turns, delayed blasts, stolen Strength, debuffs moved onto an enemy.
+- Retired relics carry `retired_in` 123, so saved runs keep their relics and rules. Rule relics use the `rule` trigger with no effects; combat builds a `rules` map and adds `borrowed`, `forkPlays` and `grudge` state only when a held relic needs it.
+- `test_clockwork_relics.gd` adds 171 checks: validation, pool counts and names, old pools, six turns with each relic, and known outcomes for 13 relics. The distinct-relics check in `test_combat.gd` now keys rule relics on their rule, and the exhausted-pool event check takes the pool at the fixture's version. All 26 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot, version 122 to 123: Bellkeeper 24.2% to 27.5%, Glasswright 21.8% to 26.0%, Mothbinder 21.8% to 25.2%, Starreader 26.8% to 27.8%. All four sit within 3 points of the 25% target. Later relic batches replace versions 74 to 91 the same way.
+
+## December 15, 2026 — Alchemy potions (version 122)
+
+- All 35 potions were replaced for new runs. Each new potion bends a rule of the fight instead of adding a plain number: Bottled Yesterday returns last turn's cards free, Echo Draught resolves your last card again, Lullaby Syrup makes an enemy skip its next move, Quicksilver cuts the cost of your hand, Amber Syrup keeps your hand, Credit Brandy borrows Energy from next turn, and Slow Balm, Patience Tea, Kindling Jar and Bottled Storm pay on later turns. Older saves keep the earlier potions, which carry `retired_in` 122 and leave the pools of new runs.
+- Combat keeps an `alchemy` record only when a held potion needs it, so fights without these potions keep their exact state. The combat view shows that record, and a sleeping enemy shows "Asleep" as its intent.
+- `test_alchemy_potions.gd` adds 161 checks: content validation, the retired pool, every potion drunk on turn 1 without breaking the fight, and known outcomes for Bottled Yesterday, Echo Draught, Lullaby Syrup, Quicksilver, Amber Syrup, Slow Balm and Mimic Wine. All 25 suites pass.
+- The test bots value and use every new potion. A diagnostic of 100 Bellkeeper campaigns showed Turnabout Tonic, Rot Bloom, Shatterglass Tonic and Breaker Oil held for whole runs, so each now works without setup.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Bellkeeper 31.8% to 25.0%, Glasswright 26.2% to 23.0%, Mothbinder 27.2% to 23.0%, Starreader about 26% to 26.8%. The old pool's fight-long Strength, Dexterity and large heals were worth more to the bot than the new rule-bending potions. The 25% target is now close for all four; relic work comes next and will move these again.
+
+## December 15, 2026 — Bellkeeper rework (version 121)
+
+- Seven Bellkeeper cards were rebuilt so its exhaust, Vulnerable and Copper Splinter plans feed each other. **Recast** returns the newest exhausted card to hand, free this turn (Salvage Run, Lost Wax Casting). Split the Seam, Ring the Fault and Bring It Down deal more damage for each Vulnerable stack on the target. Singing Copper and Copper Mail make Splinters and add Vulnerable or Block each time a Splinter is played.
+- `test_bellkeeper_cards.gd` still passes all 324 checks against version 120's cards through `card_revisions.gd`. `test_bell_foundry.gd` adds 14 checks for the new rules and cards, including a replay check.
+- Three test helpers played older-version fights with current card values, which only showed once a Bellkeeper card changed type. `test_act_run.gd` and `test_act_screen.gd` now build those fights from the run's own version.
+- `bench_card_pool.gd` on Final measure from seed 5000, 1,000 seeds: version 120 won 31.4% and version 121 wins 32.6%. A starting HP cut of 6 brought 400 seeds to 25.0%, but the Bellkeeper's 64 HP is written into about a hundred test checks, so that change is left for a separate pass.
+
+## December 15, 2026 — Starreader rework (version 120)
+
+- Thirteen Starreader cards were rebuilt around two new uses for the Omen queue. **Wax** raises the damage and Block of every waiting Omen (Moonwash, Winding Key, Brass Pinion, Escapement, Long Fuse, Overwind, and Clockwork Heaven at the end of each turn). **Burn** removes Omens from the front without resolving them, and a Far Omen counts as two (Kindle the Chart, Ash Ward, Wildfire Map, Burn the Chart). Ember Almanac waxes the Omens left after a burn and Pyre of Stars hits every enemy for each Omen burned, so the two plans feed each other and the Far Omen cards.
+- `test_starreader.gd` still passes all 250 checks against version 119's cards through `card_revisions.gd`. `test_star_chart.gd` adds 17 checks for the new rules and cards, including a replay and save check.
+- `bench_card_pool.gd` on Final measure from seed 5000, 1,000 seeds: version 119 won 26.9%; the first build of version 120 won 21.5% (400 seeds). Wax amounts and Burn payoffs were raised a little and starting HP rises from 61 to 65, for 26.0% (260 of 1,000).
+
+## December 15, 2026 — Glasswright rework (version 119)
+
+- Eighteen Glasswright cards were rebuilt around a third plan beside Temper/Kept Block and Heat: **Glass Shards**, free 4-damage attacks that exhaust. Polish the Bevel, Undercut, Bright Seam, Cinder Etch, Set the Mold, Sun Furnace and the Temper, Kept and Brim bonuses on Quench Seal, Afterglow and Rivet Lens make Shards. Glass Filament, Deadlight Lens, Flue Draft, Glass Umbrella and Blowback grow with each Shard played this fight. Laminate (Block per Shard) and Set the Mold (Heat per Shard) tie Shards to the Block and Heat plans, Thermal Mass turns kept Block into Heat each turn, and Refractory Shell raises the Heat cap above 6.
+- `test_glasswright.gd` still passes all 260 checks against version 118's cards through `card_revisions.gd`. `test_glass_furnace.gd` adds 18 checks for the new rules and cards, including a replay and save check.
+- `bench_card_pool.gd` on Final measure from seed 5000: version 118 won 28.2% (400 seeds); version 119 wins 26.4% (264 of 1,000). The synergy bot won 26.2% against the plain bot's 25.5% on the same 400 seeds. The first build won 20.8%, so the Glass Shard's damage went from 3 to 4.
+
+## December 15, 2026 — Mothbinder rework (version 118)
+
+- The Mothbinder's 70 non-starter cards were rebuilt around three plans that feed each other: Patterns (the order of your last cards), Plague (Poison and Spread) and Molting (Pupate, which sets a card aside to return upgraded and free). Spore Count, Threadbare, Silk Husk and Loom of Hours join the plans. Rarities are now 31 common, 27 uncommon and 15 rare.
+- `test_mothbinder.gd` still passes all 243 checks against version 117's cards through `card_revisions.gd`, so saved runs replay unchanged. `test_mothbinder_brood.gd` adds 27 checks for the new rules and cards, reading tuned values from the card list.
+- `bench_card_pool.gd` on Final measure, seeds 5000 to 6599: version 117 won 35.9% (1,000 seeds); version 118 wins 26.0% (416 of 1,600). The other three characters measured 25.5% to 31.8% on 400 seeds each at version 118.
+- The first build won 60%. Damage, Block and Poison outside Pattern bonuses were cut by about 30%, Pattern bonuses were raised, Patterns were changed to read the last cards across turns, the two cheapest Pupate cards now wait two turns, and Moth Balm, Smothering Dust and Night Dust were trimmed. Starting HP drops from 62 to 56 from version 118.
+- Grouping 1,000 bot runs by the plan with the most cards in the final deck: Molting decks won 47%, Plague 39%, Patterns 35%, and decks with no plan of three or more cards 4%. Many of the last group died before they could draft, so this overstates the gap, but drafting toward a plan clearly pays.
+- The new synergy-drafting bot (`bench_card_pool.gd ... final synergy`) adds value for cards that share a plan with the deck. It won 25.6% against the plain bot's 25.8% on the same seeds. Versions that forced one plan did worse (about 42% against 48% at an earlier tuning). The bot plays one card at a time and does not plan turns ahead, so it cannot show how strong a well-sequenced deck is; a person should be able to do better.
+
 ## December 15, 2026 — Showcases for the last eight card batches
 
 - `showcase_3d.gd -- --batch=KEY` plays any of the eight batches that had a lab deck but no showcase: Brimwork, Annealing, Rotsilk, Eclosion, Pealwork, Recasting, Alignment and Lodestar. Each uses the batch's own lab deck, its character's lab relic and Overwound Spring, 70 of 80 HP, and the Guild Hall duet on seed 1. It passes only on a victory with at least five of the batch's first eight deck cards played.

@@ -214,6 +214,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var planner := CampaignPolicy.new() if config.get("adaptive", false) else null
 	if planner != null:
 		planner.cards = Content.cards(version)
+		planner.synergy = config.get("synergy", false)
 	var route_preference: String = config.get("route_preference", "event" if config.get("favor_events", false) else "")
 	var preference_act: int = config.get("route_preference_act", -1)
 	var sampled_act: int = config.get("track_fight_act", -1)
@@ -345,7 +346,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					var best_score := -1
 					if planner == null:
 						for id in offers:
-							var card: Dictionary = Content.cards()[id]
+							var card: Dictionary = Content.cards(version)[id]
 							var score: int = 10 if card["type"] == "attack" else 5
 							if score > best_score:
 								best_score = score
@@ -727,7 +728,7 @@ func _initialize() -> void:
 	var oath := Run.new(42, [], 3, 3)
 	_check("preset difficulty lowers starting gold", oath.state.gold == 75)
 	oath.enter(oath.legal_rooms()[0])
-	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1)
+	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.ACT_ENEMY_ATTACK_EXTRA[0])
 	var bad_snapshot := Snapshot.take(oath)
 	bad_snapshot["combat"] = [{"type": "play", "uid": -1}]
 	_check("malformed or illegal combat commands cannot resume", not Snapshot.restore(bad_snapshot).ok)
@@ -1230,7 +1231,7 @@ func _verify_trial() -> void:
 		and run.state.relics == before.relics and run.state.potions == before.potions
 		and run.state.hp == mini(before.maxHp, before.hp + Campaign.TRIAL_RECOVERY)
 		and run.state.combatSeed != before.combatSeed and not run.choose_trial(true).ok)
-	var rules := Rules.new()
+	var rules := Rules.new(Content.cards(run.state.version))
 	var options: Dictionary = run.combat_options()
 	var battle := rules.start(options)
 	rules.dispatch(battle, {"type": "end"})
@@ -3633,7 +3634,8 @@ func _verify_tideworks_events() -> void:
 		cache.state.offers.event_id == "lamplighter_cache" and relic not in cache.state.relics
 		and cache.choose_event("unseal").ok and cache.state.relics == [relic]
 		and cache.state.maxHp == 56 and cache.state.hp == 56 and cache.state.gold == Run.START_GOLD)
-	var owned := Run.new(45)._available_relics()
+	# The fixture plays at an older version, so its pool still holds the relics retired later.
+	var owned := Run.new(45, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION)._available_relics()
 	var exhausted := _event_fixture(45, "f3-l0", {"relics": owned})
 	_check("An exhausted relic pool disables the case without charging maximum HP",
 		_event_choice(exhausted, "unseal").reward.relic == null and not _event_choice(exhausted, "unseal").available
@@ -3659,6 +3661,7 @@ func _verify_tideworks_events() -> void:
 	_check("Each new event can be left without changing inventory, health, gold or reward RNG", all_declined)
 
 	var live := Run.new(42, Content.deck_presets().pressure, 3, 0, Characters.LODESTAR_REWARDS_VERSION)
+	var live_rules := Rules.new(Content.cards(live.state.version))
 	var reached := false
 	for room_id in _path_to_kind(live, "event"):
 		if not live.enter(room_id).ok:
@@ -3667,8 +3670,8 @@ func _verify_tideworks_events() -> void:
 			reached = true
 			break
 		if live.state.phase == "combat":
-			var battle := rules.start(live.combat_options())
-			if not _play_visible_combat(rules, battle, false, true) or battle.result != "victory" \
+			var battle := live_rules.start(live.combat_options())
+			if not _play_visible_combat(live_rules, battle, false, true) or battle.result != "victory" \
 					or not live.finish_combat(battle).ok or not live.choose_reward("skip").ok:
 				break
 		elif not _finish_fast(live) or not live.continue_route().ok:
@@ -4340,7 +4343,8 @@ func _verify_tideglass_rotation() -> void:
 		other_offers += int(offered.get("character", Characters.MOTHBINDER) != Characters.MOTHBINDER)
 	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
 	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
-	_check("the relic list reaches the 150 target", Content.relics().size() == 150)
+	# Version 123 keeps the 150 older relics for saved runs and adds 34 clockwork relics.
+	_check("the relic list reaches the 150 target", Content.relics().size() == 298)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

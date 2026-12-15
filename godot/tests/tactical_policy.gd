@@ -47,6 +47,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
+		if visible.has("turn_types"):
+			setup += _pattern_order(card, hand, visible)
 		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
 			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
@@ -65,6 +67,9 @@ static func choose(visible: Dictionary) -> Dictionary:
 		return action
 	if visible.get("potionsRemaining", 1) == 0:
 		return {"type": "end"}
+	var closing := _closing_brew(visible, living)
+	if not closing.is_empty():
+		return closing
 
 	var incoming := _incoming(enemies, int(visible.player.block))
 	var player: Dictionary = visible.player
@@ -104,7 +109,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 	var player: Dictionary = visible.player
 	var gap := maxi(0, _incoming(visible.enemies, player.block) - player.block)
 	var attacks: bool = visible.hand.any(func(card): return card.type == "attack" and card.cost <= visible.energy)
-	var best := 6.0
+	# A full belt of alchemy potions spends more freely, so new finds are not wasted.
+	var best := 4.0 if null not in potions and visible.has("alchemy") else 6.0
 	var action := {}
 	for slot in range(potions.size()):
 		var potion: Variant = potions[slot]
@@ -112,6 +118,10 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 			continue
 		var score := 0.0
 		var target := -1
+		var brewed := _alchemy_score(potion.id, visible, living, gap, total_hp, attacks)
+		if not brewed.is_empty():
+			score = brewed.score
+			target = brewed.get("target", -1)
 		match potion.id:
 			"brassleafCordial":
 				if visible.energy >= 1 and visible.hand.size() <= 7 and visible.counts.draw + visible.counts.discard > 0:
@@ -291,6 +301,42 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 
 # Pealing bonuses count cards played this turn, so a card whose bonus is not yet met waits
 # behind other affordable cards, and a card that brings a waiting bonus within reach goes first.
+# How many of a Pattern's steps the latest card types already match, from its first step.
+static func _pattern_progress(order: Array, played: Array) -> int:
+	for count in range(mini(order.size(), played.size()), 0, -1):
+		if Rules.pattern_ready(order.slice(0, count), played):
+			return count
+	return 0
+
+static func _pattern_orders(card: Dictionary) -> Array:
+	return card.effects.filter(func(effect): return effect.kind == "pattern").map(func(effect): return effect.order)
+
+# Build toward a Pattern in hand, and hold a Pattern card while its Pattern can still be completed this turn.
+static func _pattern_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var played: Array = visible.turn_types
+	var woven: Array = played + [card.type]
+	var score := 0.0
+	for next in hand:
+		if next.uid == card.uid or next.get("unplayable", false) or next.cost > visible.energy - card.cost:
+			continue
+		for order in _pattern_orders(next):
+			var before := _pattern_progress(order, played)
+			var after := _pattern_progress(order, woven)
+			if after == order.size():
+				score = maxf(score, 3.5)
+			elif after > before:
+				score = maxf(score, 1.8 * after)
+	for order in _pattern_orders(card):
+		if Rules.pattern_ready(order, played):
+			continue
+		var spare: int = visible.energy - card.cost
+		var helpers := hand.filter(func(other): return other.uid != card.uid and not other.get("unplayable", false) \
+			and other.cost <= spare)
+		if helpers.size() >= order.size() - _pattern_progress(order, played) and spare >= 0 \
+				and helpers.any(func(other): return _pattern_progress(order, played + [other.type]) > _pattern_progress(order, played)):
+			score -= 3.0
+	return score
+
 static func _peal_threshold(card: Dictionary) -> int:
 	for effect in card.effects:
 		if effect.kind == "peal":
@@ -486,7 +532,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
 	var remaining_block := current_block
 	for enemy in enemies:
-		if enemy.hp <= 0 or enemy.intent == null:
+		if enemy.hp <= 0 or enemy.intent == null or enemy.get("slumber", false):
 			continue
 		if _direct_attack(enemy.intent):
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
@@ -603,6 +649,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
 	var omens_waiting: int = visible.get("omens", []).size()
+	var burnt_now := 0
 	var scorch_taken: int = player.status.get("scorch", 0)
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
@@ -648,6 +695,17 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					_insert_effects(steps, cursor, released.effects + sparks, released.target)
 			"unseal_spark":
 				score += _spark(enemies, amount)
+			"wax":
+				for pending in omens:
+					score += amount * pending.effects.filter(func(bonus): return bonus.kind in ["attack", "area", "block"]).size() * (0.75 if pending.get("wait", 0) > 0 else 0.9)
+			"recast":
+				score += 3.0 * mini(amount, visible.counts.get("exhaust", 0))
+			"burn":
+				burnt_now = 0
+				for _index in range(mini(amount, omens.size())):
+					var burned: Dictionary = omens.pop_front()
+					score -= _omen_value(burned.effects, burned.target, enemies, player) * 0.6
+					burnt_now += 2 if burned.get("far", false) else 1
 			"unseal_all":
 				_insert_effects(steps, cursor, omens.map(func(_omen): return {"kind": "unseal", "amount": 1}), -1)
 			"hasten":
@@ -785,6 +843,24 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"pattern":
+				if Rules.pattern_ready(effect.order, visible.get("turn_types", [])):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+					for reward in visible.get("pattern_rewards", []):
+						_insert_effects(steps, cursor, reward, -1)
+			"pupate":
+				# The returning card is upgraded and free, so it is worth about a card and an Energy later.
+				if visible.counts.discard > 0:
+					score += 3.2 if amount == 1 else 2.6
+			"on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_wax", "on_burn", "on_splinter":
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += 6.0 if longer_fight else 0.5
+			"blast":
+				for enemy in enemies:
+					if enemy.hp > 0:
+						var dealt := mini(enemy.hp, maxi(0, amount - enemy.block))
+						enemy.hp -= dealt
+						score += dealt
 			"peal":
 				if int(visible.get("turn_plays", 0)) + 1 >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -832,10 +908,23 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += removed * (0.43 if charged else 0.23)
 				if removed > 0 and enemy.block == 0 and charged:
 					enemy.intent = {"kind": "recover", "amount": 0}
-			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_fault":
+			"attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "area", "area_energy", "attack_heat", "area_vent", "attack_thread", "attack_thread_hits", "attack_omens", "area_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "area_held", "attack_shatter", "attack_motes", "area_motes", "attack_shards", "area_shards", "attack_burnt", "area_burnt", "attack_vuln", "attack_fault", "attack_plays", "attack_patterns", "attack_emerged", "attack_rot":
+				if effect.kind == "attack_plays":
+					amount += int(effect.bonus) * int(visible.get("turn_plays", 0))
+				if effect.kind == "attack_patterns":
+					amount += int(effect.bonus) * int(visible.get("patterns", 0))
+				if effect.kind == "attack_emerged":
+					amount += int(effect.bonus) * int(visible.get("emerged", 0))
 				if effect.kind in ["attack_motes", "area_motes"]:
 					amount += Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0)))
 					score -= _motes_waiting(visible, effect) * 3.0
+				if effect.kind == "attack_vuln" and effect_target >= 0:
+					amount += Rules.exhaust_bonus(effect, int(enemies[effect_target].status.get("vulnerable", 0)))
+				if effect.kind in ["attack_burnt", "area_burnt"]:
+					amount += Rules.exhaust_bonus(effect, burnt_now)
+				if effect.kind in ["attack_shards", "area_shards"]:
+					amount += Rules.exhaust_bonus(effect, int(visible.get("shards_played", 0)))
+					score -= _shards_waiting(visible, effect) * 3.0
 				amount += Rules.draw_pile_bonus(effect, visible.counts.draw)
 				if effect.kind == "attack_heat":
 					amount += heat
@@ -870,7 +959,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					if spent > 0 and remaining_energy == 0 and enemies.any(
 							func(enemy): return enemy.intent != null and enemy.intent.has("reserve")):
 						score -= 7.0
-				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"] else [effect_target]
+				var targets: Array = range(enemies.size()) if effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes", "area_shards", "area_burnt"] else [effect_target]
 				var strikes: int = effect.get("hits", 1)
 				if effect.kind == "attack_thread_hits":
 					strikes = 1 + mini(effect.limit, int(visible.get("follows", 0)))
@@ -884,6 +973,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						var bonus: int = effect.get("bonus", 0) if effect.kind == "attack_guard" and enemy.block > 0 else 0
 						if effect.kind == "attack_poison":
 							bonus = mini(effect.bonus, enemy.status.poison)
+						if effect.kind == "attack_rot":
+							bonus = int(effect.bonus) * int(enemy.status.poison)
 						if effect.kind == "attack_fault":
 							bonus = int(effect.bonus) if enemy.status.vulnerable > 0 else 0
 						if effect.kind == "attack_scorch":
@@ -920,10 +1011,19 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					+ Rules.draw_pile_bonus(effect, visible.counts.draw))
 			"block_thread":
 				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("follows", 0)) + int(player.status.dexterity))
+			"block_plays":
+				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("turn_plays", 0)) + int(player.status.dexterity))
+			"block_patterns":
+				block_gain += maxi(0, amount + int(effect.bonus) * int(visible.get("patterns", 0)) + int(player.status.dexterity))
 			"block_motes":
 				block_gain += maxi(0, amount + Rules.exhaust_bonus(effect, int(visible.get("motes_played", 0))) + int(player.status.dexterity))
 				score -= _motes_waiting(visible, effect) * 3.0
-			"turn_mote":
+			"block_burnt":
+				block_gain += maxi(0, amount + Rules.exhaust_bonus(effect, burnt_now) + int(player.status.dexterity))
+			"block_shards":
+				block_gain += maxi(0, amount + Rules.exhaust_bonus(effect, int(visible.get("shards_played", 0))) + int(player.status.dexterity))
+				score -= _shards_waiting(visible, effect) * 3.0
+			"turn_mote", "turn_shard":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += amount * (7.0 if longer_fight else 1.0)
 			"mote_blast":
@@ -981,6 +1081,125 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					hand_space -= 1
 					adds_to_hand = true
 					score += 2.7
+			"intent_hit":
+				var aimed: Dictionary = enemies[effect_target]
+				var intended := 0
+				if aimed.intent != null and _direct_attack(aimed.intent) and not aimed.get("slumber", false):
+					intended = int(aimed.intent.amount) * int(aimed.intent.get("hits", 1))
+				if effect.has("limit"):
+					intended = mini(intended, int(effect.limit))
+				_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + intended}], effect_target)
+			"intent_block":
+				var intended := _incoming(enemies, 0)
+				if effect.has("limit"):
+					intended = mini(intended, int(effect.limit))
+				block_gain += amount + intended
+			"block_poison":
+				var rot := 0
+				for enemy in enemies:
+					if enemy.hp > 0:
+						rot += int(enemy.status.get("poison", 0))
+				block_gain += amount + mini(rot, int(effect.limit))
+			"invert_block":
+				var shell: int = enemies[effect_target].block
+				if shell > 0:
+					_insert_effects(steps, cursor, [{"kind": "strip_block", "amount": shell},
+						{"kind": "status", "target": "enemy", "status": "poison", "amount": shell}], effect_target)
+			"mirror":
+				for _bounce in range(amount):
+					var heaviest := -1
+					for index in range(enemies.size()):
+						var enemy: Dictionary = enemies[index]
+						if enemy.hp > 0 and enemy.intent != null and _direct_attack(enemy.intent) and not enemy.get("slumber", false) \
+								and (heaviest < 0 or int(enemy.intent.amount) > int(enemies[heaviest].intent.amount)):
+							heaviest = index
+					if heaviest < 0:
+						break
+					var bounced: Dictionary = enemies[heaviest]
+					score += _hit_value(bounced, int(bounced.intent.amount))
+					if int(bounced.intent.get("hits", 1)) > 1:
+						bounced.intent.hits = int(bounced.intent.hits) - 1
+					else:
+						bounced["slumber"] = true
+			"turncoat":
+				var turned: Dictionary = enemies[effect_target]
+				if enemies.filter(func(enemy): return enemy.hp > 0).size() > 1 and turned.intent != null \
+						and _direct_attack(turned.intent) and not turned.get("slumber", false):
+					score += int(turned.intent.amount) * int(turned.intent.get("hits", 1)) * 0.8
+					turned["slumber"] = true
+			"loan":
+				var lent := mini(amount, mini(hand_space, draw_available))
+				adds_to_hand = adds_to_hand or lent > 0
+				score += lent * 2.0 - amount * 1.2
+			"cast_top":
+				if visible.counts.draw > 0:
+					score += mini(amount, visible.counts.draw) * 5.0
+			"rewind":
+				score += mini(amount, visible.counts.discard) * 0.8
+			"hatch":
+				var pods = visible.get("cocoons", [])
+				score += 2.0 + float(pods.size() if pods is Array else int(pods)) * 4.0
+			"metamorph":
+				score += mini(amount, visible.hand.size() - 1) * {"common": 1.5, "uncommon": 3.0, "rare": 5.0}.get(effect.rarity, 2.0)
+			"rot_lock":
+				var rot := 0
+				for enemy in enemies:
+					if enemy.hp > 0:
+						rot += int(enemy.status.get("poison", 0))
+				score += 4.0 + rot * 0.8
+			"thread_carry":
+				score += 3.0
+			"twin_next":
+				score += amount * (4.0 if remaining_energy > 0 and visible.hand.size() > 1 else 0.5)
+			"refract":
+				var others := 0
+				for enemy in enemies:
+					others += int(enemy.hp > 0)
+				var attacks_left: int = visible.hand.filter(func(item): return item.get("type", "") == "attack").size()
+				score += amount * (others - 1) * (3.0 if remaining_energy > 0 and attacks_left > 0 else 0.3)
+			"fate":
+				if enemies[effect_target].hp > 0:
+					score += mini(amount, 14) * (1.1 if remaining_energy > 0 else 0.6)
+			"swap_block":
+				var theirs: int = enemies[effect_target].block
+				block_gain += theirs - int(player.block)
+				enemies[effect_target].block = int(player.block)
+			"bend":
+				var inner: Dictionary = effect.effect
+				match inner.kind:
+					"skip_move":
+						var sleeper: Dictionary = enemies[effect_target]
+						if sleeper.hp > 0 and not sleeper.get("slumber", false):
+							sleeper["slumber"] = true
+							score += 2.0
+					"skip_all":
+						for enemy in enemies:
+							enemy["slumber"] = true
+						score += 3.0
+					"keep_hand":
+						score += 2.0 + maxi(0, visible.hand.size() - 2) * 0.6
+					"replay_turn":
+						score += 9.0
+					"play_block":
+						score += inner.amount * 1.6
+					"spread_poison":
+						var spread: int = enemies[effect_target].status.get("poison", 0) + int(inner.amount)
+						score += inner.amount * 1.4 + spread * maxi(0, enemies.filter(func(enemy): return enemy.hp > 0).size() - 1) * 0.9
+					"transfer_debuffs":
+						score += inner.amount * 3.6 + (int(player.status.get("poison", 0)) + int(player.status.get("weak", 0))) * 1.0
+					"sap", "steal_strength":
+						score += inner.amount * 2.4
+					"heal_lost":
+						score += mini(int(inner.amount), player.maxHp - player.hp) * 0.9
+					"double_block":
+						block_gain += int(player.block)
+					"steal_block":
+						var richest := 0
+						for enemy in enemies:
+							richest = maxi(richest, int(enemy.block))
+						block_gain += richest
+					_:
+						score += 3.0
 			"heal":
 				score += mini(amount, player.maxHp - player.hp) * 1.15
 			"selfLoss":
@@ -1254,7 +1473,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			var dealt: int = int(hulk.hp) - int(enemies[index].hp) + maxi(0, int(hulk.block) - int(enemies[index].block))
 			var hits: int = 1
 			for effect in card.effects:
-				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"]:
+				if str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes", "area_shards", "area_burnt"]:
 					hits = maxi(hits, int(effect.get("hits", 1)))
 			if dealt > 0 and float(dealt) / hits < float(hulk.accrete_under):
 				score -= float(hulk.accrete) * 0.6 * hits
@@ -1265,7 +1484,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		if clock.has("clock") and clock.hp > 0 and enemies[index].hp > 0 and int(clock.hour) + 1 >= int(clock.clock):
 			score += float(mini(int(clock.midnight), int(player.block) + block_gain) - mini(int(clock.midnight), int(player.block))) * 0.5
 	# Damaging a Bellows this turn stops its Stoke heal; stripping Block alone does not.
-	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes"])
+	var damaging: bool = card.effects.any(func(effect): return str(effect.kind).begins_with("attack") or effect.kind in ["area", "area_energy", "area_vent", "area_omens", "area_held", "area_motes", "area_shards", "area_burnt"])
 	for index in range(enemies.size() if damaging else 0):
 		var bellows: Dictionary = visible.enemies[index]
 		if bellows.has("stoke") and not bellows.struck and bellows.hp > 0 and enemies[index].hp > 0 \
@@ -1380,6 +1599,11 @@ static func _motes_waiting(visible: Dictionary, effect: Dictionary) -> int:
 	var waiting: int = visible.hand.filter(func(other): return other.card == Rules.MOTE).size()
 	return Rules.exhaust_bonus(effect, played + waiting) - Rules.exhaust_bonus(effect, played)
 
+static func _shards_waiting(visible: Dictionary, effect: Dictionary) -> int:
+	var played: int = visible.get("shards_played", 0)
+	var waiting: int = visible.hand.filter(func(other): return other.card == Rules.SHARD).size()
+	return Rules.exhaust_bonus(effect, played + waiting) - Rules.exhaust_bonus(effect, played)
+
 static func _insert_effects(steps: Array, start: int, effects: Array, target: int) -> void:
 	for index in range(effects.size()):
 		steps.insert(start + index, {"effect": effects[index], "target": target})
@@ -1454,3 +1678,194 @@ static func _attack_damage(amount: int, attacker_status: Dictionary, defender_st
 	var weak := 3 if attacker_status.weak > 0 else 4
 	var vulnerable := 3 if defender_status.vulnerable > 0 else 2
 	return (base * weak * vulnerable) / 8
+
+# What a hit of this size is worth against one enemy now.
+static func _hit_value(enemy: Dictionary, amount: int) -> float:
+	var dealt := maxi(0, amount - int(enemy.block))
+	return mini(int(enemy.hp), dealt) * 0.63 + (12.0 if dealt >= enemy.hp else 0.0)
+
+static func _cards_waiting(visible: Dictionary, extra: int) -> bool:
+	return visible.hand.any(func(card): return not card.get("unplayable", false) \
+		and card.cost > visible.energy and card.cost <= visible.energy + extra)
+
+# Scores for the alchemy potions (version 122). Potions that pay best at the end of a turn are in _closing_brew.
+static func _alchemy_score(id: String, visible: Dictionary, living: Array[int], gap: int, total_hp: int, attacks: bool) -> Dictionary:
+	var player: Dictionary = visible.player
+	var record: Dictionary = visible.get("alchemy", {})
+	var missing: int = player.maxHp - player.hp
+	var hand: Array = visible.hand
+	var playable: Array = hand.filter(func(card): return not card.get("unplayable", false) and card.cost <= visible.energy)
+	var fresh_turn: bool = visible.energy >= 3
+	match id:
+		"bottledYesterday":
+			var back: int = mini(record.get("returnable", 0), 10 - hand.size())
+			return {"score": back * 2.6 if back >= 2 else 0.0}
+		"lullabySyrup":
+			var best := {"score": 0.0}
+			for index in living:
+				var intent: Variant = visible.enemies[index].intent
+				if intent != null and _direct_attack(intent):
+					var amount := int(intent.amount) * int(intent.get("hits", 1))
+					var score := mini(gap, amount) * 0.9 + amount * 0.25 + (10.0 if gap >= player.hp else 0.0)
+					if amount >= 8 and score > best.score:
+						best = {"score": score, "target": index}
+			return best
+		"leechLacquer":
+			var best := {"score": 0.0}
+			for index in living:
+				var enemy: Dictionary = visible.enemies[index]
+				if enemy.hp >= 25 and visible.turn <= 3:
+					var score := 4.5 + (2.0 if enemy.intent != null and _direct_attack(enemy.intent) else 0.0) + int(enemy.intent.get("hits", 1) if enemy.intent != null else 1) * 0.5
+					if score > best.score:
+						best = {"score": score, "target": index}
+			return best
+		"hourglassSand":
+			var healed := mini(mini(20, maxi(6, int(record.get("hp_lost", 0)))), missing)
+			return {"score": healed * 0.62 + (10.0 if gap >= player.hp and healed > 0 else 0.0) if healed >= 9 or gap >= player.hp else 0.0}
+		"ladderTonic":
+			return {"score": mini(6, int(visible.turn) + 1) * 1.6 if attacks and total_hp >= 30 else 0.0}
+		"turnaboutTonic":
+			var status: Dictionary = player.status
+			var value: float = (1.8 if status.weak > 0 else 0.0) + (1.8 if status.vulnerable > 0 else 0.0) + (status.poison + status.scorch) * 0.8
+			var target := -1
+			for index in living:
+				if target < 0 or visible.enemies[index].hp > visible.enemies[target].hp:
+					target = index
+			return {"score": value + 4.0 if total_hp >= 30 and attacks else value + 2.0, "target": target}
+		"mimicWine":
+			var cost := 0
+			for card in hand:
+				if not card.get("unplayable", false):
+					cost = maxi(cost, int(card.cost))
+			return {"score": cost * 3.0 + 1.5 if cost >= 1 and hand.size() < 10 else 0.0}
+		"rotBloom":
+			var best := {"score": 0.0}
+			for index in living:
+				var poison: int = visible.enemies[index].status.poison + 6
+				var score := minf(poison * 1.5, visible.enemies[index].hp * 0.5) * 0.63 + poison * (living.size() - 1) * 0.55
+				if visible.enemies[index].hp >= 20 and score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"plumbShot":
+			return {"score": minf(20.0, total_hp) * 0.5 if total_hp >= 30 else 0.0}
+		"kindlingJar":
+			return {"score": 6.4 if _cards_waiting(visible, 1) or (fresh_turn and visible.turn <= 2) else 0.0}
+		"creditBrandy":
+			return {"score": 6.6 if player.hp > 15 and _cards_waiting(visible, 3) else 0.0}
+		"bloodTithe":
+			return {"score": 6.5 if player.hp > 20 and (_cards_waiting(visible, 2) or hand.size() <= 4) else 0.0}
+		"quicksilver":
+			var paid: int = hand.filter(func(card): return not card.get("unplayable", false) and card.cost >= 1).size()
+			return {"score": paid * 2.0 if fresh_turn and paid >= 3 else 0.0}
+		"lyeWash":
+			var junk: int = hand.filter(func(card): return card.type in ["status", "curse"]).size()
+			return {"score": 5.0 + junk * 2.0 if junk >= 1 or (hand.size() <= 5 and visible.energy >= 2) else 0.0}
+		"bellSalts":
+			var score := 0.0
+			for index in living:
+				score += _hit_value(visible.enemies[index], 2 * hand.size())
+			return {"score": score if hand.size() >= 5 else 0.0}
+		"encoreTea":
+			var healed := mini(mini(20, 6 + int(record.get("plays", 0))), missing)
+			return {"score": healed * 0.62 if healed >= 10 else (12.0 if gap >= player.hp and healed > 0 else 0.0)}
+		"glassblowersBreath", "copperFilings":
+			return {"score": 6.5 if fresh_turn and hand.size() <= 6 and total_hp >= 25 else 0.0}
+		"tradeWinds":
+			var stuck: int = hand.filter(func(card): return card.get("unplayable", false) or card.cost > visible.energy).size()
+			return {"score": 4.0 + stuck * 1.5 if stuck >= 2 and hand.size() >= 4 else 0.0}
+		"bottledStorm":
+			var score := 0.0
+			for index in living:
+				score += mini(18, int(visible.enemies[index].hp)) * 0.4
+			return {"score": score if visible.turn <= 4 else 0.0}
+		"lostAndFound":
+			return {"score": 6.5 if visible.counts.get("exhaust", 0) >= 2 and hand.size() <= 8 else 0.0}
+		"spiteDraught":
+			var best := {"score": 0.0}
+			var spite := mini(30, missing)
+			for index in living:
+				var score := _hit_value(visible.enemies[index], spite)
+				if spite >= 15 and score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"secondWind":
+			if player.hp * 2 <= player.maxHp:
+				return {"score": 13.0 if gap >= player.hp else 9.3}
+			return {"score": mini(gap, 12) * 0.8 + (10.0 if gap >= player.hp else 0.0) if gap >= 8 else 0.0}
+		"rhythmOil":
+			return {"score": minf(gap, 3.0 * playable.size()) * 0.9 + 2.0 if fresh_turn and playable.size() >= 3 and gap > 0 else 0.0}
+		"kinshipSalts":
+			var types := {}
+			for card in hand:
+				types[card.type] = true
+			return {"score": 6.5 if types.size() >= 2 and _cards_waiting(visible, types.size()) else 0.0}
+		"spareHand":
+			return {"score": 6.5 if hand.size() <= 4 and visible.energy >= 2 else 0.0}
+		"patienceTea", "slowBalm":
+			return {"score": 6.5 if visible.turn <= 2 and total_hp >= 40 else 0.0}
+		"breakerOil":
+			var best := {"score": 0.0}
+			for index in living:
+				var enemy: Dictionary = visible.enemies[index]
+				var score: float = _hit_value(enemy, 8 + 2 * int(enemy.block)) + int(enemy.block) * 0.4
+				if score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"smellingSalts":
+			var attackers := 0
+			for index in living:
+				if visible.enemies[index].intent != null and _direct_attack(visible.enemies[index].intent):
+					attackers += 1
+			return {"score": attackers * (2.5 + mini(gap, 5) * 0.6) + (1.5 if _cards_waiting(visible, attackers) else 0.0) if attackers >= 1 else 0.0}
+	return {}
+
+# Potions that pay best once the turn's cards are played.
+static func _closing_brew(visible: Dictionary, living: Array[int]) -> Dictionary:
+	var player: Dictionary = visible.player
+	var record: Dictionary = visible.get("alchemy", {})
+	var gap := maxi(0, _incoming(visible.enemies, player.block) - player.block)
+	var leftover: int = visible.hand.size()
+	# In real danger, any defensive potion is better kept in the fight than in the belt.
+	var danger: bool = gap > 0 and (gap >= player.hp or gap * 3 >= player.hp)
+	for slot in range(visible.get("potions", []).size()):
+		var potion: Variant = visible.potions[slot]
+		if potion == null:
+			continue
+		match potion.id:
+			"echoDraught":
+				var echo: Dictionary = record.get("echo", {})
+				if not echo.is_empty() and echo.type != "power" and (echo.type == "attack" or gap > 0):
+					return {"type": "potion", "slot": slot}
+			"shatterglassTonic":
+				var score := 0.0
+				for index in living:
+					score += _hit_value(visible.enemies[index], int(player.block))
+				if score >= 6.0:
+					return {"type": "potion", "slot": slot}
+			"doublingDram":
+				if player.block >= 4 and gap > 0:
+					return {"type": "potion", "slot": slot}
+			"amberSyrup":
+				if gap >= 4 or visible.hand.filter(func(card): return not card.get("unplayable", false) and card.cost > 0).size() >= 3:
+					return {"type": "potion", "slot": slot}
+			"pactOfAsh":
+				var score := 0.0
+				for index in living:
+					score += _hit_value(visible.enemies[index], 6 * leftover)
+				if leftover >= 2 and score >= 6.0:
+					return {"type": "potion", "slot": slot}
+			"secondWind", "smellingSalts", "lullabySyrup", "hourglassSand", "encoreTea":
+				if danger:
+					var action := {"type": "potion", "slot": slot}
+					if potion.get("target", false):
+						var strongest := living[0]
+						for index in living:
+							var intent: Variant = visible.enemies[index].intent
+							if intent != null and _direct_attack(intent) and int(intent.amount) * int(intent.get("hits", 1)) > 0:
+								strongest = index
+						action["target"] = strongest
+					return action
+			"tradeWinds":
+				if leftover >= 4 and visible.hand.any(func(card): return not card.get("unplayable", false) and card.cost > 0 and card.cost <= leftover / 2):
+					return {"type": "potion", "slot": slot}
+	return {}

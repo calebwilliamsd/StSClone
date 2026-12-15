@@ -38,7 +38,100 @@ static func _fester(poison: int, effects: Array) -> Dictionary:
 static func _area_status(status: String, amount: int) -> Dictionary:
 	return {"kind": "area_status", "status": status, "amount": amount}
 
+static func _pattern(order: Array, effects: Array) -> Dictionary:
+	return {"kind": "pattern", "order": order, "effects": effects}
+
+# Pupate sets the top card of the discard pile aside. It returns upgraded and free after this many turns.
+static func _pupate(turns := 2) -> Dictionary:
+	return {"kind": "pupate", "amount": turns}
+
+# Spread gives every other living enemy up to this much of the target's Poison.
+static func _spread(amount: int) -> Dictionary:
+	return {"kind": "copy_poison", "amount": amount}
+
+static func _scale(kind: String, amount: int, bonus: int) -> Dictionary:
+	return {"kind": kind, "amount": amount, "bonus": bonus}
+
+static func _on(kind: String, effects: Array) -> Dictionary:
+	return {"kind": kind, "amount": 1, "effects": effects}
+
+static func _card(name: String, type: String, rarity: String, cost: int, effects: Array, upgrade: Dictionary,
+		extra := {}) -> Dictionary:
+	var card := {"name": name, "type": type, "rarity": rarity, "cost": cost, "effects": effects, "upgrade": upgrade}
+	card.merge(extra)
+	return card
+
+static func _up(effects: Array, extra := {}) -> Dictionary:
+	var upgrade := {"effects": effects}
+	upgrade.merge(extra)
+	return upgrade
+
+# Rule-bending effects (version 128 onward).
+static func _with(tag: Dictionary, extra: Dictionary) -> Dictionary:
+	return tag.merged(extra)
+
+static func _bend(kind: String, amount: int, text: String, extra := {}) -> Dictionary:
+	var inner := {"kind": kind, "amount": amount}
+	inner.merge(extra)
+	return {"kind": "bend", "amount": amount, "effect": inner, "text": text}
+
+static func _mirror(amount: int) -> Dictionary:
+	return {"kind": "mirror", "amount": amount}
+
+static func _turncoat() -> Dictionary:
+	return {"kind": "turncoat", "amount": 1}
+
+static func _intent_hit(amount: int, limit := 0) -> Dictionary:
+	var effect := {"kind": "intent_hit", "amount": amount}
+	if limit > 0:
+		effect["limit"] = limit
+	return effect
+
+static func _intent_block(amount: int, limit := 0) -> Dictionary:
+	var effect := {"kind": "intent_block", "amount": amount}
+	if limit > 0:
+		effect["limit"] = limit
+	return effect
+
+static func _loan(amount: int) -> Dictionary:
+	return {"kind": "loan", "amount": amount}
+
+static func _cast(amount: int) -> Dictionary:
+	return {"kind": "cast_top", "amount": amount}
+
+static func _rewind(amount: int) -> Dictionary:
+	return {"kind": "rewind", "amount": amount}
+
+static func _hatch() -> Dictionary:
+	return {"kind": "hatch", "amount": 1}
+
+static func _metamorph(amount: int, rarity: String) -> Dictionary:
+	return {"kind": "metamorph", "amount": amount, "rarity": rarity}
+
+static func _invert() -> Dictionary:
+	return {"kind": "invert_block", "amount": 1}
+
+static func _twin(amount: int) -> Dictionary:
+	return {"kind": "twin_next", "amount": amount}
+
+static func _swap_block() -> Dictionary:
+	return {"kind": "swap_block", "amount": 1}
+
+static func _rot_guard(amount: int, limit: int) -> Dictionary:
+	return {"kind": "block_poison", "amount": amount, "limit": limit}
+
 static func cards() -> Dictionary:
+	var r26 := {"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION}
+	var silk := {"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION}
+	var long := {"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION}
+	var dusk := {"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION}
+	var dust := {"introduced_in": Characters.DUSTWING_REWARDS_VERSION}
+	var rot := {"introduced_in": Characters.ROTSILK_REWARDS_VERSION}
+	var ecl := {"introduced_in": Characters.ECLOSION_REWARDS_VERSION}
+	var aa := ["attack", "attack"]
+	var a_s := ["attack", "skill"]
+	var sa := ["skill", "attack"]
+	var ss := ["skill", "skill"]
 	return {
 		"mothNick": {
 			"name": "Nick", "type": "attack", "rarity": "common", "cost": 1,
@@ -60,435 +153,224 @@ static func cards() -> Dictionary:
 			"effects": [_effect("block", 5), _follow("attack", [_effect("block", 4)])],
 			"upgrade": {"effects": [_effect("block", 7), _follow("attack", [_effect("block", 5)])]}
 		},
-		"mothSeamRipper": {
-			"name": "Seam Ripper", "type": "attack", "rarity": "common", "cost": 1,
-			"effects": [{"kind": "attack_guard", "amount": 4, "bonus": 6}, _follow("skill", [_hit(4)])],
-			"upgrade": {"effects": [{"kind": "attack_guard", "amount": 5, "bonus": 8},
-				_follow("skill", [_hit(5)])]}
-		},
-		"mothCutLacing": {
-			"name": "Cut Lacing", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_effect("strip_block", 8), _follow("attack", [_effect("draw", 1)])],
-			"upgrade": {"effects": [_effect("strip_block", 10), _follow("attack", [_effect("draw", 2)])]}
-		},
-		"mothSnapThread": {
-			"name": "Snap Thread", "type": "attack", "rarity": "uncommon", "cost": 0, "exhaust": true,
-			"effects": [_hit(3), _follow("skill", [_hit(4)])],
-			"upgrade": {"effects": [_hit(4), _follow("skill", [_hit(5)])]}
-		},
-		"mothHammerKnot": {
-			"name": "Hammer Knot", "type": "attack", "rarity": "rare", "cost": 2,
-			"effects": [_hit(13), _follow("attack", [_hit(5, 2)])],
-			"upgrade": {"effects": [_hit(16), _follow("attack", [_hit(6, 2)])]}
-		},
 		"mothPinwheel": {
 			"name": "Pinwheel", "type": "attack", "rarity": "uncommon", "cost": 1,
 			"effects": [_effect("area", 4), _follow("attack", [_effect("area", 4)])],
 			"upgrade": {"effects": [_effect("area", 5), _follow("attack", [_effect("area", 6)])]}
-		},
-		"mothSlipstitch": {
-			"name": "Slipstitch", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
-			"effects": [_effect("block", 2), _follow("attack", [_effect("draw", 2)])],
-			"upgrade": {"effects": [_effect("block", 4), _follow("attack", [_effect("draw", 2)])]}
-		},
-		"mothTension": {
-			"name": "Draw Taut", "type": "power", "rarity": "rare", "cost": 1,
-			"effects": [_status("self", "strength", 1), _follow("skill", [_status("self", "strength", 1)])],
-			"upgrade": {"effects": [_status("self", "strength", 1),
-				_follow("skill", [_status("self", "strength", 2)])]}
-		},
-		"mothNightDust": {
-			"name": "Night Dust", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_status("enemy", "poison", 3), _follow("attack", [_status("enemy", "weak", 2)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 5),
-				_follow("attack", [_status("enemy", "weak", 2)])]}
-		},
-		"mothPollen": {
-			"name": "Pollen Needle", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"effects": [_hit(4), _follow("skill", [_status("enemy", "poison", 4)])],
-			"upgrade": {"effects": [_hit(6), _follow("skill", [_status("enemy", "poison", 5)])]}
-		},
-		"mothNest": {
-			"name": "Silk Nest", "type": "skill", "rarity": "uncommon", "cost": 1, "retain": true,
-			"effects": [_effect("block", 5), _follow("skill", [_effect("block", 4), _effect("draw", 1)])],
-			"upgrade": {"effects": [_effect("block", 7),
-				_follow("skill", [_effect("block", 4), _effect("draw", 1)])]}
-		},
-		"mothDarkVeil": {
-			"name": "Sable Veil", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_status("enemy", "weak", 1), _effect("block", 4),
-				_follow("skill", [_effect("block", 5)])],
-			"upgrade": {"effects": [_status("enemy", "weak", 1), _effect("block", 5),
-				_follow("skill", [_effect("block", 6)])]}
-		},
-		"mothLantern": {
-			"name": "Lantern Cage", "type": "power", "rarity": "rare", "cost": 1,
-			"effects": [_status("self", "dexterity", 1),
-				_follow("skill", [_status("self", "dexterity", 1), _effect("block", 4)])],
-			"upgrade": {"effects": [_status("self", "dexterity", 1),
-				_follow("skill", [_status("self", "dexterity", 2), _effect("block", 4)])]}
-		},
-		"mothDrift": {
-			"name": "Drift of Wings", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"effects": [_status("enemy", "poison", 2), _follow("skill", [_effect("block", 7)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 3), _follow("skill", [_effect("block", 9)])]}
-		},
-		"mothBalm": {
-			"name": "Moth Balm", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
-			"effects": [_effect("block", 7), _follow("attack", [_effect("heal", 4)])],
-			"upgrade": {"effects": [_effect("block", 9), _follow("attack", [_effect("heal", 5)])]}
-		},
-		"mothTack": {
-			"name": "Tack Stitch", "type": "attack", "rarity": "common", "cost": 0,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_hit(4), _follow("skill", [_effect("block", 2)])],
-			"upgrade": {"effects": [_hit(5), _follow("skill", [_effect("block", 3)])]}
-		},
-		"mothDustfall": {
-			"name": "Dustfall", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_status("enemy", "poison", 4)],
-			"upgrade": {"effects": [_status("enemy", "poison", 6)]}
-		},
-		"mothCrossweave": {
-			"name": "Crossweave", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("block", 7), _effect("draw", 1)],
-			"upgrade": {"effects": [_effect("block", 9), _effect("draw", 1)]}
-		},
-		"mothAwl": {
-			"name": "Awl Thrust", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_hit(7), _follow("attack", [_status("enemy", "vulnerable", 1)])],
-			"upgrade": {"effects": [_hit(9), _follow("attack", [_status("enemy", "vulnerable", 2)])]}
-		},
-		"mothFoilWings": {
-			"name": "Foil Wings", "type": "skill", "rarity": "common", "cost": 2,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("block", 12), _follow("attack", [_status("enemy", "weak", 1)])],
-			"upgrade": {"effects": [_effect("block", 15), _follow("attack", [_status("enemy", "weak", 1)])]}
-		},
-		"mothBriarPiercer": {
-			"name": "Briar Piercer", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [{"kind": "attack_poison", "amount": 7, "bonus": 6}],
-			"upgrade": {"effects": [{"kind": "attack_poison", "amount": 9, "bonus": 8}]}
-		},
-		"mothSporefall": {
-			"name": "Sporefall", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_status("enemy", "poison", 3), _follow("attack", [_status("enemy", "vulnerable", 1), _effect("draw", 1)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 4),
-				_follow("attack", [_status("enemy", "vulnerable", 1), _effect("draw", 1)])]}
-		},
-		"mothRavel": {
-			"name": "Ravel", "type": "skill", "rarity": "uncommon", "cost": 1, "retain": true, "exhaust": true,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("block", 4), _follow("attack", [_effect("energy", 1), _effect("draw", 1)])],
-			"upgrade": {"effects": [_effect("block", 6), _follow("attack", [_effect("energy", 1), _effect("draw", 2)])]}
-		},
-		"mothFanlash": {
-			"name": "Fan Lash", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("area", 5), _follow("skill", [_effect("block", 4)])],
-			"upgrade": {"effects": [_effect("area", 7), _follow("skill", [_effect("block", 6)])]}
-		},
-		"mothSealedHem": {
-			"name": "Sealed Hem", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("strip_block", 7), _effect("block", 6)],
-			"upgrade": {"effects": [_effect("strip_block", 10), _effect("block", 8)]}
-		},
-		"mothWideLoom": {
-			"name": "Wide Loom", "type": "power", "rarity": "rare", "cost": 1,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_status("self", "strength", 1), _status("self", "dexterity", 1),
-				_follow("attack", [_effect("block", 4), _effect("draw", 1)])],
-			"upgrade": {"effects": [_status("self", "strength", 1), _status("self", "dexterity", 2),
-				_follow("attack", [_effect("block", 4), _effect("draw", 1)])]}
-		},
-		"mothLastCocoon": {
-			"name": "Last Cocoon", "type": "skill", "rarity": "rare", "cost": 2, "retain": true, "exhaust": true,
-			"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION,
-			"effects": [_effect("block", 12), _effect("heal", 5), _follow("attack", [_effect("draw", 2)])],
-			"upgrade": {"effects": [_effect("block", 15), _effect("heal", 7), _follow("attack", [_effect("draw", 2)])]}
-		},
-		"mothDarningLunge": {
-			"name": "Darning Lunge", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_follow("skill", [_effect("strip_block", 5)]), _hit(7)],
-			"upgrade": {"effects": [_follow("skill", [_effect("strip_block", 7)]), _hit(9)]}
-		},
-		"mothGossamerGuard": {
-			"name": "Gossamer Guard", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_effect("block", 7), _follow("attack", [{"kind": "area_status", "status": "weak", "amount": 1}])],
-			"upgrade": {"effects": [_effect("block", 9), _follow("attack", [{"kind": "area_status", "status": "weak", "amount": 1}])]}
-		},
-		"mothSporeRelay": {
-			"name": "Spore Relay", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_effect("block", 4), _status("enemy", "poison", 2), _follow("attack", [_effect("copy_poison", 3)])],
-			"upgrade": {"effects": [_effect("block", 6), _status("enemy", "poison", 3),
-				_follow("attack", [_effect("copy_poison", 4)])]}
-		},
-		"mothSoftLanding": {
-			"name": "Soft Landing", "type": "skill", "rarity": "common", "cost": 0, "retain": true, "exhaust": true,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_effect("block", 3), _follow("attack", [_status("enemy", "poison", 2)])],
-			"upgrade": {"effects": [_effect("block", 5), _follow("attack", [_status("enemy", "poison", 2)])]}
-		},
-		"mothWidowcut": {
-			"name": "Widowcut", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_hit(6), _follow("skill", [{"kind": "attack_poison", "amount": 3, "bonus": 4}])],
-			"upgrade": {"effects": [_hit(8), _follow("skill", [{"kind": "attack_poison", "amount": 3, "bonus": 6}])]}
-		},
-		"mothSilkenRhythm": {
-			"name": "Silken Rhythm", "type": "power", "rarity": "rare", "cost": 1,
-			"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION,
-			"effects": [_effect("block", 4), _effect("follow_guard", 3)],
-			"upgrade": {"effects": [_effect("block", 6), _effect("follow_guard", 4)]}
-		},
-		"mothLongStitch": {
-			"name": "Long Stitch", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [{"kind": "attack_thread", "amount": 7, "bonus": 3}],
-			"upgrade": {"effects": [{"kind": "attack_thread", "amount": 9, "bonus": 4}]}
-		},
-		"mothGatheredSilk": {
-			"name": "Gathered Silk", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [{"kind": "block_thread", "amount": 7, "bonus": 3}],
-			"upgrade": {"effects": [{"kind": "block_thread", "amount": 9, "bonus": 4}]}
-		},
-		"mothLooseThread": {
-			"name": "Loose Thread", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [_hit(5), _follow("any", [_hit(5)])],
-			"upgrade": {"effects": [_hit(6), _follow("any", [_hit(7)])]}
-		},
-		"mothHatching": {
-			"name": "Hatching", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [_hit(6), _effect("burst_poison", 3)],
-			"upgrade": {"effects": [_hit(9), _effect("burst_poison", 3)]}
-		},
-		"mothSwarm": {
-			"name": "Shake the Wings", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [_effect("block", 5), {"kind": "create", "card": "mothMote", "amount": 2}],
-			"upgrade": {"effects": [_effect("block", 6), {"kind": "create", "card": "mothMote", "amount": 3}]}
 		},
 		"mothMote": {
 			"name": "Dust Mote", "plural": "Dust Motes", "type": "skill", "rarity": "common", "cost": 0, "exhaust": true, "combat_only": true,
 			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
 			"effects": [_effect("block", 2), _status("enemy", "poison", 1)]
 		},
-		"mothWeaversCount": {
-			"name": "Weaver's Count", "type": "power", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [_effect("thread_reward", 2)],
-			"upgrade": {"cost": 0, "effects": [_effect("thread_reward", 2)]}
-		},
-		"mothUnspool": {
-			"name": "Unspool", "type": "attack", "rarity": "rare", "cost": 1,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [{"kind": "attack_thread_hits", "amount": 6, "limit": 4}],
-			"upgrade": {"effects": [{"kind": "attack_thread_hits", "amount": 8, "limit": 4}]}
-		},
-		"mothHungryBrood": {
-			"name": "Hungry Brood", "type": "power", "rarity": "rare", "cost": 2,
-			"introduced_in": Characters.LONG_THREAD_REWARDS_VERSION,
-			"effects": [_effect("turn_poison", 2)],
-			"upgrade": {"cost": 1, "effects": [_effect("turn_poison", 2)]}
-		},
-		"mothDuskCut": {
-			"name": "Dusk Cut", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_hit(6), _status("enemy", "weak", 1)],
-			"upgrade": {"effects": [_hit(9), _status("enemy", "weak", 1)]}
-		},
-		"mothMuffledStep": {
-			"name": "Muffled Step", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("block", 8), _dimmed([_effect("block", 3)])],
-			"upgrade": {"effects": [_effect("block", 10), _dimmed([_effect("block", 4)])]}
-		},
-		"mothLampSnuffer": {
-			"name": "Lamp Snuffer", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_hit(7), _dimmed([_hit(4)])],
-			"upgrade": {"effects": [_hit(9), _dimmed([_hit(5)])]}
-		},
-		"mothSmotheringDust": {
-			"name": "Smothering Dust", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("block", 4), {"kind": "area_status", "status": "weak", "amount": 1}, {"kind": "area_status", "status": "poison", "amount": 2}],
-			"upgrade": {"effects": [_effect("block", 5), {"kind": "area_status", "status": "weak", "amount": 1}, {"kind": "area_status", "status": "poison", "amount": 3}]}
-		},
-		"mothDustCloak": {
-			"name": "Dust Cloak", "type": "power", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("block", 4), _effect("weak_guard", 4)],
-			"upgrade": {"effects": [_effect("block", 5), _effect("weak_guard", 6)]}
-		},
-		"mothFlicker": {
-			"name": "Flicker", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("block", 4), _dimmed([_effect("draw", 2)])],
-			"upgrade": {"effects": [_effect("block", 7), _dimmed([_effect("draw", 2)])]}
-		},
-		"mothEclipseWings": {
-			"name": "Eclipse Wings", "type": "skill", "rarity": "rare", "cost": 2, "exhaust": true,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("block", 12), {"kind": "area_status", "status": "weak", "amount": 2}],
-			"upgrade": {"effects": [_effect("block", 16), {"kind": "area_status", "status": "weak", "amount": 3}]}
-		},
-		"mothDrainLamp": {
-			"name": "Drain the Lamp", "type": "attack", "rarity": "rare", "cost": 2,
-			"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION,
-			"effects": [_effect("attack_drain", 12)],
-			"upgrade": {"effects": [_effect("attack_drain", 16)]}
-		},
-		"mothPowderedNeedle": {
-			"name": "Powdered Needle", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_hit(6), _motes(1)],
-			"upgrade": {"effects": [_hit(9), _motes(1)]}
-		},
-		"mothDustShawl": {
-			"name": "Dust Shawl", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _motes(1)],
-			"upgrade": {"effects": [_effect("block", 9), _motes(1)]}
-		},
-		"mothRisingCloud": {
-			"name": "Rising Cloud", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_per_mote("attack_motes", 7, 2, 10)],
-			"upgrade": {"effects": [_per_mote("attack_motes", 9, 2, 14)]}
-		},
-		"mothThickDust": {
-			"name": "Thick Dust", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_per_mote("block_motes", 6, 2, 8)],
-			"upgrade": {"effects": [_per_mote("block_motes", 8, 2, 10)]}
-		},
-		"mothWingbeat": {
-			"name": "Wingbeat", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_motes(2)],
-			"upgrade": {"effects": [_motes(3)]}
-		},
-		"mothNursery": {
-			"name": "Moth Nursery", "type": "power", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_motes(1), _effect("turn_mote", 1)],
-			"upgrade": {"effects": [_motes(2), _effect("turn_mote", 1)]}
-		},
-		"mothGreatFlight": {
-			"name": "Great Flight", "type": "attack", "rarity": "rare", "cost": 2,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_per_mote("area_motes", 10, 2, 12)],
-			"upgrade": {"effects": [_per_mote("area_motes", 13, 2, 16)]}
-		},
-		"mothGlitteringDust": {
-			"name": "Glittering Dust", "type": "power", "rarity": "rare", "cost": 1,
-			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
-			"effects": [_motes(1), _effect("mote_blast", 3)],
-			"upgrade": {"effects": [_motes(1), _effect("mote_blast", 5)]}
-		},
-		"mothBlightBarb": {
-			"name": "Blight Barb", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_hit(5), _status("enemy", "poison", 2), _fester(3, [_hit(4)])],
-			"upgrade": {"effects": [_hit(7), _status("enemy", "poison", 2), _fester(3, [_hit(6)])]}
-		},
-		"mothSporeQuilt": {
-			"name": "Spore Quilt", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _fester(3, [_effect("block", 4)])],
-			"upgrade": {"effects": [_effect("block", 8), _fester(3, [_effect("block", 5)])]}
-		},
-		"mothPuffball": {
-			"name": "Puffball", "type": "skill", "rarity": "common", "cost": 0,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_area_status("poison", 1), _fester(4, [_effect("draw", 1)])],
-			"upgrade": {"effects": [_area_status("poison", 2), _fester(4, [_effect("draw", 1)])]}
-		},
-		"mothRotLure": {
-			"name": "Rot Lure", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_status("enemy", "poison", 4), _fester(6, [_effect("energy", 1)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 5), _fester(6, [_effect("energy", 1)])]}
-		},
-		"mothMildewShroud": {
-			"name": "Mildew Shroud", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_effect("block", 8), _fester(4, [_area_status("weak", 1)])],
-			"upgrade": {"effects": [_effect("block", 11), _fester(4, [_area_status("weak", 1)])]}
-		},
-		"mothCreepingRot": {
-			"name": "Creeping Rot", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_effect("area", 5), _fester(4, [_area_status("poison", 2)])],
-			"upgrade": {"effects": [_effect("area", 7), _fester(4, [_area_status("poison", 3)])]}
-		},
-		"mothBloomburst": {
-			"name": "Bloomburst", "type": "attack", "rarity": "rare", "cost": 2,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_hit(14), _fester(8, [_hit(10)])],
-			"upgrade": {"effects": [_hit(18), _fester(8, [_hit(13)])]}
-		},
-		"mothDeepRot": {
-			"name": "Deep Rot", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
-			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
-			"effects": [_status("enemy", "poison", 5), _fester(10, [_effect("energy", 2), _effect("draw", 1)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 7), _fester(10, [_effect("energy", 2), _effect("draw", 1)])]}
-		},
-		"mothGauzeJab": {
-			"name": "Gauze Jab", "type": "attack", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_hit(7), _dimmed([_motes(1)])],
-			"upgrade": {"effects": [_hit(10), _dimmed([_motes(1)])]}
-		},
-		"mothAshVeil": {
-			"name": "Ash Veil", "type": "skill", "rarity": "common", "cost": 1,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _dimmed([_area_status("poison", 1)])],
-			"upgrade": {"effects": [_effect("block", 8), _dimmed([_area_status("poison", 2)])]}
-		},
-		"mothPupalShell": {
-			"name": "Pupal Shell", "type": "skill", "rarity": "common", "cost": 0,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_motes(1), _fester(3, [_effect("block", 5)])],
-			"upgrade": {"effects": [_motes(1), _fester(3, [_effect("block", 7)])]}
-		},
-		"mothWitherLash": {
-			"name": "Wither Lash", "type": "attack", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_effect("area", 4), _follow("skill", [_area_status("weak", 1)])],
-			"upgrade": {"effects": [_effect("area", 6), _follow("skill", [_area_status("weak", 1)])]}
-		},
-		"mothMolting": {
-			"name": "Molting", "type": "skill", "rarity": "uncommon", "cost": 1,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_area_status("weak", 1), _follow("skill", [_effect("draw", 2)])],
-			"upgrade": {"effects": [_area_status("weak", 2), _follow("skill", [_effect("draw", 2)])]}
-		},
-		"mothImago": {
-			"name": "Imago", "type": "attack", "rarity": "rare", "cost": 2,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_hit(16), _dimmed([_status("enemy", "poison", 6)])],
-			"upgrade": {"effects": [_hit(20), _dimmed([_status("enemy", "poison", 8)])]}
-		},
-		"mothFinalMolt": {
-			"name": "Final Molt", "type": "skill", "rarity": "rare", "cost": 1,
-			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
-			"effects": [_area_status("poison", 3), _dimmed([_effect("draw", 2)])],
-			"upgrade": {"effects": [_area_status("poison", 4), _dimmed([_effect("draw", 2)])]}
-		}
+		# Patterns: the order of this turn's cards.
+		"mothSeamRipper": _card("Seam Ripper", "attack", "common", 1,
+			[_invert(), _hit(7)],
+			_up([_invert(), _hit(10)])),
+		"mothCutLacing": _card("Cut Lacing", "skill", "common", 0,
+			[_effect("strip_block", 6), _follow("attack", [_twin(1)])],
+			_up([_effect("strip_block", 9), _follow("attack", [_twin(1)])])),
+		"mothSlipstitch": _card("Slipstitch", "skill", "common", 0,
+			[_loan(2), _effect("energy", 1)],
+			_up([_loan(3), _effect("energy", 1)]), {"exhaust": true}),
+		"mothTack": _card("Tack Stitch", "attack", "common", 0,
+			[_hit(4), _pattern(ss, [_cast(1)])],
+			_up([_hit(6), _pattern(ss, [_cast(1)])]), r26),
+		"mothCrossweave": _card("Crossweave", "skill", "common", 1,
+			[_intent_block(2, 8)],
+			_up([_intent_block(4, 11)]), r26),
+		"mothAwl": _card("Awl Thrust", "attack", "common", 1,
+			[_hit(5), _pattern(a_s, [_turncoat()])],
+			_up([_hit(7), _pattern(a_s, [_turncoat()])]), r26),
+		"mothDarningLunge": _card("Darning Lunge", "attack", "common", 1,
+			[_hit(5), _pattern(ss, [_intent_hit(10)])],
+			_up([_hit(6), _pattern(ss, [_intent_hit(14)])]), silk),
+		"mothGossamerGuard": _card("Gossamer Guard", "skill", "common", 1,
+			[_effect("block", 5), _pattern(aa, [_intent_block(0, 15)])],
+			_up([_effect("block", 7), _pattern(aa, [_intent_block(0, 20)])]), silk),
+		"mothLongStitch": _card("Long Stitch", "attack", "common", 1,
+			[_scale("attack_patterns", 5, 10)],
+			_up([_scale("attack_patterns", 7, 13)]), long),
+		"mothLooseThread": _card("Loose Thread", "attack", "common", 0,
+			[_hit(4), _rewind(1)],
+			_up([_hit(6), _rewind(2)]), long),
+		"mothGatheredSilk": _card("Gathered Silk", "skill", "uncommon", 1,
+			[_effect("block", 6), _bend("keep_hand", 1, "Your hand stays this turn")],
+			_up([_effect("block", 9), _bend("keep_hand", 1, "Your hand stays this turn")]), long),
+		"mothNest": _card("Silk Nest", "skill", "uncommon", 1,
+			[_effect("block", 4), _bend("play_block", 2, "Cards this turn: +2 Block")],
+			_up([_effect("block", 6), _bend("play_block", 3, "Cards this turn: +3 Block")])),
+		"mothRavel": _card("Ravel", "skill", "uncommon", 1,
+			[_pupate(1), _pattern(sa, [_hatch()])],
+			_up([_effect("draw", 1), _pupate(1), _pattern(sa, [_hatch()])]), {"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION}),
+		"mothFanlash": _card("Fan Lash", "attack", "uncommon", 1,
+			[_effect("area", 4), _pattern(ss, [_cast(2)])],
+			_up([_effect("area", 6), _pattern(ss, [_cast(2)])]), r26),
+		"mothSilkenRhythm": _card("Silken Rhythm", "power", "uncommon", 1,
+			[_effect("thread_carry", 1), _effect("draw", 1)],
+			_up([_effect("thread_carry", 1), _effect("draw", 1)], {"cost": 0}), silk),
+		"mothWeaversCount": _card("Weaver's Count", "power", "uncommon", 1,
+			[_on("on_pattern", [_effect("draw", 1)])], _up([_on("on_pattern", [_effect("draw", 1)])], {"cost": 0}), long),
+		"mothHammerKnot": _card("Hammer Knot", "attack", "rare", 2,
+			[_hit(14), _pattern(a_s, [_bend("skip_move", 1, "It skips a move")])],
+			_up([_hit(19), _pattern(a_s, [_bend("skip_move", 1, "It skips a move")])])),
+		"mothTension": _card("Draw Taut", "power", "rare", 1,
+			[_on("on_pattern", [_effect("energy", 1)])], _up([_on("on_pattern", [_effect("energy", 1)])], {"cost": 0})),
+		"mothUnspool": _card("Unspool", "skill", "rare", 2,
+			[_bend("replay_turn", 1, "Last turn's cards return to hand, free")],
+			_up([_bend("replay_turn", 1, "Last turn's cards return to hand, free")], {"cost": 1}), _with(long, {"exhaust": true})),
+		# Plague: Poison, Spread and Dust Motes.
+		"mothDarkVeil": _card("Sable Veil", "skill", "common", 1,
+			[_effect("block", 6), _status("enemy", "weak", 1), _bend("sap", 1, "All foes lose 1 Strength")],
+			_up([_effect("block", 9), _status("enemy", "weak", 1), _bend("sap", 1, "All foes lose 1 Strength")])),
+		"mothDustfall": _card("Dustfall", "skill", "common", 1,
+			[_invert(), _status("enemy", "poison", 4)],
+			_up([_invert(), _status("enemy", "poison", 6)]), r26),
+		"mothBriarPiercer": _card("Briar Piercer", "attack", "common", 1,
+			[_hit(4), _cast(1)],
+			_up([_hit(7), _cast(1)]), r26),
+		"mothDuskCut": _card("Dusk Cut", "attack", "common", 1,
+			[_hit(7), _bend("steal_strength", 1, "Steal 1 Strength")],
+			_up([_hit(10), _bend("steal_strength", 1, "Steal 1 Strength")]), dusk),
+		"mothMuffledStep": _card("Muffled Step", "skill", "common", 1,
+			[_effect("block", 5), _dimmed([_intent_block(0, 10)])],
+			_up([_effect("block", 7), _dimmed([_intent_block(0, 14)])]), dusk),
+		"mothPowderedNeedle": _card("Powdered Needle", "attack", "common", 1,
+			[_hit(5), _twin(1)],
+			_up([_hit(8), _twin(1)]), dust),
+		"mothDustShawl": _card("Dust Shawl", "skill", "common", 1,
+			[_mirror(1), _motes(1)],
+			_up([_mirror(1), _motes(2)]), dust),
+		"mothRisingCloud": _card("Rising Cloud", "attack", "common", 1,
+			[_per_mote("attack_motes", 7, 2, 10)],
+			_up([_per_mote("attack_motes", 9, 3, 15)]), dust),
+		"mothBlightBarb": _card("Blight Barb", "attack", "common", 1,
+			[_invert(), _hit(4), _status("enemy", "poison", 2)],
+			_up([_invert(), _hit(6), _status("enemy", "poison", 3)]), rot),
+		"mothSporeQuilt": _card("Spore Quilt", "skill", "common", 1,
+			[_rot_guard(4, 8)],
+			_up([_rot_guard(6, 12)]), rot),
+		"mothPuffball": _card("Puffball", "skill", "common", 0,
+			[_area_status("poison", 2), _loan(1)],
+			_up([_area_status("poison", 3), _loan(1)]), {"introduced_in": Characters.ROTSILK_REWARDS_VERSION}),
+		"mothPollen": _card("Pollen Needle", "attack", "uncommon", 1,
+			[_hit(6), _follow("skill", [_bend("spread_poison", 1, "Copy its Poison to all")])],
+			_up([_hit(9), _follow("skill", [_bend("spread_poison", 2, "2 Poison, copy it to all")])])),
+		"mothSporefall": _card("Sporefall", "skill", "uncommon", 1,
+			[_area_status("poison", 2), _twin(1)],
+			_up([_area_status("poison", 3), _twin(1)]), r26),
+		"mothSporeRelay": _card("Spore Relay", "skill", "uncommon", 1,
+			[_status("enemy", "poison", 3), _bend("transfer_debuffs", 1, "Move your debuffs to it")],
+			_up([_status("enemy", "poison", 5), _bend("transfer_debuffs", 2, "Move your debuffs to it")]), silk),
+		"mothHatching": _card("Hatching", "attack", "uncommon", 1,
+			[_hit(6), _hatch()],
+			_up([_hit(9), _hatch()]), long),
+		"mothThickDust": _card("Thick Dust", "skill", "uncommon", 1,
+			[_effect("block", 6), _mirror(1)],
+			_up([_effect("block", 9), _mirror(1)]), dust),
+		"mothWingbeat": _card("Wingbeat", "skill", "uncommon", 0,
+			[_motes(2), _twin(1)],
+			_up([_motes(3), _twin(1)]), {"introduced_in": Characters.DUSTWING_REWARDS_VERSION}),
+		"mothSmotheringDust": _card("Smothering Dust", "skill", "uncommon", 1,
+			[_area_status("poison", 2), _bend("sap", 2, "Foes lose 2 Strength")],
+			_up([_area_status("poison", 3), _bend("sap", 3, "Foes lose 3 Strength")]), dusk),
+		"mothRotLure": _card("Rot Lure", "skill", "uncommon", 1,
+			[_status("enemy", "poison", 4), _fester(10, [_bend("skip_move", 1, "It skips a move")])],
+			_up([_status("enemy", "poison", 6), _fester(10, [_bend("skip_move", 1, "It skips a move")])]), rot),
+		"mothMildewShroud": _card("Mildew Shroud", "skill", "uncommon", 1,
+			[_status("enemy", "poison", 3), _mirror(1)],
+			_up([_status("enemy", "poison", 5), _mirror(1)]), rot),
+		"mothCreepingRot": _card("Creeping Rot", "attack", "uncommon", 1,
+			[_effect("area", 4), _area_status("poison", 2)],
+			_up([_effect("area", 6), _area_status("poison", 3)]), rot),
+		"mothHungryBrood": _card("Undying Rot", "power", "rare", 2,
+			[_effect("rot_lock", 1)],
+			_up([_effect("rot_lock", 1)], {"cost": 1}), long),
+		"mothEclipseWings": _card("Eclipse Wings", "skill", "rare", 2,
+			[_effect("block", 12), _mirror(2)],
+			_up([_effect("block", 16), _mirror(2)]), {"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION}),
+		"mothDrainLamp": _card("Drain the Lamp", "attack", "rare", 2,
+			[_effect("attack_drain", 13), _bend("steal_strength", 1, "Steal 1 Strength")],
+			_up([_effect("attack_drain", 17), _bend("steal_strength", 2, "Steal 2 Strength")]), dusk),
+		"mothGreatFlight": _card("Great Flight", "attack", "rare", 2,
+			[_per_mote("area_motes", 10, 2, 14)],
+			_up([_per_mote("area_motes", 13, 3, 18)]), dust),
+		"mothGlitteringDust": _card("Glittering Dust", "power", "rare", 1,
+			[_effect("mote_blast", 4)], _up([_effect("mote_blast", 6)]), dust),
+		"mothBloomburst": _card("Rot Bloom", "attack", "rare", 2,
+			[_invert(), _scale("attack_rot", 5, 1)],
+			_up([_invert(), _scale("attack_rot", 9, 1)]), rot),
+		"mothDeepRot": _card("Deep Rot", "skill", "rare", 1,
+			[_bend("spread_poison", 5, "5 Poison, then copy it onto all foes")],
+			_up([_bend("spread_poison", 8, "8 Poison, then copy it onto all foes")]), {"introduced_in": Characters.ROTSILK_REWARDS_VERSION}),
+		# Molting: Pupate a card now, and it returns upgraded and free.
+		"mothSnapThread": _card("Snap Thread", "attack", "common", 0,
+			[_hit(3), _pupate(1)],
+			_up([_hit(5), _pupate(1)])),
+		"mothSoftLanding": _card("Soft Landing", "skill", "common", 1,
+			[_effect("block", 5), _pupate(1), _loan(1)],
+			_up([_effect("block", 7), _pupate(1), _loan(1)]), {"introduced_in": Characters.SILKEN_RHYTHM_REWARDS_VERSION}),
+		"mothFlicker": _card("Flicker", "skill", "common", 0,
+			[_pupate(1), _cast(1)],
+			_up([_pupate(1), _cast(1), _effect("draw", 1)]), _with({"introduced_in": Characters.DUSKVEIL_REWARDS_VERSION}, {"exhaust": true})),
+		"mothPupalShell": _card("Pupal Shell", "skill", "common", 1,
+			[_effect("block", 5), _hatch()],
+			_up([_effect("block", 8), _hatch()]), ecl),
+		"mothGauzeJab": _card("Gauze Jab", "attack", "common", 1,
+			[_scale("attack_emerged", 6, 3)],
+			_up([_scale("attack_emerged", 8, 4)]), ecl),
+		"mothFoilWings": _card("Foil Wings", "skill", "uncommon", 2,
+			[_effect("block", 9), _mirror(1), _pupate(1)],
+			_up([_effect("block", 12), _mirror(1), _pupate(1)]), r26),
+		"mothBalm": _card("Moth Balm", "skill", "uncommon", 1,
+			[_effect("block", 5), _bend("heal_lost", 4, "Heal last round's damage (max 4)")],
+			_up([_effect("block", 8), _bend("heal_lost", 6, "Heal last round's damage (max 6)")])),
+		"mothMolting": _card("Shed Skin", "skill", "uncommon", 1,
+			[_metamorph(1, "uncommon"), _pupate()],
+			_up([_metamorph(1, "uncommon"), _pupate()], {"cost": 0}), ecl),
+		"mothLastCocoon": _card("Last Cocoon", "skill", "rare", 2,
+			[_effect("block", 10), _bend("keep_hand", 1, "Your hand stays this turn"), _pupate(1)],
+			_up([_effect("block", 14), _bend("keep_hand", 1, "Your hand stays this turn"), _pupate(1)]), {"introduced_in": Characters.MOTHBINDER_REWARDS_VERSION}),
+		"mothWideLoom": _card("Endless Molt", "power", "rare", 1,
+			[_on("on_emerge", [_effect("draw", 2), _effect("energy", 1)])],
+			_up([_on("on_emerge", [_effect("draw", 2), _effect("energy", 1)])], {"cost": 0}), r26),
+		"mothImago": _card("Imago", "attack", "rare", 2,
+			[_hatch(), _scale("attack_emerged", 7, 4)],
+			_up([_hatch(), _scale("attack_emerged", 9, 5)]), ecl),
+		"mothFinalMolt": _card("Final Molt", "skill", "rare", 1,
+			[_metamorph(2, "rare")],
+			_up([_metamorph(3, "rare")]), _with({"introduced_in": Characters.ECLOSION_REWARDS_VERSION}, {"exhaust": true})),
+		# Bridges between the three.
+		"mothNightDust": _card("Night Dust", "skill", "common", 1,
+			[_area_status("poison", 2), _pattern(aa, [_area_status("poison", 4)])],
+			_up([_area_status("poison", 3), _pattern(aa, [_area_status("poison", 5)])])),
+		"mothAshVeil": _card("Ash Veil", "skill", "common", 1,
+			[_effect("block", 6), _pattern(aa, [_spread(14)])],
+			_up([_effect("block", 9), _pattern(aa, [_spread(14)])]), ecl),
+		"mothLampSnuffer": _card("Lamp Snuffer", "attack", "common", 1,
+			[_hit(6), _follow("skill", [_pupate(1), _effect("draw", 1)])],
+			_up([_hit(8), _follow("skill", [_pupate(1), _effect("draw", 1)])]), dusk),
+		"mothWidowcut": _card("Widowcut", "attack", "uncommon", 1,
+			[_hit(6), _pattern(sa, [_spread(14)])],
+			_up([_hit(9), _pattern(sa, [_spread(14)])]), silk),
+		"mothSwarm": _card("Shake the Wings", "skill", "uncommon", 1,
+			[_motes(2), _cast(1)],
+			_up([_motes(3), _cast(1)]), long),
+		"mothSealedHem": _card("Threadbare", "skill", "uncommon", 1,
+			[_effect("block", 6), _loan(2)],
+			_up([_effect("block", 9), _loan(2)]), r26),
+		"mothDrift": _card("Drift of Wings", "skill", "uncommon", 1,
+			[_pupate(), _follow("attack", [_area_status("poison", 3)])],
+			_up([_pupate(), _follow("attack", [_area_status("poison", 4)])])),
+		"mothWitherLash": _card("Wither Lash", "attack", "uncommon", 1,
+			[_effect("area", 3), _area_status("poison", 2), _pupate()],
+			_up([_effect("area", 4), _area_status("poison", 2), _pupate()]), ecl),
+		"mothDustCloak": _card("Spore Count", "power", "uncommon", 1,
+			[_effect("spore_count", 1)], _up([_effect("spore_count", 1)], {"cost": 0}), dusk),
+		"mothNursery": _card("Silk Husk", "power", "uncommon", 1,
+			[_on("on_emerge", [_area_status("poison", 2)])], _up([_on("on_emerge", [_area_status("poison", 4)])]), dust),
+		"mothLantern": _card("Loom of Hours", "power", "rare", 1,
+			[_on("on_pattern", [_area_status("poison", 2)])], _up([_on("on_pattern", [_area_status("poison", 3)])])),
 	}
 
 static func starting_deck(tideworks_starter := true) -> Array:
