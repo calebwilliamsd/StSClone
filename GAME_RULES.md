@@ -774,6 +774,49 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 | Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
 | Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
 
+## Ballast relics
+
+Campaign version 124 retires the 36 shared relics introduced in versions 74 to 79 and adds 36 Ballast relics in their place, so new runs still offer 151 relics. Version 123 and older journals keep their original pools and relic rules. The first ten are rule relics, which change a rule for the whole fight; the rest act on a set turn, a first event or a running count.
+
+| Relic | Effect |
+| --- | --- |
+| Ballast Keel | At the start of your turn, keep a third of your Block instead of losing all of it. |
+| Mourning Veil | When an enemy dies, every other enemy takes damage equal to a fifth of its maximum HP. |
+| Changeling Bead | When you play a card of a different type than the card you played before it this turn, draw 1 card. Up to 2 times each turn. |
+| Undertow Charm | Your attacks treat Weak enemies as Vulnerable. |
+| Fulcrum Weight | Your Dexterity also adds to the damage of each attack hit. |
+| Cinder Pollen | When an enemy gains Poison, it also gains 1 Scorch. When an enemy gains Scorch, it also gains 1 Poison. |
+| Envy Gauge | Whenever an enemy gains Block, you gain half as much. |
+| Grievance Ledger | HP you lose on the enemies' turn is added to your next attack hit, up to 15. |
+| Kiln Mouth | Whenever one of your cards is exhausted, deal 3 damage to the enemy with the most HP. |
+| Morning Coin | On odd turns, the cards in your hand cost 1 less until you play a card. |
+| Signet Mold | After your first Attack each fight, shuffle a copy of it into your draw pile. |
+| Wax Stamp | After your first Power each fight, shuffle a copy of it into your draw pile. |
+| Shuffler's Glove | On turn 2, discard your hand, then draw that many cards plus 1. |
+| Riffle Card | The first time your discard pile is shuffled into your draw pile each fight, the cards in your hand cost 1 less that turn. |
+| Coiled Spring | The first time an enemy's turn costs you HP each fight, gain 1 Energy and draw 2 more cards on your next turn. |
+| Tarnished Halo | The first time you fall to half HP each fight, deal damage to every enemy equal to your Block. |
+| Counting Lantern | The first time you end a turn with unspent Energy each fight, double your Block. |
+| Patient Spool | Every 3rd card you exhaust in a fight returns to your hand, free that turn. |
+| Grave Lantern | The first time you kill an enemy while another still stands each fight, give the enemy with the most HP 3 Poison, then give every other enemy as much Poison as it has. |
+| Cascade Gear | The first time you play a fourth card in one turn each fight, the cards in your hand cost 1 less that turn. |
+| Brace Bell | The first time an enemy gains Strength each fight, double your Block. |
+| Turnkey | The first time you break an enemy's Block each fight, the enemy with the most HP sleeps through its next move. |
+| Laurel Pin | After your first kill each fight, the cards in your hand cost 1 less that turn. |
+| Ember Locket | After your first card that Exhausts each fight, deal 5 damage to every enemy at the start of your next 3 turns. |
+| Twin Engraving | The first upgraded card you play each fight resolves a second time. |
+| Hourglass Stopper | After your first potion each fight, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Nightcap | At the start of each fight, the enemy with the most HP sleeps through its first move. |
+| Tracing Paper | On turn 3, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Late Post | On turn 4, draw cards until you hold 7. |
+| Spite Nail | The first time you fall to half HP each fight, deal damage to the enemy with the most HP equal to your missing HP, up to 30. |
+| Mason's Chisel | Every 4th Attack you play in a fight removes all Block from the enemy with the most HP, then deals 3 damage plus the Block removed to it. |
+| Ash Censer | The first time you end a turn with unspent Energy each fight, exhaust your hand and deal 3 damage to every enemy for each card. |
+| Rampart Horn | Every 4th Skill you play in a fight, deal damage to every enemy equal to your Block. |
+| Held Breath | After your first Retain card each fight, deal 2 damage to every enemy for each card in your hand. |
+| Tide Table | At the start of every 3rd turn, the cards in your hand cost 1 less that turn. |
+| Thornback Shell | The first time you are debuffed each fight, double your Block. |
+
 ## Coldfire cards
 
 Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and older journals keep their original card pool. Version 100 raised several of their values, and the table shows the current ones. Version 92 to 99 journals keep the earlier values.

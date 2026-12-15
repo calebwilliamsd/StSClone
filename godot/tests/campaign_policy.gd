@@ -847,6 +847,33 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)
+		# The Ballast relics (version 124).
+		"ballastKeel", "mourningVeil", "nightcap", "morningCoin", "changelingBead", "envyGauge":
+			return 4.6
+		"undertowCharm", "grievanceLedger", "shufflersGlove", "latePost", "tracingPaper", "tideTable", "cascadeGear", \
+				"coiledSpring", "laurelPin", "signetMold":
+			return 4.1
+		"tarnishedHalo", "countingLantern", "graveLantern", "braceBell", "turnkey", "spiteNail", "masonsChisel", \
+				"rampartHorn", "thornbackShell", "riffleCard", "twinEngraving", "ashCenser":
+			return 3.7
+		"hourglassStopper":
+			return 4.0 if visible.potions.any(func(potion): return potion != null) else 3.0
+		"fulcrumWeight":
+			return 3.2
+		"cinderPollen":
+			var burners: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect):
+					return effect.get("status", "") in ["poison", "scorch"] or effect.get("key", "") in ["poison", "scorch"])).size()
+			return minf(4.4, 2.0 + burners * 0.6)
+		"kilnMouth", "patientSpool", "emberLocket":
+			var exhausting: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("exhaust", false)).size()
+			return minf(4.4, 2.0 + exhausting * 0.6)
+		"waxStamp", "heldBreath":
+			var keys: int = visible.deck.filter(func(entry):
+				var card: Dictionary = cards[entry if entry is String else entry.card]
+				return card.type == "power" or card.get("retain", false)).size()
+			return minf(4.2, 1.6 + keys * 0.9)
 		# The clockwork relics (version 123).
 		"shepherdsCrook", "resonanceFork", "plumbLine", "slowFuse", "stoppedClock":
 			return 4.8

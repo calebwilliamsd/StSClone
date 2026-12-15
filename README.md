@@ -176,6 +176,8 @@ From version 122 every potion is new. Each one bends a rule of the fight: Bottle
 
 From version 123 the oldest shared relics are replaced by Clockwork relics that change how a fight works. Borrowed Hour gives back unspent Energy doubled two turns later, Resonance Fork plays your 5th card each turn twice, Shepherd's Crook carries overkill to the next enemy, Stopped Clock puts every enemy to sleep on turn 4, and Dog-Eared Calendar replays your previous turn for free. Older saves keep their relics.
 
+From version 124 the relics from versions 74 to 79 make way for Ballast relics. Ballast Keel keeps a third of your Block between turns, Mourning Veil makes each enemy's death wound the rest, Morning Coin makes your hand cheaper on odd turns until you play a card, Changeling Bead draws when you switch card types, and Envy Gauge gives you half of every enemy's Block.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

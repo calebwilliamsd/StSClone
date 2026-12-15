@@ -58,7 +58,8 @@ func _initialize() -> void:
 	var relics := Content.relics()
 	var fresh := Clockwork.relics()
 	_check(fresh.size() == 34, "34 clockwork relics")
-	var retired := relics.keys().filter(func(id): return relics[id].has("retired_in"))
+	# Later batches retire more relics; this batch owns the ones retired at its own version.
+	var retired := relics.keys().filter(func(id): return relics[id].get("retired_in", 0) == Characters.CLOCKWORK_RELICS_VERSION)
 	_check(retired.size() == 33, "33 old shared relics retired (got %d)" % retired.size())
 	for id in retired:
 		_check(relics[id].retired_in == Characters.CLOCKWORK_RELICS_VERSION and not relics[id].has("character") \
@@ -70,7 +71,7 @@ func _initialize() -> void:
 		names[relics[id].name] = names.get(relics[id].name, 0) + 1
 	_check(names.keys().all(func(name): return names[name] == 1), "every relic name is unique")
 	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER, Characters.STARREADER]:
-		var run := Run.new(42, [], 3, 0, Run.VERSION, character)
+		var run := Run.new(42, [], 3, 0, Characters.CLOCKWORK_RELICS_VERSION, character)
 		var pool: Array = run._available_relics()
 		_check(not pool.any(func(id): return retired.has(id)), "new runs offer no retired relic: " + character)
 		_check(fresh.keys().all(func(id): return pool.has(id)), "new runs offer every clockwork relic: " + character)
