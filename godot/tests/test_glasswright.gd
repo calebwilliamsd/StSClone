@@ -8,7 +8,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 
-const EXPECTED_CHECKS := 219
+const EXPECTED_CHECKS := 257
 
 var checks := 0
 var failures := 0
@@ -37,8 +37,8 @@ func _initialize() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT)
-	_check("68 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
-		and glass_cards.size() == 68 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
+	_check("75 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
+		and glass_cards.size() == 75 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
 		not rules.setup_error(_options(["bellHammer"])).is_empty()
 		and not rules.setup_error({"seed": 42, "encounter": "corroded", "deck": ["bellHammer"],
@@ -131,6 +131,7 @@ func _initialize() -> void:
 	_verify_emberwork(rules)
 	_verify_leadwork(rules)
 	_verify_brimwork(rules)
+	_verify_annealing(rules)
 	_verify_kiln_reserve_attacks(rules)
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
@@ -139,7 +140,7 @@ func _initialize() -> void:
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 60)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 66 and campaign._reward_pool().all(func(id): return id in glass_cards)
+		campaign._reward_pool().size() == 73 and campaign._reward_pool().all(func(id): return id in glass_cards)
 		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
@@ -905,6 +906,135 @@ func _verify_brimwork(rules: RefCounted) -> void:
 			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v106 campaign fight restores exactly", restored.ok and restored.combat == combat)
+
+func _armed(rules: RefCounted, deck: Array, block: int, encounter := "corroded") -> Dictionary:
+	var fight := _warm(rules, deck, 1, encounter)
+	fight.player.block = block
+	for enemy in fight.enemies:
+		enemy.hp = 99
+		enemy.block = 0
+	return fight
+
+func _annealed_fired(fight: Dictionary) -> bool:
+	return fight.events.any(func(event): return event.kind == "annealed")
+
+func _verify_annealing(rules: RefCounted) -> void:
+	var lens := _armed(rules, ["glassBulwarkLens", "glassApron"], 0)
+	lens.piles.draw = lens.piles.hand.filter(func(item): return item.card == "glassApron")
+	lens.piles.hand = lens.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Bulwark Lens from 0 Block gives 8 and draws nothing", _play(rules, lens, "glassBulwarkLens")
+		and lens.player.block == 8 and lens.piles.hand.is_empty() and not _annealed_fired(lens))
+	var held := _armed(rules, ["glassBulwarkLens", "glassApron"], 4)
+	held.piles.draw = held.piles.hand.filter(func(item): return item.card == "glassApron")
+	held.piles.hand = held.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Bulwark Lens counts its own Block, passes 10 and draws 1 without spending Block", _play(rules, held, "glassBulwarkLens")
+		and held.player.block == 12 and held.piles.hand.size() == 1 and _annealed_fired(held))
+	var nimble := _armed(rules, ["glassBulwarkLens", "glassApron"], 3)
+	nimble.player.status.dexterity = 1
+	nimble.piles.draw = nimble.piles.hand.filter(func(item): return item.card == "glassApron")
+	nimble.piles.hand = nimble.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Dexterity on the card's Block counts toward Annealed", _play(rules, nimble, "glassBulwarkLens")
+		and nimble.player.block == 12 and nimble.piles.hand.size() == 1)
+	var slab := _armed(rules, ["glassHotSlab"], 8)
+	_check("Hot Slab with 8 Block (6 needed) deals 7 and 5 and adds 1 Heat", _play(rules, slab, "glassHotSlab", 0)
+		and slab.enemies[0].hp == 99 - 12 and slab.player.heat == 2 and slab.player.block == 8)
+	var bare := _armed(rules, ["glassHotSlab"], 5)
+	_check("Hot Slab with 5 Block hits once", _play(rules, bare, "glassHotSlab", 0) and bare.enemies[0].hp == 99 - 7)
+	var preview := _armed(rules, ["glassHotSlab"], 8)
+	_check("Hot Slab previews its Annealed hit", rules.preview(preview, _hand(rules, preview, "glassHotSlab"), 0).map(func(hit): return hit.amount) == [7, 5])
+	var marver := _armed(rules, ["glassMarver"], 6)
+	_check("Marver is free, passes 8 Block and adds 2 Heat", _play(rules, marver, "glassMarver")
+		and marver.player.block == 10 and marver.player.heat == 3 and marver.energy == 3)
+	var cold := _armed(rules, ["glassMarver"], 3)
+	_check("Marver at 7 Block adds no Heat", _play(rules, cold, "glassMarver") and cold.player.block == 7 and cold.player.heat == 1)
+	var crack := _armed(rules, ["glassStressCrack"], 10, "rookery")
+	_check("Stress Crack with 10 Block (8 needed) hits every enemy for 5 twice", crack.enemies.size() > 1 and _play(rules, crack, "glassStressCrack")
+		and crack.enemies.all(func(enemy): return enemy.hp == 89))
+	var shallow := _armed(rules, ["glassStressCrack"], 7, "rookery")
+	_check("Stress Crack with 7 Block hits every enemy once", _play(rules, shallow, "glassStressCrack")
+		and shallow.enemies.all(func(enemy): return enemy.hp == 94))
+	var oven := _armed(rules, ["glassAnnealingOven"], 6)
+	_check("Annealing Oven passes 12 Block, adds 1 Heat and refunds 1 Energy", _play(rules, oven, "glassAnnealingOven")
+		and oven.player.block == 15 and oven.player.heat == 2 and oven.energy == 3)
+	var cool := _armed(rules, ["glassAnnealingOven"], 2)
+	_check("Annealing Oven at 11 Block refunds nothing", _play(rules, cool, "glassAnnealingOven") and cool.energy == 2)
+	var lehr := _armed(rules, ["glassLehr"], 15)
+	_check("Lehr with 15 Block (12 needed) deals 16 twice", _play(rules, lehr, "glassLehr", 0) and lehr.enemies[0].hp == 99 - 32)
+	var short := _armed(rules, ["glassLehr"], 11)
+	_check("Lehr with 11 Block deals 16 once", _play(rules, short, "glassLehr", 0) and short.enemies[0].hp == 99 - 16)
+	var pane := _armed(rules, ["glassToughenedPane", "glassApron", "glassApron"], 8)
+	pane.piles.draw = pane.piles.hand.filter(func(item): return item.card == "glassApron")
+	pane.piles.hand = pane.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Toughened Pane passes 16 Block, gains 2 Energy, draws 2 and is exhausted", _play(rules, pane, "glassToughenedPane")
+		and pane.player.block == 20 and pane.energy == 4 and pane.piles.hand.size() == 2 and pane.piles.exhaust.size() == 1)
+	var thin := _armed(rules, ["glassToughenedPane"], 3)
+	_check("Toughened Pane at 15 Block gives nothing more", _play(rules, thin, "glassToughenedPane") and thin.energy == 2)
+	for case in [["glassBulwarkLens", 99, 9], ["glassHotSlab", 99 - 9, 0], ["glassMarver", 99, 6], ["glassAnnealingOven", 99, 11],
+			["glassLehr", 99 - 20, 0], ["glassToughenedPane", 99, 15]]:
+		var better := _armed(rules, [{"card": case[0], "upgraded": true}], 0)
+		_check("%s+ has its upgraded values and does not meet its own Annealed check" % case[0], _play(rules, better, case[0], 0)
+			and better.enemies[0].hp == case[1] and better.player.block == case[2] and not _annealed_fired(better))
+	var hot := _armed(rules, [{"card": "glassHotSlab", "upgraded": true}, {"card": "glassLehr", "upgraded": true}], 12)
+	_check("Hot Slab+ and Lehr+ add 7 and 20 when Annealed", _play(rules, hot, "glassHotSlab", 0) and hot.enemies[0].hp == 99 - 16
+		and _play(rules, hot, "glassLehr", 0) and hot.enemies[0].hp == 99 - 56)
+	var cards_up := _armed(rules, [{"card": "glassToughenedPane", "upgraded": true}, "glassApron", "glassApron", "glassApron"], 1)
+	cards_up.piles.draw = cards_up.piles.hand.filter(func(item): return item.card == "glassApron")
+	cards_up.piles.hand = cards_up.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Toughened Pane+ with 1 Block held gains 2 Energy and draws 3", _play(rules, cards_up, "glassToughenedPane")
+		and cards_up.energy == 4 and cards_up.piles.hand.size() == 3)
+	var waiting := _armed(rules, ["glassBulwarkLens", "glassApron"], 0)
+	waiting.setBlock = 20
+	waiting.piles.draw = waiting.piles.hand.filter(func(item): return item.card == "glassApron")
+	waiting.piles.hand = waiting.piles.hand.filter(func(item): return item.card != "glassApron")
+	_check("Set Block waiting for next turn does not count toward Annealed", _play(rules, waiting, "glassBulwarkLens")
+		and waiting.piles.hand.is_empty() and not _annealed_fired(waiting))
+	var miss := _armed(rules, ["glassHotSlab"], 5)
+	_check("Hot Slab previews one hit when it will miss its Annealed check",
+		rules.preview(miss, _hand(rules, miss, "glassHotSlab"), 0).map(func(hit): return hit.amount) == [7])
+	var wider := _armed(rules, [{"card": "glassStressCrack", "upgraded": true}], 10, "rookery")
+	_check("Stress Crack+ deals 7 and 6 to every enemy", _play(rules, wider, "glassStressCrack")
+		and wider.enemies.all(func(enemy): return enemy.hp == 99 - 13))
+	for bad in [{"kind": "annealed", "amount": 0, "effects": [{"kind": "draw", "amount": 1}]},
+			{"kind": "annealed", "amount": 41, "effects": [{"kind": "draw", "amount": 1}]},
+			{"kind": "annealed", "amount": 12, "effects": []},
+			{"kind": "annealed", "amount": 12, "effects": [{"kind": "annealed", "amount": 12, "effects": [{"kind": "draw", "amount": 1}]}]}]:
+		var definitions := Content.cards()
+		definitions["glassBulwarkLens"].effects[1] = bad
+		_check("malformed Annealed %s is rejected" % str(bad.amount), not Rules.new(definitions).validation_error.is_empty())
+	var widest := Content.cards()
+	widest["glassBulwarkLens"].effects[1].amount = 40
+	_check("Annealed 40 is allowed", Rules.new(widest).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.ALIGNMENT_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var current := Run.new(42, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v110 adds exactly seven Glasswright offers beside the same starter and map", added.size() == 7
+		and added.all(func(id): return id in Content.deck_presets().annealing) and prior.initial_deck == current.initial_deck
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.MOTHBINDER, Characters.STARREADER]:
+		_check("v110 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.ALIGNMENT_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().annealing, 3, 0, Characters.ANNEALING_REWARDS_VERSION, Characters.GLASSWRIGHT)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.ALIGNMENT_REWARDS_VERSION
+	_check("v109 rejects a version 110 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v110 campaign fight restores exactly", restored.ok and restored.combat == combat)
 
 func _verify_reserve_campaign(campaign: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.CINDERWORK_REWARDS_VERSION, Characters.GLASSWRIGHT)
