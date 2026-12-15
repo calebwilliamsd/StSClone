@@ -2,6 +2,37 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Alignment cards
+
+- Campaign version 109 adds eight Starreader cards, for 68 of 75. They add a new condition, Aligned: a bonus that happens only while at least that many Omens are waiting, counting Omens the same card set first. It rewards setting several Omens in one turn instead of only waiting for them.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 219 Glasswright, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It found that the bot added Omen card costs one at a time when deciding to hold an Aligned card back, that the lab badge ignored Unseal and copied Omens before an Aligned check, an "1+ Omens" plural, and test gaps (Far Omens, copied Omens, nested and largest Aligned values, Transit+ and Azimuth+ bonuses). All were fixed.
+- The first values lost about 4 points (960 against 1,140 of 4,200, seeds 40000–44199). The bot now holds an Aligned card back while affordable Omen cards are in hand, the thresholds fell by one, Sextant Cut, Orrery Ward, Hung Lantern and Grand Cross were strengthened, and Zenith lost a draw so its text fits the card.
+
+| Final values | v108 | v109 |
+|---|---:|---:|
+| Final measure, Starreader, 40000–44199 (tuning range) | 1,140 of 4,200 (27.1%) | 1,149 of 4,200 (27.4%) |
+| Final measure, Starreader, 60000–64199 | 1,111 of 4,200 (26.5%) | 1,095 of 4,200 (26.1%) |
+| Pilgrim, Starreader, 52000–56199 | 3,862 of 4,200 (92.0%) | 3,852 of 4,200 (91.7%) |
+| Final measure with replay and save checks, 31600–31695 | 28 of 96 | 25 of 96 |
+| Pilgrim with replay and save checks, 31600–31695 | 92 of 96 | 91 of 96 |
+
+- The batch is about even on both 4,200-seed ranges. The Pilgrim row was measured before the last bot fix, which did not change the Final measure rows. The 96-seed report swings much more; read the 4,200-seed rows. The other characters' pools are unchanged.
+- Bots draft Starwheel, Zenith, Grand Cross and Transit almost every time, and take the commons about a third of the time. Judge the commons in human play.
+
+| Card | Reward offers, Final measure (31600–31695) | Drafted |
+|---|---:|---:|
+| Sextant Cut | 31 | 9 |
+| Orrery Ward | 39 | 13 |
+| Hung Lantern | 34 | 12 |
+| Transit | 17 | 10 |
+| Starwheel | 11 | 10 |
+| Azimuth | 23 | 13 |
+| Grand Cross | 2 | 2 |
+| Zenith | 9 | 9 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
 ## December 15, 2026 — Pealwork cards
 
 - Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. They add a new condition, Pealing: a bonus that happens only if the card is at least the Nth card played this turn, counting itself. Potions do not count. It rewards playing many cheap cards, which suits the Bellkeeper's Copper Splinters.

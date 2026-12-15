@@ -144,6 +144,8 @@ The Mothbinder's Dustwing cards create free Dust Motes and grow stronger as you 
 
 The Starreader's Long Night cards set Far Omens, which take two turns to arrive but hit much harder. `dist/Bellwrought-Long-Night-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Starreader · Long Night" deck in the combat lab.
 
+The Starreader's Alignment cards pay off while enough Omens are waiting. Try the "Starreader · Alignment" deck in the combat lab.
+
 The Bellkeeper's Pealwork cards grow stronger the more cards you have already played that turn. Try the "Bellkeeper · Pealwork" deck in the combat lab.
 
 The Mothbinder's Rotsilk cards pay off once any enemy carries enough Poison. Try the "Mothbinder · Rotsilk" deck in the combat lab.

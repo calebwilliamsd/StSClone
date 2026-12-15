@@ -1007,7 +1007,7 @@ func _render() -> void:
 		elif event.kind == "cold":
 			lines.append("Cold  ·  No Heat held")
 		elif event.kind == "aligned":
-			lines.append("Aligned  ·  %d+ Omens waiting" % event.amount)
+			lines.append("Aligned  ·  %d+ Omen%s waiting" % [event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "peal":
 			lines.append("Pealing  ·  Card %d or later this turn" % event.amount)
 		elif event.kind == "fester":
@@ -1391,6 +1391,12 @@ func _omen_condition_ready(effects: Array, waiting: int) -> bool:
 	for effect in effects:
 		if effect.kind == "omen":
 			waiting += 1
+		elif effect.kind == "echo_omen" and waiting > 0:
+			waiting += 1
+		elif effect.kind in ["unseal", "unseal_latest"]:
+			waiting = maxi(0, waiting - 1)
+		elif effect.kind == "unseal_all":
+			waiting = 0
 		elif effect.kind == "aligned" and waiting >= effect.amount:
 			return true
 	return false
@@ -1966,7 +1972,7 @@ Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
 	if card.effects.any(func(effect): return effect.kind == "aligned"):
-		detail += "\nAligned: This happens only if at least that many Omens are waiting at that point, counting any this card has already set."
+		detail += "\nAligned: This happens only if at least that many Omens are waiting at that point, counting any this card has already set. Far Omens count; Omens released by Unseal do not."
 	if card.effects.any(func(effect): return effect.kind == "peal"):
 		detail += "\nPealing: This happens only if this is at least the card of that number you have played this turn, counting this one. Potions do not count."
 	if card.effects.any(func(effect): return effect.kind == "fester"):

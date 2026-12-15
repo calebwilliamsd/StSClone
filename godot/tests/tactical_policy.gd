@@ -345,20 +345,33 @@ static func _align_order(card: Dictionary, hand: Array, visible: Dictionary) -> 
 	var waiting: int = visible.omens.size()
 	var energy := int(visible.energy)
 	var own := _align_threshold(card)
-	var setters := 0
+	var gives := _sets_omens(card)
+	var setter_costs: Array[int] = []
 	var unlocks := 0.0
 	for other in hand:
 		if other.uid == card.uid or other.get("unplayable", false):
 			continue
 		var need := _align_threshold(other)
-		var gives := _sets_omens(card)
-		if gives > 0 and need > waiting + _sets_omens(other) and need <= waiting + gives + _sets_omens(other) \
+		var other_gives := _sets_omens(other)
+		if gives > 0 and need > waiting + other_gives and need <= waiting + gives + other_gives \
 				and other.cost <= energy - card.cost:
 			unlocks = maxf(unlocks, 2.5)
-		if _sets_omens(other) > 0 and need == 0 and other.cost + card.cost <= energy:
-			setters += _sets_omens(other)
-	if own > waiting + _sets_omens(card):
-		return -4.0 if waiting + _sets_omens(card) + setters >= own else 0.0
+		for _omen in range(other_gives):
+			setter_costs.append(int(other.cost))
+	if own > waiting + gives:
+		# Wait only if enough of the cheapest Omen cards fit beside this one in the Energy left.
+		var wanted: int = own - waiting - gives
+		if setter_costs.size() < wanted:
+			return 0.0
+		setter_costs.sort()
+		var spent: int = int(card.cost)
+		var counted := 0
+		var index := 0
+		while counted < wanted:
+			spent += setter_costs[index]
+			index += 1
+			counted += 1
+		return -4.0 if spent <= energy else 0.0
 	return unlocks
 
 
