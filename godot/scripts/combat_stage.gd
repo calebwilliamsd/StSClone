@@ -198,6 +198,8 @@ var slice_models := SliceModels.available()
 var camera_home: Transform3D
 var contact_material: StandardMaterial3D
 var flame_shader: Shader
+var molten_shader: Shader
+var molten := {}
 var frame_fov := 34.0
 var flashes: Dictionary = {}
 var shake_trauma := 0.0
@@ -239,7 +241,75 @@ func _material(color: Color, metallic := 0.0, light := 0.0) -> StandardMaterial3
 		material.emission_enabled = true
 		material.emission = color
 		material.emission_energy_multiplier = light
+	else:
+		Models.dress(material)
 	return material
+
+# Backdrop walls are laid in blocks, and glowing beds of slag or water move.
+func _backdrop_surface(dimensions: Vector3, material: Material) -> Material:
+	var plain := material as StandardMaterial3D
+	var wide := dimensions.x > 2.6 and dimensions.y > 1.0
+	if plain == null:
+		if not wide or (material as ShaderMaterial).shader != StoneShader:
+			return material
+		var laid: ShaderMaterial = material.duplicate()
+		laid.set_shader_parameter("courses", 1.0)
+		return laid
+	var spread := dimensions.x * maxf(dimensions.y, dimensions.z)
+	if plain.emission_enabled:
+		return _molten_surface(plain.albedo_color, plain.emission_energy_multiplier) if spread > 0.22 else material
+	if wide:
+		return _stone(plain.albedo_color.to_html(false), 0.34, 1.0)
+	return material
+
+func _molten_surface(color: Color, light: float) -> ShaderMaterial:
+	if molten_shader == null:
+		molten_shader = Shader.new()
+		molten_shader.code = """
+shader_type spatial;
+uniform vec4 tint : source_color;
+uniform float light = 1.0;
+uniform float clock = 0.0;
+varying vec3 spot;
+varying vec3 side;
+void vertex() {
+	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	side = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+vec2 corner(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 4375.5); }
+float web(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float first = 8.0;
+	float second = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = 0.5 + 0.38 * sin(clock * 0.7 + 6.28 * corner(i + g));
+			float d = length(g + o - f);
+			if (d < first) { second = first; first = d; } else if (d < second) { second = d; }
+		}
+	}
+	return second - first;
+}
+void fragment() {
+	vec2 p = abs(side.y) > 0.6 ? spot.xz : (abs(side.z) > 0.6 ? spot.xy : spot.zy);
+	float edge = 1.0 - smoothstep(0.0, 0.32, web(p * 2.4));
+	float fine = 1.0 - smoothstep(0.0, 0.25, web(p * 5.1 + 3.7));
+	float heat = 0.34 + 0.75 * edge + 0.22 * fine;
+	ALBEDO = tint.rgb * 0.35;
+	ROUGHNESS = 0.25;
+	EMISSION = mix(tint.rgb * mix(tint.rgb, vec3(0.75), 0.5), tint.rgb, clamp(heat, 0.0, 1.0)) * heat * light * 0.95;
+}
+"""
+	var key := color.to_html() + str(light)
+	if not molten.has(key):
+		var surface := ShaderMaterial.new()
+		surface.shader = molten_shader
+		surface.set_shader_parameter("tint", color)
+		surface.set_shader_parameter("light", light)
+		molten[key] = surface
+	return molten[key]
 
 func _stone(tint: String, contrast := 0.26, courses := 0.0) -> ShaderMaterial:
 	var stone := ShaderMaterial.new()
@@ -261,6 +331,8 @@ func _place(parent: Node3D, mesh: Mesh, material: Material, location: Vector3,
 
 func _box(parent: Node3D, dimensions: Vector3, point: Vector3, material: Material,
 		orientation := Vector3.ZERO) -> MeshInstance3D:
+	if parent == region_details:
+		material = _backdrop_surface(dimensions, material)
 	return _place(parent, Models.rounded_box(dimensions, 0.16), material, point, orientation)
 
 func _column(parent: Node3D, base: float, top: float, height: float, point: Vector3,
@@ -347,7 +419,7 @@ func _build_environment() -> void:
 	atmosphere.glow_bloom = 0.06
 	atmosphere.glow_hdr_threshold = 0.95
 	atmosphere.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	atmosphere.tonemap_exposure = 1.16
+	atmosphere.tonemap_exposure = 1.06
 	var scenery := WorldEnvironment.new()
 	scenery.environment = atmosphere
 	vault_environment = atmosphere
@@ -1509,7 +1581,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		var is_slagwright := encounter == Campaign.SLAGWRIGHT
 		var is_boss := is_carillon or is_engine or is_sluiceheart or is_matron or is_harp or is_saltcoil or is_press or is_witness \
 			or encounter in ["furnace_cantor", "hollow_crown"]
-		var unit: Node3D = (SliceModels.carillon() if slice_models else Models.carillon()) if is_carillon else CampaignModels.model(name)
+		var unit: Node3D = (SliceModels.carillon() if slice_models else Models.carillon()) if is_carillon else _campaign_model(name)
 		if is_engine:
 			unit = EndgameModel.still_engine()
 		elif is_sluiceheart:
@@ -1540,15 +1612,23 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
 		elif is_mourner:
-			unit = DirgeMournersModels.mourner(index)
+			unit = _sculpted("mourner%d" % (index % 3), ["HollowMourner", "VeiledMourner", "AshenMourner"][index % 3])
+			if unit == null:
+				unit = DirgeMournersModels.mourner(index)
 		elif is_watchman:
-			unit = BelfryWatchmanModels.watchman()
+			unit = _sculpted("watchman", "BelfryWatchman")
+			if unit == null:
+				unit = BelfryWatchmanModels.watchman()
 		elif is_colossus:
 			unit = KilnColossusModels.colossus()
 		elif is_anchorite:
-			unit = DrownedAnchoriteModels.anchorite()
+			unit = _sculpted("anchorite", "DrownedAnchorite")
+			if unit == null:
+				unit = DrownedAnchoriteModels.anchorite()
 		elif is_verger:
-			unit = SilentVergerModels.verger()
+			unit = _sculpted("verger", "SilentVerger")
+			if unit == null:
+				unit = SilentVergerModels.verger()
 		elif is_smelter:
 			unit = RefluxSmelterModels.smelter()
 		elif is_hulk:
@@ -1559,11 +1639,17 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_bellows:
 			unit = BellowsTwinsModels.bellows(index)
 		elif is_crewman:
-			unit = WreckCrewModels.crewman(index)
+			unit = _sculpted("crewman%d" % (index % 2), ["DrownedDeckhand", "DrownedBosun"][index % 2])
+			if unit == null:
+				unit = WreckCrewModels.crewman(index)
 		elif is_captain:
-			unit = WreckCrewModels.captain()
+			unit = _sculpted("captain", "WreckCaptain")
+			if unit == null:
+				unit = WreckCrewModels.captain()
 		elif is_husk:
-			unit = EmberHusksModels.husk(index)
+			unit = _sculpted("husk%d" % (index % 2), ["EmberHusk", "CinderHusk"][index % 2])
+			if unit == null:
+				unit = EmberHusksModels.husk(index)
 		elif is_tender:
 			unit = EmberHusksModels.tender()
 		elif is_shellback:
@@ -1611,7 +1697,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = SlagwrightModel.slagwright()
 			slagwright = unit
 		elif unit == null:
-			unit = Models.lesser_enemy(name)
+			unit = SliceModels.lesser_enemy(name) if slice_models else null
+			if unit == null:
+				unit = Models.lesser_enemy(name)
 		unit.set_meta("combat_name", enemies[index].name)
 		var x := 2.47 if enemies.size() == 1 else 1.75 + index * 1.67
 		var height := 3.70 if is_engine else (3.13 if is_boss else 1.78)
@@ -2086,6 +2174,13 @@ func set_reduced_motion(enabled: bool) -> void:
 	if is_instance_valid(draft_rotor):
 		draft_rotor.rotation.z = 0.0
 		draft_light.light_energy = 0.0 if home[casting_skimmer].defeated else 0.25 + 0.57 * draft_spent
+
+func _sculpted(file: String, rig_name: String) -> Node3D:
+	return SliceModels.foe(file, rig_name) if slice_models else null
+
+func _campaign_model(enemy_name: String) -> Node3D:
+	var sculpted: Node3D = SliceModels.campaign_foe(enemy_name) if slice_models else null
+	return sculpted if sculpted != null else CampaignModels.model(enemy_name)
 
 func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -> void:
 	actor.position = point
@@ -4388,6 +4483,9 @@ func _process(delta: float) -> void:
 	impact_light.light_energy = move_toward(impact_light.light_energy, 0.0, delta * 19.0)
 	elapsed += delta
 	_update_cinematic_camera(delta)
+	if not reduced_motion:
+		for surface in molten.values():
+			surface.set_shader_parameter("clock", elapsed)
 	for index in range(torch_lights.size()):
 		torch_lights[index].light_energy = 1.8 if reduced_motion else 1.8 + sin(elapsed * 8.0 + index) * 0.2
 	for index in range(flames.size()):

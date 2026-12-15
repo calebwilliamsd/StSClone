@@ -84,10 +84,10 @@ static func toller() -> Node3D:
 static func shade() -> Node3D:
 	var root := Meshes._rig("EchoShade")
 	var body: Node3D = root.get_node("Body")
-	var veil := _translucent("#b9a6e8", 0.55, 0.30)
-	var deep := _translucent("#6c5ca8", 0.72, 0.16)
-	var silver := Meshes._weathered("#d7d8e4", "#7c7f96", 0.36, 0.72, 8.6)
-	var glow := Meshes._material("#e8dcff", 0.25, 0.02, 1.15)
+	var veil := _translucent("#6f5fa6", 0.6, 0.30)
+	var deep := _translucent("#463a78", 0.72, 0.16)
+	var silver := Meshes._weathered("#9496a8", "#4c4f66", 0.36, 0.72, 8.6)
+	var glow := Meshes._material("#cdb8ff", 0.25, 0.02, 1.0)
 
 	# A tapering veil that ends in tatters above the floor.
 	Meshes._profile(body, Vector3(0, 0, 0), [

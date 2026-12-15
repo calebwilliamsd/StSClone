@@ -11,10 +11,10 @@ static func mourning_harp() -> Node3D:
 	var slate := Meshes._weathered("#55505d", "#2c303d", 0.82, 0.17, 8.7)
 	var dark := Meshes._material("#242632", 0.90, 0.06)
 	var plum := Meshes._material("#70627e", 0.82)
-	var bone := Meshes._weathered("#d5c9bd", "#8f8791", 0.69, 0.06, 9.5)
-	var bone_edge := Meshes._material("#ede0d2", 0.56, 0.04)
-	var pewter := Meshes._weathered("#a8a8ad", "#656776", 0.55, 0.52, 10.6)
-	var lilac := Meshes._material("#d6a5e8", 0.36, 0.03, 0.82)
+	var bone := Meshes._weathered("#8d8279", "#4d4753", 0.69, 0.06, 9.5)
+	var bone_edge := Meshes._material("#a3978c", 0.62, 0.04)
+	var pewter := Meshes._weathered("#74747e", "#3f4150", 0.55, 0.52, 10.6)
+	var lilac := Meshes._material("#b07ccb", 0.36, 0.03, 0.7)
 	var bright := Meshes._material("#f3d8ff", 0.29, 0.01, 1.32)
 
 	# A weighted, suspended heel and two split mourning ribbons establish the

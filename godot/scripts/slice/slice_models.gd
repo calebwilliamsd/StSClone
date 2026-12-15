@@ -33,7 +33,11 @@ const LOOKS := {
 	"Ink": {"grime": 0.4, "rim": 0.4},
 	"Indigo": {"grime": 0.4, "rim": 0.4},
 	"Midnight": {"grime": 0.35, "rim": 0.45},
-	"Parchment": {"grime": 0.5, "scale": 3.0}
+	"Parchment": {"grime": 0.5, "scale": 3.0},
+	"Brick": {"grime": 0.6, "scale": 2.6},
+	"BrickDark": {"grime": 0.6, "scale": 2.6},
+	"Clay0": {"grime": 0.7, "scale": 2.6},
+	"Clay1": {"grime": 0.7, "scale": 2.6}
 }
 
 static var _grime: NoiseTexture2D
@@ -52,6 +56,31 @@ static func mothbinder() -> Node3D:
 
 static func starreader() -> Node3D:
 	return _load("starreader.glb", "Starreader")
+
+# Campaign enemies by name. Anything without a Blender model keeps its code-built one.
+const FOES := {
+	"Cinder Porter": "kiln_worker", "Ash Mendicant": "kiln_worker", "Kiln Warden": "kiln_worker_guard",
+	"Vent Canticle": "kiln_worker_vent", "Crucible Deacon": "kiln_worker_guard_vent",
+	"Latch Wraith": "retainer", "Mute Pilgrim": "retainer", "Bell-Clasp": "retainer_guard",
+	"Knell Effigy": "retainer_guard", "Chain Regent": "retainer_regent"
+}
+
+static func foe(file: String, rig_name: String) -> Node3D:
+	return _load(file + ".glb", rig_name) if has(file) else null
+
+static func campaign_foe(enemy_name: String) -> Node3D:
+	return foe(FOES[enemy_name], "KilnWorker" if FOES[enemy_name].begins_with("kiln") else "HollowRetainer") \
+		if FOES.has(enemy_name) else null
+
+static func lesser_enemy(variant_name: String) -> Node3D:
+	var variant := variant_name.to_lower()
+	if "talon" in variant or "chime" in variant:
+		var bird := foe("talon" if "talon" in variant else "rook", "LeadTalon" if "talon" in variant else "GutterChime")
+		if bird != null and "talon" in variant:
+			bird.scale = Vector3.ONE * 1.13
+		return bird
+	var glass := "sexton" in variant or "glass" in variant or "elite" in variant
+	return foe("sexton" if glass else "beadle", "GlassSexton" if glass else "CorrodedBeadle")
 
 static func has(character: String) -> bool:
 	return ResourceLoader.exists(MODEL_DIRECTORY + character + ".glb")

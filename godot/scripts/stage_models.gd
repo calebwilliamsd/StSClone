@@ -42,12 +42,13 @@ void fragment() {
 	vec3 p = local_position * grain_scale + vec3(9.4, 3.7, 8.9);
 	float large_grain = grain(p);
 	float pits = grain(p * 4.3);
-	float tarnish = smoothstep(0.32, 0.74, large_grain * 0.78 + pits * 0.22) * stain_strength;
+	float tarnish = smoothstep(0.22, 0.98, large_grain * 0.62 + pits * 0.38) * stain_strength;
 	ALBEDO = mix(base_tint.rgb, stain_tint.rgb, tarnish) * (0.85 + 0.27 * pits);
 	METALLIC = metalness_base * (1.0 - tarnish * 0.43);
 	float wear = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
 	ALBEDO *= mix(0.66, 1.0, smoothstep(-0.1, 0.9, stage_height));
-	EMISSION = mix(base_tint.rgb, vec3(1.0, 0.82, 0.62), 0.45) * wear * 0.34;
+	float pale = dot(base_tint.rgb, vec3(0.299, 0.587, 0.114));
+	EMISSION = mix(base_tint.rgb, vec3(1.0, 0.82, 0.62), 0.45) * wear * 0.34 * (1.0 - 0.85 * smoothstep(0.1, 0.5, pale));
 	vec2 tilt = vec2(grain(p * 2.1 + vec3(0.35, 0.0, 0.0)) - grain(p * 2.1 - vec3(0.35, 0.0, 0.0)),
 		grain(p * 2.1 + vec3(0.0, 0.35, 0.0)) - grain(p * 2.1 - vec3(0.0, 0.35, 0.0)));
 	NORMAL = normalize(NORMAL + vec3(tilt * 0.22, 0.0));
@@ -442,6 +443,10 @@ static func _material(tint: String, roughness: float, metalness: float = 0.0, gl
 		material.emission = Color(tint)
 		material.emission_energy_multiplier = glow
 		return material
+	dress(material)
+	return material
+
+static func dress(material: StandardMaterial3D) -> void:
 	# Fine mottling, a shallow bump and a soft rim keep plain surfaces from looking like plastic.
 	material.albedo_texture = _surface_grain()
 	material.normal_enabled = true
@@ -452,7 +457,6 @@ static func _material(tint: String, roughness: float, metalness: float = 0.0, gl
 	material.rim_enabled = true
 	material.rim = 0.42
 	material.rim_tint = 0.35
-	return material
 
 static var _grain_texture: ImageTexture
 static var _bump_texture: ImageTexture
@@ -641,7 +645,10 @@ static func _triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, 
 static func _profile(host: Node3D, at: Vector3, rings: Array, facets: int, material: Material,
 		phase: float = 0.0) -> void:
 	if facets > 6:
-		var smooth_instance := _mesh(host, _turned(_curve_rings(rings), maxi(24, facets * 2), phase), material)
+		# Details sit on the flat sides of the original polygon, so the curve stays inside them.
+		var inset := cos(PI / facets)
+		var slimmer := rings.map(func(ring): return Vector3(ring.x * inset, ring.y, ring.z * inset))
+		var smooth_instance := _mesh(host, _turned(_curve_rings(slimmer), maxi(24, facets * 2), phase), material)
 		smooth_instance.position = at
 		return
 	var surface := SurfaceTool.new()
