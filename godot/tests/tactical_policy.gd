@@ -588,6 +588,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"brim":
+				if heat >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"temper_guard":
 				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
 				score += maxi(0, amount + int(player.status.dexterity)) * (1.3 if longer_fight else 0.4)

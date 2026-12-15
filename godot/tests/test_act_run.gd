@@ -870,6 +870,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.MOTHBINDER, Characters.DUSTWING_REWARDS_VERSION, 29100, 96)
 	if "--belfry-events" in OS.get_cmdline_user_args():
 		_report_belfry_events(30300, 24)
+	if "--brimwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31000, 96)
+	if "--brimwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31100, 96)
 	if "--faultline-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.FAULTLINE_REWARDS_VERSION, 30000, 96)
 	if "--faultline-fresh-b" in OS.get_cmdline_user_args():

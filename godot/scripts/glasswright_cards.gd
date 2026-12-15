@@ -26,6 +26,10 @@ static func _cold(effects: Array) -> Dictionary:
 static func _alight(effects: Array) -> Dictionary:
 	return {"kind": "alight", "effects": effects}
 
+# Brimming effects need at least that much held Heat and spend none of it.
+static func _brim(heat: int, effects: Array) -> Dictionary:
+	return {"kind": "brim", "amount": heat, "effects": effects}
+
 # Kept effects need Block that Set carried over from last turn.
 static func _kept(effects: Array) -> Dictionary:
 	return {"kind": "kept", "effects": effects}
@@ -372,6 +376,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.LEADWORK_REWARDS_VERSION,
 			"effects": [_effect("kept_blast", 8)],
 			"upgrade": {"effects": [_effect("kept_blast", 12)]}
+		},
+		"glassMoltenLip": {
+			"name": "Molten Lip", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_hit(6), _effect("heat", 1), _brim(3, [_hit(5)])],
+			"upgrade": {"effects": [_hit(9), _effect("heat", 1), _brim(3, [_hit(7)])]}
+		},
+		"glassGatheringRod": {
+			"name": "Gathering Rod", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("heat", 1), _brim(3, [_effect("block", 5)])],
+			"upgrade": {"effects": [_effect("block", 9), _effect("heat", 1), _brim(3, [_effect("block", 6)])]}
+		},
+		"glassHotPunty": {
+			"name": "Hot Punty", "type": "attack", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_hit(4), _brim(2, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_hit(6), _brim(2, [_effect("draw", 1)])]}
+		},
+		"glassBankedCoals": {
+			"name": "Banked Coals", "type": "skill", "rarity": "uncommon", "cost": 0, "retain": true,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_effect("heat", 1), _brim(3, [_effect("energy", 1)])],
+			"upgrade": {"effects": [_effect("heat", 2), _brim(3, [_effect("energy", 1)])]}
+		},
+		"glassOverflow": {
+			"name": "Overflow", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_effect("area", 6), _brim(3, [_effect("area", 5)])],
+			"upgrade": {"effects": [_effect("area", 8), _brim(3, [_effect("area", 6)])]}
+		},
+		"glassCrucibleWall": {
+			"name": "Crucible Wall", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_effect("block", 9), _brim(3, [_effect("set_block", 6)])],
+			"upgrade": {"effects": [_effect("block", 12), _brim(3, [_effect("set_block", 8)])]}
+		},
+		"glassCrownGlass": {
+			"name": "Crown Glass", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_hit(16), _brim(4, [_hit(12)])],
+			"upgrade": {"effects": [_hit(20), _brim(4, [_hit(16)])]}
+		},
+		"glassFullGather": {
+			"name": "Full Gather", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.BRIMWORK_REWARDS_VERSION,
+			"effects": [_effect("double_heat", 1), _brim(6, [_effect("energy", 2), _effect("draw", 1)])],
+			"upgrade": {"cost": 0, "effects": [_effect("double_heat", 1), _brim(6, [_effect("energy", 2), _effect("draw", 1)])]}
 		}
 	}
 
@@ -422,5 +474,10 @@ static func deck_presets() -> Dictionary:
 			"glassLeadEdge", "glassThickPane", "glassShatter", "glassDoublePane", "glassClearView", "glassLeadLine",
 			"glassGreatPane", "glassRoseWindow", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
 			"glassStokeSleeve", "glassFlueDraft"
+		],
+		"brimwork": [
+			"glassMoltenLip", "glassGatheringRod", "glassHotPunty", "glassBankedCoals", "glassOverflow", "glassCrucibleWall",
+			"glassCrownGlass", "glassFullGather", "glassScore", "glassApron", "glassKilnTap", "glassBafflePlate",
+			"glassStokeSleeve", "glassQuenchSeal"
 		]
 	}

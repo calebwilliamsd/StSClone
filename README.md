@@ -144,6 +144,8 @@ The Mothbinder's Dustwing cards create free Dust Motes and grow stronger as you 
 
 The Starreader's Long Night cards set Far Omens, which take two turns to arrive but hit much harder. `dist/Bellwrought-Long-Night-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Starreader · Long Night" deck in the combat lab.
 
+The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.
+
 The Bellkeeper's Faultline cards make enemies Vulnerable and then hit them harder for it. `dist/Bellwrought-Faultline-Cards.mp4` shows a seeded fight with them, using a short deck, one upgraded card and the Overwound Spring relic so that every effect appears. Try the "Bellkeeper · Faultline" deck in the combat lab.
 
 Choose **Tideglass Patrol**, **Guard Break** and seed 3. Use Close Shutters and end turn to see the Silt Lantern ward the Crawler for 7 Block. Target the Crawler with Latchkey and then Ratchet Step. The Undertow forecast falls from 11 to 9 and then to 6 damage. The full fight is recorded in `dist/Bellwrought-Tideglass-Patrol.mp4`. New campaigns can meet the Patrol in ordinary Tideworks fights on floors four and six.
