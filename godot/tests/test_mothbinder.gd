@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
 
-const EXPECTED_CHECKS := 177
+const EXPECTED_CHECKS := 243
 
 var checks := 0
 var failures := 0
@@ -37,8 +37,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
-	_check("60 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
-		and owned.size() == 60 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
+	_check("75 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
+		and owned.size() == 75 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
 		"deck": ["mothGuard", "mothStitch", "mothScreen", "mothNick", "mothTension"],
 		"relics": ["spindleCharm"], "potions": ["sparkVial"]}
@@ -111,8 +111,8 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and fifty-eight eligible rewards", run.state.hp == 62
-		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 58
+	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 62
+		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 73
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",
 		run.initial_deck.size() == 10 and run.initial_deck.count("mothNick") == 3
@@ -152,6 +152,8 @@ func _exercise() -> void:
 	_verify_long_thread(rules)
 	_verify_duskveil(rules)
 	_verify_dustwing(rules)
+	_verify_rotsilk(rules)
+	_verify_eclosion(rules)
 	await _exercise_screen()
 	# A script error ends a section early without failing it, so the count is checked too.
 	_check("every Mothbinder check ran", checks == EXPECTED_CHECKS - 1)
@@ -773,6 +775,284 @@ func _verify_dustwing(rules: RefCounted) -> void:
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v102 campaign fight with Dust Motes restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind == "play" and event.card == "Dust Mote"))
+
+func _rot_fight(rules: RefCounted, deck: Array, encounter := "corroded") -> Dictionary:
+	var fight := _thread_fight(rules, deck, encounter)
+	for enemy in fight.enemies:
+		enemy.hp = 99
+		enemy.block = 0
+	return fight
+
+func _verify_rotsilk(rules: RefCounted) -> void:
+	var barb := _rot_fight(rules, ["mothBlightBarb", "mothBlightBarb"])
+	var foe: Dictionary = barb.enemies[0]
+	_play(rules, barb, "mothBlightBarb", 0)
+	_check("Blight Barb hits for 5 and adds 2 Poison, not enough to Fester", foe.hp == 94 and foe.status.poison == 2
+		and not barb.events.any(func(event): return event.kind == "fester"))
+	_check("Blight Barb previews its Festering hit when its own Poison lifts the enemy to 3",
+		rules.preview(barb, _hand(rules, barb, "mothBlightBarb"), 0).map(func(hit): return hit.amount) == [5, 4])
+	_play(rules, barb, "mothBlightBarb", 0)
+	_check("the Poison Blight Barb adds counts toward its own Festering hit", foe.hp == 85 and foe.status.poison == 4
+		and barb.events.filter(func(event): return event.kind == "fester").size() == 1)
+
+	var quilt := _rot_fight(rules, ["mothSporeQuilt", "mothSporeQuilt"])
+	_play(rules, quilt, "mothSporeQuilt")
+	quilt.enemies[0].status.poison = 3
+	_play(rules, quilt, "mothSporeQuilt")
+	_check("Spore Quilt blocks 6, or 10 once an enemy has 3 Poison", quilt.player.block == 16)
+
+	var flock := _rot_fight(rules, ["mothSporeQuilt", "mothSporeQuilt", "mothBloomburst"], "rookery")
+	flock.enemies[1].status.poison = 3
+	_play(rules, flock, "mothSporeQuilt")
+	_check("Festering counts Poison on any living enemy", flock.player.block == 10)
+	flock.enemies[1].status.poison = 8
+	_play(rules, flock, "mothBloomburst", 0)
+	_check("Bloomburst hits its target for 24 when another enemy has 8 Poison", flock.enemies[0].hp == 75 and flock.enemies[1].hp == 99)
+	flock.enemies[1].hp = 0
+	flock.player.block = 0
+	_play(rules, flock, "mothSporeQuilt")
+	_check("Poison on a defeated enemy does not count", flock.player.block == 6 and Rules.most_poison(flock.enemies) == 0)
+
+	var puff := _rot_fight(rules, ["mothPuffball", "mothPuffball"], "rookery")
+	puff.piles.draw.append({"uid": 950, "card": "mothNick", "upgraded": false})
+	_play(rules, puff, "mothPuffball")
+	_check("Puffball Poisons every enemy for 1 and draws nothing below 4", puff.enemies.all(func(enemy): return enemy.status.poison == 1)
+		and puff.piles.hand.size() == 1)
+	puff.enemies[1].status.poison = 3
+	_play(rules, puff, "mothPuffball")
+	_check("Puffball draws 1 once an enemy reaches 4 Poison", puff.enemies[1].status.poison == 4
+		and puff.piles.hand.size() == 1 and puff.piles.hand[0].card == "mothNick")
+
+	var lure := _rot_fight(rules, ["mothRotLure", "mothRotLure"])
+	_play(rules, lure, "mothRotLure", 0)
+	_check("Rot Lure adds 4 Poison and gives no Energy below 6", lure.enemies[0].status.poison == 4 and lure.energy == 11)
+	_play(rules, lure, "mothRotLure", 0)
+	_check("Rot Lure refunds its Energy once an enemy has 6 Poison", lure.enemies[0].status.poison == 8 and lure.energy == 11)
+
+	var shroud := _rot_fight(rules, ["mothMildewShroud", "mothMildewShroud"], "rookery")
+	_play(rules, shroud, "mothMildewShroud")
+	_check("Mildew Shroud blocks 8 and Weakens no one below 4 Poison", shroud.player.block == 8
+		and shroud.enemies.all(func(enemy): return enemy.status.weak == 0))
+	shroud.enemies[0].status.poison = 4
+	_play(rules, shroud, "mothMildewShroud")
+	_check("Mildew Shroud Weakens every enemy at 4 Poison", shroud.player.block == 16
+		and shroud.enemies.all(func(enemy): return enemy.status.weak == 1))
+
+	var creep := _rot_fight(rules, ["mothCreepingRot"], "rookery")
+	creep.enemies[1].status.poison = 4
+	_play(rules, creep, "mothCreepingRot")
+	_check("Creeping Rot hits every enemy for 5 and spreads 2 Poison at 4", creep.enemies.all(func(enemy): return enemy.hp == 94)
+		and creep.enemies[0].status.poison == 2 and creep.enemies[1].status.poison == 6)
+
+	var deep := _rot_fight(rules, ["mothDeepRot", "mothDeepRot"])
+	deep.piles.draw.append({"uid": 951, "card": "mothNick", "upgraded": false})
+	_play(rules, deep, "mothDeepRot", 0)
+	_check("Deep Rot adds 5 Poison, Exhausts, and does nothing more below 10", deep.enemies[0].status.poison == 5 and deep.energy == 11
+		and deep.piles.exhaust.size() == 1 and deep.piles.hand.size() == 1)
+	_play(rules, deep, "mothDeepRot", 0)
+	_check("Deep Rot gives 2 Energy and draws 1 at 10 Poison", deep.enemies[0].status.poison == 10 and deep.energy == 12
+		and deep.piles.hand.size() == 1 and deep.piles.hand[0].card == "mothNick")
+
+	for case in [["mothBlightBarb", 92, 0, 2], ["mothSporeQuilt", 99, 8, 0], ["mothRotLure", 99, 0, 5], ["mothMildewShroud", 99, 11, 0],
+			["mothCreepingRot", 92, 0, 0], ["mothBloomburst", 81, 0, 0], ["mothDeepRot", 99, 0, 7]]:
+		var better := _rot_fight(rules, [{"card": case[0], "upgraded": true}])
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and better.enemies[0].status.poison == case[3])
+	var hot := _rot_fight(rules, [{"card": "mothBlightBarb", "upgraded": true}])
+	hot.enemies[0].status.poison = 1
+	_play(rules, hot, "mothBlightBarb", 0)
+	_check("Blight Barb+ hits 7 and 6 once its Poison reaches 3", hot.enemies[0].hp == 86 and hot.enemies[0].status.poison == 3)
+	var lure_up := _rot_fight(rules, [{"card": "mothRotLure", "upgraded": true}, {"card": "mothRotLure", "upgraded": true}])
+	_play(rules, lure_up, "mothRotLure", 0)
+	var spent: int = lure_up.energy
+	_play(rules, lure_up, "mothRotLure", 0)
+	_check("Rot Lure+ adds 5 Poison and refunds only once 6 is reached", spent == 11 and lure_up.energy == 11 and lure_up.enemies[0].status.poison == 10)
+	var deep_up := _rot_fight(rules, [{"card": "mothDeepRot", "upgraded": true}])
+	deep_up.enemies[0].status.poison = 3
+	deep_up.piles.draw.append({"uid": 952, "card": "mothNick", "upgraded": false})
+	_play(rules, deep_up, "mothDeepRot", 0)
+	_check("Deep Rot+ reaches 10 Poison from 3 and pays 2 Energy and a card", deep_up.energy == 13 and deep_up.piles.hand.size() == 1)
+	var puff_up := _rot_fight(rules, [{"card": "mothPuffball", "upgraded": true}], "rookery")
+	puff_up.enemies[0].status.poison = 2
+	puff_up.piles.draw.append({"uid": 953, "card": "mothNick", "upgraded": false})
+	_play(rules, puff_up, "mothPuffball")
+	_check("Puffball+ Poisons every enemy for 2 and can reach 4 by itself", puff_up.enemies[0].status.poison == 4
+		and puff_up.enemies[1].status.poison == 2 and puff_up.piles.hand.size() == 1)
+
+	var aims := _rot_fight(rules, ["mothBlightBarb", "mothSporeQuilt", "mothMildewShroud", "mothPuffball", "mothRotLure"])
+	_check("Blight Barb and Rot Lure need a target; Spore Quilt, Mildew Shroud and Puffball do not",
+		_hand(rules, aims, "mothBlightBarb").target and _hand(rules, aims, "mothRotLure").target
+		and not _hand(rules, aims, "mothSporeQuilt").target and not _hand(rules, aims, "mothMildewShroud").target
+		and not _hand(rules, aims, "mothPuffball").target)
+	for bad in [{"kind": "fester", "amount": 0, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "fester", "amount": 21, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "fester", "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "fester", "amount": 3, "effects": []},
+			{"kind": "fester", "amount": 3, "effects": [{"kind": "fester", "amount": 3, "effects": [{"kind": "block", "amount": 1}]}]}]:
+		var definitions := Content.cards()
+		definitions.mothSporeQuilt.effects[1] = bad
+		_check("malformed Festering is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.BRIMWORK_REWARDS_VERSION, Characters.MOTHBINDER)
+	var current := Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v107 adds exactly eight Mothbinder offers beside the same starter and map", added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().rotsilk)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.STARREADER]:
+		_check("v107 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.BRIMWORK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().rotsilk, 3, 0, Characters.ROTSILK_REWARDS_VERSION, Characters.MOTHBINDER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.BRIMWORK_REWARDS_VERSION
+	_check("v106 rejects a version 107 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v107 campaign fight with Rotsilk cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "play" and event.card in ["Blight Barb", "Rot Lure", "Puffball", "Deep Rot"])
+		and combat.events.any(func(event): return event.kind == "fester"))
+
+func _drawn(rules: RefCounted, fight: Dictionary, count: int) -> void:
+	fight.piles.draw = []
+	for i in range(count):
+		fight.piles.draw.append(rules._add_card(fight, "mothGuard"))
+
+func _verify_eclosion(rules: RefCounted) -> void:
+	var jab := _rot_fight(rules, ["mothGauzeJab", "mothGauzeJab"])
+	var foe: Dictionary = jab.enemies[0]
+	_check("Gauze Jab hits a sound enemy for 7 and makes no Dust Mote", _play(rules, jab, "mothGauzeJab", 0) and foe.hp == 92
+		and jab.piles.hand.size() == 1)
+	foe.status.weak = 1
+	_check("Gauze Jab beside a Weak enemy hits for 7 and makes a Dust Mote", _play(rules, jab, "mothGauzeJab", 0) and foe.hp == 85
+		and jab.piles.hand.size() == 1 and jab.piles.hand[0].card == "mothMote")
+
+	var veil := _rot_fight(rules, ["mothAshVeil", "mothAshVeil"], "rookery")
+	_check("Ash Veil with no Weak enemy blocks 6 and poisons none", _play(rules, veil, "mothAshVeil") and veil.player.block == 6
+		and veil.enemies.all(func(enemy): return enemy.status.poison == 0))
+	veil.enemies[1].status.weak = 1
+	_check("Ash Veil beside a Weak enemy blocks 6 and gives every enemy 1 Poison", _play(rules, veil, "mothAshVeil")
+		and veil.player.block == 12 and veil.enemies.all(func(enemy): return enemy.status.poison == 1))
+
+	var shell := _rot_fight(rules, ["mothPupalShell", "mothPupalShell"])
+	var energy: int = shell.energy
+	shell.enemies[0].status.poison = 2
+	_check("Pupal Shell costs nothing, makes a Dust Mote and no Block below 3 Poison", _play(rules, shell, "mothPupalShell")
+		and shell.energy == energy and shell.player.block == 0 and shell.piles.hand.filter(func(item): return item.card == "mothMote").size() == 1)
+	shell.enemies[0].status.poison = 3
+	_check("Pupal Shell gains 5 Block once an enemy has 3 Poison", _play(rules, shell, "mothPupalShell") and shell.player.block == 5)
+
+	var lash := _rot_fight(rules, ["mothWitherLash", "mothWitherLash", "mothGuard"], "rookery")
+	_check("Wither Lash played first hits every enemy for 4 and weakens none", _play(rules, lash, "mothWitherLash")
+		and lash.enemies.all(func(enemy): return enemy.hp == 95 and enemy.status.weak == 0))
+	_play(rules, lash, "mothGuard")
+	_check("Wither Lash after a skill hits every enemy for 4 and makes each 1 Weak", _play(rules, lash, "mothWitherLash")
+		and lash.enemies.all(func(enemy): return enemy.hp == 91 and enemy.status.weak == 1))
+
+	var molt := _rot_fight(rules, ["mothMolting", "mothMolting", "mothGuard"], "rookery")
+	_drawn(rules, molt, 3)
+	_check("Molting played first makes every enemy 1 Weak and draws nothing", _play(rules, molt, "mothMolting")
+		and molt.enemies.all(func(enemy): return enemy.status.weak == 1) and molt.piles.hand.size() == 2 and molt.piles.draw.size() == 3)
+	_play(rules, molt, "mothGuard")
+	_check("Molting after a skill adds 1 Weak to every enemy and draws 2", _play(rules, molt, "mothMolting")
+		and molt.enemies.all(func(enemy): return enemy.status.weak == 2) and molt.piles.hand.size() == 2)
+
+	var imago := _rot_fight(rules, ["mothImago", "mothImago"])
+	_check("Imago hits a sound enemy for 16 and adds no Poison", _play(rules, imago, "mothImago", 0) and imago.enemies[0].hp == 83
+		and imago.enemies[0].status.poison == 0)
+	imago.enemies[0].status.weak = 1
+	_check("Imago beside a Weak enemy hits for 16 and adds 6 Poison", _play(rules, imago, "mothImago", 0) and imago.enemies[0].hp == 67
+		and imago.enemies[0].status.poison == 6)
+	var aside := _rot_fight(rules, ["mothImago"], "rookery")
+	aside.enemies[1].status.weak = 1
+	_check("Imago poisons its own target when another enemy is the Weak one", _play(rules, aside, "mothImago", 0)
+		and aside.enemies[0].status.poison == 6 and aside.enemies[1].status.poison == 0)
+
+	var final := _rot_fight(rules, ["mothFinalMolt", "mothFinalMolt"], "rookery")
+	_drawn(rules, final, 3)
+	var before: int = final.energy
+	_check("Final Molt costs 1, gives every enemy 3 Poison, draws nothing with no Weak enemy and is not Exhausted",
+		_play(rules, final, "mothFinalMolt") and final.energy == before - 1 and final.enemies.all(func(enemy): return enemy.status.poison == 3)
+		and final.piles.hand.size() == 1 and final.piles.discard.any(func(item): return item.card == "mothFinalMolt"))
+	final.enemies[0].status.weak = 1
+	_check("Final Molt beside a Weak enemy draws 2", _play(rules, final, "mothFinalMolt") and final.piles.hand.size() == 2
+		and final.enemies.all(func(enemy): return enemy.status.poison == 6))
+
+	var better := _rot_fight(rules, [{"card": "mothGauzeJab", "upgraded": true}, {"card": "mothAshVeil", "upgraded": true},
+		{"card": "mothPupalShell", "upgraded": true}, {"card": "mothImago", "upgraded": true}])
+	better.enemies[0].status.poison = 3
+	_play(rules, better, "mothGauzeJab", 0)
+	_play(rules, better, "mothAshVeil")
+	_play(rules, better, "mothPupalShell")
+	_play(rules, better, "mothImago", 0)
+	_check("upgraded Gauze Jab, Ash Veil, Pupal Shell and Imago give 10 damage, 8 Block, 7 Block and 20 damage",
+		better.enemies[0].hp == 99 - 10 - 20 and better.player.block == 15)
+	var wider := _rot_fight(rules, [{"card": "mothWitherLash", "upgraded": true}, {"card": "mothMolting", "upgraded": true},
+		{"card": "mothFinalMolt", "upgraded": true}], "rookery")
+	_drawn(rules, wider, 3)
+	_play(rules, wider, "mothMolting")
+	_play(rules, wider, "mothWitherLash")
+	_play(rules, wider, "mothFinalMolt")
+	_check("upgraded Molting, Wither Lash and Final Molt give 2 Weak, 6 damage with 1 Weak more, 4 Poison and 2 cards",
+		wider.enemies.all(func(enemy): return enemy.status.weak == 3 and enemy.hp == 93 and enemy.status.poison == 4)
+		and wider.piles.hand.size() == 2)
+	var shroud := _rot_fight(rules, [{"card": "mothAshVeil", "upgraded": true}])
+	shroud.enemies[0].status.weak = 1
+	_check("Ash Veil+ gives 2 Poison beside a Weak enemy", _play(rules, shroud, "mothAshVeil") and shroud.enemies[0].status.poison == 2)
+	var heavy := _rot_fight(rules, [{"card": "mothImago", "upgraded": true}])
+	heavy.enemies[0].status.weak = 1
+	_check("Imago+ adds 8 Poison beside a Weak enemy", _play(rules, heavy, "mothImago", 0) and heavy.enemies[0].status.poison == 8)
+
+	var cards := Content.cards()
+	_check("the Eclosion cards cost what they say", ["mothGauzeJab", "mothAshVeil", "mothPupalShell", "mothWitherLash", "mothMolting",
+		"mothImago", "mothFinalMolt"].map(func(id): return cards[id].cost) == [1, 1, 0, 1, 1, 2, 1]
+		and not cards.mothFinalMolt.get("exhaust", false))
+
+	var prior := Run.new(42, [], 3, 0, Characters.RECASTING_REWARDS_VERSION, Characters.MOTHBINDER)
+	var current := Run.new(42, [], 3, 0, Characters.ECLOSION_REWARDS_VERSION, Characters.MOTHBINDER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v112 keeps the v110 Mothbinder pool", old_pool == Run.new(42, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION, Characters.MOTHBINDER)._reward_pool())
+	_check("v113 adds exactly seven Mothbinder offers beside the same starter", old_pool.size() == 66 and added.size() == 7
+		and added.all(func(id): return id in Content.deck_presets().eclosion) and prior.initial_deck == current.initial_deck)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.STARREADER]:
+		_check("v113 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.RECASTING_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.ECLOSION_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().eclosion, 3, 0, Characters.ECLOSION_REWARDS_VERSION, Characters.MOTHBINDER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.RECASTING_REWARDS_VERSION
+	_check("v112 rejects a version 113 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v113 campaign fight with Eclosion cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "play" and event.card in ["Gauze Jab", "Ash Veil", "Pupal Shell", "Wither Lash",
+			"Molting", "Imago", "Final Molt"]))
 
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)

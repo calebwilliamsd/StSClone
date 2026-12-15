@@ -47,6 +47,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
+		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
+			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -287,6 +289,199 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 				action["target"] = target
 	return action
 
+# Pealing bonuses count cards played this turn, so a card whose bonus is not yet met waits
+# behind other affordable cards, and a card that brings a waiting bonus within reach goes first.
+static func _peal_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "peal":
+			return int(effect.amount)
+	return 0
+
+
+static func _peal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var plays := int(visible.get("turn_plays", -1))
+	if plays < 0:
+		return 0.0
+	var energy := int(visible.energy)
+	var own := _peal_threshold(card)
+	var filler_costs: Array[int] = []
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var need := _peal_threshold(other)
+		if need > plays + 1 and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5 if need <= plays + 2 else 1.0)
+		if need == 0:
+			filler_costs.append(int(other.cost))
+	if own > plays + 1:
+		# Wait only if enough of the cheapest other cards fit beside this one in the Energy left.
+		var wanted := own - plays - 1
+		if filler_costs.size() < wanted:
+			return 0.0
+		filler_costs.sort()
+		var spent: int = int(card.cost)
+		for index in range(wanted):
+			spent += filler_costs[index]
+		return -4.0 if spent <= energy else 0.0
+	return unlocks
+
+
+# Aligned bonuses count waiting Omens, so a card whose bonus is not yet met waits while
+# affordable Omen cards are in hand, and an Omen card that brings one within reach goes first.
+static func _align_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "aligned":
+			return int(effect.amount)
+	return 0
+
+
+static func _sets_omens(card: Dictionary) -> int:
+	return card.effects.filter(func(effect): return effect.kind == "omen").size()
+
+
+static func _align_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if not visible.has("omens"):
+		return 0.0
+	var waiting: int = visible.omens.size()
+	var energy := int(visible.energy)
+	var own := _align_threshold(card)
+	var gives := _sets_omens(card)
+	var setter_costs: Array[int] = []
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var need := _align_threshold(other)
+		var other_gives := _sets_omens(other)
+		if gives > 0 and need > waiting + other_gives and need <= waiting + gives + other_gives \
+				and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5)
+		for _omen in range(other_gives):
+			setter_costs.append(int(other.cost))
+	if own > waiting + gives:
+		# Wait only if enough of the cheapest Omen cards fit beside this one in the Energy left.
+		var wanted: int = own - waiting - gives
+		if setter_costs.size() < wanted:
+			return 0.0
+		setter_costs.sort()
+		var spent: int = int(card.cost)
+		var counted := 0
+		var index := 0
+		while counted < wanted:
+			spent += setter_costs[index]
+			index += 1
+			counted += 1
+		return -4.0 if spent <= energy else 0.0
+	return unlocks
+
+
+static func _anneal_threshold(card: Dictionary) -> int:
+	for effect in card.effects:
+		if effect.kind == "annealed":
+			return int(effect.amount)
+	return 0
+
+
+# Block a card gives from plain Block effects listed before its Annealed check.
+static func _plain_block(card: Dictionary, dexterity: int, heat := 0) -> int:
+	var total := 0
+	for effect in card.effects:
+		if effect.kind == "annealed":
+			break
+		if effect.kind == "block":
+			total += maxi(0, int(effect.amount) + dexterity)
+		elif effect.kind == "block_heat":
+			total += maxi(0, int(effect.amount) + heat + dexterity)
+	return total
+
+
+static func _gives_weak(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.get("status", "") == "weak" and effect.kind in ["status", "area_status"] \
+		and (effect.kind == "area_status" or effect.get("target", "") == "enemy"))
+
+static func _has_dimmed(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind == "dimmed")
+
+# Plays a plain Weak card before a Dimmed card when no enemy is Weak yet.
+static func _dim_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if Rules.any_weak(visible.enemies):
+		return 0.0
+	var energy := int(visible.energy)
+	var gives := _gives_weak(card)
+	var waits := _has_dimmed(card) and not gives
+	var best := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false) or other.cost > energy - card.cost:
+			continue
+		if gives and _has_dimmed(other):
+			best = maxf(best, 2.5)
+		if waits and _gives_weak(other) and not _has_dimmed(other):
+			best = minf(best, -3.0)
+	return best
+
+static func _unseals(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind in ["unseal", "unseal_latest", "unseal_all"])
+
+static func _has_fulfilled(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind in ["fulfilled", "attack_fulfilled"])
+
+# With Omens waiting and none resolved yet, Unseal before Fulfilled cards, but not before an Aligned card it would turn off.
+static func _fulfil_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if not visible.has("omens") or visible.omens.is_empty() or int(visible.get("omens_kept", 0)) > 0:
+		return 0.0
+	var energy := int(visible.energy)
+	var waiting: int = visible.omens.size()
+	var opens := _unseals(card)
+	var waits := _has_fulfilled(card) and not opens
+	var lift := 0.0
+	var hold := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false) or other.cost > energy - card.cost:
+			continue
+		if opens and _has_fulfilled(other) and not _unseals(other):
+			lift = 2.5
+		if waits and _unseals(other):
+			hold = -3.0
+		var need := _align_threshold(other)
+		if opens and need > 0 and need <= waiting + _sets_omens(other):
+			hold = minf(hold, -2.0)
+	return lift + hold
+
+static func _anneal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var held := int(visible.player.block)
+	var dexterity := int(visible.player.status.get("dexterity", 0))
+	var energy := int(visible.energy)
+	var own := _anneal_threshold(card)
+	var heat := int(visible.player.get("heat", 0))
+	var gives := _plain_block(card, dexterity, heat)
+	var sources: Array = []
+	var unlocks := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false):
+			continue
+		var other_gives := _plain_block(other, dexterity, heat)
+		var need := _anneal_threshold(other)
+		if gives > 0 and need > held + other_gives and need <= held + gives + other_gives \
+				and other.cost <= energy - card.cost:
+			unlocks = maxf(unlocks, 2.5)
+		if other_gives > 0:
+			sources.append([int(other.cost), other_gives])
+	if own > held + gives:
+		# Wait only if Block cards that fit beside this one in the Energy left can reach the mark.
+		sources.sort_custom(func(a, b): return a[1] * (b[0] + 1) > b[1] * (a[0] + 1))
+		var budget: int = energy - int(card.cost)
+		var reach := held + gives
+		for source in sources:
+			if source[0] <= budget:
+				budget -= source[0]
+				reach += source[1]
+				if reach >= own:
+					return -4.0
+		return 0.0
+	return unlocks
+
+
 static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
 	var remaining_block := current_block
@@ -407,6 +602,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var compass := _relic_ready(visible, "dawnCompass")
 	var cursor := 0
 	var heat: int = player.get("heat", 0)
+	var omens_waiting: int = visible.get("omens", []).size()
 	var scorch_taken: int = player.status.get("scorch", 0)
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
@@ -425,6 +621,7 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 						score += 2.8
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"omen":
+				omens_waiting += 1
 				var far: bool = effect.has("dawns")
 				score += _omen_value(effect.effects, effect_target, enemies, player) * (FAR_VALUE if far else 1.0) + float(visible.get("omen_ward", 0)) * 0.6
 				if far:
@@ -587,6 +784,18 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 				score += (2.0 + minf(amount, int(visible.get("set_block", 0))) * 1.2) * (1.0 if longer_fight else 0.2)
 			"cold":
 				if heat == 0:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"peal":
+				if int(visible.get("turn_plays", 0)) + 1 >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"fester":
+				if Rules.most_poison(enemies) >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"annealed":
+				if int(player.block) + block_gain >= amount:
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"aligned":
+				if omens_waiting >= amount:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
 			"brim":
 				if heat >= amount:

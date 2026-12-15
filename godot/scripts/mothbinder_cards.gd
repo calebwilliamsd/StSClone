@@ -31,6 +31,13 @@ static func _motes(amount: int) -> Dictionary:
 static func _per_mote(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
 	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
 
+# Festering effects need one living enemy with at least this much Poison.
+static func _fester(poison: int, effects: Array) -> Dictionary:
+	return {"kind": "fester", "amount": poison, "effects": effects}
+
+static func _area_status(status: String, amount: int) -> Dictionary:
+	return {"kind": "area_status", "status": status, "amount": amount}
+
 static func cards() -> Dictionary:
 	return {
 		"mothNick": {
@@ -391,6 +398,96 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.DUSTWING_REWARDS_VERSION,
 			"effects": [_motes(1), _effect("mote_blast", 3)],
 			"upgrade": {"effects": [_motes(1), _effect("mote_blast", 5)]}
+		},
+		"mothBlightBarb": {
+			"name": "Blight Barb", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_hit(5), _status("enemy", "poison", 2), _fester(3, [_hit(4)])],
+			"upgrade": {"effects": [_hit(7), _status("enemy", "poison", 2), _fester(3, [_hit(6)])]}
+		},
+		"mothSporeQuilt": {
+			"name": "Spore Quilt", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _fester(3, [_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("block", 8), _fester(3, [_effect("block", 5)])]}
+		},
+		"mothPuffball": {
+			"name": "Puffball", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_area_status("poison", 1), _fester(4, [_effect("draw", 1)])],
+			"upgrade": {"effects": [_area_status("poison", 2), _fester(4, [_effect("draw", 1)])]}
+		},
+		"mothRotLure": {
+			"name": "Rot Lure", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_status("enemy", "poison", 4), _fester(6, [_effect("energy", 1)])],
+			"upgrade": {"effects": [_status("enemy", "poison", 5), _fester(6, [_effect("energy", 1)])]}
+		},
+		"mothMildewShroud": {
+			"name": "Mildew Shroud", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _fester(4, [_area_status("weak", 1)])],
+			"upgrade": {"effects": [_effect("block", 11), _fester(4, [_area_status("weak", 1)])]}
+		},
+		"mothCreepingRot": {
+			"name": "Creeping Rot", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_effect("area", 5), _fester(4, [_area_status("poison", 2)])],
+			"upgrade": {"effects": [_effect("area", 7), _fester(4, [_area_status("poison", 3)])]}
+		},
+		"mothBloomburst": {
+			"name": "Bloomburst", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_hit(14), _fester(8, [_hit(10)])],
+			"upgrade": {"effects": [_hit(18), _fester(8, [_hit(13)])]}
+		},
+		"mothDeepRot": {
+			"name": "Deep Rot", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
+			"effects": [_status("enemy", "poison", 5), _fester(10, [_effect("energy", 2), _effect("draw", 1)])],
+			"upgrade": {"effects": [_status("enemy", "poison", 7), _fester(10, [_effect("energy", 2), _effect("draw", 1)])]}
+		},
+		"mothGauzeJab": {
+			"name": "Gauze Jab", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_hit(7), _dimmed([_motes(1)])],
+			"upgrade": {"effects": [_hit(10), _dimmed([_motes(1)])]}
+		},
+		"mothAshVeil": {
+			"name": "Ash Veil", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _dimmed([_area_status("poison", 1)])],
+			"upgrade": {"effects": [_effect("block", 8), _dimmed([_area_status("poison", 2)])]}
+		},
+		"mothPupalShell": {
+			"name": "Pupal Shell", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_motes(1), _fester(3, [_effect("block", 5)])],
+			"upgrade": {"effects": [_motes(1), _fester(3, [_effect("block", 7)])]}
+		},
+		"mothWitherLash": {
+			"name": "Wither Lash", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _follow("skill", [_area_status("weak", 1)])],
+			"upgrade": {"effects": [_effect("area", 6), _follow("skill", [_area_status("weak", 1)])]}
+		},
+		"mothMolting": {
+			"name": "Molting", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_area_status("weak", 1), _follow("skill", [_effect("draw", 2)])],
+			"upgrade": {"effects": [_area_status("weak", 2), _follow("skill", [_effect("draw", 2)])]}
+		},
+		"mothImago": {
+			"name": "Imago", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_hit(16), _dimmed([_status("enemy", "poison", 6)])],
+			"upgrade": {"effects": [_hit(20), _dimmed([_status("enemy", "poison", 8)])]}
+		},
+		"mothFinalMolt": {
+			"name": "Final Molt", "type": "skill", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_area_status("poison", 3), _dimmed([_effect("draw", 2)])],
+			"upgrade": {"effects": [_area_status("poison", 4), _dimmed([_effect("draw", 2)])]}
 		}
 	}
 
@@ -433,5 +530,13 @@ static func deck_presets() -> Dictionary:
 		"dustwing": [
 			"mothPowderedNeedle", "mothDustShawl", "mothRisingCloud", "mothThickDust", "mothWingbeat", "mothNursery",
 			"mothGreatFlight", "mothGlitteringDust", "mothSwarm", "mothStitch", "mothScreen", "mothTack", "mothPinwheel", "mothBriarPiercer"
+		],
+		"rotsilk": [
+			"mothBlightBarb", "mothSporeQuilt", "mothPuffball", "mothRotLure", "mothMildewShroud", "mothCreepingRot",
+			"mothBloomburst", "mothDeepRot", "mothPollen", "mothNightDust", "mothStitch", "mothScreen", "mothTack", "mothPinwheel"
+		],
+		"eclosion": [
+			"mothGauzeJab", "mothAshVeil", "mothPupalShell", "mothWitherLash", "mothMolting", "mothImago", "mothFinalMolt",
+			"mothNick", "mothGuard", "mothStitch", "mothScreen", "mothPinwheel", "mothTack", "mothPollen"
 		]
 	}

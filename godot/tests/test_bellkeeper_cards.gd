@@ -7,9 +7,10 @@ const CardRevisions = preload("res://scripts/card_revisions.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Run = preload("res://scripts/act_run.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
+const Campaign = preload("res://scripts/campaign.gd")
 const Tactics = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 242
+const EXPECTED_CHECKS := 324
 
 var rules := Rules.new()
 var checks := 0
@@ -902,6 +903,330 @@ func _test_faultline() -> void:
 	_check("a v104 campaign fight with Cracked cards restores exactly", restored.ok and restored.combat == combat
 		and combat.events.any(func(event): return event.kind in ["cracked", "fault_guard"]))
 
+func _test_pealwork() -> void:
+	var plain := _start(["bellHammer"])
+	_check("a fight with no Pealing card keeps no play count", not plain.has("turnPlays") and not rules.view(plain).has("turn_plays"))
+
+	var ring := _copper(["changeRinger", "changeRinger", "bellHammer"])
+	_check("Change Ringer played first hits for 7 only", _play(ring, "changeRinger") and ring.enemies[0].hp == 53
+		and rules.view(ring).turn_plays == 1 and not ring.events.any(func(event): return event.kind == "peal"))
+	var before := ring.duplicate(true)
+	_check("Change Ringer previews its Pealing hit as the second card", rules.preview(ring, _find(ring, "changeRinger"), 0).map(func(hit): return hit.amount) == [7, 4]
+		and ring == before)
+	ring.enemies[0].hp = 60
+	_play(ring, "changeRinger")
+	_check("Change Ringer as the second card hits for 7 and 4", ring.enemies[0].hp == 49 and rules.view(ring).turn_plays == 2
+		and ring.events.filter(func(event): return event.kind == "peal").size() == 1)
+	ring.player.block = 99
+	rules.dispatch(ring, {"type": "end"})
+	_check("the play count starts again each turn", rules.view(ring).turn_plays == 0)
+
+	var vial := rules.start({"seed": 42, "encounter": "sexton", "deck": ["ropeSally", "ropeSally", "bellHammer"], "relics": [], "potions": ["sparkVial"]})
+	vial.energy = 12
+	var drank: bool = rules.dispatch(vial, {"type": "potion", "slot": 0}).ok
+	_check("the Spark Vial is drunk", drank and vial.energy == 14 and vial.potions[0] == null)
+	_play(vial, "ropeSally")
+	_check("a potion is not a played card, so Rope Sally played first blocks 7 only", vial.player.block == 7 and rules.view(vial).turn_plays == 1)
+	_play(vial, "ropeSally")
+	_check("Rope Sally as the second card blocks 7 and 4", vial.player.block == 18)
+
+	var caller := _copper(["callChange", "callChange"])
+	var energy: int = caller.energy
+	_play(caller, "callChange")
+	_check("Call Change played first makes a Copper Splinter and no Energy", caller.energy == energy
+		and caller.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 1)
+	_play(caller, "copperSplinter")
+	_play(caller, "callChange")
+	_check("a Copper Splinter counts, so the second Call Change refunds 1 Energy", caller.energy == energy + 1
+		and caller.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 1)
+
+	var tenor := _copper(["tenorStrike", "tenorStrike", "bellHammer", "bellHammer"])
+	tenor.piles.draw = [rules._add_card(tenor, "closeShutters")]
+	_play(tenor, "tenorStrike")
+	_check("Tenor Strike played first hits for 4 and draws nothing", tenor.enemies[0].hp == 56 and tenor.piles.hand.size() == 3)
+	_play(tenor, "bellHammer")
+	tenor.enemies[0].hp = 60
+	_play(tenor, "tenorStrike")
+	_check("Tenor Strike as the third card hits for 4 and draws 1", tenor.enemies[0].hp == 56
+		and tenor.piles.hand.size() == 2 and tenor.piles.hand.any(func(item): return item.card == "closeShutters"))
+
+	var tower := _copper(["roundOfBells", "plainHunt", "bellHammer", "bellHammer"], "rookery")
+	var hunt := _copper(["plainHunt"], "rookery")
+	_check("Plain Hunt played first blocks 8 and makes no enemy Vulnerable", _play(hunt, "plainHunt") and hunt.player.block == 8 and _vulnerable(hunt) == [0, 0])
+	_play(tower, "bellHammer")
+	_play(tower, "plainHunt")
+	_check("Plain Hunt as the second card blocks 8 and makes every enemy Vulnerable", tower.player.block == 8 and _vulnerable(tower) == [1, 1])
+	for enemy in tower.enemies:
+		enemy.hp = 60
+		enemy.status.vulnerable = 0
+	_play(tower, "roundOfBells")
+	_check("Round of Bells as the third card hits its target 3 twice and 3 twice more", tower.enemies[0].hp == 48 and tower.enemies[1].hp == 60)
+	var early := _copper(["roundOfBells"])
+	_check("Round of Bells played first hits 3 twice only", _play(early, "roundOfBells") and early.enemies[0].hp == 54)
+
+	var grand := _copper(["grandsire", "grandsire", "quarterPeal", "bellHammer", "bellHammer"])
+	grand.piles.draw = [rules._add_card(grand, "closeShutters"), rules._add_card(grand, "closeShutters")]
+	_play(grand, "bellHammer")
+	_play(grand, "bellHammer")
+	grand.enemies[0].hp = 60
+	_play(grand, "grandsire")
+	_check("Grandsire as the third card hits for 20 only", grand.enemies[0].hp == 40)
+	var left: int = grand.energy
+	_play(grand, "quarterPeal")
+	_check("Quarter Peal as the fourth card draws 2, gains 2 Energy and Exhausts", grand.energy == left + 2
+		and grand.piles.hand.size() == 3 and grand.piles.exhaust.any(func(item): return item.card == "quarterPeal"))
+	grand.enemies[0].hp = 60
+	_play(grand, "grandsire")
+	_check("Grandsire as the fifth card hits for 20 and 12", grand.enemies[0].hp == 28)
+
+	for case in [["changeRinger", 51, 0], ["ropeSally", 60, 9], ["tenorStrike", 54, 0], ["roundOfBells", 52, 0], ["plainHunt", 60, 11], ["grandsire", 35, 0]]:
+		var better := _copper([_copy(case[0], true)])
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and _vulnerable(better) == [0])
+	var spare := _copper([_copy("callChange", true), _copy("quarterPeal", true)])
+	spare.piles.draw = [rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters")]
+	var full: int = spare.energy
+	_play(spare, "callChange")
+	_play(spare, "quarterPeal")
+	_check("Call Change+ makes 2 Splinters and Quarter Peal+ draws 3, with no Energy played first and second", spare.piles.hand.size() == 5
+		and spare.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2 and spare.energy == full)
+	var late := _copper([_copy("callChange", true), _copy("quarterPeal", true), "bellHammer", "bellHammer"])
+	late.piles.draw = [rules._add_card(late, "closeShutters"), rules._add_card(late, "closeShutters"), rules._add_card(late, "closeShutters")]
+	_play(late, "bellHammer")
+	_play(late, "bellHammer")
+	var spent: int = late.energy
+	_play(late, "callChange")
+	_play(late, "quarterPeal")
+	_check("Call Change+ as the third card refunds 1 and Quarter Peal+ as the fourth gains 2", late.energy == spent + 3)
+	var bonus := _copper([_copy("changeRinger", true), _copy("roundOfBells", true), _copy("grandsire", true), "bellHammer", "bellHammer"])
+	_play(bonus, "bellHammer")
+	_play(bonus, "bellHammer")
+	bonus.enemies[0].hp = 200
+	bonus.enemies[0].maxHp = 200
+	_play(bonus, "changeRinger")
+	_play(bonus, "roundOfBells")
+	_play(bonus, "grandsire")
+	_check("upgraded Pealing bonuses are 6, 4 twice and 14", bonus.enemies[0].hp == 200 - 15 - 16 - 39)
+	var rope := _copper(["bellHammer", _copy("ropeSally", true)])
+	_play(rope, "bellHammer")
+	_play(rope, "ropeSally")
+	_check("Rope Sally+ as the second card blocks 9 and 6", rope.player.block == 15)
+
+	var aims := _copper(["changeRinger", "ropeSally", "plainHunt", "roundOfBells", "callChange"])
+	_check("Change Ringer and Round of Bells need a target; Rope Sally, Plain Hunt and Call Change do not",
+		_find(aims, "changeRinger").target and _find(aims, "roundOfBells").target and not _find(aims, "ropeSally").target and not _find(aims, "plainHunt").target
+		and not _find(aims, "callChange").target)
+	var costs := Content.cards()
+	_check("the Pealwork cards cost what they say", ["changeRinger", "ropeSally", "tenorStrike", "callChange", "roundOfBells", "plainHunt",
+		"grandsire", "quarterPeal"].map(func(id): return costs[id].cost) == [1, 1, 0, 0, 1, 1, 2, 0])
+	for bad in [{"kind": "peal", "amount": 1, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "amount": 11, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "peal", "amount": 3, "effects": []},
+			{"kind": "peal", "amount": 3, "effects": [{"kind": "peal", "amount": 3, "effects": [{"kind": "block", "amount": 1}]}]}]:
+		var definitions := Content.cards()
+		definitions.ropeSally.effects[1] = bad
+		_check("malformed Pealing is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
+	var spawner := Content.cards()
+	spawner.ropeSally.effects = [{"kind": "create", "card": "changeRinger", "amount": 1}]
+	_check("no card may create a Pealing card", not Rules.new(spawner).validation_error.is_empty())
+
+	var prior := Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v108 adds exactly eight Bellkeeper offers", old_pool.size() == 56 and added.size() == 8
+		and added.all(func(id): return id in Content.deck_presets().pealwork)
+		and prior.initial_deck == current.initial_deck and prior.state.map == current.state.map)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v108 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().pealwork, 3, 0, Characters.PEALWORK_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.ROTSILK_REWARDS_VERSION
+	_check("v107 rejects a version 108 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v108 campaign fight with Pealing cards restores exactly", restored.ok and restored.combat == combat
+		and combat.has("turnPlays") and combat.events.any(func(event): return event.kind == "peal"))
+
+func _shutters(state: Dictionary, count: int) -> void:
+	state.piles.draw = []
+	for i in range(count):
+		state.piles.draw.append(rules._add_card(state, "closeShutters"))
+
+func _test_recasting() -> void:
+	var muted := _copper(["mutedClapper"])
+	_shutters(muted, 3)
+	var spare: int = muted.energy
+	_check("Muted Clapper on a sound target blocks 3, costs nothing and draws nothing", _play(muted, "mutedClapper") and muted.player.block == 3
+		and muted.energy == spare and muted.piles.hand.is_empty())
+	var cracked := _copper(["mutedClapper"])
+	_shutters(cracked, 3)
+	cracked.enemies[0].status.vulnerable = 1
+	cracked.piles.hand[0]["held"] = 2
+	_check("Muted Clapper held 2 turns beside a Vulnerable enemy blocks 7 and draws 1", _play(cracked, "mutedClapper")
+		and cracked.player.block == 7 and cracked.piles.hand.size() == 1)
+	var capped := _copper(["mutedClapper"])
+	capped.piles.hand[0]["held"] = 9
+	capped.player.status.dexterity = 2
+	_check("Muted Clapper stops at 6 extra Block and adds Dexterity once", _play(capped, "mutedClapper") and capped.player.block == 11)
+
+	var round := _copper(["openingRound", "openingRound"])
+	_check("Opening Round played first hits 7 and makes no Splinter", _play(round, "openingRound") and round.enemies[0].hp == 53
+		and round.piles.hand.size() == 1)
+	_check("Opening Round as the second card hits 7 and makes 1 Splinter", _play(round, "openingRound") and round.enemies[0].hp == 46
+		and round.piles.hand.size() == 1 and round.piles.hand[0].card == "copperSplinter")
+
+	var swarf := _copper(["swarfShield", "swarfShield"])
+	var full: int = swarf.energy
+	_check("Swarf Shield on a sound target blocks 2, costs nothing and makes no Splinter", _play(swarf, "swarfShield")
+		and swarf.player.block == 2 and swarf.energy == full and swarf.piles.hand.size() == 1)
+	swarf.enemies[0].status.vulnerable = 1
+	_check("Swarf Shield beside a Vulnerable enemy also makes 1 Splinter", _play(swarf, "swarfShield") and swarf.player.block == 4
+		and swarf.piles.hand.size() == 1 and swarf.piles.hand[0].card == "copperSplinter")
+
+	var toll := _copper(["shatterToll", "shatterToll"], "rookery")
+	_check("Shatter Toll with no Vulnerable enemy hits every enemy for 5", _play(toll, "shatterToll")
+		and toll.enemies.all(func(enemy): return enemy.hp == 55))
+	toll.enemies[0].status.vulnerable = 1
+	_check("Shatter Toll beside a Vulnerable enemy hits everyone for 5 and 3 more", _play(toll, "shatterToll")
+		and toll.enemies[0].hp == 55 - 7 - 4 and toll.enemies[1].hp == 55 - 8)
+
+	var frame := _copper(["rewindTheFrame", "hangingWeight", "bellHammer"])
+	_shutters(frame, 2)
+	_check("Rewind the Frame on a sound target blocks 6, winds 1 and draws nothing", _play(frame, "rewindTheFrame")
+		and frame.player.block == 6 and _find(frame, "hangingWeight").held == 1 and not _find(frame, "bellHammer").has("held")
+		and frame.piles.hand.size() == 2)
+	var wound_clapper := _copper(["rewindTheFrame", "mutedClapper"])
+	_play(wound_clapper, "rewindTheFrame")
+	_check("Rewind the Frame then Muted Clapper in one turn blocks 6, then 5", _play(wound_clapper, "mutedClapper")
+		and wound_clapper.player.block == 11)
+	var drawn := _copper(["rewindTheFrame"])
+	_shutters(drawn, 2)
+	drawn.enemies[0].status.vulnerable = 1
+	_check("Rewind the Frame beside a Vulnerable enemy also draws 1", _play(drawn, "rewindTheFrame") and drawn.piles.hand.size() == 1)
+
+	var bell := _copper(["foundersBell"])
+	bell.enemies[0].hp = 200
+	bell.piles.hand[0]["held"] = 2
+	_shutters(bell, 2)
+	_check("Founder's Bell held 2 turns hits a sound target for 24 and draws nothing", _play(bell, "foundersBell") and bell.enemies[0].hp == 176
+		and bell.piles.hand.is_empty())
+	var crack := _copper(["foundersBell"])
+	crack.enemies[0].hp = 200
+	crack.enemies[0].status.vulnerable = 1
+	_shutters(crack, 2)
+	_check("Founder's Bell fresh hits a Vulnerable target for 18 and draws 1", _play(crack, "foundersBell") and crack.enemies[0].hp == 182
+		and crack.piles.hand.size() == 1)
+	var aside := _copper(["foundersBell"], "rookery")
+	aside.enemies[0].hp = 200
+	aside.enemies[1].status.vulnerable = 1
+	_shutters(aside, 2)
+	_check("Founder's Bell hits a sound target for 12 and still draws 1 when another enemy is Vulnerable", _play(aside, "foundersBell")
+		and aside.enemies[0].hp == 188 and aside.enemies[1].hp == 60 and aside.piles.hand.size() == 1)
+	var kill := _copper(["foundersBell"])
+	kill.enemies[0].hp = 10
+	kill.enemies[0].status.vulnerable = 1
+	_shutters(kill, 2)
+	_check("Founder's Bell gets no bonus after it kills the only Vulnerable enemy", _play(kill, "foundersBell")
+		and kill.enemies[0].hp == 0 and not kill.events.any(func(event): return event.kind == "cracked"))
+	var long := _copper(["foundersBell"])
+	long.piles.hand[0]["held"] = 9
+	_check("Founder's Bell stops at 36 damage", rules.preview(long, _find(long, "foundersBell"), 0)[0].amount == 36)
+
+	var last := _copper(["lastChange"], "rookery")
+	_shutters(last, 4)
+	var before: int = last.energy
+	_check("Last Change makes every enemy Vulnerable, makes 2 Splinters and Exhausts", _play(last, "lastChange")
+		and _vulnerable(last) == [1, 1] and last.energy == before - 1 and last.piles.hand.size() == 2
+		and last.piles.hand.all(func(item): return item.card == "copperSplinter")
+		and last.piles.exhaust.any(func(item): return item.card == "lastChange"))
+
+	for case in [["mutedClapper", 60, 7], ["openingRound", 50, 0], ["swarfShield", 60, 4], ["shatterToll", 53, 0],
+			["rewindTheFrame", 60, 8], ["foundersBell", 38, 0]]:
+		var better := _copper([_copy(case[0], true)])
+		if case[0] in ["mutedClapper", "foundersBell"]:
+			better.piles.hand[0]["held"] = 1
+		_check("%s+ has its upgraded values" % case[0], _play(better, case[0]) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and _vulnerable(better) == [0])
+	var wound := _copper([_copy("rewindTheFrame", true), "hangingWeight"])
+	_play(wound, "rewindTheFrame")
+	_check("Rewind the Frame+ winds 2", _find(wound, "hangingWeight").held == 2)
+	var broad := _copper([_copy("shatterToll", true)], "rookery")
+	broad.enemies[0].status.vulnerable = 1
+	broad.enemies[1].status.vulnerable = 1
+	_check("Shatter Toll+ adds 4 beside a Vulnerable enemy", _play(broad, "shatterToll")
+		and broad.enemies.all(func(enemy): return enemy.hp == 60 - 10 - 6))
+	var heavy := _copper([_copy("foundersBell", true)])
+	heavy.enemies[0].hp = 200
+	heavy.enemies[0].status.vulnerable = 1
+	_shutters(heavy, 3)
+	_check("Founder's Bell+ draws 2 beside a Vulnerable target", _play(heavy, "foundersBell") and heavy.enemies[0].hp == 200 - 22
+		and heavy.piles.hand.size() == 2)
+	var deeper := _copper([_copy("lastChange", true)])
+	_shutters(deeper, 4)
+	var cheap: int = deeper.energy
+	_check("Last Change+ costs nothing and makes 2 Splinters", _play(deeper, "lastChange") and deeper.energy == cheap
+		and deeper.piles.hand.size() == 2 and deeper.piles.hand.all(func(item): return item.card == "copperSplinter"))
+
+	var aims := _copper(["openingRound", "foundersBell", "shatterToll", "lastChange"])
+	var more := _copper(["mutedClapper", "swarfShield", "rewindTheFrame"])
+	_check("Opening Round and Founder's Bell need a target; the other five do not",
+		_find(aims, "openingRound").target and _find(aims, "foundersBell").target and not _find(aims, "shatterToll").target
+		and not _find(aims, "lastChange").target and not _find(more, "mutedClapper").target and not _find(more, "swarfShield").target
+		and not _find(more, "rewindTheFrame").target)
+	var costs := Content.cards()
+	_check("the Recasting cards cost what they say and keep what they say", ["mutedClapper", "openingRound", "swarfShield", "shatterToll",
+		"rewindTheFrame", "foundersBell", "lastChange"].map(func(id): return costs[id].cost) == [0, 1, 0, 1, 1, 2, 1]
+		and costs.mutedClapper.retain and costs.foundersBell.retain and costs.lastChange.exhaust)
+
+	var prior := Run.new(42, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION)
+	var current := Run.new(42, [], 3, 0, Characters.RECASTING_REWARDS_VERSION)
+	_check("v111 keeps the v110 Bellkeeper pool", Run.new(42, [], 3, 0, Campaign.REGIONAL_EVENTS_VERSION)._reward_pool() == prior._reward_pool())
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v112 adds exactly seven Bellkeeper offers", old_pool.size() == 64 and added.size() == 7
+		and added.all(func(id): return id in Content.deck_presets().recasting)
+		and prior.initial_deck == current.initial_deck)
+	for character in [Characters.STARREADER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v112 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.RECASTING_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().recasting, 3, 0, Characters.RECASTING_REWARDS_VERSION)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.ANNEALING_REWARDS_VERSION
+	_check("v110 rejects a version 112 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v112 campaign fight with Recasting cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind in ["cracked", "peal"]))
+
 func _initialize() -> void:
 	if not rules.validation_error.is_empty():
 		push_error(rules.validation_error)
@@ -911,8 +1236,8 @@ func _initialize() -> void:
 	var all_cards: Dictionary = Content.cards()
 	var bell_cards := all_cards.keys().filter(func(id):
 		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
-	_check("all forty-six added cards are included in the sixty Bellkeeper definitions",
-		rewards.size() == 46 and bell_cards.size() == 60
+	_check("all sixty-one added cards are included in the seventy-five Bellkeeper definitions",
+		rewards.size() == 61 and bell_cards.size() == 75
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))
 	if not all_cards.has("wedgeStrike"):
 		quit(1)
@@ -930,6 +1255,8 @@ func _initialize() -> void:
 	_test_card_revisions()
 	_test_long_watch()
 	_test_faultline()
+	_test_pealwork()
+	_test_recasting()
 	_test_breach()
 	_test_ledger()
 	_test_exhaust_power()

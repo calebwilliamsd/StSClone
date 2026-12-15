@@ -874,6 +874,38 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31000, 96)
 	if "--brimwork-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.BRIMWORK_REWARDS_VERSION, 31100, 96)
+	if "--pealwork-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31400, 96)
+	if "--pealwork-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.PEALWORK_REWARDS_VERSION, 31500, 96)
+	if "--alignment-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31600, 96)
+	if "--alignment-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.ALIGNMENT_REWARDS_VERSION, 31700, 96)
+	if "--annealing-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31800, 96)
+	if "--annealing-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31900, 96)
+	if "--recasting-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32200, 96)
+	if "--recasting-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32300, 96)
+	if "--eclosion-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ECLOSION_REWARDS_VERSION, 32400, 96)
+	if "--eclosion-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ECLOSION_REWARDS_VERSION, 32500, 96)
+	if "--lodestar-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.LODESTAR_REWARDS_VERSION, 32600, 96)
+	if "--lodestar-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.STARREADER, Characters.LODESTAR_REWARDS_VERSION, 32700, 96)
+	if "--events-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Campaign.REGIONAL_EVENTS_VERSION, 32000, 96)
+	if "--events-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.GLASSWRIGHT, Campaign.REGIONAL_EVENTS_VERSION, 32100, 96)
+	if "--rotsilk-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31200, 96)
+	if "--rotsilk-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ROTSILK_REWARDS_VERSION, 31300, 96)
 	if "--faultline-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.FAULTLINE_REWARDS_VERSION, 30000, 96)
 	if "--faultline-fresh-b" in OS.get_cmdline_user_args():
@@ -3533,8 +3565,9 @@ func _report_starreader_meridian(first_seed: int, oaths: Array) -> void:
 				label, wins, crown_arrivals, float(crown_hp) / maxi(1, crown_arrivals), defeats, drafted])
 
 # A seeded pending room lets the edge checks set exact resource boundaries.
+# Pinned to version 110 so these fixed rooms keep rolling the events they were written for.
 func _event_fixture(seed: int, room_id: String, changes := {}, difficulty := 0) -> RefCounted:
-	var run := Run.new(seed, [], 3, difficulty)
+	var run := Run.new(seed, [], 3, difficulty, Characters.ANNEALING_REWARDS_VERSION)
 	run.state.merge(changes, true)
 	run.state.phase = "event"
 	run.state.current = room_id

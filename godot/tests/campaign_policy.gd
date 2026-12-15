@@ -140,6 +140,10 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"kept": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.2 * _set_cards(visible.deck), 0.2, 0.85)
 			"kept_blast": score += amount * minf(1.4, 0.2 + 0.35 * _set_cards(visible.deck))
 			"attack_shatter": score += (amount + minf(effect.limit, 6.0)) * 0.56 - 2.0
+			"peal": score += _effect_value(effect.effects, visible) * clampf(1.1 - 0.2 * effect.amount + 0.03 * _cheap_cards(visible.deck), 0.15, 0.9)
+			"fester": score += _effect_value(effect.effects, visible) * clampf(0.55 - 0.05 * effect.amount + 0.06 * _poison_cards(visible.deck), 0.1, 0.6)
+			"annealed": score += _effect_value(effect.effects, visible) * clampf(0.6 - 0.03 * effect.amount + 0.02 * _block_cards(visible.deck), 0.15, 0.65)
+			"aligned": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.12 * effect.amount + 0.05 * _omen_cards(visible.deck), 0.1, 0.6)
 			"brim": score += _effect_value(effect.effects, visible) * clampf(0.5 - 0.08 * effect.amount + 0.03 * _heat_makers(visible.deck) - 0.05 * _heat_spenders(visible.deck), 0.1, 0.5)
 			"cold": score += _effect_value(effect.effects, visible) * clampf(0.2 + 0.12 * _heat_spenders(visible.deck), 0.2, 0.65)
 			"attack_heat": score += (amount + maxf(1.6, 4.0 - 0.42 * _heat_spenders(visible.deck))) * 0.56
@@ -212,16 +216,24 @@ func _typical_follows(deck: Array) -> float:
 		return cards[id].effects.any(func(effect): return effect.kind == "follow")).size()
 	return minf(1.2, 1.5 * followers / maxf(10.0, deck.size()))
 
+# Free cards and Copper Splinter makers help reach a Pealing count.
+func _cheap_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].cost == 0 or cards[id].effects.any(func(effect):
+			return effect.get("card", "") == "copperSplinter" or effect.kind == "turn_splinter")).size()
+
 func _poison_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect):
-			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind == "follow"
+			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind in ["follow", "fester", "dimmed"]
 				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
 
 func _mote_sources(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
-		func(effect): return effect.kind == "turn_mote" or effect.get("card", "") == Rules.MOTE)).size()
+		func(effect): return (effect.kind == "turn_mote" or effect.get("card", "") == Rules.MOTE
+			or (effect.kind in ["follow", "dimmed", "fester"] and effect.effects.any(func(inner): return inner.get("card", "") == Rules.MOTE))))).size()
 
 func _mote_payoffs(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
@@ -279,6 +291,11 @@ func _retain_cards(deck: Array) -> int:
 func _far_cards(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
 		func(effect): return effect.kind == "omen" and effect.has("dawns"))).size()
+
+func _block_cards(deck: Array) -> int:
+	return deck.filter(func(entry):
+		var id: String = entry if entry is String else entry.card
+		return cards[id].effects.any(func(effect): return effect.kind in ["block", "block_heat"])).size()
 
 func _omen_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
@@ -455,6 +472,9 @@ func _event_terms(choice: Dictionary, visible: Dictionary) -> Dictionary:
 		"copy":
 			index = _event_pick(choice.indices, func(slot): return -_event_card_value(visible.deck[slot], visible))
 			score += _event_card_value(visible.deck[index], visible) - 2.3 - maxf(0, visible.deck.size() - 14) * 0.15
+		"sell":
+			index = _event_pick(choice.indices, func(slot): return _event_card_value(visible.deck[slot], visible))
+			score += maxf(0, visible.deck.size() - 14) * 0.16 - _event_card_value(visible.deck[index], visible) * 0.88
 		"remove", "transform":
 			index = _event_pick(choice.indices, func(slot): return _event_removal_value(visible.deck[slot], visible))
 			var lowest := _event_removal_value(visible.deck[index], visible)

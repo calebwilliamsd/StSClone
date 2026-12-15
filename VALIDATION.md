@@ -2,6 +2,193 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Lodestar cards
+
+- Campaign version 114 adds the last seven Starreader cards, completing its 75 and the character card target. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 250 Starreader, 243 Mothbinder, 324 Bellkeeper, 41 regional event, 257 Glasswright, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Lamplighter, which first gave Block, Unsealed and drew on Fulfilled, was close to Counterglow and beat it when upgraded; it now pays on both Fulfilled and Aligned instead. It found that the test bot could play a Fulfilled card before an Unseal card, or Unseal the Omens an Aligned card needed; the bot now orders both, so version 113 was measured again with the new bot. It also found test gaps (the restore test never proved a condition fired, Sky Unbound with an Omen resolved earlier, upgraded bonuses). All were fixed.
+- Sky Unbound and Open the Sky, Slow Meteor and Distant Storm, and Night Tally and Pale Wick were judged close but distinct; each pair differs in rarity, rider or upgrade.
+
+| Final values | v113 | v114 |
+|---|---:|---:|
+| Final measure, Starreader, 40000–44199 (tuning range) | 1,187 of 4,200 (28.3%) | 1,261 of 4,200 (30.0%) |
+| Final measure, Starreader, 60000–64199 | 1,146 of 4,200 (27.3%) | 1,228 of 4,200 (29.2%) |
+| Pilgrim with replay and save checks, Starreader, 32600–32695 | 85 of 96 | 87 of 96 |
+| Final measure with replay and save checks, Starreader, 32600–32695 | 26 of 96 | 25 of 96 |
+
+- Every report run replayed and restored exactly. The Starreader wins fewer Final measure campaigns than the Bellkeeper and Mothbinder (about 34%), so a gain of about 2 points brings it closer to them.
+
+## December 15, 2026 — Eclosion cards
+
+- Campaign version 113 adds the last seven Mothbinder cards, completing its 75. They add no new rule: each mixes earlier Mothbinder ideas (Follow, Dimmed, Festering and Dust Motes).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 243 Mothbinder, 324 Bellkeeper, 41 regional event, 257 Glasswright, 219 Starreader, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Ash Veil was nearly a weaker Dust Shawl and Wither Lash copied Creeping Rot; both were redesigned. It found that the test bot's Poison and Dust Mote counts skipped effects inside a condition, and that the bot played Dimmed cards before the Weak cards that turn them on; both were fixed, so version 112 was measured again with the new bot. It also found test gaps (the Molting draw, the Final Molt upgrade) and a misplaced rules section. All were fixed.
+- Final Molt first gave Energy, which ran off the card face; it now draws 2 and no longer Exhausts. The first values lost about 1.4 points, so Gauze Jab, Ash Veil, Pupal Shell, Wither Lash and Imago were raised.
+- The test bot almost never drafts Molting or Ash Veil. That is a draft-value gap, not a rules defect.
+
+| Final values | v112 | v113 |
+|---|---:|---:|
+| Final measure, Mothbinder, 40000–44199 (tuning range) | 1,439 of 4,200 (34.3%) | 1,422 of 4,200 (33.9%) |
+| Final measure, Mothbinder, 60000–64199 | 1,447 of 4,200 (34.5%) | 1,393 of 4,200 (33.2%) |
+| Pilgrim with replay and save checks, Mothbinder, 32400–32495 | 89 of 96 | 91 of 96 |
+| Final measure with replay and save checks, Mothbinder, 32400–32495 | 33 of 96 | 36 of 96 |
+
+- Every report run replayed and restored exactly. Seven more cards in a 66-card pool make each older card rarer, so a small drop is expected; the change stays within about one point.
+
+## December 15, 2026 — Recasting cards
+
+- Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. They add no new rule: each mixes earlier Bellkeeper ideas (held Retain cards, Wind, Cracked, Pealing and Copper Splinters).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 324 Bellkeeper, 41 regional event, 257 Glasswright, 219 Starreader, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Opening Round was a weaker copy of Hairline Tap and Muted Clapper close to Braced Beam; Opening Round now makes a Splinter instead of applying Vulnerable, and Muted Clapper costs 0 with smaller values. It also found a stale card count in `test_combat.gd` and test gaps (a Cracked bonus beside a different Vulnerable enemy, a kill that removes the only Vulnerable enemy, Wind then a held card, Dexterity, the version 111 pool). All were fixed.
+- The first values added over 3 points (1,401 against 1,537 of 4,200), too much for a character already near the top, so they were lowered. Founder's Bell and Last Change were then reworded to fit the card face, which the display check caught.
+- The test bot drafts Swarf Shield and Rewind the Frame almost never. That is a draft-value gap, not a rules defect.
+
+| Final values | v111 | v112 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 (tuning range) | 1,401 of 4,200 (33.4%) | 1,470 of 4,200 (35.0%) |
+| Final measure, Bellkeeper, 60000–64199 | 1,391 of 4,200 (33.1%) | 1,412 of 4,200 (33.6%) |
+| Pilgrim with replay and save checks, Bellkeeper, 32200–32295 | 93 of 96 | 93 of 96 |
+| Final measure with replay and save checks, Bellkeeper, 32200–32295 | 39 of 96 | 33 of 96 |
+
+- Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
+
+## December 15, 2026 — More Tideworks and Kilnward events
+
+- Campaign version 111 adds five events each to the Tideworks and the Kilnward, so each region rotates nine and the game has 27 of 50 events. They reuse the existing event terms; selling a relic for gold at the Ash Cartographer is the one new pairing.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 41 regional event, 257 Glasswright, 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks, which now cover the Cartographer and the Apprentice's Bench.
+- The fixed-room event checks in `test_act_run.gd` are pinned to version 110, so their rooms keep rolling the events they were written for.
+- An independent review found two defects, both fixed: the test bot could pick the Gull Market sale without naming a card, and the event screen assumed a relic choice always gives a relic back. It also found the Gull Market, Wrecker's Lantern, Bellows Shrine, Apprentice's Bench and the Brine Font's cup cheaper than the nearest existing events; those prices were raised.
+
+| Final values | v110 | v111 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 | 1,397 of 4,200 (33.3%) | 1,403 of 4,200 (33.4%) |
+| Final measure, Mothbinder, 40000–44199 | 1,464 of 4,200 (34.9%) | 1,435 of 4,200 (34.2%) |
+| Final measure with replay and save checks, Bellkeeper, 32000–32095 | 34 of 96 | 31 of 96 |
+| Final measure with replay and save checks, Glasswright, 32100–32195 | 17 of 96 | 28 of 96 |
+
+- Events change win rates little, as intended. The 96-seed rows were measured before the price changes and mainly confirm that every run replays and restores exactly; read the 4,200-seed rows for balance.
+
+## December 15, 2026 — Annealing cards
+
+- Campaign version 110 adds the last seven Glasswright cards, completing its 75. They add a new condition, Annealed: a bonus that happens only while you hold at least that much Block, counting Block the same card gave first. It rewards stacking Block before a payoff instead of only blocking what is coming.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 257 Glasswright, 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects: Set Block waiting for next turn does not count, Block kept from last turn does, and previews show the bonus hit only when it will land. It found that the bot left Block from other Annealed cards and Heat-scaled Block out when deciding to hold a card back, that three upgrades met their own check from 0 Block, that draft values ignored how much Block the deck makes, and test gaps (upgraded bonuses, Set Block, a missed preview). All were fixed.
+- The first values gained under 1 point (830 against 838 of 4,200, seeds 40000–44199). The thresholds fell by about a fifth and the bot now holds an Annealed card back while Block cards it can afford would reach the mark.
+
+| Final values | v109 | v110 |
+|---|---:|---:|
+| Final measure, Glasswright, 40000–44199 (tuning range) | 830 of 4,200 (19.8%) | 984 of 4,200 (23.4%) |
+| Final measure, Glasswright, 60000–64199 | 850 of 4,200 (20.2%) | 965 of 4,200 (23.0%) |
+| Pilgrim, Glasswright, 52000–56199 | 3,494 of 4,200 (83.2%) | 3,616 of 4,200 (86.1%) |
+| Final measure with replay and save checks, 31800–31895 | 19 of 96 | 19 of 96 |
+| Pilgrim with replay and save checks, 31800–31895 | 79 of 96 | 77 of 96 |
+
+- The batch gains about 3 points on both 4,200-seed ranges, bringing the Glasswright into the 23% to 34% band of the other characters. The 96-seed report swings much more; read the 4,200-seed rows. The other characters' pools are unchanged.
+- Bots draft Hot Slab, Stress Crack, Annealing Oven, Lehr and Toughened Pane almost every time, and Bulwark Lens and Marver less than half the time. Judge those two in human play.
+
+| Card | Reward offers, Final measure (31800–31895) | Drafted |
+|---|---:|---:|
+| Bulwark Lens | 27 | 11 |
+| Hot Slab | 29 | 23 |
+| Marver | 36 | 21 |
+| Stress Crack | 14 | 12 |
+| Annealing Oven | 16 | 16 |
+| Lehr | 7 | 7 |
+| Toughened Pane | 2 | 2 |
+
+## December 15, 2026 — Alignment cards
+
+- Campaign version 109 adds eight Starreader cards, for 68 of 75. They add a new condition, Aligned: a bonus that happens only while at least that many Omens are waiting, counting Omens the same card set first. It rewards setting several Omens in one turn instead of only waiting for them.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 219 Starreader, 286 Bellkeeper, 216 Mothbinder, 219 Glasswright, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It found that the bot added Omen card costs one at a time when deciding to hold an Aligned card back, that the lab badge ignored Unseal and copied Omens before an Aligned check, an "1+ Omens" plural, and test gaps (Far Omens, copied Omens, nested and largest Aligned values, Transit+ and Azimuth+ bonuses). All were fixed.
+- The first values lost about 4 points (960 against 1,140 of 4,200, seeds 40000–44199). The bot now holds an Aligned card back while affordable Omen cards are in hand, the thresholds fell by one, Sextant Cut, Orrery Ward, Hung Lantern and Grand Cross were strengthened, and Zenith lost a draw so its text fits the card.
+
+| Final values | v108 | v109 |
+|---|---:|---:|
+| Final measure, Starreader, 40000–44199 (tuning range) | 1,140 of 4,200 (27.1%) | 1,149 of 4,200 (27.4%) |
+| Final measure, Starreader, 60000–64199 | 1,111 of 4,200 (26.5%) | 1,095 of 4,200 (26.1%) |
+| Pilgrim, Starreader, 52000–56199 | 3,862 of 4,200 (92.0%) | 3,852 of 4,200 (91.7%) |
+| Final measure with replay and save checks, 31600–31695 | 28 of 96 | 25 of 96 |
+| Pilgrim with replay and save checks, 31600–31695 | 92 of 96 | 91 of 96 |
+
+- The batch is about even on both 4,200-seed ranges. The Pilgrim row was measured before the last bot fix, which did not change the Final measure rows. The 96-seed report swings much more; read the 4,200-seed rows. The other characters' pools are unchanged.
+- Bots draft Starwheel, Zenith, Grand Cross and Transit almost every time, and take the commons about a third of the time. Judge the commons in human play.
+
+| Card | Reward offers, Final measure (31600–31695) | Drafted |
+|---|---:|---:|
+| Sextant Cut | 31 | 9 |
+| Orrery Ward | 39 | 13 |
+| Hung Lantern | 34 | 12 |
+| Transit | 17 | 10 |
+| Starwheel | 11 | 10 |
+| Azimuth | 23 | 13 |
+| Grand Cross | 2 | 2 |
+| Zenith | 9 | 9 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
+## December 15, 2026 — Pealwork cards
+
+- Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. They add a new condition, Pealing: a bonus that happens only if the card is at least the Nth card played this turn, counting itself. Potions do not count. It rewards playing many cheap cards, which suits the Bellkeeper's Copper Splinters.
+- Fights whose starting deck has no Pealing card keep no play count, so older fights and replays keep their exact saved state. No card may create a Pealing card.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 286 Bellkeeper, 216 Mothbinder, 219 Glasswright, 176 Starreader, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It suggested rejecting a created Pealing card, testing the upgraded Call Change and Quarter Peal thresholds, base Plain Hunt played first and the potion step, adding up filler costs in the bot, counting Splinter powers as cheap cards, and clearer lab help text. All were done.
+- The first values lost about 7 points (1,086 against 1,365 of 4,200, seeds 40000–44199). Lower thresholds and stronger cards brought that to about 1 point down. The bot played Pealing cards greedily, often first, so `tests/tactical_policy.gd` now holds a Pealing card back while enough cheaper cards fit in the Energy left, and plays a card first when it brings a waiting bonus within reach. This changes nothing for decks without Pealing cards. Round of Bells became a two-hit attack.
+
+| Final values | v107 | v108 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 (tuning range) | 1,365 of 4,200 (32.5%) | 1,397 of 4,200 (33.3%) |
+| Final measure, Bellkeeper, 60000–64199 | 1,242 of 4,200 (29.6%) | 1,433 of 4,200 (34.1%) |
+| Pilgrim, Bellkeeper, 52000–56199 | 4,021 of 4,200 (95.7%) | 4,038 of 4,200 (96.1%) |
+| Final measure with replay and save checks, 31400–31495 | 39 of 96 | 34 of 96 |
+| Pilgrim with replay and save checks, 31400–31495 | 95 of 96 | 93 of 96 |
+
+- The fresh range gains about 4.5 points and the tuning range about 1 point. Part of the gain is the smarter bot rather than the cards, since a human already orders cards this way. The 96-seed report swings much more and goes the other way; read the 4,200-seed rows. A second fresh range (70000–74199) gave 1,267 against 1,451 before the last small bot fix. The other characters' pools are unchanged. The Bellkeeper now sits near the Mothbinder, about 34%.
+- Bots draft Grandsire, Rope Sally, Change Ringer and Plain Hunt often, and rarely take Tenor Strike. Judge Tenor Strike in human play.
+
+| Card | Reward offers, Final measure (31400–31495) | Drafted |
+|---|---:|---:|
+| Change Ringer | 24 | 15 |
+| Rope Sally | 35 | 24 |
+| Tenor Strike | 24 | 5 |
+| Call Change | 15 | 7 |
+| Round of Bells | 28 | 13 |
+| Plain Hunt | 23 | 15 |
+| Grandsire | 11 | 11 |
+| Quarter Peal | 7 | 5 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
+## December 15, 2026 — Rotsilk cards
+
+- Campaign version 107 adds eight Mothbinder cards, for 68 of 75. They add a new condition, Festering: a bonus that happens only while any living enemy has at least that much Poison. It gives the Mothbinder's Poison cards a payoff that does not depend on Follow.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 216 Mothbinder, 219 Glasswright, 176 Starreader, 242 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It found that the combat lab's Festering badge ignored Poison the same card applies first, that Blight Barb+ and Rot Lure+ always met their own Festering check, that the bot did not count Poison inside a Festering bonus, and some weak test names and gaps. All were fixed: the two upgrades now apply less Poison than their threshold, and the tests cover every upgrade's bonus and check that a restored campaign fight replays a Festering bonus.
+- The Mothbinder already wins the most Final measure campaigns, so the batch was tuned to stay close to even. The first values gained about 1 to 2 points; the upgrade fix trimmed that.
+
+| Final values, fresh seeds | v106 | v107 |
+|---|---:|---:|
+| Final measure, Mothbinder, 60000–64199 | 1,413 of 4,200 (33.6%) | 1,464 of 4,200 (34.9%) |
+| Final measure, Mothbinder, 70000–74199 | 1,415 of 4,200 (33.7%) | 1,465 of 4,200 (34.9%) |
+| Final measure with replay and save checks, 31200–31295 | 28 of 96 | 40 of 96 |
+| Pilgrim with replay and save checks, 31200–31295 | 88 of 96 | 91 of 96 |
+
+- The gain is about 1 point on two fresh ranges of 4,200 seeds. The 96-seed report swings much more and should not be read as the size of the change. The other characters' pools are unchanged.
+- Bots draft Blight Barb, Rot Lure, Creeping Rot and the two rares almost every time, and almost never take Puffball or Spore Quilt. Judge Puffball in human play.
+
+| Card | Reward offers, Final measure (31200–31295) | Drafted |
+|---|---:|---:|
+| Blight Barb | 23 | 21 |
+| Spore Quilt | 38 | 10 |
+| Puffball | 39 | 1 |
+| Rot Lure | 24 | 21 |
+| Mildew Shroud | 23 | 14 |
+| Creeping Rot | 14 | 11 |
+| Bloomburst | 7 | 5 |
+| Deep Rot | 10 | 10 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
 ## December 15, 2026 — Brimwork cards
 
 - Campaign version 106 adds eight Glasswright cards, for 68 of 75. They add a new condition, Brimming: a bonus that happens only while you hold at least that much Heat, without spending it. Temper spends Heat and Cold needs none, so Brimming rewards saving Heat instead.

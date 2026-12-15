@@ -184,6 +184,30 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## More Tideworks and Kilnward events
+
+Version 111 adds five events to each of the Tideworks and the Kilnward, so each region rotates nine. The room seed determines the event and each offer. Version 110 and older runs keep their original rotations.
+
+| Event | Region | Choices |
+|---|---|---|
+| The Salvage Barge | Tideworks | Lose 11 HP for the named unowned relic. Or lose 4 HP to gain 32 gold. |
+| The Brine Font | Tideworks | Spend a chosen potion to gain 6 maximum HP and recover 6 HP. Or pay 18 gold to recover 12 HP. |
+| The Pilot’s Chart | Tideworks | Turn a chosen card into a random class card and gain 18 gold. Or pay 38 gold to add the named upgraded neutral card. |
+| The Wrecker’s Lantern | Tideworks | Lose 8 maximum HP for the named unowned relic. Or lose 5 HP to remove a chosen card. |
+| The Gull Market | Tideworks | Remove a chosen upgraded card for 35 gold. Or pay 22 gold for the named potion. |
+| The Slag Heap | Kilnward | Lose 7 HP to gain 18 gold and the named potion. Or pay 26 gold for the named potion. |
+| The Apprentice’s Bench | Kilnward | Lose 7 HP to turn a chosen card into a random upgraded class card. Or pay 36 gold to add the named upgraded neutral card. |
+| The Bellows Shrine | Kilnward | Lose 7 HP to gain 4 maximum HP. Or remove a chosen card and recover 7 HP. |
+| The Ash Cartographer | Kilnward | Give up a chosen relic for 75 gold. Or pay 56 gold for the named unowned relic. |
+| The Quench Barrel | Kilnward | Lose 9 HP to upgrade 2 random cards. Or recover 9 HP. |
+
+- Every event can be left for free, and you must survive any HP payment.
+- Merchants still lie ahead in these regions, so several of these events pay in gold, unlike the Mute Belfry's.
+- The Chart sells one seeded upgrade from Waypost Lantern, Anchor Pin, Crossing Toll and Shelter Roll. The Bench sells one from Coal Mark, Traveling Forge, Rivet Burst and Bulwark Lash.
+- A relic that paid out when you took it, or that came with a price, cannot be sold to the Cartographer.
+- A removal or sale needs at least two cards in the deck.
+- Healing stops at the maximum HP you had before the event raised it.
+
 ## Mute Belfry events
 
 Version 105 rotates Mute Belfry event rooms among the last bellrope, the region's old three-choice bargain, and eight new events. The room seed determines the event and each offer.
@@ -841,6 +865,133 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - **Kept Block** effects work only if Set carried some Block into this turn. Later losing that Block does not turn them off.
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
+
+## Lodestar cards
+
+Campaign version 114 adds the last seven Starreader cards, for 75 of 75. Version 113 and older journals keep their original card pool. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Low Star | Attack, common, 0 | Deal 3 damage. Fulfilled: deal 4 more. | 5, then 5 |
+| Harbor Lamp | Skill, common, 1 | Gain 6 Block. Aligned 2: gain 1 Energy. | 9 Block |
+| Slow Meteor | Attack, common, 1 | Deal 5 damage. Far Omen: deal 8 damage to every enemy. | 7, then 11 |
+| Lamplighter | Skill, uncommon, 1 | Gain 5 Block. Fulfilled: gain 5 more. Aligned 1: draw 1 card. | 7, then 7 |
+| Night Tally | Skill, uncommon, 0 | Gain 3 Block. Far Omen: gain 1 Energy. Aligned 2: draw 2 cards. | 6 Block |
+| Daybreak Volley | Attack, rare, 2 | Deal 9 damage to every enemy. Fulfilled: deal 9 more to every enemy. | 12, then 11 |
+| Sky Unbound | Skill, rare, 1, Exhaust | Unseal every Omen. Fulfilled: gain 1 Energy and draw 2 cards. | Costs 0 |
+
+- Sky Unbound Unseals before it checks Fulfilled, so an Omen it releases counts. With no Omen waiting and none resolved this turn, it gives no bonus.
+- Lamplighter pays most when one Omen has already resolved this turn and another still waits, such as a Far Omen.
+- Night Tally's own Far Omen counts toward its Aligned check, so one other waiting Omen is enough.
+
+## Eclosion cards
+
+Campaign version 113 adds the last seven Mothbinder cards, completing its 75. Version 112 and older journals keep their original card pool. They mix the Mothbinder's earlier ideas, Follow, Dimmed, Festering, Weak, Poison and Dust Motes, and add no new rule.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Gauze Jab | Attack, common, 1 | Deal 7 damage. Dimmed: add a Dust Mote to your hand. | 10 damage |
+| Ash Veil | Skill, common, 1 | Gain 6 Block. Dimmed: apply 1 Poison to every enemy. | 8 Block, 2 Poison |
+| Pupal Shell | Skill, common, 0 | Add a Dust Mote to your hand. Festering 3: gain 5 Block. | 7 Block |
+| Wither Lash | Attack, uncommon, 1 | Deal 4 damage to every enemy. Follow a Skill: apply 1 Weak to every enemy. | 6 damage |
+| Molting | Skill, uncommon, 1 | Apply 1 Weak to every enemy. Follow a Skill: draw 2 cards. | 2 Weak |
+| Imago | Attack, rare, 2 | Deal 16 damage. Dimmed: apply 6 Poison to the target. | 20 damage, 8 Poison |
+| Final Molt | Skill, rare, 1 | Apply 3 Poison to every enemy. Dimmed: draw 2 cards. | 4 Poison |
+
+- Dimmed checks for any living Weak enemy, not only the target, so Imago can poison a target that is not Weak itself.
+- The Weak from Molting or Wither Lash counts for any Dimmed card played after it.
+
+## Recasting cards
+
+Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. Version 111 and older journals keep their original card pool. They mix the Bellkeeper's earlier ideas, Held, Wind, Cracked, Pealing and Copper Splinters, and add no new rule.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Muted Clapper | Skill, common, 0, Retain | Gain 3 Block, plus 2 for each turn held, up to 6 more. Cracked: draw 1 card. | 5 Block, plus 2 a turn up to 8 |
+| Opening Round | Attack, common, 1 | Deal 7 damage. Pealing 2: add a Copper Splinter to your hand. | 10 damage |
+| Swarf Shield | Skill, common, 0 | Gain 2 Block. Cracked: add a Copper Splinter to your hand. | 4 Block |
+| Shatter Toll | Attack, uncommon, 1 | Deal 5 damage to every enemy. Cracked: deal 3 more to every enemy. | 7, then 4 |
+| Rewind the Frame | Skill, uncommon, 1 | Gain 6 Block. Wind 1. Cracked: draw 1 card. | 8 Block, Wind 2 |
+| Founder's Bell | Attack, rare, 2, Retain | Deal 12 damage, plus 6 for each turn held, up to 24 more. Cracked: draw 1 card. | 15, plus 7 a turn up to 28; Cracked draws 2 |
+| Last Change | Skill, rare, 1, Exhaust | Apply 1 Vulnerable to every enemy. Add 2 Copper Splinters to your hand. | Costs 0 |
+
+- Each Cracked effect checks for a living Vulnerable enemy when it resolves, after the card's earlier effects. Founder's Bell draws even when a different enemy from its target is the Vulnerable one, and not when its hit killed the only Vulnerable enemy.
+- Wind from Rewind the Frame or any other card counts as held turns for Muted Clapper and Founder's Bell, like every Retain card.
+
+## Annealing cards
+
+Campaign version 110 adds seven Glasswright cards, completing its 75. Version 109 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Bulwark Lens | Skill, common, 1 | Gain 8 Block. Annealed 10: draw 1 card. | 9 Block; Annealed draws 2 |
+| Hot Slab | Attack, common, 1 | Deal 7 damage. Gain 1 Heat. Annealed 6: deal 5 more. | 9, then 7 |
+| Marver | Skill, common, 0 | Gain 4 Block. Annealed 8: gain 2 Heat. | 6 Block |
+| Stress Crack | Attack, uncommon, 1 | Deal 5 damage to every enemy. Annealed 8: deal 5 more to every enemy. | 7, then 6 |
+| Annealing Oven | Skill, uncommon, 1 | Gain 9 Block. Gain 1 Heat. Annealed 12: gain 1 Energy. | 11 Block; Annealed also draws 1 |
+| Lehr | Attack, rare, 2 | Deal 16 damage. Annealed 12: deal 16 more. | 20, then 20 |
+| Toughened Pane | Skill, rare, 1, Exhaust | Gain 12 Block. Annealed 16: gain 2 Energy and draw 2 cards. | 15 Block; Annealed draws 3 |
+
+- **Annealed N** effects work only if you hold at least N Block when they resolve. The check happens in the card's own order, so Block the same card gave first counts, with Dexterity. The check spends no Block.
+- Block kept from last turn counts. Set Block waiting for next turn does not, because you do not hold it yet.
+- No card meets its own Annealed check from 0 Block, upgraded or not.
+
+## Alignment cards
+
+Campaign version 109 adds eight Starreader cards, for 68 of 75. Version 108 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Sextant Cut | Attack, common, 1 | Deal 7 damage. Aligned 1: deal 4 more. | 9, then 6 |
+| Orrery Ward | Skill, common, 1 | Gain 7 Block. Aligned 1: gain 4 more Block. | 9, then 6 |
+| Hung Lantern | Skill, common, 0 | Draw 1 card. Omen: gain 5 Block. | 8 Block |
+| Transit | Attack, uncommon, 1 | Deal 5 damage. Omen: deal 5 damage to that enemy. Aligned 2: draw 2 cards. | 7, then 7 |
+| Starwheel | Attack, uncommon, 1 | Deal 4 damage to every enemy. Aligned 2: deal 6 more to every enemy. | 6, then 7 |
+| Azimuth | Skill, uncommon, 1 | Gain 8 Block. Aligned 1: apply 1 Weak to every enemy. | 11 Block |
+| Grand Cross | Attack, rare, 2 | Deal 15 damage. Aligned 3: deal 15 more. | 19, then 18 |
+| Zenith | Skill, rare, 0, Exhaust | Omen: gain 1 Energy. Aligned 2: gain 2 Energy. | Omen gains 2 Energy |
+
+- **Aligned N** effects work only if at least N Omens are waiting when they resolve. The check happens in the card's own order, so an Omen the same card sets first counts.
+- Far Omens and copied Omens count while they wait. An Omen released by Unseal or resolved at dawn no longer counts. Ordinary Omens resolve at the next dawn, so in practice the count is this turn's Omens plus any Far Omen still waiting.
+- No card meets its own Aligned check: Transit and Zenith each set one Omen and need two.
+
+## Pealwork cards
+
+Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. Version 107 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Change Ringer | Attack, common, 1 | Deal 7 damage. Pealing 2: deal 4 more. | 9, then 6 |
+| Rope Sally | Skill, common, 1 | Gain 7 Block. Pealing 2: gain 4 more Block. | 9, then 6 |
+| Tenor Strike | Attack, common, 0 | Deal 4 damage. Pealing 3: draw 1 card. | 6 damage |
+| Call Change | Skill, uncommon, 0 | Add a Copper Splinter to your hand. Pealing 3: gain 1 Energy. | 2 Splinters |
+| Round of Bells | Attack, uncommon, 1 | Deal 3 damage twice. Pealing 3: deal 3 damage twice more. | 4 twice, then 4 twice |
+| Plain Hunt | Skill, uncommon, 1 | Gain 8 Block. Pealing 2: apply 1 Vulnerable to every enemy. | 11 Block |
+| Grandsire | Attack, rare, 2 | Deal 20 damage. Pealing 4: deal 12 more. | 25, then 14 |
+| Quarter Peal | Skill, rare, 0, Exhaust | Draw 2 cards. Pealing 4: gain 2 Energy. | Draw 3 |
+
+- **Pealing N** effects work only if this card is at least the Nth card you have played this turn, counting itself. The count starts again at the start of each turn. Potions do not count; Copper Splinters and every other card do.
+- Every threshold is at least 2, so a Pealing card played first never gets its bonus.
+- No card can create a Pealing card in a fight, because the count is kept only in fights whose starting deck holds one. Older fights keep their exact saved state.
+
+## Rotsilk cards
+
+Campaign version 107 adds eight Mothbinder cards, for 68 of 75. Version 106 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Blight Barb | Attack, common, 1 | Deal 5 damage. Apply 2 Poison. Festering 3: deal 4 more. | 7, then 6 |
+| Spore Quilt | Skill, common, 1 | Gain 6 Block. Festering 3: gain 4 more Block. | 8, then 5 |
+| Puffball | Skill, common, 0 | Apply 1 Poison to every enemy. Festering 4: draw 1 card. | 2 Poison each |
+| Rot Lure | Skill, uncommon, 1 | Apply 4 Poison. Festering 6: gain 1 Energy. | 5 Poison |
+| Mildew Shroud | Skill, uncommon, 1 | Gain 8 Block. Festering 4: apply 1 Weak to every enemy. | 11 Block |
+| Creeping Rot | Attack, uncommon, 1 | Deal 5 damage to every enemy. Festering 4: apply 2 Poison to every enemy. | 7 damage, 3 Poison |
+| Bloomburst | Attack, rare, 2 | Deal 14 damage. Festering 8: deal 10 more. | 18, then 13 |
+| Deep Rot | Skill, rare, 1, Exhaust | Apply 5 Poison. Festering 10: gain 2 Energy and draw 1 card. | 7 Poison |
+
+- **Festering N** effects work only if any living enemy has at least N Poison when they resolve. The check happens in the card's own order, so Poison the same card applies first counts.
+- The enemy holding the Poison need not be the one you target. Bloomburst can hit one enemy because another is badly Poisoned. Poison on a defeated enemy does not count.
+- No upgrade meets its own Festering check from zero Poison, so each one still asks for setup.
 
 ## Brimwork cards
 
