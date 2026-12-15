@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Campaign combat sound
+
+- Campaign fights and the combat demo now play the vertical slice's synthesized sounds, mapped from the events of each accepted command by `battle_sounds.gd`, over the slice's ambience. Route map buttons click. Sounds go through the Music and SFX buses, so the Settings volumes apply.
+- `tests/test_battle_sounds.gd` adds 12 checks: the sound and timing for each kind of event, the cap of 14 sounds on a long chain that still keeps every kind, and 20 seeded fights where all 1,371 cues name sounds that exist. The act screen, combat display, slice, settings and Mothbinder suites still pass.
+- Not done: there is still no music for the acts or bosses, and no distinct sounds per character or enemy. The sounds were not listened to in this pass, because the test machine has no audio device.
+
 ## December 15, 2026 — Settings
 
 - A Settings window on the route map and combat screen sets full screen or a window size, interface size, animation speed, reduced motion, and master, music and sound effect volumes. F11 switches full screen on the map, combat and vertical slice screens. The vertical slice reads the same settings, and its sounds now play through separate music and sound effect buses.
