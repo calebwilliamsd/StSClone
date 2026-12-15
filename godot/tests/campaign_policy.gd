@@ -83,6 +83,13 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"block_shards": score += (amount + minf(effect.limit, effect.bonus * _shard_sources(visible.deck) * 0.9)) * defensive + 2.0
 			"turn_shard": score += amount * (4.2 + minf(3.0, _shard_payoffs(visible.deck) * 0.8))
 			"on_shard": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.6 * _shard_sources(visible.deck))
+			"wax": score += amount * minf(3.0, 0.4 + _omen_cards(visible.deck) * 0.18)
+			"turn_wax": score += amount * minf(7.0, 1.0 + _omen_cards(visible.deck) * 0.45)
+			"burn": score -= 1.0
+			"attack_burnt": score += (amount + minf(effect.limit, effect.bonus * minf(2.0, _omen_cards(visible.deck) * 0.22))) * 0.56
+			"area_burnt": score += amount + minf(effect.limit, effect.bonus * minf(3.0, _omen_cards(visible.deck) * 0.22))
+			"block_burnt": score += (amount + minf(effect.limit, effect.bonus * minf(2.0, _omen_cards(visible.deck) * 0.22))) * defensive
+			"on_burn": score += 0.5 + _effect_value(effect.effects, visible) * minf(4.0, 0.4 * _kind_cards(visible.deck, ["burn"]) + 0.1 * _omen_cards(visible.deck))
 			"kept_heat": score += minf(5.0, 0.9 * _set_cards(visible.deck)) * 4.0 / amount
 			"heat_cap": score += amount * minf(2.0, 0.3 * _heat_spenders(visible.deck) + 0.2 * _kind_cards(visible.deck, ["attack_heat", "block_heat", "area_vent", "brim"]))
 			"turn_mote": score += amount * (4.2 + minf(3.0, _mote_payoffs(visible.deck) * 0.8))
@@ -349,6 +356,8 @@ const PLAN_KINDS := {
 	"molt": ["pupate", "attack_emerged", "on_emerge"],
 	"inferno": ["attack_heat", "block_heat", "heat_cap", "double_heat", "area_vent", "brim", "temper_blast", "opening_heat"],
 	"shards": ["attack_shards", "area_shards", "block_shards", "on_shard", "turn_shard"],
+	"clockwork": ["wax", "turn_wax"],
+	"pyre": ["burn", "attack_burnt", "area_burnt", "block_burnt", "on_burn"],
 	"anneal": ["set_block", "turn_set", "kept", "kept_blast", "annealed", "kept_heat"],
 }
 
@@ -360,6 +369,11 @@ func _plans(card: Dictionary) -> Array:
 			found.append(plan)
 	if "poison" not in found and _applies_status(card.effects, "poison"):
 		found.append("poison")
+	# Every Omen feeds Wax and Burn.
+	if card.effects.any(func(effect): return effect.kind == "omen"):
+		for plan in ["clockwork", "pyre"]:
+			if plan not in found:
+				found.append(plan)
 	if "shards" not in found and JSON.stringify(card.effects).contains(Rules.SHARD):
 		found.append("shards")
 	return found

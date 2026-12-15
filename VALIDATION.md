@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Starreader rework (version 120)
+
+- Thirteen Starreader cards were rebuilt around two new uses for the Omen queue. **Wax** raises the damage and Block of every waiting Omen (Moonwash, Winding Key, Brass Pinion, Escapement, Long Fuse, Overwind, and Clockwork Heaven at the end of each turn). **Burn** removes Omens from the front without resolving them, and a Far Omen counts as two (Kindle the Chart, Ash Ward, Wildfire Map, Burn the Chart). Ember Almanac waxes the Omens left after a burn and Pyre of Stars hits every enemy for each Omen burned, so the two plans feed each other and the Far Omen cards.
+- `test_starreader.gd` still passes all 250 checks against version 119's cards through `card_revisions.gd`. `test_star_chart.gd` adds 17 checks for the new rules and cards, including a replay and save check.
+- `bench_card_pool.gd` on Final measure from seed 5000, 1,000 seeds: version 119 won 26.9%; the first build of version 120 won 21.5% (400 seeds). Wax amounts and Burn payoffs were raised a little and starting HP rises from 61 to 65, for 26.0% (260 of 1,000).
+
 ## December 15, 2026 — Glasswright rework (version 119)
 
 - Eighteen Glasswright cards were rebuilt around a third plan beside Temper/Kept Block and Heat: **Glass Shards**, free 4-damage attacks that exhaust. Polish the Bevel, Undercut, Bright Seam, Cinder Etch, Set the Mold, Sun Furnace and the Temper, Kept and Brim bonuses on Quench Seal, Afterglow and Rivet Lens make Shards. Glass Filament, Deadlight Lens, Flue Draft, Glass Umbrella and Blowback grow with each Shard played this fight. Laminate (Block per Shard) and Set the Mold (Heat per Shard) tie Shards to the Block and Heat plans, Thermal Mass turns kept Block into Heat each turn, and Refractory Shell raises the Heat cap above 6.

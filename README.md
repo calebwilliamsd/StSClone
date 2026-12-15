@@ -168,6 +168,8 @@ From version 118 the Mothbinder's cards follow three plans that work together. *
 
 From version 119 the Glasswright gains a third plan. **Glass Shards** are free attacks that deal 4 and exhaust. Many cards make them, some cards hit or block harder for each Shard played this fight, Laminate gives Block and Set the Mold gives Heat whenever you play one. **Thermal Mass** turns kept Block into Heat each turn, and **Refractory Shell** raises the Heat cap above 6.
 
+From version 120 the Starreader has two new ways to use its Omens. **Wax** makes every waiting Omen deal and block more, and Clockwork Heaven waxes them at the end of each turn. **Burn** removes Omens without resolving them to power a card; a Far Omen counts as two. Ember Almanac and Pyre of Stars reward each Omen burned.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

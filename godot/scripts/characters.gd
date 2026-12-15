@@ -47,6 +47,9 @@ const GLASSWRIGHT_VITALITY_HP := 6
 # The Mothbinder's cards were rebuilt around Patterns, Poison and Pupate.
 const MOTHBINDER_BROOD_VERSION := 118
 const GLASS_FURNACE_VERSION := 119
+const STAR_CHART_VERSION := 120
+# From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
+const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
 const MOTHBINDER_BROOD_HP := -6
 const IDS := [BELLKEEPER, GLASSWRIGHT, MOTHBINDER, STARREADER]
@@ -85,6 +88,8 @@ static func starting_max_hp(id: String, version: int) -> int:
 	var bonus := GLASSWRIGHT_VITALITY_HP if id == GLASSWRIGHT and version >= GLASSWRIGHT_VITALITY_VERSION else 0
 	if id == MOTHBINDER and version >= MOTHBINDER_BROOD_VERSION:
 		bonus += MOTHBINDER_BROOD_HP
+	if id == STARREADER and version >= STAR_CHART_VERSION:
+		bonus += STAR_CHART_HP
 	return PROFILES[id].max_hp + bonus
 
 static func available_in(id: Variant, version: int) -> bool:

@@ -1086,6 +1086,10 @@ func _render() -> void:
 			lines.append("%s  ·  Follow %d, +1 Energy and draw 1" % [event.source, event.follows])
 		elif event.kind == "burst_poison":
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
+		elif event.kind == "wax":
+			lines.append("%s  ·  Wax %d on %d Omen%s" % [event.source, event.amount, event.omens, "" if event.omens == 1 else "s"])
+		elif event.kind == "omen_burn":
+			lines.append("Burned %d Omen%s" % [event.omens, "" if event.omens == 1 else "s"])
 		elif event.kind == "turn_shard":
 			lines.append("%s  ·  Create %d Glass Shard%s" % [event.source, event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "turn_mote":
@@ -1754,6 +1758,20 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Deal %d damage\n+%s" % [amount, "the target's Poison" if effect.bonus == 1 else "%d per Poison on target" % effect.bonus])
 			"on_pattern":
 				parts.append("When you complete a Pattern:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
+			"wax":
+				parts.append("Wax %d" % amount)
+			"burn":
+				parts.append("Burn every Omen" if amount >= 20 else "Burn %d Omen%s" % [amount, "" if amount == 1 else "s"])
+			"attack_burnt":
+				parts.append("Deal %d damage\n+%d per Omen burned" % [amount, effect.bonus])
+			"area_burnt":
+				parts.append("Deal %d to all\n+%d per Omen burned" % [amount, effect.bonus])
+			"block_burnt":
+				parts.append("Gain %d Block\n+%d per Omen burned" % [amount, effect.bonus])
+			"turn_wax":
+				parts.append("End of each turn:\nWax %d" % amount)
+			"on_burn":
+				parts.append("Whenever you burn an Omen:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
 			"on_shard":
 				parts.append("When you play a Glass Shard:\n%s" % effect_text(effect.effects, definitions, compact).replace("\n", ", "))
 			"attack_shards":
@@ -2041,10 +2059,14 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nAt the start of each later turn, before drawing."
 	if card.effects.any(func(effect): return effect.kind == "mote_blast"):
 		detail += "\nWorks for every Dust Mote, wherever it came from. Strength does not change the damage."
+	if JSON.stringify(card.effects).contains("\"wax\"") or card.effects.any(func(effect): return effect.kind == "turn_wax"):
+		detail += "\nWax: every waiting Omen deals and blocks that much more."
+	if card.effects.any(func(effect): return effect.kind == "burn"):
+		detail += "\nBurn: remove Omens from the front without resolving them. A Far Omen counts as two."
 	if card.effects.any(func(effect): return effect.kind in ["attack_shards", "area_shards", "block_shards"]):
 		detail += "\nCounts every Glass Shard you have played this fight."
 	if JSON.stringify(card.effects).contains("glassShard") or card.effects.any(func(effect): return effect.kind == "turn_shard"):
-		detail += "\nGlass Shard: 0-cost Attack. Deal 3 damage, Exhaust."
+		detail += "\nGlass Shard: 0-cost Attack. Deal 4 damage, Exhaust."
 	if card.effects.any(func(effect): return effect.kind == "kept_heat"):
 		detail += "\nAt the start of each turn, after Set keeps your Block. Only Block that Set keeps counts."
 	if card.effects.any(func(effect): return effect.kind == "heat_cap"):

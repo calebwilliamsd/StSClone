@@ -32,6 +32,17 @@ static func _fulfilled(effects: Array) -> Dictionary:
 static func _aligned(count: int, effects: Array) -> Dictionary:
 	return {"kind": "aligned", "amount": count, "effects": effects}
 
+# Wax raises the damage and Block of every waiting Omen, this card's own included.
+static func _wax(amount: int) -> Dictionary:
+	return {"kind": "wax", "amount": amount}
+
+# Burn removes Omens from the front without resolving them. A Far Omen counts as two.
+static func _burn(amount: int) -> Dictionary:
+	return {"kind": "burn", "amount": amount}
+
+static func _burnt(kind: String, amount: int, bonus: int, limit: int) -> Dictionary:
+	return {"kind": kind, "amount": amount, "bonus": bonus, "limit": limit}
+
 static func cards() -> Dictionary:
 	return {
 		"starStrike": {
@@ -67,9 +78,9 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("area", 4), _omen([_effect("area", 6)])]}
 		},
 		"starAster": {
-			"name": "Aster Hammer", "type": "attack", "rarity": "rare", "cost": 2,
-			"effects": [_hit(9), _omen([_hit(6, 2)])],
-			"upgrade": {"effects": [_hit(11), _omen([_hit(7, 2)])]}
+			"name": "Overwind", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"effects": [_omen([_hit(8)]), _wax(5)],
+			"upgrade": {"effects": [_omen([_hit(8)]), _wax(7)]}
 		},
 		"starShatter": {
 			"name": "Shatter Dawn", "type": "attack", "rarity": "uncommon", "cost": 1,
@@ -102,19 +113,19 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 6), _omen([_status("self", "dexterity", 2)])]}
 		},
 		"starDew": {
-			"name": "Catch Dew", "type": "skill", "rarity": "uncommon", "cost": 1, "exhaust": true,
-			"effects": [_effect("block", 6), _omen([_effect("heal", 3)])],
-			"upgrade": {"effects": [_effect("block", 8), _omen([_effect("heal", 4)])]}
+			"name": "Ember Almanac", "type": "power", "rarity": "uncommon", "cost": 1,
+			"effects": [{"kind": "on_burn", "amount": 1, "effects": [_wax(2)]}],
+			"upgrade": {"effects": [{"kind": "on_burn", "amount": 1, "effects": [_wax(3)]}]}
 		},
 		"starWash": {
 			"name": "Moonwash", "type": "attack", "rarity": "common", "cost": 1,
-			"effects": [_hit(4), _omen([_status("enemy", "weak", 2)])],
-			"upgrade": {"effects": [_hit(6), _omen([_status("enemy", "weak", 3)])]}
+			"effects": [_hit(5), _omen([_hit(5)]), _wax(2)],
+			"upgrade": {"effects": [_hit(7), _omen([_hit(6)]), _wax(2)]}
 		},
 		"starSplit": {
-			"name": "Split Horizon", "type": "skill", "rarity": "common", "cost": 1,
-			"effects": [_effect("strip_block", 6), _omen([_effect("area", 5)])],
-			"upgrade": {"effects": [_effect("strip_block", 9), _omen([_effect("area", 6)])]}
+			"name": "Kindle the Chart", "type": "attack", "rarity": "common", "cost": 1,
+			"effects": [_burn(1), _burnt("attack_burnt", 7, 7, 14)],
+			"upgrade": {"effects": [_burn(1), _burnt("attack_burnt", 8, 8, 16)]}
 		},
 		"starNorthPin": {
 			"name": "North Pin", "type": "attack", "rarity": "uncommon", "cost": 0, "exhaust": true,
@@ -122,9 +133,9 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_hit(4), _omen([_status("enemy", "vulnerable", 3)])]}
 		},
 		"starEclipse": {
-			"name": "Eclipse Hook", "type": "attack", "rarity": "rare", "cost": 1,
-			"effects": [_hit(2), _omen([{"kind": "attack_guard", "amount": 6, "bonus": 8}])],
-			"upgrade": {"effects": [_hit(3), _omen([{"kind": "attack_guard", "amount": 8, "bonus": 10}])]}
+			"name": "Burn the Chart", "type": "attack", "rarity": "rare", "cost": 2,
+			"effects": [_burn(20), _burnt("area_burnt", 6, 6, 120)],
+			"upgrade": {"effects": [_burn(20), _burnt("area_burnt", 9, 7, 140)]}
 		},
 		"starCrownward": {
 			"name": "Crownward", "type": "skill", "rarity": "common", "cost": 1,
@@ -133,10 +144,10 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 8), _omen([_effect("energy", 1)])]}
 		},
 		"starVesper": {
-			"name": "Vesper Edge", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"name": "Escapement", "type": "attack", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
-			"effects": [_hit(4), _omen([_status("enemy", "weak", 1), _effect("block", 5)])],
-			"upgrade": {"effects": [_hit(6), _omen([_status("enemy", "weak", 1), _effect("block", 7)])]}
+			"effects": [_hit(6), _omen([_effect("block", 6)]), _wax(3)],
+			"upgrade": {"effects": [_hit(8), _omen([_effect("block", 8)]), _wax(4)]}
 		},
 		"starHour": {
 			"name": "Hold the Hour", "type": "skill", "rarity": "uncommon", "cost": 0,
@@ -145,16 +156,16 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 6), _effect("unseal", 1)]}
 		},
 		"starMeridian": {
-			"name": "True Meridian", "type": "power", "rarity": "rare", "cost": 2,
+			"name": "Clockwork Heaven", "type": "power", "rarity": "rare", "cost": 2,
 			"introduced_in": Characters.MERIDIAN_REWARDS_VERSION,
-			"effects": [_effect("block", 3), _status("self", "strength", 1), _omen([_status("self", "strength", 2)])],
-			"upgrade": {"effects": [_effect("block", 5), _status("self", "strength", 1), _omen([_status("self", "strength", 3)])]}
+			"effects": [_effect("turn_wax", 3)],
+			"upgrade": {"cost": 1, "effects": [_effect("turn_wax", 3)]}
 		},
 		"starSignal": {
-			"name": "Dawn Signal", "type": "attack", "rarity": "common", "cost": 0, "exhaust": true,
+			"name": "Brass Pinion", "type": "attack", "rarity": "common", "cost": 0, "exhaust": true,
 			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
-			"effects": [_hit(3), _omen([_effect("block", 3)])],
-			"upgrade": {"effects": [_hit(4), _omen([_effect("block", 5)])]}
+			"effects": [_hit(3), _wax(3)],
+			"upgrade": {"effects": [_hit(4), _wax(4)]}
 		},
 		"starCounterglow": {
 			"name": "Counterglow", "type": "skill", "rarity": "common", "cost": 1,
@@ -169,10 +180,10 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_hit(9), _omen([_status("enemy", "vulnerable", 1), _effect("block", 5)])]}
 		},
 		"starDuskScreen": {
-			"name": "Dusk Screen", "type": "skill", "rarity": "common", "cost": 1,
+			"name": "Winding Key", "type": "skill", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.STARREADER_REWARDS_VERSION,
-			"effects": [_effect("block", 7), _omen([_effect("draw", 1)])],
-			"upgrade": {"effects": [_effect("block", 9), _omen([_effect("draw", 1)])]}
+			"effects": [_effect("block", 6), _wax(3)],
+			"upgrade": {"effects": [_effect("block", 8), _wax(4)]}
 		},
 		"starRechart": {
 			"name": "Rechart", "type": "skill", "rarity": "uncommon", "cost": 0, "exhaust": true,
@@ -217,16 +228,16 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 5), _omen([_effect("energy", 1)])]}
 		},
 		"starFarSeal": {
-			"name": "Far Seal", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"name": "Long Fuse", "type": "skill", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
-			"effects": [_effect("block", 6), _effect("unseal_latest", 1)],
-			"upgrade": {"effects": [_effect("block", 9), _effect("unseal_latest", 1)]}
+			"effects": [_far([_effect("area", 12)]), _wax(2)],
+			"upgrade": {"effects": [_far([_effect("area", 13)]), _wax(3)]}
 		},
 		"starEclipticSweep": {
-			"name": "Ecliptic Sweep", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"name": "Wildfire Map", "type": "attack", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.ASTRAL_VIGIL_REWARDS_VERSION,
-			"effects": [_effect("area", 4), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])],
-			"upgrade": {"effects": [_effect("area", 6), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])]}
+			"effects": [_burn(2), _burnt("area_burnt", 5, 6, 24)],
+			"upgrade": {"effects": [_burn(2), _burnt("area_burnt", 6, 6, 24)]}
 		},
 		"starAstralVigil": {
 			"name": "Astral Vigil", "type": "power", "rarity": "rare", "cost": 1,
@@ -295,10 +306,10 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 11), _fulfilled([_effect("draw", 1)])]}
 		},
 		"starHush": {
-			"name": "Hush Before Dawn", "type": "skill", "rarity": "common", "cost": 1,
+			"name": "Ash Ward", "type": "skill", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
-			"effects": [_effect("block", 7), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])],
-			"upgrade": {"effects": [_effect("block", 10), _omen([{"kind": "area_status", "status": "weak", "amount": 1}])]}
+			"effects": [_burn(1), _burnt("block_burnt", 7, 7, 14)],
+			"upgrade": {"effects": [_burn(1), _burnt("block_burnt", 8, 8, 16)]}
 		},
 		"starReckoning": {
 			"name": "Star Reckoning", "type": "attack", "rarity": "uncommon", "cost": 1,
@@ -319,10 +330,10 @@ static func cards() -> Dictionary:
 			"upgrade": {"effects": [_effect("block", 6), _fulfilled([_effect("energy", 1), _effect("draw", 1)])]}
 		},
 		"starConjunction": {
-			"name": "Great Conjunction", "type": "attack", "rarity": "rare", "cost": 2,
+			"name": "Pyre of Stars", "type": "power", "rarity": "rare", "cost": 1,
 			"introduced_in": Characters.KEPT_STARS_REWARDS_VERSION,
-			"effects": [_effect("area", 7), _omen([_effect("area", 13)])],
-			"upgrade": {"effects": [_effect("area", 9), _omen([_effect("area", 17)])]}
+			"effects": [{"kind": "on_burn", "amount": 1, "effects": [_effect("blast", 5)]}],
+			"upgrade": {"effects": [{"kind": "on_burn", "amount": 1, "effects": [_effect("blast", 7)]}]}
 		},
 		"starFateKept": {
 			"name": "Fate Kept", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
