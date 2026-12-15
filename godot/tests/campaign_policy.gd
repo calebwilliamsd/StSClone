@@ -847,6 +847,12 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)
+		# The Kindred relics (version 127), each built on its character's own plan.
+		"echoClapper", "splinterQuiver", "tollingHammer", "shardstormLens", "overheatedCore", "mirrorKiln", \
+				"silkLoom", "carrionBloom", "chrysalisPin", "candleStub", "tallowCrown", "eclipseGlass":
+			return {"echoClapper": 4.2, "splinterQuiver": 4.4, "tollingHammer": 4.3, "shardstormLens": 4.5,
+				"overheatedCore": 4.2, "mirrorKiln": 4.2, "silkLoom": 4.3, "carrionBloom": 4.2, "chrysalisPin": 4.3,
+				"candleStub": 4.4, "tallowCrown": 4.3, "eclipseGlass": 4.2}[id]
 		# The Wayside relics (version 126).
 		"pruningKnife", "twinMold", "sappersRing", "overchargeCoil", "crowbar":
 			return 4.6
@@ -951,6 +957,12 @@ func boss_reward(visible: Dictionary, offers: Dictionary) -> String:
 					return "bargain"
 			"hungryGrindstone":
 				if visible.gold <= 120:
+					return "bargain"
+			"twinnedSoul":
+				if visible.maxHp >= 56:
+					return "bargain"
+			"hermitsLantern":
+				if visible.gold <= 140:
 					return "bargain"
 			_:
 				return "bargain"

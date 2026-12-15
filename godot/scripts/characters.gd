@@ -59,6 +59,8 @@ const BALLAST_RELICS_VERSION := 124
 const LANTERN_RELICS_VERSION := 125
 # The shared relics from versions 86 to 89 were replaced by the Wayside relics at this version.
 const WAYSIDE_RELICS_VERSION := 126
+# The bargains and the character relics from versions 90 and 91 were replaced by the Kindred relics at this version.
+const KINDRED_RELICS_VERSION := 127
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

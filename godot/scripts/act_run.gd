@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.WAYSIDE_RELICS_VERSION
+const VERSION := Characters.KINDRED_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -267,7 +267,8 @@ func _draftable_cards(owner: String) -> Array:
 func _bargain_offer() -> Variant:
 	var pool := []
 	for id in _relics:
-		if _relics[id].get("bargain", false) and _relics[id].introduced_in <= state.version and not state.relics.has(id):
+		if _relics[id].get("bargain", false) and _relics[id].introduced_in <= state.version and not state.relics.has(id) \
+				and state.version < _relics[id].get("retired_in", 1 << 30):
 			pool.append(id)
 	if pool.is_empty():
 		return null

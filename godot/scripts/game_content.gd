@@ -12,6 +12,7 @@ const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
 const BallastRelics = preload("res://scripts/ballast_relics.gd")
 const LanternRelics = preload("res://scripts/lantern_relics.gd")
 const WaysideRelics = preload("res://scripts/wayside_relics.gd")
+const KindredRelics = preload("res://scripts/kindred_relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -240,6 +241,12 @@ static func relics() -> Dictionary:
 				and relic.get("introduced_in", 0) <= WaysideRelics.RETIRED_THROUGH:
 			relic["retired_in"] = WaysideRelics.WAYSIDE_VERSION
 	result.merge(WaysideRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.get("starter_only", false) and (relic.get("bargain", false) or relic.has("character")) \
+				and relic.get("introduced_in", 0) <= KindredRelics.RETIRED_THROUGH:
+			relic["retired_in"] = KindredRelics.KINDRED_VERSION
+	result.merge(KindredRelics.relics())
 	return result
 
 static func _legacy_relics() -> Dictionary:

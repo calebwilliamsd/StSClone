@@ -4344,7 +4344,7 @@ func _verify_tideglass_rotation() -> void:
 	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
 	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
 	# Version 123 keeps the 150 older relics for saved runs and adds 34 clockwork relics.
-	_check("the relic list reaches the 150 target", Content.relics().size() == 280)
+	_check("the relic list reaches the 150 target", Content.relics().size() == 298)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)
