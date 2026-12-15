@@ -1207,7 +1207,7 @@ func _render_hand(current: Dictionary) -> void:
 			ready = "Cold"
 		elif current.player.has("heat") and _heat_condition_ready(card.effects, int(current.player.heat), "brim"):
 			ready = "Brimming"
-		elif card.effects.any(func(effect): return effect.kind == "fester" and CombatRules.most_poison(current.enemies) >= effect.amount):
+		elif _poison_condition_ready(card.effects, current.enemies):
 			ready = "Festering"
 		elif current.get("kept", 0) > 0 and card.effects.any(func(effect): return effect.kind == "kept"):
 			ready = "Kept"
@@ -1362,6 +1362,19 @@ func _temper_ready(effects: Array, heat: int) -> bool:
 	return _heat_condition_ready(effects, heat, "temper")
 
 # Walks earlier Heat gains in the card so the badge matches the moment the rules check.
+# The badge cannot know the target, so a targeted Poison is assumed to land on
+# the enemy that already has the most. In a one-enemy fight that is exact.
+func _poison_condition_ready(effects: Array, enemies: Array) -> bool:
+	if not enemies.any(func(enemy): return enemy.hp > 0):
+		return false
+	var most := CombatRules.most_poison(enemies)
+	for effect in effects:
+		if effect.get("status", "") == "poison" and effect.kind in ["status", "area_status"] and effect.get("target", "enemy") == "enemy":
+			most += int(effect.amount)
+		elif effect.kind == "fester" and most >= effect.amount:
+			return true
+	return false
+
 func _heat_condition_ready(effects: Array, heat: int, kind: String) -> bool:
 	for effect in effects:
 		if effect.kind == "heat":
@@ -1927,7 +1940,7 @@ Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
 	if card.effects.any(func(effect): return effect.kind == "fester"):
-		detail += "\nFestering: This happens only if one living enemy has at least that much Poison at that point."
+		detail += "\nFestering: This happens only if any living enemy has at least that much Poison at that point, counting Poison this card has already added. The bonus still goes to the enemy you chose."
 	if card.effects.any(func(effect): return effect.kind == "brim"):
 		detail += "\nBrimming: This happens only if you hold at least that much Heat at that point. It spends no Heat."
 	if card.effects.any(func(effect): return effect.kind in CombatRules.HELD_EFFECTS):

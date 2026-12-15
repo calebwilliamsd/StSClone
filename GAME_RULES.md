@@ -842,6 +842,25 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Rotsilk cards
+
+Campaign version 107 adds eight Mothbinder cards, for 68 of 75. Version 106 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Blight Barb | Attack, common, 1 | Deal 5 damage. Apply 2 Poison. Festering 3: deal 4 more. | 7, then 6 |
+| Spore Quilt | Skill, common, 1 | Gain 6 Block. Festering 3: gain 4 more Block. | 8, then 5 |
+| Puffball | Skill, common, 0 | Apply 1 Poison to every enemy. Festering 4: draw 1 card. | 2 Poison each |
+| Rot Lure | Skill, uncommon, 1 | Apply 4 Poison. Festering 6: gain 1 Energy. | 5 Poison |
+| Mildew Shroud | Skill, uncommon, 1 | Gain 8 Block. Festering 4: apply 1 Weak to every enemy. | 11 Block |
+| Creeping Rot | Attack, uncommon, 1 | Deal 5 damage to every enemy. Festering 4: apply 2 Poison to every enemy. | 7 damage, 3 Poison |
+| Bloomburst | Attack, rare, 2 | Deal 14 damage. Festering 8: deal 10 more. | 18, then 13 |
+| Deep Rot | Skill, rare, 1, Exhaust | Apply 5 Poison. Festering 10: gain 2 Energy and draw 1 card. | 7 Poison |
+
+- **Festering N** effects work only if any living enemy has at least N Poison when they resolve. The check happens in the card's own order, so Poison the same card applies first counts.
+- The enemy holding the Poison need not be the one you target. Bloomburst can hit one enemy because another is badly Poisoned. Poison on a defeated enemy does not count.
+- No upgrade meets its own Festering check from zero Poison, so each one still asks for setup.
+
 ## Brimwork cards
 
 Campaign version 106 adds eight Glasswright cards, for 68 of 75. Version 105 and older journals keep their original card pool.

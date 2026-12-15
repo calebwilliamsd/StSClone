@@ -403,7 +403,7 @@ static func cards() -> Dictionary:
 			"name": "Blight Barb", "type": "attack", "rarity": "common", "cost": 1,
 			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
 			"effects": [_hit(5), _status("enemy", "poison", 2), _fester(3, [_hit(4)])],
-			"upgrade": {"effects": [_hit(7), _status("enemy", "poison", 3), _fester(3, [_hit(5)])]}
+			"upgrade": {"effects": [_hit(7), _status("enemy", "poison", 2), _fester(3, [_hit(6)])]}
 		},
 		"mothSporeQuilt": {
 			"name": "Spore Quilt", "type": "skill", "rarity": "common", "cost": 1,
@@ -421,7 +421,7 @@ static func cards() -> Dictionary:
 			"name": "Rot Lure", "type": "skill", "rarity": "uncommon", "cost": 1,
 			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
 			"effects": [_status("enemy", "poison", 4), _fester(6, [_effect("energy", 1)])],
-			"upgrade": {"effects": [_status("enemy", "poison", 6), _fester(6, [_effect("energy", 1)])]}
+			"upgrade": {"effects": [_status("enemy", "poison", 5), _fester(6, [_effect("energy", 1)])]}
 		},
 		"mothMildewShroud": {
 			"name": "Mildew Shroud", "type": "skill", "rarity": "uncommon", "cost": 1,

@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 const Save = preload("res://scripts/run_save.gd")
 
-const EXPECTED_CHECKS := 213
+const EXPECTED_CHECKS := 216
 
 var checks := 0
 var failures := 0
@@ -788,7 +788,7 @@ func _verify_rotsilk(rules: RefCounted) -> void:
 	_play(rules, barb, "mothBlightBarb", 0)
 	_check("Blight Barb hits for 5 and adds 2 Poison, not enough to Fester", foe.hp == 94 and foe.status.poison == 2
 		and not barb.events.any(func(event): return event.kind == "fester"))
-	_check("Blight Barb previews its Festering hit once an enemy has 3 Poison",
+	_check("Blight Barb previews its Festering hit when its own Poison lifts the enemy to 3",
 		rules.preview(barb, _hand(rules, barb, "mothBlightBarb"), 0).map(func(hit): return hit.amount) == [5, 4])
 	_play(rules, barb, "mothBlightBarb", 0)
 	_check("the Poison Blight Barb adds counts toward its own Festering hit", foe.hp == 85 and foe.status.poison == 4
@@ -852,7 +852,7 @@ func _verify_rotsilk(rules: RefCounted) -> void:
 	_check("Deep Rot gives 2 Energy and draws 1 at 10 Poison", deep.enemies[0].status.poison == 10 and deep.energy == 12
 		and deep.piles.hand.size() == 1 and deep.piles.hand[0].card == "mothNick")
 
-	for case in [["mothBlightBarb", 87, 0, 3], ["mothSporeQuilt", 99, 8, 0], ["mothRotLure", 99, 0, 6], ["mothMildewShroud", 99, 11, 0],
+	for case in [["mothBlightBarb", 92, 0, 2], ["mothSporeQuilt", 99, 8, 0], ["mothRotLure", 99, 0, 5], ["mothMildewShroud", 99, 11, 0],
 			["mothCreepingRot", 92, 0, 0], ["mothBloomburst", 81, 0, 0], ["mothDeepRot", 99, 0, 7]]:
 		var better := _rot_fight(rules, [{"card": case[0], "upgraded": true}])
 		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
@@ -860,7 +860,23 @@ func _verify_rotsilk(rules: RefCounted) -> void:
 	var hot := _rot_fight(rules, [{"card": "mothBlightBarb", "upgraded": true}])
 	hot.enemies[0].status.poison = 1
 	_play(rules, hot, "mothBlightBarb", 0)
-	_check("Blight Barb+ hits 7 and 5 once its Poison reaches 3", hot.enemies[0].hp == 87)
+	_check("Blight Barb+ hits 7 and 6 once its Poison reaches 3", hot.enemies[0].hp == 86 and hot.enemies[0].status.poison == 3)
+	var lure_up := _rot_fight(rules, [{"card": "mothRotLure", "upgraded": true}, {"card": "mothRotLure", "upgraded": true}])
+	_play(rules, lure_up, "mothRotLure", 0)
+	var spent: int = lure_up.energy
+	_play(rules, lure_up, "mothRotLure", 0)
+	_check("Rot Lure+ adds 5 Poison and refunds only once 6 is reached", spent == 11 and lure_up.energy == 11 and lure_up.enemies[0].status.poison == 10)
+	var deep_up := _rot_fight(rules, [{"card": "mothDeepRot", "upgraded": true}])
+	deep_up.enemies[0].status.poison = 3
+	deep_up.piles.draw.append({"uid": 952, "card": "mothNick", "upgraded": false})
+	_play(rules, deep_up, "mothDeepRot", 0)
+	_check("Deep Rot+ reaches 10 Poison from 3 and pays 2 Energy and a card", deep_up.energy == 13 and deep_up.piles.hand.size() == 1)
+	var puff_up := _rot_fight(rules, [{"card": "mothPuffball", "upgraded": true}], "rookery")
+	puff_up.enemies[0].status.poison = 2
+	puff_up.piles.draw.append({"uid": 953, "card": "mothNick", "upgraded": false})
+	_play(rules, puff_up, "mothPuffball")
+	_check("Puffball+ Poisons every enemy for 2 and can reach 4 by itself", puff_up.enemies[0].status.poison == 4
+		and puff_up.enemies[1].status.poison == 2 and puff_up.piles.hand.size() == 1)
 
 	var aims := _rot_fight(rules, ["mothBlightBarb", "mothSporeQuilt", "mothMildewShroud", "mothPuffball", "mothRotLure"])
 	_check("Blight Barb and Rot Lure need a target; Spore Quilt, Mildew Shroud and Puffball do not",
@@ -906,7 +922,8 @@ func _verify_rotsilk(rules: RefCounted) -> void:
 			era.dispatch(combat, {"type": "end"})
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v107 campaign fight with Rotsilk cards restores exactly", restored.ok and restored.combat == combat
-		and combat.events.any(func(event): return event.kind == "play" and event.card in ["Blight Barb", "Rot Lure", "Puffball", "Deep Rot"]))
+		and combat.events.any(func(event): return event.kind == "play" and event.card in ["Blight Barb", "Rot Lure", "Puffball", "Deep Rot"])
+		and combat.events.any(func(event): return event.kind == "fester"))
 
 func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.MOTHBINDER)
