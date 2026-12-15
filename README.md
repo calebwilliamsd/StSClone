@@ -232,6 +232,12 @@ The full Carillon fight is recorded locally at `dist/Bellwrought-3D-Polish.mp4` 
 
 ## Verify
 
+On GitHub, every push to main and every pull request runs all Godot test suites and the JavaScript reference tests (`.github/workflows/tests.yml`). To run every Godot suite at once on Linux or macOS, or in Git Bash on Windows:
+
+```bash
+tools/run_godot_tests.sh /path/to/godot
+```
+
 Run from this folder:
 
 ```powershell

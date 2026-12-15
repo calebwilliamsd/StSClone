@@ -2,6 +2,11 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Automatic tests on GitHub
+
+- `tools/run_godot_tests.sh` runs all 20 Godot test suites headless and fails on any failed check, script error, non-zero exit or a suite that stalls past 15 minutes. All 20 passed here in about 3.5 minutes on Linux with Godot 4.7.2; the oath ladder suite takes the longest, about 106 seconds.
+- `.github/workflows/tests.yml` runs that script and `node lab.mjs test` on every push to main and every pull request, with Godot cached between runs. The long balance probes and benches are not part of it.
+
 ## December 15, 2026 — Achievements and statistics
 
 - The run ledger now keeps lifetime statistics for each character (runs, wins, furthest act, hardest oath won, fewest rooms in a win, Underworks wins) and 17 achievements with the date each was earned. The **Run history** button is now **Records**, which shows statistics, every achievement (earned or locked) and recent runs. A run that earns an achievement names it on the route map.
