@@ -344,6 +344,48 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.PEALWORK_REWARDS_VERSION,
 			"effects": [_effect("draw", 2), _peal(4, [_effect("energy", 2)])],
 			"upgrade": {"effects": [_effect("draw", 3), _peal(4, [_effect("energy", 2)])]}
+		},
+		"mutedClapper": {
+			"name": "Muted Clapper", "type": "skill", "rarity": "common", "cost": 0, "retain": true,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_held("block_held", 3, 2, 6), _cracked([_effect("draw", 1)])],
+			"upgrade": {"effects": [_held("block_held", 5, 2, 8), _cracked([_effect("draw", 1)])]}
+		},
+		"openingRound": {
+			"name": "Opening Round", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_effect("attack", 7), _peal(2, [_splinters(1)])],
+			"upgrade": {"effects": [_effect("attack", 10), _peal(2, [_splinters(1)])]}
+		},
+		"swarfShield": {
+			"name": "Swarf Shield", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_effect("block", 2), _cracked([_splinters(1)])],
+			"upgrade": {"effects": [_effect("block", 4), _cracked([_splinters(1)])]}
+		},
+		"shatterToll": {
+			"name": "Shatter Toll", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_effect("area", 5), _cracked([_effect("area", 3)])],
+			"upgrade": {"effects": [_effect("area", 7), _cracked([_effect("area", 4)])]}
+		},
+		"rewindTheFrame": {
+			"name": "Rewind the Frame", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _effect("wind", 1), _cracked([_effect("draw", 1)])],
+			"upgrade": {"effects": [_effect("block", 8), _effect("wind", 2), _cracked([_effect("draw", 1)])]}
+		},
+		"foundersBell": {
+			"name": "Founder's Bell", "type": "attack", "rarity": "rare", "cost": 2, "retain": true,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [_held("attack_held", 12, 6, 24), _cracked([_effect("draw", 1)])],
+			"upgrade": {"effects": [_held("attack_held", 15, 7, 28), _cracked([_effect("draw", 2)])]}
+		},
+		"lastChange": {
+			"name": "Last Change", "type": "skill", "rarity": "rare", "cost": 1, "exhaust": true,
+			"introduced_in": Characters.RECASTING_REWARDS_VERSION,
+			"effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}, _splinters(2)],
+			"upgrade": {"cost": 0, "effects": [{"kind": "area_status", "status": "vulnerable", "amount": 1}, _splinters(2)]}
 		}
 	}
 
@@ -378,5 +420,9 @@ static func deck_presets() -> Dictionary:
 		"pealwork": [
 			"changeRinger", "ropeSally", "tenorStrike", "callChange", "roundOfBells", "plainHunt", "grandsire", "quarterPeal",
 			"tearTheClapper", "spareCasting", "closeShutters", "bellHammer", "wedgeStrike", "hookAndBrace"
+		],
+		"recasting": [
+			"mutedClapper", "openingRound", "swarfShield", "shatterToll", "rewindTheFrame", "foundersBell", "lastChange",
+			"ringTheFault", "closeShutters", "hookAndBrace", "bellHammer", "tearTheClapper", "spareCasting", "wedgeStrike"
 		]
 	}

@@ -2,6 +2,23 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Recasting cards
+
+- Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. They add no new rule: each mixes earlier Bellkeeper ideas (held Retain cards, Wind, Cracked, Pealing and Copper Splinters).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 324 Bellkeeper, 41 regional event, 257 Glasswright, 219 Starreader, 216 Mothbinder, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Opening Round was a weaker copy of Hairline Tap and Muted Clapper close to Braced Beam; Opening Round now makes a Splinter instead of applying Vulnerable, and Muted Clapper costs 0 with smaller values. It also found a stale card count in `test_combat.gd` and test gaps (a Cracked bonus beside a different Vulnerable enemy, a kill that removes the only Vulnerable enemy, Wind then a held card, Dexterity, the version 111 pool). All were fixed.
+- The first values added over 3 points (1,401 against 1,537 of 4,200), too much for a character already near the top, so they were lowered. Founder's Bell and Last Change were then reworded to fit the card face, which the display check caught.
+- The test bot drafts Swarf Shield and Rewind the Frame almost never. That is a draft-value gap, not a rules defect.
+
+| Final values | v111 | v112 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 (tuning range) | 1,401 of 4,200 (33.4%) | 1,470 of 4,200 (35.0%) |
+| Final measure, Bellkeeper, 60000–64199 | 1,391 of 4,200 (33.1%) | 1,412 of 4,200 (33.6%) |
+| Pilgrim with replay and save checks, Bellkeeper, 32200–32295 | 93 of 96 | 93 of 96 |
+| Final measure with replay and save checks, Bellkeeper, 32200–32295 | 39 of 96 | 33 of 96 |
+
+- Every report run replayed and restored exactly. The 96-seed Final rows swing by several wins between versions on their own; read the 4,200-seed rows for balance.
+
 ## December 15, 2026 — More Tideworks and Kilnward events
 
 - Campaign version 111 adds five events each to the Tideworks and the Kilnward, so each region rotates nine and the game has 27 of 50 events. They reuse the existing event terms; selling a relic for gold at the Ash Cartographer is the one new pairing.

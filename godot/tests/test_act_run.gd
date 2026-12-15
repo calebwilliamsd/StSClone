@@ -886,6 +886,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31800, 96)
 	if "--annealing-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.GLASSWRIGHT, Characters.ANNEALING_REWARDS_VERSION, 31900, 96)
+	if "--recasting-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32200, 96)
+	if "--recasting-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32300, 96)
 	if "--events-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Campaign.REGIONAL_EVENTS_VERSION, 32000, 96)
 	if "--events-fresh-b" in OS.get_cmdline_user_args():

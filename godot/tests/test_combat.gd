@@ -2491,7 +2491,7 @@ func _initialize() -> void:
 	var definitions := Content.cards()
 	var bell_cards := definitions.keys().filter(func(id):
 		return not definitions[id].has("character") and not definitions[id].get("combat_only", false))
-	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 68)
+	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 75)
 	_verify_duet(rules)
 	_verify_sluiceheart(rules)
 	_verify_glaze(rules)

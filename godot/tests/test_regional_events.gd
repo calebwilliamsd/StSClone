@@ -178,11 +178,11 @@ func _verify_versions() -> void:
 		and TIDE_IDS.all(func(id): return id in tide_ids) and KILN_IDS.all(func(id): return id in kiln_ids))
 	_check("the new events start at version 111", Events.TIDEWORKS.filter(func(event): return event.since == Campaign.REGIONAL_EVENTS_VERSION).size() == 5
 		and Events.KILNWARD.filter(func(event): return event.since == Campaign.REGIONAL_EVENTS_VERSION).size() == 5
-		and Run.VERSION == Campaign.REGIONAL_EVENTS_VERSION)
+		and Run.VERSION >= Campaign.REGIONAL_EVENTS_VERSION)
 	var older_only := true
 	var reached := {}
 	for seed in range(80):
-		for version in [Characters.ANNEALING_REWARDS_VERSION, Run.VERSION]:
+		for version in [Characters.ANNEALING_REWARDS_VERSION, Campaign.REGIONAL_EVENTS_VERSION]:
 			var run := Run.new(seed, [], 3, 0, version)
 			for act in range(2):
 				if act > 0:

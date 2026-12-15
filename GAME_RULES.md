@@ -866,6 +866,23 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Recasting cards
+
+Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. Version 111 and older journals keep their original card pool. They mix the Bellkeeper's earlier ideas, Held, Wind, Cracked, Pealing and Copper Splinters, and add no new rule.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Muted Clapper | Skill, common, 0, Retain | Gain 3 Block, plus 2 for each turn held, up to 6 more. Cracked: draw 1 card. | 5 Block, plus 2 a turn up to 8 |
+| Opening Round | Attack, common, 1 | Deal 7 damage. Pealing 2: add a Copper Splinter to your hand. | 10 damage |
+| Swarf Shield | Skill, common, 0 | Gain 2 Block. Cracked: add a Copper Splinter to your hand. | 4 Block |
+| Shatter Toll | Attack, uncommon, 1 | Deal 5 damage to every enemy. Cracked: deal 3 more to every enemy. | 7, then 4 |
+| Rewind the Frame | Skill, uncommon, 1 | Gain 6 Block. Wind 1. Cracked: draw 1 card. | 8 Block, Wind 2 |
+| Founder's Bell | Attack, rare, 2, Retain | Deal 12 damage, plus 6 for each turn held, up to 24 more. Cracked: draw 1 card. | 15, plus 7 a turn up to 28; Cracked draws 2 |
+| Last Change | Skill, rare, 1, Exhaust | Apply 1 Vulnerable to every enemy. Add 2 Copper Splinters to your hand. | Costs 0 |
+
+- Each Cracked effect checks for a living Vulnerable enemy when it resolves, after the card's earlier effects. Founder's Bell draws even when a different enemy from its target is the Vulnerable one, and not when its hit killed the only Vulnerable enemy.
+- Wind from Rewind the Frame or any other card counts as held turns for Muted Clapper and Founder's Bell, like every Retain card.
+
 ## Annealing cards
 
 Campaign version 110 adds seven Glasswright cards, completing its 75. Version 109 and older journals keep their original card pool.
