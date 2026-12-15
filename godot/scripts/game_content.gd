@@ -8,6 +8,7 @@ const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
+const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -204,7 +205,18 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
 	]
 
+# Version 123 retires the oldest shared relics from new runs and adds the clockwork set.
 static func relics() -> Dictionary:
+	var result := _legacy_relics()
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) <= ClockworkRelics.RETIRED_THROUGH:
+			relic["retired_in"] = ClockworkRelics.CLOCKWORK_VERSION
+	result.merge(ClockworkRelics.relics())
+	return result
+
+static func _legacy_relics() -> Dictionary:
 	return {
 		"bankedCrucible": {
 			"name": "Banked Crucible",

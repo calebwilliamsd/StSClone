@@ -74,6 +74,18 @@ const ALCHEMY_TARGET_KINDS := ["skip_move", "steal_strength", "transfer_debuffs"
 const NEXT_TURN_KINDS := ["energy", "draw", "block", "blast", "drain", "lose_hp"]
 # Only fights that hold a potion with one of these kinds keep the alchemy record, so older fights keep their exact state.
 const ALCHEMY_STATE_KINDS := ["replay_turn", "echo_last", "keep_hand", "play_block", "next_turn", "encore_heal", "heal_lost"]
+# The clockwork relics (version 123) may use the alchemy kinds plus these of their own.
+const RELIC_ONLY_KINDS := ["skip_all", "guard_attackers", "pendulum"]
+# Kinds that give cards or Energy or change the hand. A trigger that can land outside your own turn may not use them.
+const HAND_KINDS := ["draw", "energy", "draw_to", "discard_energy", "per_type_energy", "per_attacker", "replay_turn",
+	"echo_last", "copy_costliest", "cost_cut", "keep_hand", "recast", "create", "pendulum"]
+# Rule relics change how the fight works instead of resolving effects on a trigger.
+const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shepherds_crook", "resonance_fork",
+	"grudge_mirror", "overflow_valve", "glass_lung"]
+const BORROWED_LIMIT := 6
+const OVERFLOW_FLOOR := 10
+const OVERFLOW_LIMIT := 12
+const RESONANCE_CARD := 5
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_shard", "turn_wax", "on_burn", "on_splinter", "retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
@@ -117,7 +129,7 @@ func _valid_campaign_effects(effects: Variant, trigger: String) -> bool:
 			return false
 	return true
 
-func _valid_item_effects(effects: Variant, potion := false) -> bool:
+func _valid_item_effects(effects: Variant, potion := false, relic := false) -> bool:
 	if typeof(effects) != TYPE_ARRAY or effects.is_empty():
 		return false
 	for effect in effects:
@@ -147,8 +159,12 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			if effect.get("target") != "self" or not _actor("", 1).status.has(effect.get("status")):
 				return false
 			continue
-		if not potion:
+		if not potion and (not relic or effect.get("kind") == "strip_block"):
 			return false
+		if effect.get("kind") in RELIC_ONLY_KINDS:
+			if not relic or (effect.kind == "pendulum" and (not _natural(effect.get("block")) or effect.block == 0)):
+				return false
+			continue
 		if effect.get("kind") in ["blast", "strip_block"] or effect.get("kind") in ALCHEMY_KINDS:
 			continue
 		if effect.get("kind") == "next_turn":
@@ -171,7 +187,7 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			if not _natural(effect.get("block")) or effect.block == 0:
 				return false
 			continue
-		if effect.get("kind") != "status" or effect.get("target") not in ["self", "enemy"] \
+		if relic or effect.get("kind") != "status" or effect.get("target") not in ["self", "enemy"] \
 				or not _actor("", 1).status.has(effect.get("status")):
 			return false
 	return true
@@ -422,18 +438,19 @@ func validate_content() -> String:
 				or relic.get("trigger") not in Content.CAMPAIGN_RELIC_TRIGGERS + ["first_played_exhaust", "first_played_power", "combat_start",
 					"first_follow", "first_omen", "first_upgraded_card", "first_block_break", "first_played_retain",
 					"first_partial_kill", "turn_two", "turn_three", "first_potion", "first_played_skill",
-					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally", "each_turn", "turn_end_heat"] \
+					"first_kill", "turn_four", "first_played_attack", "turn_end_energy", "first_enemy_wound", "first_reshuffle", "first_bloodied", "first_debuffed", "first_enemy_strength", "fourth_card_turn", "first_clean_round", "tally", "each_turn", "turn_end_heat", "rule"] \
 				or (relic.trigger == "turn_end_heat" and (not _natural(relic.get("at_least")) or relic.at_least < 1)) \
 				or not _valid_relic_cost(relic.get("cost", {}), relic.get("bargain", false)) \
 				or (relic.trigger == "tally" and (relic.get("counts") not in Content.TALLY_COUNTS
 					or not _natural(relic.get("every")) or relic.every < 1)) \
 				or (relic.has("once_per_turn") and (relic.trigger != "tally" or typeof(relic.once_per_turn) != TYPE_BOOL)) \
 				or (relic.get("trigger") in ["turn_end_energy", "turn_end_heat", "first_enemy_wound", "first_bloodied", "first_debuffed", "first_enemy_strength"] and typeof(relic.get("effects")) == TYPE_ARRAY
-					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in ["draw", "energy"])) \
+					and relic.effects.any(func(effect): return effect is Dictionary and effect.get("kind") in HAND_KINDS)) \
+				or (relic.trigger == "rule" and (relic.get("rule") not in RULE_RELICS or relic.get("effects") != [])) \
 				or (relic.has("character") and not Characters.valid(relic.character)) \
 				or (relic.has("introduced_in") and not _natural(relic.introduced_in)) \
 				or not (_valid_campaign_effects(relic.get("effects"), relic.trigger) if relic.trigger in Content.CAMPAIGN_RELIC_TRIGGERS
-					else _valid_item_effects(relic.get("effects"))):
+					else relic.trigger == "rule" or _valid_item_effects(relic.get("effects"), false, true)):
 			return "Invalid relic: " + str(id)
 	for id in potion_definitions:
 		var potion: Variant = potion_definitions[id]
@@ -558,6 +575,10 @@ func _draw(state: Dictionary, count: int) -> void:
 				state["reshufflePending"] = true
 		hand.append(draw.pop_back())
 
+# The id of the owned relic with this rule, or "" when none is owned.
+func _rule_relic(state: Dictionary, rule: String) -> String:
+	return state.get("rules", {}).get(rule, "")
+
 func _relic_waiting(state: Dictionary, trigger: String) -> bool:
 	return state.relics.any(func(id): return not state.relicUsed[id] and relic_definitions[id].trigger == trigger)
 
@@ -635,6 +656,12 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if moored > 0:
 		hit["moored"] = moored
 	_log(state, "damage", hit)
+	if loss > 0 and is_same(defender, state.player) and state.get("grudge", -1) >= 0:
+		# Grudge Mirror: the acting enemy's own attack comes back at it.
+		var attacker: Dictionary = state.enemies[state.grudge]
+		if attacker.hp > 0 and source == attacker.name:
+			_log(state, "relic", {"id": state.rules.grudge_mirror})
+			_damage(state, attacker, loss, int(state.grudge), false, state.player.name)
 	if moored > 0:
 		_log(state, "moored", {"actor": defender.name, "target": target_index, "amount": moored})
 	if loss > 0 and defender.has("gate_seals"):
@@ -666,6 +693,17 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 			# A dying Husk bursts against the player; Block absorbs it.
 			_log(state, "burst", {"actor": defender.name, "target": target_index, "amount": defender.burst})
 			_damage(state, state.player, int(defender.burst), -1, false, "")
+		var excess: int = amount - absorbed - loss - moored
+		var crook := _rule_relic(state, "shepherds_crook")
+		if target_index >= 0 and excess > 0 and not crook.is_empty() and source == state.player.name and state.player.hp > 0:
+			# Shepherd's Crook: damage past the kill carries to the enemy with the least HP.
+			var weakest := -1
+			for index in range(state.enemies.size()):
+				if state.enemies[index].hp > 0 and (weakest < 0 or state.enemies[index].hp < state.enemies[weakest].hp):
+					weakest = index
+			if weakest >= 0:
+				_log(state, "relic", {"id": crook})
+				_damage(state, state.enemies[weakest], excess, weakest, false, state.player.name)
 
 func _settle(state: Dictionary) -> void:
 	if state["player"]["hp"] == 0:
@@ -871,6 +909,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.turnCards = 0
 	if state.has("turnPlays"):
 		state.turnPlays = 0
+	if state.has("forkPlays"):
+		state.forkPlays = 0
 	_tick_damage_over_time(state, state["player"], -1)
 	_settle(state)
 	_flush_relic_triggers(state)
@@ -878,6 +918,19 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		return
 	state["energy"] = START_ENERGY - state["drainedEnergy"]
 	state["drainedEnergy"] = 0
+	if state.has("borrowed"):
+		var repaid := 0
+		var waiting := []
+		for entry in state.borrowed:
+			if int(entry.turn) == int(state.turn):
+				repaid += int(entry.amount)
+			else:
+				waiting.append(entry)
+		state.borrowed = waiting
+		if repaid > 0:
+			_log(state, "relic", {"id": state.rules.borrowed_hour})
+			state.energy += repaid
+			_log(state, "energy", {"source": state.rules.borrowed_hour, "amount": repaid})
 	for enemy in state.enemies:
 		if enemy.has("requiem_mark"):
 			enemy.requiem_mark = enemy.hp
@@ -1412,7 +1465,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"energy":
 			state["energy"] += amount
 		"selfLoss":
+			var hp_before: int = player.hp
 			_damage(state, player, amount, -1, true)
+			var prism := _rule_relic(state, "inverted_prism")
+			if not prism.is_empty() and player.hp > 0 and player.hp < hp_before:
+				_log(state, "relic", {"id": prism})
+				_gain_block(state, player, 2 * (hp_before - int(player.hp)))
 		"heal":
 			var restored := mini(amount, int(player["maxHp"]) - int(player["hp"]))
 			player["hp"] += restored
@@ -1834,6 +1892,13 @@ func _hit_all(state: Dictionary, amount: int) -> void:
 		if enemy.hp > 0 and state.player.hp > 0 and amount > 0:
 			_hit_with_block(state, enemy, amount, index, state.player.name)
 
+func _heaviest_enemy(state: Dictionary) -> int:
+	var heaviest := -1
+	for index in range(state.enemies.size()):
+		if state.enemies[index].hp > 0 and (heaviest < 0 or state.enemies[index].hp > state.enemies[heaviest].hp):
+			heaviest = index
+	return heaviest
+
 func _first_living(state: Dictionary) -> int:
 	for index in range(state.enemies.size()):
 		if state.enemies[index].hp > 0:
@@ -1863,6 +1928,9 @@ func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, targe
 	var player: Dictionary = state.player
 	var hand: Array = state.piles.hand
 	var amount: int = effect.amount
+	if target < 0 and effect.kind in ALCHEMY_TARGET_KINDS:
+		# A relic picks no target: it aims at the enemy with the most HP.
+		target = _heaviest_enemy(state)
 	var foe: Dictionary = state.enemies[target] if target >= 0 and target < state.enemies.size() else {}
 	match effect.kind:
 		"replay_turn":
@@ -1909,6 +1977,7 @@ func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, targe
 		"skip_move":
 			if not foe.is_empty() and foe.hp > 0:
 				foe["slumber"] = true
+				foe["slumber_by"] = source
 				_alchemy_note(state, source, "%s falls asleep" % foe.name)
 		"steal_strength":
 			if not foe.is_empty() and foe.hp > 0:
@@ -2039,6 +2108,26 @@ func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, targe
 				state.energy += amount * attackers
 				_log(state, "energy", {"source": source, "amount": amount * attackers})
 				_gain_block(state, player, int(effect.block) * attackers)
+		"skip_all":
+			for enemy in state.enemies:
+				if enemy.hp > 0:
+					enemy["slumber"] = true
+					enemy["slumber_by"] = source
+			_alchemy_note(state, source, "Every enemy falls asleep")
+		"guard_attackers":
+			var attacking := 0
+			for index in range(state.enemies.size()):
+				if state.enemies[index].hp > 0 and _enemy_move(state, index).kind in ATTACK_MOVES:
+					attacking += 1
+			if attacking > 0:
+				_gain_block(state, player, amount * attacking)
+		"pendulum":
+			if int(state.turn) % 2 == 1:
+				var before: int = hand.size()
+				_draw(state, amount)
+				_log(state, "draw", {"source": source, "amount": hand.size() - before})
+			else:
+				_gain_block(state, player, int(effect.block))
 		"next_turn":
 			if state.has("alchemy"):
 				state.alchemy.nextTurn.append({"source": source, "effects": effect.effects.duplicate(true), "turns": int(effect.get("turns", 1))})
@@ -2141,6 +2230,11 @@ func _use_potion(state: Dictionary, command: Dictionary) -> void:
 		detail["target"] = command.target
 	_log(state, "potion", detail)
 	_queue_item_effects(state, potion_definitions[id]["effects"], id, command.get("target", -1))
+	var cork := _rule_relic(state, "twice_brewed")
+	if not cork.is_empty() and not state.relicUsed[cork] and state.player.hp > 0:
+		state.relicUsed[cork] = true
+		_log(state, "relic", {"id": cork})
+		_queue_item_effects(state, potion_definitions[id]["effects"], cork, command.get("target", -1))
 	_trigger_relics(state, "first_potion")
 	_settle(state)
 
@@ -2197,6 +2291,11 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		state.alchemy.lastPlay = {"card": instance.card, "upgraded": instance.upgraded, "target": enemy_index}
 		if state.alchemy.playBlock > 0 and state.player.hp > 0:
 			_gain_block(state, state.player, state.alchemy.playBlock)
+	if state.has("forkPlays"):
+		state.forkPlays += 1
+		if state.forkPlays == RESONANCE_CARD and state.player.hp > 0 and state.result == null:
+			_log(state, "relic", {"id": state.rules.resonance_fork})
+			_queue_item_effects(state, [{"kind": "echo_last", "amount": 1}], state.rules.resonance_fork)
 	match destination:
 		"exhaust":
 			_trigger_relics(state, "first_played_exhaust")
@@ -2458,7 +2557,8 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	if enemy.get("slumber", false):
 		# Lullaby Syrup: the enemy sleeps through this move, and its pattern still moves on.
 		enemy.erase("slumber")
-		_log(state, "alchemy", {"source": "lullabySyrup", "text": "%s sleeps through its move" % enemy.name})
+		_log(state, "alchemy", {"source": enemy.get("slumber_by", "lullabySyrup"), "text": "%s sleeps through its move" % enemy.name})
+		enemy.erase("slumber_by")
 		_tick_duration(enemy, not _power_effects(state, "vulnerable_hold").is_empty())
 		enemy["move"] = (int(enemy["move"]) + 1) % moves.size()
 		_settle(state)
@@ -2466,12 +2566,25 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
 	if state.has("echoHits") and move.kind in ATTACK_MOVES and move.kind != "echo":
 		state.echoHits[index] = maxi(0, int(move.amount) + int(enemy.status.strength))
+	if state.has("grudge"):
+		state.grudge = index
 	_drain_action_queue(state)
+	if state.has("grudge"):
+		state.grudge = -1
 	_tick_duration(enemy, not _power_effects(state, "vulnerable_hold").is_empty())
 	enemy["move"] = (int(enemy["move"]) + 1) % moves.size()
 	_settle(state)
 
 func _end_turn(state: Dictionary) -> void:
+	var borrowed := _rule_relic(state, "borrowed_hour")
+	if not borrowed.is_empty() and state.energy > 0:
+		_log(state, "relic", {"id": borrowed})
+		state.borrowed.append({"turn": int(state.turn) + 2, "amount": mini(BORROWED_LIMIT, 2 * int(state.energy))})
+	var valve := _rule_relic(state, "overflow_valve")
+	if not valve.is_empty() and int(state.player.block) > OVERFLOW_FLOOR:
+		_log(state, "relic", {"id": valve})
+		_hit_all(state, mini(OVERFLOW_LIMIT, int(state.player.block) - OVERFLOW_FLOOR))
+		_settle(state)
 	# Relics that reward unspent Energy resolve before Vigils, discards and enemy turns.
 	# Draw and Energy are rejected for these triggers, since both would be lost at once.
 	if state["energy"] > 0:
@@ -2488,6 +2601,10 @@ func _end_turn(state: Dictionary) -> void:
 	_tick_duration(state["player"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
+	var lung := _rule_relic(state, "glass_lung")
+	if not lung.is_empty() and hand_size > 0 and state.result == null:
+		_log(state, "relic", {"id": lung})
+		_gain_block(state, state.player, 2 * hand_size)
 	var retained := []
 	var keep_all: bool = state.has("alchemy") and state.alchemy.keepHand
 	if state.has("alchemy"):
@@ -2637,6 +2754,22 @@ func start(options: Dictionary) -> Dictionary:
 		if id != null and potion_definitions[id].effects.any(func(effect): return effect.kind in ALCHEMY_STATE_KINDS):
 			state["alchemy"] = {"played": [], "lastTurn": [], "lastPlay": {}, "playBlock": 0, "keepHand": false, "nextTurn": []}
 			break
+	for id in owned_relics:
+		var owned: Dictionary = relic_definitions[id]
+		if owned.trigger == "rule":
+			if not state.has("rules"):
+				state["rules"] = {}
+			state.rules[owned.rule] = id
+		if not state.has("alchemy") and (owned.get("rule") == "resonance_fork" \
+				or owned.effects.any(func(effect): return effect.kind in ALCHEMY_STATE_KINDS)):
+			state["alchemy"] = {"played": [], "lastTurn": [], "lastPlay": {}, "playBlock": 0, "keepHand": false, "nextTurn": []}
+	if state.has("rules"):
+		if state.rules.has("borrowed_hour"):
+			state["borrowed"] = []
+		if state.rules.has("resonance_fork"):
+			state["forkPlays"] = 0
+		if state.rules.has("grudge_mirror"):
+			state["grudge"] = -1
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":

@@ -733,6 +733,47 @@ Campaign version 91 adds three relics for each character, for 150 relics in all.
 
 Cracked Tongue pays once per card, even if the card breaks several enemies. A card with several Follow effects counts once. When several Omens resolve at the start of a turn, Star Chart pays after the last one. The Omen set by Folded Almanac does not count as setting your first Omen for Dawn Compass.
 
+## Clockwork relics
+
+Campaign version 123 retires the 33 shared relics introduced through version 73 and adds 34 Clockwork relics in their place, for 151 relics in new runs. Version 122 and older journals keep their original pools and relic rules. The first eight are rule relics: they have no trigger and change a rule for the whole fight. The rest act on a fixed turn or the first time something happens in a fight. "The enemy with the most HP" is chosen when the effect resolves; a sleeping enemy skips its next move and shows "Asleep" as its intent.
+
+| Relic | Effect |
+| --- | --- |
+| Borrowed Hour | Energy you leave unspent at the end of your turn comes back doubled two turns later, up to 6. |
+| Twice-Brewed Cork | The first potion you drink each fight works twice. |
+| Inverted Prism | Whenever your own cards or potions make you lose HP, gain twice that much Block. |
+| Shepherd's Crook | When your damage kills an enemy, the damage left over hits the enemy with the least HP. |
+| Resonance Fork | The 5th card you play each turn resolves a second time. |
+| Grudge Mirror | When an enemy's attack makes you lose HP, deal that much damage back to it. |
+| Overflow Valve | At the end of your turn, deal damage to every enemy equal to your Block above 10, up to 12. |
+| Glass Lung | At the end of your turn, gain 2 Block for each card still in your hand. |
+| Gilded Pendulum | On odd turns, draw 1 more card. On even turns, gain 5 Block. |
+| Stopped Clock | On turn 4, every enemy sleeps through its next move. |
+| Mirror Shard | At the start of each fight, copy the costliest card in your hand. The copy costs 0 and is exhausted. |
+| Quicksilver Thimble | On turn 2, cards in your hand cost 1 less that turn. |
+| Amber Locket | On turn 3, keep your whole hand at the end of the turn. |
+| Tick Metronome | Gain 1 Block each time you play a card. |
+| Slow Fuse | At the start of each fight, light a fuse: deal 4 damage to every enemy at the start of each of your next 5 turns. |
+| Weathervane | At the start of your turn, gain 3 Block for each enemy that intends to attack. |
+| Turncoat Mask | The first time you are debuffed each fight, give the enemy with the most HP 1 Weak and 1 Vulnerable, then move all your debuffs onto it. |
+| Lullaby Box | The first time you fall to half HP each fight, the enemy with the most HP sleeps through its next move. |
+| Kinship Knot | On turn 2, gain 1 Energy for each different card type in your hand. |
+| Leech Clasp | The first time an enemy gains Strength each fight, take 2 Strength from the enemy with the most HP. |
+| Mending Hourglass | The first time you fall to half HP each fight, heal the HP you lost since the start of your last turn, at least 5 and up to 15. |
+| Captured Squall | After your first potion each fight, deal 10 damage to every enemy at the start of your next turn. |
+| Encore Ribbon | Every 7th card you play resolves a second time. |
+| Plumb Line | At the start of your turn, deal 4 damage to the enemy with the most HP. |
+| Promissory Note | At the start of each fight, gain 2 Energy. Next turn, start with 1 less Energy. |
+| Dog-Eared Calendar | On turn 3, every card you played last turn returns to your hand. They cost 0 that turn. |
+| Lye Pouch | At the start of each fight, exhaust every Status and Curse in your piles and gain 3 Block for each. |
+| Flint Kiss | After you play your first Power each fight, gain 2 Energy at the start of your next turn. |
+| Rising Spur | The first time enemies hit only your Block in a round, gain 1 Strength plus 1 for each turn so far, up to 4. |
+| Pressed Flower | After you play your first Retain card each fight, keep your whole hand at the end of that turn. |
+| Gleaner's Needle | After your first kill each fight, heal 2 HP plus 1 for each card you have played this fight, up to 10. |
+| Two-Faced Coin | On turn 2, heal 8 if you are at half HP or less. Otherwise gain 8 Block. |
+| Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
+| Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
+
 ## Coldfire cards
 
 Campaign version 92 adds eight Glasswright cards, for 44 of 75. Version 91 and older journals keep their original card pool. Version 100 raised several of their values, and the table shows the current ones. Version 92 to 99 journals keep the earlier values.

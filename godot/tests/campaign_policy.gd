@@ -847,6 +847,32 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)
+		# The clockwork relics (version 123).
+		"shepherdsCrook", "resonanceFork", "plumbLine", "slowFuse", "stoppedClock":
+			return 4.8
+		"twiceBrewedCork":
+			return 4.6 if visible.potions.any(func(potion): return potion != null) else 3.4
+		"invertedPrism":
+			var costly: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect): return effect.kind == "selfLoss")).size()
+			return minf(4.6, 1.8 + costly * 1.2)
+		"grudgeMirror", "weathervane", "gildedPendulum", "tickMetronome", "glassLung":
+			return 4.4
+		"borrowedHour", "mirrorShard", "promissoryNote", "kinshipKnot", "quicksilverThimble", "dogEaredCalendar":
+			return 4.2
+		"overflowValve", "amberLocket", "lullabyBox", "mendingHourglass", "leechClasp", "turncoatMask", "pryBar", \
+				"capturedSquall", "encoreRibbon", "risingSpur", "gleanersNeedle", "twoFacedCoin", "pickpocketsGlove":
+			return 3.9
+		"flintKiss":
+			var powers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].type == "power").size()
+			return minf(4.0, 1.4 + powers * 1.2)
+		"pressedFlower":
+			var retains: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].get("retain", false)).size()
+			return minf(4.0, 1.4 + retains * 1.2)
+		"lyePouch":
+			return 3.2
 	return INF
 
 # Healthy runs take the bargain; hurt ones recover first. Only the visible offer and HP matter.

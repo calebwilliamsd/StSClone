@@ -174,6 +174,8 @@ From version 121 the Bellkeeper can **Recast**: Salvage Run and Lost Wax Casting
 
 From version 122 every potion is new. Each one bends a rule of the fight: Bottled Yesterday returns the cards you played last turn at no cost, Echo Draught resolves your last card again, Lullaby Syrup puts an enemy to sleep for one move, Quicksilver makes your hand cheaper, and Credit Brandy borrows Energy from your next turn. Older saves keep their old potions.
 
+From version 123 the oldest shared relics are replaced by Clockwork relics that change how a fight works. Borrowed Hour gives back unspent Energy doubled two turns later, Resonance Fork plays your 5th card each turn twice, Shepherd's Crook carries overkill to the next enemy, Stopped Clock puts every enemy to sleep on turn 4, and Dog-Eared Calendar replays your previous turn for free. Older saves keep their relics.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

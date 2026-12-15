@@ -3634,7 +3634,8 @@ func _verify_tideworks_events() -> void:
 		cache.state.offers.event_id == "lamplighter_cache" and relic not in cache.state.relics
 		and cache.choose_event("unseal").ok and cache.state.relics == [relic]
 		and cache.state.maxHp == 56 and cache.state.hp == 56 and cache.state.gold == Run.START_GOLD)
-	var owned := Run.new(45)._available_relics()
+	# The fixture plays at an older version, so its pool still holds the relics retired later.
+	var owned := Run.new(45, [], 3, 0, Characters.ANNEALING_REWARDS_VERSION)._available_relics()
 	var exhausted := _event_fixture(45, "f3-l0", {"relics": owned})
 	_check("An exhausted relic pool disables the case without charging maximum HP",
 		_event_choice(exhausted, "unseal").reward.relic == null and not _event_choice(exhausted, "unseal").available
@@ -4342,7 +4343,8 @@ func _verify_tideglass_rotation() -> void:
 		other_offers += int(offered.get("character", Characters.MOTHBINDER) != Characters.MOTHBINDER)
 	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
 	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
-	_check("the relic list reaches the 150 target", Content.relics().size() == 150)
+	# Version 123 keeps the 150 older relics for saved runs and adds 34 clockwork relics.
+	_check("the relic list reaches the 150 target", Content.relics().size() == 184)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

@@ -401,8 +401,9 @@ func _verify_distinct_relics() -> void:
 	var copies: Array = []
 	var relics: Dictionary = Content.relics()
 	for id in relics:
+		# A rule relic has no effects; its rule name is what makes it its own design.
 		var shape: Array = relics[id].get("effects", []).map(func(effect): return "%s:%s" % [effect.get("kind", ""), effect.get("status", "")])
-		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("counts", "") + "".join(relics[id].get("cost", {}).keys()), shape]
+		var key := "%s|%s" % [relics[id].get("trigger", "") + relics[id].get("rule", "") + relics[id].get("counts", "") + "".join(relics[id].get("cost", {}).keys()), shape]
 		# Two pairs shipped in v73 and v76 before this check counted amounts as the same design.
 		# They stay as they are so saved runs keep their rules; nothing new may join them.
 		if seen.has(key) and not ["spareRatchet=saltedLedger", "sextonsCoin=surveyorsRope"].has("%s=%s" % [seen[key], id]):
