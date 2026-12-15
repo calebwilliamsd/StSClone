@@ -150,6 +150,8 @@ The Glasswright's Annealing cards pay off while you hold enough Block. Try the "
 
 The Bellkeeper's Pealwork cards grow stronger the more cards you have already played that turn. Try the "Bellkeeper · Pealwork" deck in the combat lab.
 
+The Bellkeeper's Recasting cards mix its earlier ideas: held cards, Wind, Cracked bonuses, Pealing and Copper Splinters. Try the "Bellkeeper · Recasting" deck in the combat lab.
+
 The Mothbinder's Rotsilk cards pay off once any enemy carries enough Poison. Try the "Mothbinder · Rotsilk" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

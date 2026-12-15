@@ -220,6 +220,7 @@ const LAB_DECKS := [
 	{"key": "longwatch", "label": "Bellkeeper · Long Watch", "relics": ["copperLatch"]},
 	{"key": "faultline", "label": "Bellkeeper · Faultline", "relics": ["copperLatch"]},
 	{"key": "pealwork", "label": "Bellkeeper · Pealwork", "relics": ["copperLatch"]},
+	{"key": "recasting", "label": "Bellkeeper · Recasting", "relics": ["copperLatch"]},
 	{"key": "starter", "label": "Glasswright · Starter", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "heatshield", "label": "Glasswright · Heatshield", "character": Characters.GLASSWRIGHT,
