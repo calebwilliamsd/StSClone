@@ -866,6 +866,23 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Eclosion cards
+
+Campaign version 113 adds the last seven Mothbinder cards, completing its 75. Version 112 and older journals keep their original card pool. They mix the Mothbinder's earlier ideas, Follow, Dimmed, Festering, Weak, Poison and Dust Motes, and add no new rule.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Gauze Jab | Attack, common, 1 | Deal 7 damage. Dimmed: add a Dust Mote to your hand. | 10 damage |
+| Ash Veil | Skill, common, 1 | Gain 6 Block. Dimmed: apply 1 Poison to every enemy. | 8 Block, 2 Poison |
+| Pupal Shell | Skill, common, 0 | Add a Dust Mote to your hand. Festering 3: gain 5 Block. | 7 Block |
+| Wither Lash | Attack, uncommon, 1 | Deal 4 damage to every enemy. Follow a Skill: apply 1 Weak to every enemy. | 6 damage |
+| Molting | Skill, uncommon, 1 | Apply 1 Weak to every enemy. Follow a Skill: draw 2 cards. | 2 Weak |
+| Imago | Attack, rare, 2 | Deal 16 damage. Dimmed: apply 6 Poison to the target. | 20 damage, 8 Poison |
+| Final Molt | Skill, rare, 1 | Apply 3 Poison to every enemy. Dimmed: draw 2 cards. | 4 Poison |
+
+- Dimmed checks for any living Weak enemy, not only the target, so Imago can poison a target that is not Weak itself.
+- The Weak from Molting or Wither Lash counts for any Dimmed card played after it.
+
 ## Recasting cards
 
 Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. Version 111 and older journals keep their original card pool. They mix the Bellkeeper's earlier ideas, Held, Wind, Cracked, Pealing and Copper Splinters, and add no new rule.

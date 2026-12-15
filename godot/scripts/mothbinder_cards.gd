@@ -446,6 +446,48 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.ROTSILK_REWARDS_VERSION,
 			"effects": [_status("enemy", "poison", 5), _fester(10, [_effect("energy", 2), _effect("draw", 1)])],
 			"upgrade": {"effects": [_status("enemy", "poison", 7), _fester(10, [_effect("energy", 2), _effect("draw", 1)])]}
+		},
+		"mothGauzeJab": {
+			"name": "Gauze Jab", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_hit(7), _dimmed([_motes(1)])],
+			"upgrade": {"effects": [_hit(10), _dimmed([_motes(1)])]}
+		},
+		"mothAshVeil": {
+			"name": "Ash Veil", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_effect("block", 6), _dimmed([_area_status("poison", 1)])],
+			"upgrade": {"effects": [_effect("block", 8), _dimmed([_area_status("poison", 2)])]}
+		},
+		"mothPupalShell": {
+			"name": "Pupal Shell", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_motes(1), _fester(3, [_effect("block", 5)])],
+			"upgrade": {"effects": [_motes(1), _fester(3, [_effect("block", 7)])]}
+		},
+		"mothWitherLash": {
+			"name": "Wither Lash", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _follow("skill", [_area_status("weak", 1)])],
+			"upgrade": {"effects": [_effect("area", 6), _follow("skill", [_area_status("weak", 1)])]}
+		},
+		"mothMolting": {
+			"name": "Molting", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_area_status("weak", 1), _follow("skill", [_effect("draw", 2)])],
+			"upgrade": {"effects": [_area_status("weak", 2), _follow("skill", [_effect("draw", 2)])]}
+		},
+		"mothImago": {
+			"name": "Imago", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_hit(16), _dimmed([_status("enemy", "poison", 6)])],
+			"upgrade": {"effects": [_hit(20), _dimmed([_status("enemy", "poison", 8)])]}
+		},
+		"mothFinalMolt": {
+			"name": "Final Molt", "type": "skill", "rarity": "rare", "cost": 1,
+			"introduced_in": Characters.ECLOSION_REWARDS_VERSION,
+			"effects": [_area_status("poison", 3), _dimmed([_effect("draw", 2)])],
+			"upgrade": {"effects": [_area_status("poison", 4), _dimmed([_effect("draw", 2)])]}
 		}
 	}
 
@@ -492,5 +534,9 @@ static func deck_presets() -> Dictionary:
 		"rotsilk": [
 			"mothBlightBarb", "mothSporeQuilt", "mothPuffball", "mothRotLure", "mothMildewShroud", "mothCreepingRot",
 			"mothBloomburst", "mothDeepRot", "mothPollen", "mothNightDust", "mothStitch", "mothScreen", "mothTack", "mothPinwheel"
+		],
+		"eclosion": [
+			"mothGauzeJab", "mothAshVeil", "mothPupalShell", "mothWitherLash", "mothMolting", "mothImago", "mothFinalMolt",
+			"mothNick", "mothGuard", "mothStitch", "mothScreen", "mothPinwheel", "mothTack", "mothPollen"
 		]
 	}

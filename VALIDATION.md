@@ -2,6 +2,23 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Eclosion cards
+
+- Campaign version 113 adds the last seven Mothbinder cards, completing its 75. They add no new rule: each mixes earlier Mothbinder ideas (Follow, Dimmed, Festering and Dust Motes).
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 243 Mothbinder, 324 Bellkeeper, 41 regional event, 257 Glasswright, 219 Starreader, 654 combat, 4 display, 148 act (152 with the report), 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the act map and campaign screen checks.
+- An independent review found no rules or save defects. It found that Ash Veil was nearly a weaker Dust Shawl and Wither Lash copied Creeping Rot; both were redesigned. It found that the test bot's Poison and Dust Mote counts skipped effects inside a condition, and that the bot played Dimmed cards before the Weak cards that turn them on; both were fixed, so version 112 was measured again with the new bot. It also found test gaps (the Molting draw, the Final Molt upgrade) and a misplaced rules section. All were fixed.
+- Final Molt first gave Energy, which ran off the card face; it now draws 2 and no longer Exhausts. The first values lost about 1.4 points, so Gauze Jab, Ash Veil, Pupal Shell, Wither Lash and Imago were raised.
+- The test bot almost never drafts Molting or Ash Veil. That is a draft-value gap, not a rules defect.
+
+| Final values | v112 | v113 |
+|---|---:|---:|
+| Final measure, Mothbinder, 40000–44199 (tuning range) | 1,439 of 4,200 (34.3%) | 1,422 of 4,200 (33.9%) |
+| Final measure, Mothbinder, 60000–64199 | 1,447 of 4,200 (34.5%) | 1,393 of 4,200 (33.2%) |
+| Pilgrim with replay and save checks, Mothbinder, 32400–32495 | 89 of 96 | 91 of 96 |
+| Final measure with replay and save checks, Mothbinder, 32400–32495 | 33 of 96 | 36 of 96 |
+
+- Every report run replayed and restored exactly. Seven more cards in a 66-card pool make each older card rarer, so a small drop is expected; the change stays within about one point.
+
 ## December 15, 2026 — Recasting cards
 
 - Campaign version 112 adds the last seven Bellkeeper cards, completing its 75. They add no new rule: each mixes earlier Bellkeeper ideas (held Retain cards, Wind, Cracked, Pealing and Copper Splinters).
