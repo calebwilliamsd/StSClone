@@ -728,7 +728,7 @@ func _initialize() -> void:
 	var oath := Run.new(42, [], 3, 3)
 	_check("preset difficulty lowers starting gold", oath.state.gold == 75)
 	oath.enter(oath.legal_rooms()[0])
-	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.ENEMY_ATTACK_EXTRA)
+	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.ACT_ENEMY_ATTACK_EXTRA[0])
 	var bad_snapshot := Snapshot.take(oath)
 	bad_snapshot["combat"] = [{"type": "play", "uid": -1}]
 	_check("malformed or illegal combat commands cannot resume", not Snapshot.restore(bad_snapshot).ok)

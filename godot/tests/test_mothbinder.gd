@@ -113,7 +113,7 @@ func _exercise() -> void:
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
 	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
-	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 56 - 10
+	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 56 - 14
 		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 73
 		and run._reward_pool().all(func(id): return id in owned))
 	_check("the revised ten-card starter trades one Nick and one Fold for group damage and Follow defense",

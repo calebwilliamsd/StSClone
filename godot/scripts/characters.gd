@@ -68,6 +68,8 @@ const STAR_BENDING_VERSION := 130
 const BELL_BENDING_VERSION := 131
 const TOUGH_ENEMIES_VERSION := 132
 const TOUGH_ENEMIES_HP := {MOTHBINDER: -10, STARREADER: 12}
+const ACT_CURVE_VERSION := 133
+const ACT_CURVE_HP := {MOTHBINDER: -4}
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -113,6 +115,9 @@ static func starting_max_hp(id: String, version: int) -> int:
 	if version >= TOUGH_ENEMIES_VERSION:
 		# Version 132 evens the characters out against tougher enemies without weakening any card.
 		bonus += TOUGH_ENEMIES_HP.get(id, 0)
+	if version >= ACT_CURVE_VERSION:
+		# Version 133 trims the Mothbinder again once the first boss is gentler.
+		bonus += ACT_CURVE_HP.get(id, 0)
 	return PROFILES[id].max_hp + bonus
 
 static func available_in(id: Variant, version: int) -> bool:

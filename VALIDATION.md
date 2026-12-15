@@ -2,6 +2,13 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Difficulty rises act by act (version 133)
+
+- Playtest at version 132 (`bench_losses.gd`, 80 seeds per character): 55% to 75% of runs ended at the first act's boss, so most runs never saw acts 2 and 3. The Sluiceheart and the Drowned Carillon alone ended about half of all runs.
+- Version 133 scales enemies by act instead: 100% HP and no extra damage in act 1, 130% HP and +1 damage in act 2, 200% HP and +4 damage in act 3. The Mothbinder starts with 4 less HP (42). Older saves keep their enemies and HP.
+- `test_rule_bending.gd` adds two checks (each act's toughness, and starting HP). `test_act_run.gd` and `test_mothbinder.gd` expect the new values. All 31 suites pass.
+- `bench_losses.gd` on Final measure from seed 5000, 160 seeds per character, synergy bot, at version 133: Mothbinder 16.3%, Glasswright 11.3%, Starreader 8.1%, Bellkeeper 8.1%, 10.9% on average. Runs now end 25% in act 1, 37% in act 2 and 27% in act 3; about a third of runs that reach act 3 win. Tried: 105/140/175% with +0/+1/+3 (14% average, act 3 too easy) and 105/140/200% (8% average).
+
 ## December 15, 2026 — Tougher enemies (version 132)
 
 - Version 132 raises every enemy's HP to 130% (rounded) and adds 1 to enemy attack damage on top of the Oath, capped at 12. The Mothbinder starts with 10 less HP (46) and the Starreader with 12 more (77) so the four characters land near the same win rate. The Bellkeeper stays at 64 and the Glasswright at 66. Older saves keep their enemies and starting HP.
