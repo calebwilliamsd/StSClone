@@ -12,6 +12,7 @@ const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
 const Text = preload("res://scripts/slice/slice_text.gd")
 const Audio = preload("res://scripts/slice/slice_audio.gd")
+const Settings = preload("res://scripts/game_settings.gd")
 const Characters = preload("res://scripts/characters.gd")
 const OrbShader = preload("res://shaders/slice_orb.gdshader")
 const MenuScene = "res://scenes/act_screen.tscn"
@@ -95,9 +96,12 @@ func _ready() -> void:
 	rules = CombatRules.new()
 	definitions = GameContent.cards()
 	instant = "--instant" in OS.get_cmdline_user_args()
+	reduced_motion = Settings.apply_saved(get_window()).reduced_motion
 	audio = Audio.new()
 	add_child(audio)
 	_build()
+	if reduced_motion:
+		stage.set_reduced_motion(true)
 	start_fight(seed_value)
 
 # Fight lifecycle --------------------------------------------------------------
@@ -264,7 +268,7 @@ func _build_top_bar() -> void:
 	right.alignment = BoxContainer.ALIGNMENT_END
 	right.add_theme_constant_override("separation", 14)
 	top_bar.add_child(right)
-	motion_toggle = _top_button("Motion: Full", func():
+	motion_toggle = _top_button("Motion: Reduced" if reduced_motion else "Motion: Full", func():
 		reduced_motion = not reduced_motion
 		stage.set_reduced_motion(reduced_motion)
 		motion_toggle.text = "Motion: Reduced" if reduced_motion else "Motion: Full")
@@ -627,7 +631,9 @@ func _gui_input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE:
+	if event.keycode == KEY_F11:
+		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window())
+	elif event.keycode == KEY_ESCAPE:
 		if screen_overlay.visible and phase != "over":
 			_close_overlay()
 		else:

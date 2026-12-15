@@ -2,6 +2,13 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Settings
+
+- A Settings window on the route map and combat screen sets full screen or a window size, interface size, animation speed, reduced motion, and master, music and sound effect volumes. F11 switches full screen on the map, combat and vertical slice screens. The vertical slice reads the same settings, and its sounds now play through separate music and sound effect buses.
+- Settings are saved as plain JSON apart from run saves, written to a temporary file first. A missing, damaged, oversized or hand-edited file falls back to the default for each bad value, so it never blocks the game or touches a run.
+- `tests/test_settings.gd` adds 28 checks: round trip, damaged and out-of-range files, interface size limits in small windows, bus setup and muting, and the window saving and applying each change. The act screen, combat, combat display, slice, act run, save, map and Glasswright suites still pass.
+- The Settings window was rendered at 1440×900 under a virtual display and read correctly. Full screen and window size were not tried on a real display in this pass, and no new Windows build was made.
+
 ## December 15, 2026 — Lodestar cards
 
 - Campaign version 114 adds the last seven Starreader cards, completing its 75 and the character card target. They add no new rule: each mixes earlier Starreader ideas (Omens, Far Omens, Unseal, Fulfilled and Aligned).

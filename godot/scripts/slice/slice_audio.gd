@@ -11,21 +11,26 @@ const VOLUMES := {
 	"buff": -9.0, "debuff": -9.0, "heal": -9.0, "boss_intro": -4.0
 }
 
+const Settings = preload("res://scripts/game_settings.gd")
+
 var streams := {}
 var players: Array[AudioStreamPlayer] = []
 var ambience: AudioStreamPlayer
 var muted := false
 
 func _ready() -> void:
+	Settings.ensure_buses()
 	for sound in VOLUMES:
 		var path: String = DIRECTORY + sound + ".wav"
 		if ResourceLoader.exists(path):
 			streams[sound] = load(path)
 	for i in range(14):
 		var player := AudioStreamPlayer.new()
+		player.bus = Settings.SFX_BUS
 		add_child(player)
 		players.append(player)
 	ambience = AudioStreamPlayer.new()
+	ambience.bus = Settings.MUSIC_BUS
 	add_child(ambience)
 	ambience.finished.connect(func():
 		if not muted:

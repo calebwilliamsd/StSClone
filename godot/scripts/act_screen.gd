@@ -8,6 +8,8 @@ const Save = preload("res://scripts/run_save.gd")
 const Ledger = preload("res://scripts/campaign_ledger.gd")
 const BattleScene = preload("res://scenes/combat_lab.tscn")
 const BattleUI = preload("res://scripts/combat_lab.gd")
+const Settings = preload("res://scripts/game_settings.gd")
+const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
@@ -60,12 +62,15 @@ var battle: Control
 var cards: Dictionary
 var relics: Dictionary
 var potions: Dictionary
+var settings_path: String = Settings.DEFAULT_PATH
+var settings_dialog
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
 	if "--vertical-slice" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
 		return
+	Settings.apply_saved(get_window(), settings_path)
 	cards = GameContent.cards()
 	relics = GameContent.relics()
 	potions = GameContent.potions()
@@ -132,6 +137,13 @@ func _build_screen() -> void:
 	lab_button.custom_minimum_size.x = 154
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))
 	header.add_child(lab_button)
+	var settings_button := _button("Settings")
+	settings_button.custom_minimum_size.x = 104
+	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_dialog = SettingsDialog.new(settings_path)
+	add_child(settings_dialog)
+	settings_button.pressed.connect(settings_dialog.open)
+	header.add_child(settings_button)
 
 	var status := HBoxContainer.new()
 	frame.add_child(status)
@@ -966,3 +978,8 @@ func _render_room() -> void:
 		for note in state.get("relicNotes", []):
 			room_description.text += "\n%s." % _event_note_text(note) if note.has("event") \
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.keycode == KEY_F11:
+		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
+		get_viewport().set_input_as_handled()

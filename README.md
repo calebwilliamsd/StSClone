@@ -10,6 +10,10 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
 
+### Settings
+
+Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+
 ### Vertical slice
 
 Choose **Vertical slice** on the main menu, or start the executable with `-- --vertical-slice`, to play one finished-quality fight against the Drowned Carillon: Blender-built models, painted card art, a fanned and animated hand, drag-to-target, synthesized sound and an animated rewards screen. Drag a card onto the boss or press 1–9 to select, E or Space to end the turn, and Escape or right-click to cancel. Its guard (Block) interrupts the Double Toll when you break it. The full fight is recorded in `dist/Bellwrought-Vertical-Slice.mp4`.
