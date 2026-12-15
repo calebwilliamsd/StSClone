@@ -1,7 +1,7 @@
 extends RefCounted
 ## Loads the Blender-built characters and gives them the character shader. The
-## glTF files come from characters.py, heroes.py, foes.py, folk.py
-## and brutes.py in art/blender.
+## glTF files come from characters.py, heroes.py, foes.py, folk.py,
+## brutes.py and bosses.py in art/blender.
 
 const CharacterShader = preload("res://shaders/slice_character.gdshader")
 const MODEL_DIRECTORY := "res://assets/slice/models/"
@@ -65,6 +65,7 @@ static func starreader() -> Node3D:
 
 # Campaign enemies by name. Anything without a Blender model keeps its code-built one.
 const FOES := {
+	"Furnace Cantor": "cantor", "Hollow Crown": "crown", "Knellbearer": "knellbearer", "Veilwright": "veilwright",
 	"Cinder Porter": "kiln_worker", "Ash Mendicant": "kiln_worker", "Kiln Warden": "kiln_worker_guard",
 	"Vent Canticle": "kiln_worker_vent", "Crucible Deacon": "kiln_worker_guard_vent",
 	"Latch Wraith": "retainer", "Mute Pilgrim": "retainer", "Bell-Clasp": "retainer_guard",
@@ -75,8 +76,15 @@ static func foe(file: String, rig_name: String) -> Node3D:
 	return _load(file + ".glb", rig_name) if has(file) else null
 
 static func campaign_foe(enemy_name: String) -> Node3D:
-	return foe(FOES[enemy_name], "KilnWorker" if FOES[enemy_name].begins_with("kiln") else "HollowRetainer") \
-		if FOES.has(enemy_name) else null
+	if not FOES.has(enemy_name):
+		return null
+	var file: String = FOES[enemy_name]
+	var rig_name := enemy_name.replace(" ", "")
+	if file.begins_with("kiln"):
+		rig_name = "KilnWorker"
+	elif file.begins_with("retainer"):
+		rig_name = "HollowRetainer"
+	return foe(file, rig_name)
 
 static func lesser_enemy(variant_name: String) -> Node3D:
 	var variant := variant_name.to_lower()

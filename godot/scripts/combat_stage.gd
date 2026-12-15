@@ -1705,16 +1705,22 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_drudge:
 			unit = BrineLeechesModels.drudge()
 		elif is_abbess:
-			unit = HushAbbessModel.abbess()
+			unit = _sculpted("abbess", "HushAbbess")
+			if unit == null:
+				unit = HushAbbessModel.abbess()
 			hush_abbess = unit
 		elif is_toller:
-			unit = KnellEchoesModels.toller()
+			unit = _sculpted("toller", "RopeToller")
+			if unit == null:
+				unit = KnellEchoesModels.toller()
 			echo_toller = unit
 		elif is_shade:
 			unit = KnellEchoesModels.shade()
 			echo_shade = unit
 		elif is_slagwright:
-			unit = SlagwrightModel.slagwright()
+			unit = _sculpted("slagwright", "Slagwright")
+			if unit == null:
+				unit = SlagwrightModel.slagwright()
 			slagwright = unit
 		elif unit == null:
 			unit = SliceModels.lesser_enemy(name) if slice_models else null
@@ -3847,7 +3853,7 @@ func _shed_mantle_layer(remaining: int) -> void:
 func _show_slag_cast(source: Node3D, target: Node3D, layers: int) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var mouth := source.get_node("Body/RightArm/LadleMouth") as Marker3D
+	var mouth := source.get_node("Body/RightArm/LadleMouth") as Node3D
 	var from := mouth.global_position
 	var to := target.position + Vector3(0.12, 1.05, 0.28)
 	var hot := _material(SLAG_CAST_LIGHT, 0.08, 1.8)
@@ -4216,7 +4222,7 @@ func _show_leech_heal(actor_name: String, amount: int) -> void:
 func _show_requiem(source: Node3D, target: Node3D) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var mouth := source.get_node("Body/RightArm/BellMouth") as Marker3D
+	var mouth := source.get_node("Body/RightArm/BellMouth") as Node3D
 	var from := mouth.global_position
 	var to := target.position + Vector3(0.12, 1.15, 0.24)
 	var axis := (to - from).normalized()
@@ -4245,7 +4251,7 @@ func _show_requiem_silenced(actor_name: String) -> void:
 	_play_pose(abbess, "hit")
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var mouth := abbess.get_node("Body/RightArm/BellMouth") as Marker3D
+	var mouth := abbess.get_node("Body/RightArm/BellMouth") as Node3D
 	var linen := _material(Color("#e8dfcc"), 0.0, 0.6)
 	var tween := effect.create_tween().set_parallel()
 	# Linen bands tighten around the bell: the Requiem is choked off.
