@@ -1,6 +1,7 @@
 extends SceneTree
 # Saves pictures of fights and the route map for looking at art changes. It needs a window, so do not run it headless.
 # Usage: godot --path . --script res://tests/visual_gallery.gd -- --out=DIR [--only=carillon,rookery] [--map] [--full] [--strike] [--hero=N]
+# --small with --map uses the smallest window.
 # --full saves the whole window, not only the 3D stage. --strike also saves frames of a hero attack and an enemy turn.
 # --hero picks the lab deck by number, which sets the character.
 
@@ -73,6 +74,8 @@ func _map() -> void:
 	screen.save_path = ""
 	screen.ledger_path = ""
 	root.add_child(screen)
+	if "--small" in OS.get_cmdline_user_args():
+		root.size = Vector2i(900, 700)
 	await _wait(0.8)
 	_save(root.get_texture().get_image(), "map-start")
 	for act in range(3):
@@ -81,6 +84,9 @@ func _map() -> void:
 		screen._render()
 		await _wait(0.5)
 		_save(root.get_texture().get_image(), "map-act%d" % act)
+		screen.route_board._hover("f3-l1")
+		await _wait(0.3)
+		_save(root.get_texture().get_image(), "map-act%d-hover" % act)
 		for step in range(4):
 			var rooms: Array = screen.run.legal_rooms()
 			if rooms.is_empty():

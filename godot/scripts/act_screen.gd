@@ -12,19 +12,18 @@ const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Achievements = preload("res://scripts/achievements.gd")
+const RouteMap = preload("res://scripts/route_map.gd")
+const RouteGuide = preload("res://scripts/route_guide.gd")
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
-}
-const ROOM_COLORS := {
-	"fight": "#875144", "elite": "#a86d46", "rest": "#426e65", "shop": "#766544",
-	"event": "#6e597e", "treasure": "#856940", "boss": "#a45049"
 }
 const GOLD := Color("#edcf9b")
 
 var run
 var map_layout: MarginContainer
-var route_board: Control
+var route_board: RouteMap
+var route_guide: RouteGuide
 var room_actions: VBoxContainer
 var resources: Label
 var oath_note: Label
@@ -148,6 +147,11 @@ func _build_screen() -> void:
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
 	settings_button.pressed.connect(settings_dialog.open)
+	settings_dialog.settings_changed.connect(func(changed: Dictionary):
+		if route_board.still != changed.reduced_motion:
+			route_board.still = changed.reduced_motion
+			if run != null:
+				_render_route())
 	header.add_child(settings_button)
 
 	var status := HBoxContainer.new()
@@ -191,10 +195,10 @@ func _build_screen() -> void:
 	board_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board_panel.add_theme_stylebox_override("panel", _style("#202536", "#4c4750", 1))
 	body.add_child(board_panel)
-	route_board = Control.new()
+	route_board = RouteMap.new()
 	route_board.custom_minimum_size = Vector2(455, 540)
-	route_board.resized.connect(_layout_tiles)
-	route_board.draw.connect(_draw_routes)
+	route_board.still = Settings.load_from(settings_path).reduced_motion
+	route_board.room_hovered.connect(_preview_room)
 	board_panel.add_child(route_board)
 
 	var detail := PanelContainer.new()
@@ -221,6 +225,8 @@ func _build_screen() -> void:
 	room_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	room_actions.add_theme_constant_override("separation", 9)
 	scroll.add_child(room_actions)
+	route_guide = RouteGuide.new()
+	room_panel.add_child(route_guide)
 	room_message = _label("", 16, GOLD)
 	room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_panel.add_child(room_message)
@@ -395,61 +401,20 @@ func _render() -> void:
 	_render_room()
 
 func _render_route() -> void:
-	_clear(route_board)
-	route_tiles.clear()
-	var state: Dictionary = run.state
-	var legal: Array = run.legal_rooms()
-	for floor in state.map:
-		for room in floor:
-			var title: String = run.boss_name() if room.kind == "boss" else ROOM_LABELS[room.kind]
-			var selected: bool = room.id == state.current
-			var available: bool = room.id in legal
-			var visited: bool = room.id in state.visited
-			var button := _button(title + ("  ✓" if visited else ""))
-			var border := "#ffd995" if selected or available else "#6a5960"
-			button.add_theme_stylebox_override("normal", _style(ROOM_COLORS[room.kind], border, 2))
-			button.add_theme_stylebox_override("disabled", _style(
-				"#514653" if not selected else "#6d503c", border, 2))
-			button.add_theme_color_override("font_disabled_color", Color("#d2c4b0"))
-			button.disabled = not available
-			button.pressed.connect(_enter_room.bind(room.id))
-			route_board.add_child(button)
-			route_tiles[room.id] = button
-	_layout_tiles()
-
-func _layout_tiles() -> void:
-	if run == null:
-		return
-	var dimensions := route_board.size
-	var floors: Array = run.state.map
-	var row_height := (dimensions.y - 24.0) / floors.size()
-	for index in range(floors.size()):
-		for room in floors[index]:
-			var button: Button = route_tiles.get(room.id)
-			if button == null:
-				continue
-			var center := Vector2(dimensions.x * (room.lane + 0.5) / 3.0,
-				12.0 + row_height * (floors.size() - index - 0.5))
-			var tile_width := 240.0 if room.kind == "boss" else minf(162, dimensions.x / 3.0 - 22.0)
-			button.size = Vector2(tile_width, 44)
-			button.position = center - button.size * 0.5
-			button.tooltip_text = "Floor %d · %s" % [index + 1, run.boss_name() if room.kind == "boss" else ROOM_LABELS[room.kind]]
-	route_board.queue_redraw()
-
-func _draw_routes() -> void:
-	if run == null:
-		return
+	var names := {}
 	for floor in run.state.map:
 		for room in floor:
-			if not route_tiles.has(room.id):
-				continue
-			var start: Vector2 = route_tiles[room.id].get_rect().get_center()
-			for target in room.next:
-				if not route_tiles.has(target):
-					continue
-				var finish: Vector2 = route_tiles[target].get_rect().get_center()
-				var active: bool = room.id == run.state.current
-				route_board.draw_line(start, finish, GOLD if active else Color("#777184"), 2.0, true)
+			var words: String = run.boss_name() if room.kind == "boss" else ROOM_LABELS[room.kind]
+			names[room.id] = words + ("  ✓" if room.id in run.state.visited else "")
+	route_board.show_run(run, names, _enter_room, _button)
+	route_tiles = route_board.tiles
+	route_guide.visible = run.state.phase == "route"
+	room_actions.get_parent().visible = not route_guide.visible
+	_preview_room("")
+
+func _preview_room(room_id: String) -> void:
+	route_guide.describe(route_board.rooms.get(room_id, {}), route_board.rooms, run.boss_name(),
+		route_board.tiles[room_id] if route_board.tiles.has(room_id) else null)
 
 func _enter_room(room_id: String) -> void:
 	var result: Dictionary = run.enter(room_id)
@@ -1025,3 +990,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_F11:
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
+		return
+	_steer_route(event)
+
+# Arrow keys move between open rooms, and number keys pick the room with that badge.
+func _steer_route(event: InputEvent) -> void:
+	if not event.pressed or event.echo or run == null or run.state.phase != "route" or is_instance_valid(battle) \
+			or not map_layout.visible:
+		return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner is LineEdit:
+		return
+	var step := 0
+	match event.keycode:
+		KEY_LEFT, KEY_DOWN:
+			step = -1
+		KEY_RIGHT, KEY_UP:
+			step = 1
+	if step != 0 and (owner == null or owner in route_tiles.values()):
+		if route_board.focus_route(step):
+			get_viewport().set_input_as_handled()
+		return
+	var choice: int = event.keycode - KEY_1
+	if choice >= 0 and choice < route_board.legal.size() and route_board.legal.size() > 1:
+		get_viewport().set_input_as_handled()
+		_enter_room(route_board.legal[choice])
