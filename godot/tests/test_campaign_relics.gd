@@ -98,13 +98,14 @@ func _verify_victories() -> void:
 	for seed in range(1, 2000):
 		var fresh := _enter("elite", [])
 		fresh.state.rng = seed
-		var before: int = fresh.state.gold
-		if not _win(fresh, 30) or not fresh.state.relics.has("bountyLedger"):
+		# Bounty Ledger left new runs at version 126; Trophy Hook is the win_elite relic they can award.
+		var before: int = fresh.state.deck.size()
+		if not _win(fresh, 30) or not fresh.state.relics.has("trophyHook"):
 			continue
 		awarded = true
-		paid_itself = fresh.state.gold != before + fresh.state.offers.gold_gained
+		paid_itself = fresh.state.deck.size() != before
 		break
-	_check("an elite that awards Bounty Ledger does not also pay it", awarded and not paid_itself)
+	_check("an elite that awards Trophy Hook does not also pay it", awarded and not paid_itself)
 	var lost := _enter("fight", ["pilgrimsFlask"])
 	var combat: Dictionary = Rules.new().start(lost.combat_options())
 	combat.result = "defeat"

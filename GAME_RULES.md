@@ -774,6 +774,37 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 | Pry Bar | After you play your first Attack each fight, remove all Block from the enemy with the most HP, then deal 4 damage plus the Block removed to it. |
 | Pickpocket's Glove | After your first kill each fight, draw cards until you hold 6. |
 
+## Wayside relics
+
+Campaign version 126 retires the 24 shared relics introduced in versions 86 to 89 and adds 24 Wayside relics in their place. Version 125 and older journals keep their original pools and relic rules. The first twelve act between fights. From version 126 relics on merchant, event, rest and victory triggers may also raise maximum HP, upgrade cards, fill potion slots, remove a starting Strike or Defend (never below 5 cards), or copy a card that is not one. The next six are rule relics; the last six act on a first event or a running count.
+
+| Relic | Effect |
+| --- | --- |
+| Peddler's Scale | Whenever you reach a merchant, upgrade a random card in your deck. |
+| Merchant's Satchel | Whenever you reach a merchant, fill up to 2 empty potion slots with random potions. |
+| Storyteller's Coin | Whenever you reach an event, gain 3 maximum HP. |
+| Ash Pillow | Whenever you rest to recover, also remove a random starting Strike or Defend card from your deck. |
+| Smith's Apron | Whenever you upgrade a card at a rest site, also upgrade a random card in your deck. |
+| Notched Belt | Whenever you win a fight, gain 1 maximum HP. |
+| Trophy Hook | Whenever you defeat an elite encounter, add a copy of a random card in your deck that is not a starting Strike or Defend. |
+| Bandolier of Spoils | Whenever you defeat an elite encounter, fill an empty potion slot with a random potion. |
+| Twin Mold | When you take this, add copies of 2 random cards in your deck that are not starting Strikes or Defends. |
+| Pruning Knife | When you take this, remove 3 random starting Strike or Defend cards from your deck. |
+| Heirloom Thread | When you take this, gain 1 potion slot and fill an empty slot with a random potion. |
+| Tinker's Bundle | When you take this, upgrade 2 random cards in your deck and heal 10 HP. |
+| Steady Drip | Enemy Poison only wears down on odd turns. |
+| Sapper's Ring | Your attack hits count double against enemy Block. |
+| Pinfeather Charm | Whenever you play a card that costs 0, gain 2 Block. |
+| Overcharge Coil | At the end of your turn, deal 4 damage to the enemy with the most HP for each unspent Energy. |
+| Stoic Mask | While you have no Block, enemy attack hits deal 2 less damage to you. |
+| Spite Lens | Whenever you gain Weak or Vulnerable, every enemy gains the same. |
+| Victor's Mantle | After your first kill each fight, gain 2 Block for each card in your hand. |
+| Alchemist's Whet | After your first potion each fight, upgrade every card in your hand for the rest of the fight. |
+| Crowbar | After your first Attack each fight, take all Block from the enemy holding the most Block. |
+| Reaver's Hook | The first time an enemy gains Strength each fight, take all Block from the enemy holding the most Block. |
+| Fourth Watch Quilt | On turn 4, gain 3 Block for each card in your hand. |
+| Breaker's Whet | Every 3rd time you break an enemy's Block in a fight, upgrade every card in your hand for the rest of the fight. |
+
 ## Lantern relics
 
 Campaign version 125 retires the 36 shared relics introduced in versions 80 to 85 and adds 36 Lantern relics in their place, so new runs still offer 151 relics. Version 124 and older journals keep their original pools and relic rules. The first ten are rule relics; the rest act on a set turn, a first event or a running count. Three new effect kinds arrive with them: upgrading the whole hand for the fight, Block for each card in hand, and taking an enemy's Block.

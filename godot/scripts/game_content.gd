@@ -11,6 +11,7 @@ const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
 const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
 const BallastRelics = preload("res://scripts/ballast_relics.gd")
 const LanternRelics = preload("res://scripts/lantern_relics.gd")
+const WaysideRelics = preload("res://scripts/wayside_relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -48,7 +49,9 @@ const CAMPAIGN_RELIC_TRIGGERS := ["enter_shop", "enter_event", "rest_heal", "res
 const RELIC_COSTS := ["enemy_strength", "fight_hp", "fight_weak", "max_hp", "rest_heal", "all_gold"]
 # What a "tally" relic can count. It pays out each time its count reaches another multiple of "every".
 const TALLY_COUNTS := ["attack", "skill", "card", "exhaust", "upgraded", "turn", "break", "heat_spent", "follow", "omen", "unseal"]
-const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion"]
+const PICKUP_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion_slot", "potion", "remove_basic", "duplicate"]
+# From version 126 relics on the other campaign triggers may use these too; older relics only use gold and heal.
+const CAMPAIGN_EFFECTS := ["gold", "heal", "max_hp", "upgrade", "potion", "remove_basic", "duplicate"]
 const APOTHECARY_VERSION := 39
 
 # Original Bellwrought development content. Return fresh containers so callers
@@ -230,6 +233,13 @@ static func relics() -> Dictionary:
 				and relic.get("introduced_in", 0) <= LanternRelics.RETIRED_THROUGH:
 			relic["retired_in"] = LanternRelics.LANTERN_VERSION
 	result.merge(LanternRelics.relics())
+	for id in result:
+		var relic: Dictionary = result[id]
+		if not relic.has("character") and not relic.get("starter_only", false) and not relic.get("bargain", false) \
+				and relic.get("introduced_in", 0) > LanternRelics.RETIRED_THROUGH \
+				and relic.get("introduced_in", 0) <= WaysideRelics.RETIRED_THROUGH:
+			relic["retired_in"] = WaysideRelics.WAYSIDE_VERSION
+	result.merge(WaysideRelics.relics())
 	return result
 
 static func _legacy_relics() -> Dictionary:

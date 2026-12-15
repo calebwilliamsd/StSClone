@@ -847,6 +847,20 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 		"salvageHook":
 			var upgrades: int = visible.deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
 			return minf(4.2, 1.6 + upgrades * 0.9)
+		# The Wayside relics (version 126).
+		"pruningKnife", "twinMold", "sappersRing", "overchargeCoil", "crowbar":
+			return 4.6
+		"peddlersScale", "smithsApron", "trophyHook", "tinkersBundle", "notchedBelt", "victorsMantle", "fourthWatchQuilt", \
+				"spiteLens", "stoicMask", "ashPillow":
+			return 4.1
+		"merchantsSatchel", "storytellersCoin", "bandolierOfSpoils", "heirloomThread", "reaversHook", "breakersWhet", \
+				"alchemistsWhet", "pinfeatherCharm":
+			return 3.7
+		"steadyDrip":
+			var drippers: int = visible.deck.filter(func(entry):
+				return cards[entry if entry is String else entry.card].effects.any(func(effect):
+					return effect.get("status", "") == "poison" or effect.get("key", "") == "poison")).size()
+			return minf(4.6, 1.6 + drippers * 0.7)
 		# The Lantern relics (version 125).
 		"secondShadow", "whetstoneRing", "morningWhetstone", "magpieHook", "dinnerGong", "spinningTop":
 			return 4.6

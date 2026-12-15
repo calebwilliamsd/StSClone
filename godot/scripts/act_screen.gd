@@ -827,6 +827,8 @@ func _note_text(note: Dictionary) -> String:
 		"potion_slot": return "+%d potion slot" % note.amount
 		"upgrade": return "upgraded " + _name_list(note.names)
 		"potion": return "found " + _name_list(note.names)
+		"remove_basic": return "removed " + _name_list(note.names)
+		"duplicate": return "copied " + _name_list(note.names)
 	return "+%d HP" % note.amount
 
 func _render_room() -> void:

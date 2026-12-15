@@ -180,6 +180,8 @@ From version 124 the relics from versions 74 to 79 make way for Ballast relics. 
 
 From version 125 the relics from versions 80 to 85 make way for Lantern relics. Second Shadow saves you once from a killing blow, Spinning Top draws when you empty your hand, Dinner Gong hits every enemy once for each card you played, Steeping Jar makes Retained attacks hit harder the longer you hold them, and Whetstone Ring upgrades your whole hand on turn 2.
 
+From version 126 the relics from versions 86 to 89 make way for Wayside relics. Pruning Knife and Ash Pillow cut starting Strikes and Defends from your deck, Twin Mold and Trophy Hook copy your best cards, Notched Belt grows your maximum HP with every win, Sapper's Ring makes your hits count double against Block, and Spite Lens hands every debuff you take to the enemies too.
+
 The Starreader's Lodestar cards mix its earlier ideas: Omens, Far Omens, Unseal, Fulfilled and Aligned. Try the "Starreader · Lodestar" deck in the combat lab.
 
 The Glasswright's Brimwork cards pay off while you hold enough Heat, without spending it. Try the "Glasswright · Brimwork" deck in the combat lab.

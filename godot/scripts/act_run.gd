@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.LANTERN_RELICS_VERSION
+const VERSION := Characters.WAYSIDE_RELICS_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -346,11 +346,18 @@ func _campaign_relics(trigger: String) -> void:
 			continue
 		for effect in _relics[id].effects:
 			var amount: int = effect.amount
-			if effect.kind == "heal":
-				amount = mini(amount, state.maxHp - state.hp)
-				state.hp += amount
-			else:
-				state.gold += amount
+			match effect.kind:
+				"heal":
+					amount = mini(amount, state.maxHp - state.hp)
+					state.hp += amount
+				"gold":
+					state.gold += amount
+				"max_hp":
+					state.maxHp += amount
+					state.hp += amount
+				_:
+					_pickup_random(id, effect.kind, amount)
+					continue
 			_note_relic(id, effect.kind, amount)
 
 func _gain_relic(id: String) -> void:
@@ -382,7 +389,7 @@ func _resolve_pickup(id: String) -> void:
 			"potion_slot":
 				for _slot in range(amount):
 					state.potions.append(null)
-			"upgrade", "potion":
+			"upgrade", "potion", "remove_basic", "duplicate":
 				_pickup_random(id, effect.kind, amount)
 				continue
 		_note_relic(id, effect.kind, amount)
@@ -395,7 +402,23 @@ func _pickup_random(id: String, kind: String, count: int) -> void:
 	var names: Array[String] = []
 	for step in range(count):
 		var roll := _room_roll(_rooms[state.current], PICKUP_SALT + step)
-		if kind == "upgrade":
+		if kind in ["remove_basic", "duplicate"]:
+			# Pruning removes a starting basic; copying picks any card that is not one.
+			var basics: Array = Characters.profile(character_id()).starter_basics
+			var picks := []
+			for index in range(state.deck.size()):
+				if (_card_id(state.deck[index]) in basics) == (kind == "remove_basic"):
+					picks.append(index)
+			if picks.is_empty() or (kind == "remove_basic" and state.deck.size() <= 5):
+				break
+			var picked: int = picks[roll % picks.size()]
+			var entry: Variant = state.deck[picked]
+			names.append(_cards[_card_id(entry)].name + ("+" if _upgraded(entry) else ""))
+			if kind == "remove_basic":
+				state.deck.remove_at(picked)
+			else:
+				state.deck.append(entry.duplicate() if entry is Dictionary else entry)
+		elif kind == "upgrade":
 			var open := _upgradable_indices()
 			if open.is_empty():
 				break

@@ -86,7 +86,7 @@ const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shephe
 	"grudge_mirror", "overflow_valve", "glass_lung", "ballast_keel", "mourning_veil", "changeling_bead", "undertow",
 	"fulcrum", "cinder_pollen", "envy_gauge", "grievance", "kiln_mouth", "morning_coin", "spillway", "quickwater",
 	"steeping_jar", "spinning_top", "dinner_gong", "second_shadow", "cracked_loupe", "numbing_net", "ember_heart",
-	"glass_knuckles"]
+	"glass_knuckles", "steady_drip", "sappers_ring", "pinfeather", "overcharge_coil", "stoic_mask", "spite_lens"]
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3
@@ -96,6 +96,9 @@ const SPINNING_LIMIT := 2
 const SHADOW_GUARD := 15
 const NUMBING_CUT := 2
 const KNUCKLE_BONUS := 2
+const PINFEATHER_GUARD := 2
+const OVERCHARGE_DAMAGE := 4
+const STOIC_CUT := 2
 const BORROWED_LIMIT := 6
 const OVERFLOW_FLOOR := 10
 const OVERFLOW_LIMIT := 12
@@ -127,6 +130,7 @@ func _init(card_definitions: Dictionary = {}, encounters: Dictionary = {},
 
 # Cinder Pollen gives a second status from inside _give_status; this stops it answering itself.
 var _pollinating := false
+var _spiting := false
 
 func _natural(value: Variant) -> bool:
 	return typeof(value) == TYPE_INT and value >= 0
@@ -139,7 +143,7 @@ func _valid_relic_cost(cost: Variant, bargain: bool) -> bool:
 func _valid_campaign_effects(effects: Variant, trigger: String) -> bool:
 	if not effects is Array or effects.is_empty():
 		return false
-	var kinds: Array = Content.PICKUP_EFFECTS if trigger == "pickup" else ["gold", "heal"]
+	var kinds: Array = Content.PICKUP_EFFECTS if trigger == "pickup" else Content.CAMPAIGN_EFFECTS
 	for effect in effects:
 		if not effect is Dictionary or effect.get("kind") not in kinds \
 				or not _natural(effect.get("amount")) or effect.amount == 0:
@@ -764,6 +768,10 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
 					base = maxi(0, base + _foe_hit_change(state, source))
 				var dealt := _attack_value(base, source, target)
+				if index >= 0 and is_same(source, state.player) and int(target.block) > 0 \
+						and not _rule_relic(state, "sappers_ring").is_empty():
+					# Sapper's Ring: your hits count double against Block.
+					dealt += mini(dealt, int(target.block) / 2)
 				if index >= 0 and is_same(source, state.player) and int(target.status.vulnerable) > 0 \
 						and not _rule_relic(state, "cracked_loupe").is_empty():
 					# Cracked Loupe: Vulnerable takes three quarters more instead of half more.
@@ -798,6 +806,8 @@ func _foe_hit_change(state: Dictionary, source: Dictionary) -> int:
 		change += 1
 	if state.rules.has("numbing_net") and int(source.status.poison) > 0:
 		change -= NUMBING_CUT
+	if state.rules.has("stoic_mask") and int(state.player.block) == 0:
+		change -= STOIC_CUT
 	return change
 
 # Each damaging player attack hit that leaves a Mantled enemy standing strips one
@@ -849,6 +859,16 @@ func _give_status(state: Dictionary, target: Dictionary, key: String, amount: in
 		state["debuffPending"] = true
 	if amount > 0 and key == "strength" and not is_same(target, state.player) and _relic_waiting(state, "first_enemy_strength"):
 		state["enemyStrengthPending"] = true
+	if amount > 0 and key in ["weak", "vulnerable"] and is_same(target, state.player) and not _spiting:
+		var lens := _rule_relic(state, "spite_lens")
+		if not lens.is_empty():
+			# Spite Lens: Weak or Vulnerable you gain lands on every enemy too.
+			_spiting = true
+			_log(state, "relic", {"id": lens})
+			for enemy in state.enemies:
+				if enemy.hp > 0:
+					_give_status(state, enemy, key, amount)
+			_spiting = false
 	if amount > 0 and key in ["poison", "scorch"] and not is_same(target, state.player) and not _pollinating:
 		var pollen := _rule_relic(state, "cinder_pollen")
 		if not pollen.is_empty():
@@ -933,6 +953,10 @@ func _tick_damage_over_time(state: Dictionary, target: Dictionary, target_index:
 			_damage(state, target, amount, target_index, true, "", key)
 			if key == "scorch" and target_index >= 0 and target.hp > 0 and not _power_effects(state, "scorch_hold").is_empty():
 				_log(state, "scorch_hold", {"actor": target.name, "target": target_index, "amount": amount})
+			elif key == "poison" and target_index >= 0 and int(state.turn) % 2 == 0 and target.hp > 0 \
+					and not _rule_relic(state, "steady_drip").is_empty():
+				# Steady Drip: enemy Poison only wears down on odd turns.
+				_log(state, "relic", {"id": state.rules.steady_drip})
 			else:
 				target["status"][key] -= 1
 				if target_index < 0 and target["status"][key] > 0 and state.has("rules") and state.rules.has("quickwater"):
@@ -2490,6 +2514,10 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_queue_item_effects(state, [{"kind": "draw", "amount": 1}], state.rules.changeling_bead)
 	if state.has("gong"):
 		state.gong += 1
+	if int(card.cost) == 0 and state.has("rules") and state.rules.has("pinfeather") and state.player.hp > 0:
+		# Pinfeather Charm: every free card leaves 2 Block behind.
+		_log(state, "relic", {"id": state.rules.pinfeather})
+		_gain_block(state, state.player, PINFEATHER_GUARD)
 	if state.has("top") and hand.is_empty() and int(state.top) < SPINNING_LIMIT and state.player.hp > 0 and state.result == null:
 		state.top += 1
 		_log(state, "relic", {"id": state.rules.spinning_top})
@@ -2782,6 +2810,13 @@ func _end_turn(state: Dictionary) -> void:
 		# Dinner Gong: one damage to every enemy for each card played this turn.
 		_log(state, "relic", {"id": state.rules.dinner_gong})
 		_hit_all(state, int(state.gong))
+		_settle(state)
+	var coil := _rule_relic(state, "overcharge_coil")
+	var struck := _heaviest_enemy(state) if not coil.is_empty() and state.energy > 0 and state.result == null else -1
+	if struck >= 0:
+		# Overcharge Coil: each unspent Energy deals 4 damage to the enemy with the most HP.
+		_log(state, "relic", {"id": coil})
+		_damage(state, state.enemies[struck], OVERCHARGE_DAMAGE * int(state.energy), struck, false, state.player.name)
 		_settle(state)
 	var valve := _rule_relic(state, "overflow_valve")
 	if not valve.is_empty() and int(state.player.block) > OVERFLOW_FLOOR:
