@@ -39,6 +39,7 @@ def rivets(name, points, size, mat, parent):
 
 def arm(tag, parent, shoulder, elbow, wrist, radii, upper, lower):
     gtube(tag + "Upper", [shoulder, elbow], radii[:2], upper, parent, 16)
+    lib.sphere(tag + "Deltoid", radii[0] * 1.04, upper, parent, G(*shoulder))
     lib.sphere(tag + "Joint", radii[1] * 1.08, lower, parent, G(*elbow))
     gtube(tag + "Lower", [elbow, wrist], radii[1:], lower, parent, 16)
 
@@ -431,6 +432,7 @@ def retainer(out_dir, guard=False, regent=False):
         tag = "Left" if side == 1 else "Right"
         elbow, wrist = Vector((side * 0.53, 1.10, 0.04)), Vector((side * 0.58, 0.90, 0.20))
         gtube(tag + "Upper", [(side * 0.33, 1.33, 0.0), tuple(elbow)], [0.12, 0.09], slate, pivot)
+        lib.sphere(tag + "Deltoid", 0.12 * 1.04, slate, pivot, G(*(side * 0.33, 1.33, 0.0)))
         gtube(tag + "Sleeve", [tuple(elbow), tuple(elbow.lerp(wrist, 0.5)), tuple(wrist)], [0.09, 0.115, 0.15], slate, pivot, 22)
         lib.torus(tag + "Cuff", 0.146, 0.015, silver, pivot, G(*wrist), GR(math.pi / 2 - 0.9, 0, 0))
         lib.sphere(tag + "SleeveShade", 0.135, dark, pivot, G(*(wrist + Vector((0, 0.008, -0.006)))), GR(math.pi / 2 - 0.9, 0, 0), scale=(1, 1, 0.15))

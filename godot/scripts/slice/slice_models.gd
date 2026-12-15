@@ -1,6 +1,7 @@
 extends RefCounted
 ## Loads the Blender-built characters and gives them the character shader. The
-## glTF files come from art/blender/characters.py and art/blender/heroes.py.
+## glTF files come from characters.py, heroes.py, foes.py, folk.py
+## and brutes.py in art/blender.
 
 const CharacterShader = preload("res://shaders/slice_character.gdshader")
 const MODEL_DIRECTORY := "res://assets/slice/models/"
@@ -37,7 +38,12 @@ const LOOKS := {
 	"Brick": {"grime": 0.6, "scale": 2.6},
 	"BrickDark": {"grime": 0.6, "scale": 2.6},
 	"Clay0": {"grime": 0.7, "scale": 2.6},
-	"Clay1": {"grime": 0.7, "scale": 2.6}
+	"Clay1": {"grime": 0.7, "scale": 2.6},
+	"Crust0": {"grime": 0.7, "scale": 2.6},
+	"Crust1": {"grime": 0.7, "scale": 2.6},
+	"Crust2": {"grime": 0.7, "scale": 2.6},
+	"Bark": {"grime": 0.6, "scale": 2.2},
+	"Skin": {"grime": 0.35, "rim": 0.3}
 }
 
 static var _grime: NoiseTexture2D

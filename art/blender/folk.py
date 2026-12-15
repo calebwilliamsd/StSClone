@@ -112,6 +112,7 @@ def mourner(out_dir, variant):
         tag = "Left" if side == 1 else "Right"
         elbow, wrist = Vector((side * 0.35, 1.24, 0.06)), Vector((side * 0.335, 1.06, 0.24))
         gtube(tag + "Upper", [(side * 0.27, 1.54, 0.02), tuple(elbow)], [0.105, 0.085], cloth, pivot)
+        lib.sphere(tag + "Deltoid", 0.105 * 1.04, cloth, pivot, G(*(side * 0.27, 1.54, 0.02)))
         gtube(tag + "Sleeve", [tuple(elbow), tuple(elbow.lerp(wrist, 0.5)), tuple(wrist + Vector((0, -0.02, 0.01)))], [0.085, 0.105, 0.135], cloth, pivot, 22)
         lib.torus(tag + "Cuff", 0.132, 0.013, trim, pivot, G(*(wrist + Vector((0, -0.02, 0.01)))), GR(math.pi / 2 - 0.8, 0, 0))
         hand(tag + "Hand", (side * 0.335, 1.035, 0.295), skin, pivot, -side)
@@ -227,6 +228,7 @@ def anchorite(out_dir):
         tag = "Left" if side == 1 else "Right"
         elbow, wrist = Vector((side * 0.50, 1.22, 0.04)), Vector((side * 0.51, 1.00, 0.19))
         gtube(tag + "Upper", [(side * 0.37, 1.56, 0), tuple(elbow)], [0.12, 0.095], habit, pivot)
+        lib.sphere(tag + "Deltoid", 0.12 * 1.04, habit, pivot, G(*(side * 0.37, 1.56, 0)))
         gtube(tag + "Sleeve", [tuple(elbow), tuple(elbow.lerp(wrist, 0.5)), tuple(wrist)], [0.095, 0.12, 0.155], habit, pivot, 22)
         hand(tag + "Hand", (side * 0.515, 0.93, 0.235), skin, pivot, -side)
         for index in range(3):

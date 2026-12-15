@@ -1620,7 +1620,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = BelfryWatchmanModels.watchman()
 		elif is_colossus:
-			unit = KilnColossusModels.colossus()
+			unit = _sculpted("colossus", "KilnColossus")
+			if unit == null:
+				unit = KilnColossusModels.colossus()
 		elif is_anchorite:
 			unit = _sculpted("anchorite", "DrownedAnchorite")
 			if unit == null:
@@ -1632,7 +1634,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_smelter:
 			unit = RefluxSmelterModels.smelter()
 		elif is_hulk:
-			unit = BarnacleHulkModels.hulk()
+			unit = _sculpted("hulk", "BarnacleHulk")
+			if unit == null:
+				unit = BarnacleHulkModels.hulk()
 		elif is_clock:
 			unit = TowerClockModels.clock()
 			belfry_clock = unit
@@ -1651,31 +1655,47 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = EmberHusksModels.husk(index)
 		elif is_tender:
-			unit = EmberHusksModels.tender()
+			unit = _sculpted("tender", "KilnTender")
+			if unit == null:
+				unit = EmberHusksModels.tender()
 		elif is_shellback:
 			unit = ReefShellbacksModels.shellback()
 		elif is_darter:
 			unit = ReefShellbacksModels.darter()
 		elif is_lull:
-			unit = LanternWakeModels.lantern()
+			unit = _sculpted("lantern", "LullLantern")
+			if unit == null:
+				unit = LanternWakeModels.lantern()
 			lull_lantern = unit
 			lull_flame = unit.find_child("Flame", true, false) as Node3D
 		elif is_bearer:
-			unit = LanternWakeModels.bearer()
+			unit = _sculpted("bearer", "PallBearer")
+			if unit == null:
+				unit = LanternWakeModels.bearer()
 		elif is_hound:
-			unit = SlagHoundsModels.hound(index)
+			unit = _sculpted("hound%d" % (index % 3), "SlagHound")
+			if unit == null:
+				unit = SlagHoundsModels.hound(index)
 		elif is_mimic:
 			unit = MimicPoolModels.mimic()
 			brine_mimic = unit
 		elif is_lurker:
-			unit = MimicPoolModels.lurker()
+			unit = _sculpted("lurker", "KelpLurker")
+			if unit == null:
+				unit = MimicPoolModels.lurker()
 		elif is_pilferer:
-			unit = VesperThievesModels.pilferer()
+			unit = _sculpted("pilferer", "CandlePilferer")
+			if unit == null:
+				unit = VesperThievesModels.pilferer()
 			pilferer = unit
 		elif is_brute:
-			unit = VesperThievesModels.brute()
+			unit = _sculpted("brute", "ClapperBrute")
+			if unit == null:
+				unit = VesperThievesModels.brute()
 		elif is_sapper:
-			unit = KilnSappersModels.sapper()
+			unit = _sculpted("sapper", "KilnSapper")
+			if unit == null:
+				unit = KilnSappersModels.sapper()
 		elif is_bomb:
 			unit = KilnSappersModels.bomb()
 			slag_bomb = unit
@@ -4129,7 +4149,7 @@ func _show_pilfer(thief: Node3D, amount: int) -> void:
 	_play_pose(thief, "attack")
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var grab := thief.find_child("Grab", true, false) as Marker3D
+	var grab := thief.find_child("Grab", true, false) as Node3D
 	var from := hero.position + Vector3(0.10, 1.0, 0.30)
 	var to := grab.global_position
 	var blue := _material(PILFER_LIGHT, 0.08, 1.6)
