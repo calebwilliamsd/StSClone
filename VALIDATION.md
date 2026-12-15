@@ -2,6 +2,12 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Starreader rule-bending cards (version 130)
+
+- Version 130 rewrites 24 Starreader cards and adds Fate (an enemy loses again, at the next dawn, the HP it lost since the mark, up to a cap). Omens may now hold Mirror, Twin, Refract, Autoplay, Intent hit and Fate. Older journals keep the old cards through `card_revisions.gd`.
+- `test_rule_bending.gd` adds five Starreader checks: old saves keep the old cards, Fate tracks loss after the mark, Fate strikes at dawn for its cap and clears, an Omen can twin the next turn's first card, and a fight with the new cards replays exactly. `test_combat.gd` now finds its Unseal opener among skills too. All 31 suites pass.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Starreader 28.8% at version 129, 37.5% at version 130.
+
 ## December 15, 2026 — Glasswright rule-bending cards (version 129)
 
 - Version 129 rewrites 35 Glasswright cards with rule-bending effects and adds Refract (the next Attack hits every enemy). Version 128 and older journals keep the old cards through `card_revisions.gd`; `test_glass_furnace.gd` and the version 35 save check in `test_glasswright.gd` now pin version 128 cards.

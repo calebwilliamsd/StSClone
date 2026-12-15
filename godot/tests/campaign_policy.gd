@@ -158,6 +158,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"invert_block": score += 1.4
 			"twin_next": score += amount * 3.0
 			"refract": score += amount * 3.0
+			"fate": score += 2.5
 			"swap_block": score += 2.0
 			"strip_block": score += amount * (0.45 if visible.act == 0 else 0.25)
 			"block": score += amount * defensive

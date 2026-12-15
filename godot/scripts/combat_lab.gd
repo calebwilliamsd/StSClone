@@ -2059,6 +2059,8 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Next card plays twice" if amount == 1 else "Next %d cards play twice" % amount)
 			"swap_block":
 				parts.append("Swap Block with it")
+			"fate":
+				parts.append("Fate: echo its HP loss (max %d)" % amount)
 	return "\n".join(parts)
 
 # A held card shows what it is worth now. Other cards keep their printed effects.

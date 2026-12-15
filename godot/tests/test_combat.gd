@@ -512,7 +512,7 @@ func _verify_vocation_relics(rules: RefCounted) -> void:
 	var opener := ""
 	var cards: Dictionary = Content.cards()
 	for id in cards:
-		if cards[id].type == "attack" and cards[id].effects.any(func(effect): return effect.kind == "unseal"):
+		if cards[id].type != "power" and cards[id].effects.any(func(effect): return effect.kind == "unseal"):
 			opener = id
 			break
 	var sight: Dictionary = begin.call(star, ["starChart", "foldedAlmanac", "secondSight"], fill.call(opener))

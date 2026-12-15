@@ -776,7 +776,7 @@ Campaign version 123 retires the 33 shared relics introduced through version 73 
 
 ## Rule-bending cards
 
-From campaign version 128 the Mothbinder's cards bend the rules of a fight, and from version 129 the Glasswright's do too. Older journals keep their old card values through `card_revisions.gd`. Later versions give the other characters the same treatment. The new card effects are:
+From campaign version 128 the Mothbinder's cards bend the rules of a fight, from version 129 the Glasswright's do too, and from version 130 the Starreader's. Older journals keep their old card values through `card_revisions.gd`. Later versions give the other characters the same treatment. The new card effects are:
 
 | Effect | What it does |
 |---|---|
@@ -796,8 +796,9 @@ From campaign version 128 the Mothbinder's cards bend the rules of a fight, and 
 | Twin | The next card you play this turn resolves twice. The twinned card cannot twin itself. |
 | Swap Block | You and the target trade Block. |
 | Refract | Your next Attack, or the next few, hits every enemy instead of one. Refract ends when your turn starts. |
+| Fate | Mark an enemy. At your next dawn, after any Omens, it loses again all the HP it lost since the mark, up to the card's cap. Block does not stop it. |
 
-Some cards also use effects from the relics and potions, such as skipping an enemy's move, keeping your hand, returning last turn's cards free, stealing Strength, doubling your Block, firing your Block at every enemy, replaying your last card or upgrading your hand. Those work exactly as they do on a relic or potion.
+From version 130 an Omen can also hold Mirror, Twin, Refract, Autoplay, Intent hit or Fate, so the bend lands at the next dawn. Some cards also use effects from the relics and potions, such as skipping an enemy's move, keeping your hand, returning last turn's cards free, stealing Strength, doubling your Block, firing your Block at every enemy, replaying your last card or upgrading your hand. Those work exactly as they do on a relic or potion.
 
 ## Kindred relics
 

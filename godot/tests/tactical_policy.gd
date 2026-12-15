@@ -1157,6 +1157,9 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 					others += int(enemy.hp > 0)
 				var attacks_left: int = visible.hand.filter(func(item): return item.get("type", "") == "attack").size()
 				score += amount * (others - 1) * (3.0 if remaining_energy > 0 and attacks_left > 0 else 0.3)
+			"fate":
+				if enemies[effect_target].hp > 0:
+					score += mini(amount, 14) * (1.1 if remaining_energy > 0 else 0.6)
 			"swap_block":
 				var theirs: int = enemies[effect_target].block
 				block_gain += theirs - int(player.block)

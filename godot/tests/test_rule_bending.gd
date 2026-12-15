@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Checks the rule-bending effects (version 128 onward) and the Mothbinder and Glasswright cards built on them.
+# Checks the rule-bending effects (version 128 onward) and the Mothbinder, Glasswright and Starreader cards built on them.
 const Characters = preload("res://scripts/characters.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Lab = preload("res://scripts/combat_lab.gd")
 const Policy = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 34
+const EXPECTED_CHECKS := 39
 
 var checks := 0
 var failures := 0
@@ -32,7 +32,7 @@ func _play(rules: RefCounted, combat: Dictionary, id: String, target := -1) -> b
 
 # Starts a fight with exactly these cards in hand, in this order, and a quiet draw pile under them.
 func _fight(rules: RefCounted, hand: Array, encounter := "rookery", character := Characters.MOTHBINDER) -> Dictionary:
-	var filler: String = {Characters.MOTHBINDER: "mothGuard", Characters.GLASSWRIGHT: "glassApron"}.get(character, "closeShutters")
+	var filler: String = {Characters.MOTHBINDER: "mothGuard", Characters.GLASSWRIGHT: "glassApron", Characters.STARREADER: "starWard"}.get(character, "closeShutters")
 	var combat: Dictionary = rules.start({"seed": 7, "encounter": encounter, "character": character,
 		"deck": hand + [filler, filler, filler, filler, filler, filler, filler], "openingHandSize": 0})
 	combat.piles.hand = []
@@ -228,6 +228,36 @@ func _initialize() -> void:
 			rules.dispatch(glass_state, {"type": "end"})
 	var glass_restored := Snapshot.restore(Snapshot.take(glass_run, glass_state.commands))
 	_check("a fight with Glasswright rule-bending cards replays exactly", glass_restored.ok and glass_restored.combat == glass_state)
+
+	# Starreader (version 130): Fate repeats an enemy's HP loss at the next dawn, and Omens can bend the next turn.
+	var glass_era := Content.cards(Characters.GLASS_BENDING_VERSION)
+	_check("saved runs before version 130 keep the old Starreader cards", glass_era.starShatter.type == "attack"
+		and cards.starShatter.type == "skill")
+	combat = _fight(rules, ["starNorthPin"], "rookery", Characters.STARREADER)
+	_play(rules, combat, "starNorthPin", 0)
+	rules._strike(combat, combat.player, [0], 10)
+	_check("Fate tracks the HP the enemy loses after the mark", combat.enemies[0].get("fated", -1) > 0
+		and combat.enemies[0].fate_cap == 8)
+	rules.dispatch(combat, {"type": "end"})
+	var fates: Array = combat.events.filter(func(event): return event.kind == "fate")
+	_check("Fate strikes at dawn for its cap and clears", fates.size() == 1 and fates[0].amount == 8
+		and not combat.enemies[0].has("fated"))
+	combat = _fight(rules, ["starVesper"], "rookery", Characters.STARREADER)
+	_play(rules, combat, "starVesper", 0)
+	rules.dispatch(combat, {"type": "end"})
+	_check("an Omen can bend the next turn: Escapement twins the first card at dawn", int(combat.get("twinNext", 0)) == 1)
+	var star_run := Run.new(42, ["starNorthPin", "starVesper", "starGrandCross", "starOvertake", "starLevee"],
+		3, 0, Run.VERSION, Characters.STARREADER)
+	star_run.enter(star_run.legal_rooms()[0])
+	var star_state: Dictionary = rules.start(star_run.combat_options())
+	for _step in range(60):
+		if star_state.result != null:
+			break
+		var pick: Dictionary = Policy.choose(rules.view(star_state))
+		if pick.is_empty() or not rules.dispatch(star_state, pick).ok:
+			rules.dispatch(star_state, {"type": "end"})
+	var star_restored := Snapshot.restore(Snapshot.take(star_run, star_state.commands))
+	_check("a fight with Starreader rule-bending cards replays exactly", star_restored.ok and star_restored.combat == star_state)
 
 	# Saves
 	var run := Run.new(42, ["mothSwarm", "mothMolting", "mothWingbeat", "mothSlipstitch", "mothThickDust", "mothUnspool"],

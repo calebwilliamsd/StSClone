@@ -50,7 +50,7 @@ const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_bl
 	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn",
 	"recast", "attack_vuln", "on_splinter",
 	"bend", "refract", "mirror", "turncoat", "intent_hit", "intent_block", "loan", "cast_top", "rewind", "hatch", "metamorph",
-	"rot_lock", "thread_carry", "block_poison", "invert_block", "twin_next", "swap_block"]
+	"rot_lock", "thread_carry", "block_poison", "invert_block", "twin_next", "swap_block", "fate"]
 # Rule-bending kinds (version 128 onward). A card may run any potion or relic effect through "bend", with its own text.
 const BEND_KINDS := ["replay_turn", "echo_last", "block_burst", "skip_move", "steal_strength", "heal_lost",
 	"strength_per_turn", "transfer_debuffs", "discard_energy", "copy_costliest", "spread_poison", "cost_cut",
@@ -129,7 +129,8 @@ const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_sh
 const TURN_POWER_FIELDS := {"exhaust_strength": "exhaustStrengthTurn", "follow_guard": "followGuardTurn", "omen_guard": "omenGuardTurn",
 	"temper_guard": "temperGuardTurn", "dawn_echo": "dawnEchoTurn", "break_guard": "breakGuardTurn",
 	"weak_guard": "weakGuardTurn", "fault_guard": "faultGuardTurn", "held_guard": "heldGuardTurn"}
-const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal"]
+const OMEN_EFFECTS := ["attack", "attack_guard", "area", "strip_block", "block", "draw", "energy", "status", "area_status", "heal",
+	"mirror", "twin_next", "refract", "cast_top", "intent_hit", "fate"]
 
 var definitions: Dictionary
 var fights: Dictionary
@@ -348,6 +349,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0 and effect.amount <= 5
 		"turncoat", "hatch", "invert_block", "swap_block":
 			return effect.amount == 1
+		"fate":
+			return effect.amount > 0 and effect.amount <= 60
 		"rot_lock", "thread_carry":
 			return allow_conditional and effect.amount == 1
 		"intent_hit", "intent_block":
@@ -584,7 +587,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 	for effect in effects:
 		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_vuln", "attack_fault", "double_vulnerable",
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
-				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block"] \
+				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block", "fate"] \
 				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
@@ -700,6 +703,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		shadowed = true
 	defender["block"] -= absorbed
 	defender["hp"] -= loss
+	if loss > 0 and defender.has("fated") and burning != "fate":
+		defender.fated = int(defender.fated) + loss
 	if loss > 0 and is_same(defender, state.player) and defender.hp > 0 and defender.hp * 2 <= int(defender.maxHp) \
 			and _relic_waiting(state, "first_bloodied"):
 		# Resolved after the current queue drains, like a reshuffle.
@@ -1228,6 +1233,27 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		_count_tally(state, "omen", _events_since(state, first_omen, "omen_resolve").size())
 		if state.result == null and not state.omens.is_empty():
 			_trigger_far_guard(state)
+	_resolve_fate(state)
+
+# Fated enemies lose again, at dawn after any Omens, the HP they lost since they were marked, up to the cap.
+func _resolve_fate(state: Dictionary) -> void:
+	if state.result != null:
+		return
+	var struck := false
+	for index in range(state.enemies.size()):
+		var foe: Dictionary = state.enemies[index]
+		if not foe.has("fated"):
+			continue
+		var owed: int = mini(int(foe.fated), int(foe.fate_cap))
+		foe.erase("fated")
+		foe.erase("fate_cap")
+		if owed > 0 and foe.hp > 0:
+			_log(state, "fate", {"actor": foe.name, "target": index, "amount": owed})
+			_damage(state, foe, owed, index, true, state.player.name, "fate")
+			struck = true
+	if struck:
+		_settle(state)
+		_flush_relic_triggers(state)
 
 # Far Omens on their first dawn move behind the others and stay queued. Returns how many are ready.
 func _ready_omens_first(state: Dictionary) -> int:
@@ -1672,6 +1698,12 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		"twin_next":
 			state["twinNext"] = int(state.get("twinNext", 0)) + amount
 			_log(state, "twin_next", {"actor": player.name, "amount": state.twinNext})
+		"fate":
+			var doomed: Dictionary = state.enemies[enemy_index]
+			if doomed.hp > 0:
+				doomed["fated"] = int(doomed.get("fated", 0))
+				doomed["fate_cap"] = int(doomed.get("fate_cap", 0)) + amount
+				_log(state, "fated", {"actor": doomed.name, "target": enemy_index, "amount": doomed.fate_cap})
 		"swap_block":
 			var other: Dictionary = state.enemies[enemy_index]
 			if other.hp > 0:
