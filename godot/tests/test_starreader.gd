@@ -9,7 +9,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Save = preload("res://scripts/run_save.gd")
 const ActScene = preload("res://scenes/act_screen.tscn")
 
-const EXPECTED_CHECKS := 176
+const EXPECTED_CHECKS := 219
 
 var checks := 0
 var failures := 0
@@ -41,8 +41,8 @@ func _exercise() -> void:
 	var rules := Rules.new()
 	var cards := Content.cards()
 	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
-	_check("Starreader registers sixty cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
-		and owned.size() == 60 and owned.all(func(id): return cards[id].has("upgrade"))
+	_check("Starreader registers sixty-eight cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
+		and owned.size() == 68 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
 	var options := _options(["starRise", "starShelter", "starStrike"])
 	var battle := rules.start(options)
@@ -138,7 +138,7 @@ func _exercise() -> void:
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
 		run.state.relics == ["dawnCompass"] and run.state.hp == 61
-		and run._reward_pool().size() == 58 and previous._reward_pool().size() == 20
+		and run._reward_pool().size() == 66 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
 	var ringfall_pool: Array = ringfall._reward_pool()
@@ -166,6 +166,7 @@ func _exercise() -> void:
 	_verify_open_sky(rules)
 	_verify_kept_stars(rules)
 	_verify_long_night(rules)
+	_verify_alignment(rules)
 	await _exercise_screen()
 	# A script error ends a section early without failing it, so the count is checked too.
 	_check("every Starreader check ran", checks == EXPECTED_CHECKS - 1)
@@ -821,6 +822,171 @@ func _verify_long_night(rules: RefCounted) -> void:
 	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
 	_check("a v103 campaign fight with Far Omens restores exactly", restored.ok and restored.combat == combat
 		and combat.events.filter(func(event): return event.kind == "omen_resolve").size() > 1)
+
+func _seeded(rules: RefCounted, deck: Array, waiting: int, encounter := "sexton") -> Dictionary:
+	var fight := _sky_fight(rules, deck, encounter)
+	for _omen in range(waiting):
+		fight.omens.append({"target": -1, "effects": [{"kind": "block", "amount": 1}]})
+	return fight
+
+func _verify_alignment(rules: RefCounted) -> void:
+	var lone := _seeded(rules, ["starSextant"], 0)
+	_check("Sextant Cut with no Omen waiting hits for 7 only", _play(rules, lone, "starSextant", 0) and lone.enemies[0].hp == 53
+		and _events(lone, "aligned").is_empty())
+	var pair := _seeded(rules, ["starSextant"], 1)
+	var before := pair.duplicate(true)
+	_check("Sextant Cut previews its Aligned hit", rules.preview(pair, _hand(rules, pair, "starSextant"), 0).map(func(hit): return hit.amount) == [7, 4]
+		and pair == before)
+	_check("Sextant Cut with an Omen waiting hits for 7 and 4", _play(rules, pair, "starSextant", 0) and pair.enemies[0].hp == 49
+		and _events(pair, "aligned").size() == 1 and _events(pair, "aligned")[0].amount == 1 and pair.omens.size() == 1)
+	var opened := _seeded(rules, ["starShatter", "starSextant"], 1)
+	_play(rules, opened, "starShatter", 0)
+	_play(rules, opened, "starSextant", 0)
+	_check("an Omen released by Unseal no longer counts", opened.enemies[0].hp == 60 - 5 - 7 and opened.omens.is_empty()
+		and _events(opened, "aligned").is_empty())
+	var distant := _sky_fight(rules, ["starDeepWard", "starSextant", "starSextant"])
+	distant.enemies[0].hp = 200
+	_play(rules, distant, "starDeepWard")
+	_play(rules, distant, "starSextant", 0)
+	_check("a Far Omen counts on the turn it is set", distant.enemies[0].hp == 189)
+	distant.player.block = 99
+	rules.dispatch(distant, {"type": "end"})
+	distant.piles.hand.append(rules._add_card(distant, "starSextant"))
+	distant.energy = 3
+	distant.enemies[0].hp = 200
+	_check("and still counts while it waits a second dawn", distant.omens.size() == 1 and _play(rules, distant, "starSextant", 0)
+		and distant.enemies[0].hp == 189)
+	var echoed := _seeded(rules, ["starTwinDawn", "starStarwheel"], 1, "rookery")
+	_play(rules, echoed, "starTwinDawn")
+	_play(rules, echoed, "starStarwheel")
+	_check("a copied Omen counts", echoed.omens.size() == 2 and echoed.enemies.all(func(enemy): return enemy.hp == 50))
+	var wards := [_seeded(rules, ["starOrrery"], 0), _seeded(rules, ["starOrrery"], 1)]
+	_check("Orrery Ward gives 7 Block, and 4 more with an Omen waiting", wards.all(func(fight): return _play(rules, fight, "starOrrery"))
+		and wards[0].player.block == 7 and wards[1].player.block == 11)
+
+	var lamp := _sky_fight(rules, ["starLantern", "starWard"])
+	lamp.piles.draw = lamp.piles.hand.filter(func(item): return item.card == "starWard")
+	lamp.piles.hand = lamp.piles.hand.filter(func(item): return item.card != "starWard")
+	var energy: int = lamp.energy
+	_check("Hung Lantern is free, draws 1 and sets an Omen for 5 Block", _play(rules, lamp, "starLantern") and lamp.energy == energy
+		and lamp.player.block == 0 and lamp.piles.hand.size() == 1 and lamp.omens.size() == 1 and lamp.omens[0].effects == [{"kind": "block", "amount": 5}])
+	lamp.player.block = 99
+	rules.dispatch(lamp, {"type": "end"})
+	_check("Hung Lantern's Omen gives 5 Block at dawn", lamp.player.block == 5 and lamp.omens.is_empty())
+
+	var short := _seeded(rules, ["starTransit", "starWard", "starWard"], 0)
+	short.piles.draw = short.piles.hand.filter(func(item): return item.card == "starWard")
+	short.piles.hand = short.piles.hand.filter(func(item): return item.card != "starWard")
+	_check("Transit with no Omen waiting hits for 5, sets its own and draws nothing", _play(rules, short, "starTransit", 0)
+		and short.enemies[0].hp == 55 and short.omens.size() == 1 and short.piles.hand.is_empty())
+	var transit := _seeded(rules, ["starTransit", "starWard", "starWard"], 1)
+	transit.piles.draw = transit.piles.hand.filter(func(item): return item.card == "starWard")
+	transit.piles.hand = transit.piles.hand.filter(func(item): return item.card != "starWard")
+	_check("Transit's own Omen makes the second, so it draws 2", _play(rules, transit, "starTransit", 0)
+		and transit.piles.hand.size() == 2 and transit.omens.size() == 2 and transit.omens[1].effects[0].amount == 5 and transit.omens[1].target == 0)
+
+	var wheel := [_seeded(rules, ["starStarwheel"], 1, "rookery"), _seeded(rules, ["starStarwheel"], 2, "rookery")]
+	_check("Starwheel hits every enemy for 4, and 6 more with two Omens waiting", wheel.all(func(fight): return _play(rules, fight, "starStarwheel"))
+		and wheel[0].enemies.all(func(enemy): return enemy.hp == 56) and wheel[1].enemies.all(func(enemy): return enemy.hp == 50))
+	var azimuth := [_seeded(rules, ["starAzimuth"], 0, "rookery"), _seeded(rules, ["starAzimuth"], 1, "rookery")]
+	_check("Azimuth gives 8 Block, and makes every enemy Weak with an Omen waiting", azimuth.all(func(fight): return _play(rules, fight, "starAzimuth"))
+		and azimuth[0].player.block == 8 and azimuth[0].enemies.all(func(enemy): return enemy.status.weak == 0)
+		and azimuth[1].player.block == 8 and azimuth[1].enemies.all(func(enemy): return enemy.status.weak == 1))
+	var cross := [_seeded(rules, ["starGrandCross"], 2), _seeded(rules, ["starGrandCross"], 3)]
+	_check("Grand Cross hits for 15, and 15 more with three Omens waiting", cross.all(func(fight): return _play(rules, fight, "starGrandCross", 0))
+		and cross[0].enemies[0].hp == 45 and cross[1].enemies[0].hp == 30)
+
+	var dim := _seeded(rules, ["starZenith", "starWard"], 0)
+	dim.piles.draw = dim.piles.hand.filter(func(item): return item.card == "starWard")
+	dim.piles.hand = dim.piles.hand.filter(func(item): return item.card != "starWard")
+	energy = dim.energy
+	_check("Zenith with no Omen waiting only sets an Omen for 1 Energy", _play(rules, dim, "starZenith") and dim.energy == energy
+		and dim.piles.hand.is_empty() and dim.omens.size() == 1 and dim.piles.exhaust.size() == 1)
+	var zenith := _seeded(rules, ["starZenith", "starWard"], 1)
+	zenith.piles.draw = zenith.piles.hand.filter(func(item): return item.card == "starWard")
+	zenith.piles.hand = zenith.piles.hand.filter(func(item): return item.card != "starWard")
+	energy = zenith.energy
+	_play(rules, zenith, "starZenith")
+	_check("Zenith's own Omen makes the second, so it gains 2 Energy and Exhausts", zenith.energy == energy + 2
+		and zenith.piles.hand.is_empty() and zenith.piles.exhaust.any(func(item): return item.card == "starZenith"))
+	zenith.player.block = 99
+	rules.dispatch(zenith, {"type": "end"})
+	_check("Zenith's Omen gives 1 Energy at dawn", zenith.energy == 4 and zenith.omens.is_empty())
+
+	for case in [["starSextant", 51, 0, 0], ["starOrrery", 60, 9, 0], ["starLantern", 60, 0, 8], ["starTransit", 53, 0, 7],
+			["starStarwheel", 54, 0, 0], ["starAzimuth", 60, 11, 0], ["starGrandCross", 41, 0, 0], ["starZenith", 60, 0, 2]]:
+		var better := _sky_fight(rules, [{"card": case[0], "upgraded": true}])
+		_check("%s+ has its upgraded values" % case[0], _play(rules, better, case[0], 0) and better.enemies[0].hp == case[1]
+			and better.player.block == case[2] and (better.omens[0].effects[0].amount if not better.omens.is_empty() else 0) == case[3])
+	var bonus := _seeded(rules, [{"card": "starSextant", "upgraded": true}, {"card": "starOrrery", "upgraded": true},
+		{"card": "starStarwheel", "upgraded": true}, {"card": "starGrandCross", "upgraded": true}], 4)
+	bonus.enemies[0].hp = 200
+	_play(rules, bonus, "starSextant", 0)
+	_play(rules, bonus, "starOrrery")
+	_play(rules, bonus, "starStarwheel")
+	_play(rules, bonus, "starGrandCross", 0)
+	_check("upgraded Aligned bonuses are 6, 6 Block, 7 to all and 18", bonus.enemies[0].hp == 200 - 15 - 13 - 37 and bonus.player.block == 15)
+
+	var aims := _sky_fight(rules, ["starSextant", "starOrrery", "starLantern", "starTransit", "starStarwheel", "starAzimuth", "starGrandCross", "starZenith"])
+	aims.piles.hand.append_array(aims.piles.draw)
+	aims.piles.draw = []
+	_check("Sextant Cut, Transit and Grand Cross need a target and the others do not",
+		["starSextant", "starTransit", "starGrandCross"].all(func(id): return _hand(rules, aims, id).target)
+		and ["starOrrery", "starLantern", "starStarwheel", "starAzimuth", "starZenith"].all(func(id): return not _hand(rules, aims, id).target))
+	var costs := Content.cards()
+	_check("the Alignment cards cost what they say", ["starSextant", "starOrrery", "starLantern", "starTransit", "starStarwheel", "starAzimuth",
+		"starGrandCross", "starZenith"].map(func(id): return costs[id].cost) == [1, 1, 0, 1, 1, 1, 2, 0])
+	for bad in [{"kind": "aligned", "amount": 0, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "aligned", "amount": 7, "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "aligned", "effects": [{"kind": "block", "amount": 1}]},
+			{"kind": "aligned", "amount": 2, "effects": []},
+			{"kind": "aligned", "amount": 2, "effects": [{"kind": "omen", "effects": [{"kind": "block", "amount": 1}]}]},
+			{"kind": "aligned", "amount": 2, "effects": [{"kind": "aligned", "amount": 1, "effects": [{"kind": "block", "amount": 1}]}]}]:
+		var definitions := Content.cards()
+		definitions.starOrrery.effects[1] = bad
+		_check("malformed Aligned is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
+
+	var widest := Content.cards()
+	widest.starOrrery.effects[1] = {"kind": "aligned", "amount": 6, "effects": [{"kind": "block", "amount": 1}]}
+	_check("Aligned 6 is allowed", Rules.new(widest).validation_error.is_empty())
+	var full := _seeded(rules, [{"card": "starTransit", "upgraded": true}, {"card": "starAzimuth", "upgraded": true}, "starWard", "starWard"], 1, "rookery")
+	full.piles.draw = full.piles.hand.filter(func(item): return item.card == "starWard")
+	full.piles.hand = full.piles.hand.filter(func(item): return item.card != "starWard")
+	_play(rules, full, "starAzimuth")
+	_play(rules, full, "starTransit", 0)
+	_check("Azimuth+ makes every enemy Weak and Transit+ draws 2", full.player.block == 11 and full.enemies.all(func(enemy): return enemy.status.weak == 1)
+		and full.piles.hand.size() == 2)
+	var prior := Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION, Characters.STARREADER)
+	var current := Run.new(42, [], 3, 0, Characters.ALIGNMENT_REWARDS_VERSION, Characters.STARREADER)
+	var old_pool: Array = prior._reward_pool()
+	var added: Array = current._reward_pool().filter(func(id): return id not in old_pool)
+	_check("v109 adds exactly eight Starreader offers beside the same starter and map", old_pool.size() == 58 and added.size() == 8
+		and prior.initial_deck == current.initial_deck and added.all(func(id): return id in Content.deck_presets().alignment)
+		and prior.state.map == current.state.map)
+	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER]:
+		_check("v109 leaves the %s pool unchanged" % character,
+			Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION, character)._reward_pool()
+			== Run.new(42, [], 3, 0, Characters.ALIGNMENT_REWARDS_VERSION, character)._reward_pool())
+	var campaign := Run.new(42, Content.deck_presets().alignment, 3, 0, Characters.ALIGNMENT_REWARDS_VERSION, Characters.STARREADER)
+	var legacy := Snapshot.take(campaign)
+	legacy.version = Characters.PEALWORK_REWARDS_VERSION
+	_check("v108 rejects a version 109 card in its starter journal", not Snapshot.restore(legacy).ok)
+	campaign.enter(campaign.legal_rooms()[0])
+	var era := Rules.new(Content.cards(campaign.state.version))
+	var combat: Dictionary = era.start(campaign.combat_options())
+	for _step in range(80):
+		if combat.result != null:
+			break
+		var played := false
+		for card in era.view(combat).hand:
+			if era.dispatch(combat, {"type": "play", "uid": card.uid, "target": 0}).ok:
+				played = true
+				break
+		if not played:
+			era.dispatch(combat, {"type": "end"})
+	var restored := Snapshot.restore(Snapshot.take(campaign, combat.commands))
+	_check("a v109 campaign fight with Aligned cards restores exactly", restored.ok and restored.combat == combat
+		and combat.events.any(func(event): return event.kind == "aligned"))
 
 func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 	var prior := Run.new(42, [], 3, 0, Characters.SILKEN_RHYTHM_REWARDS_VERSION, Characters.STARREADER)

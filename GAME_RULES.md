@@ -842,6 +842,25 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Alignment cards
+
+Campaign version 109 adds eight Starreader cards, for 68 of 75. Version 108 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Sextant Cut | Attack, common, 1 | Deal 7 damage. Aligned 1: deal 4 more. | 9, then 6 |
+| Orrery Ward | Skill, common, 1 | Gain 7 Block. Aligned 1: gain 4 more Block. | 9, then 6 |
+| Hung Lantern | Skill, common, 0 | Draw 1 card. Omen: gain 5 Block. | 8 Block |
+| Transit | Attack, uncommon, 1 | Deal 5 damage. Omen: deal 5 damage to that enemy. Aligned 2: draw 2 cards. | 7, then 7 |
+| Starwheel | Attack, uncommon, 1 | Deal 4 damage to every enemy. Aligned 2: deal 6 more to every enemy. | 6, then 7 |
+| Azimuth | Skill, uncommon, 1 | Gain 8 Block. Aligned 1: apply 1 Weak to every enemy. | 11 Block |
+| Grand Cross | Attack, rare, 2 | Deal 15 damage. Aligned 3: deal 15 more. | 19, then 18 |
+| Zenith | Skill, rare, 0, Exhaust | Omen: gain 1 Energy. Aligned 2: gain 2 Energy. | Omen gains 2 Energy |
+
+- **Aligned N** effects work only if at least N Omens are waiting when they resolve. The check happens in the card's own order, so an Omen the same card sets first counts.
+- Far Omens and copied Omens count while they wait. An Omen released by Unseal or resolved at dawn no longer counts. Ordinary Omens resolve at the next dawn, so in practice the count is this turn's Omens plus any Far Omen still waiting.
+- No card meets its own Aligned check: Transit and Zenith each set one Omen and need two.
+
 ## Pealwork cards
 
 Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. Version 107 and older journals keep their original card pool.

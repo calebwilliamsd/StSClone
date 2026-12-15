@@ -28,6 +28,10 @@ static func _far(effects: Array) -> Dictionary:
 static func _fulfilled(effects: Array) -> Dictionary:
 	return {"kind": "fulfilled", "effects": effects}
 
+# Aligned effects need at least that many Omens waiting when they resolve, counting Omens this card set first.
+static func _aligned(count: int, effects: Array) -> Dictionary:
+	return {"kind": "aligned", "amount": count, "effects": effects}
+
 static func cards() -> Dictionary:
 	return {
 		"starStrike": {
@@ -373,6 +377,54 @@ static func cards() -> Dictionary:
 			"introduced_in": Characters.LONG_NIGHT_REWARDS_VERSION,
 			"effects": [_effect("block", 7), _effect("far_strength", 1)],
 			"upgrade": {"effects": [_effect("block", 7), _effect("far_strength", 2)]}
+		},
+		"starSextant": {
+			"name": "Sextant Cut", "type": "attack", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_hit(7), _aligned(1, [_hit(4)])],
+			"upgrade": {"effects": [_hit(9), _aligned(1, [_hit(6)])]}
+		},
+		"starOrrery": {
+			"name": "Orrery Ward", "type": "skill", "rarity": "common", "cost": 1,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_effect("block", 7), _aligned(1, [_effect("block", 4)])],
+			"upgrade": {"effects": [_effect("block", 9), _aligned(1, [_effect("block", 6)])]}
+		},
+		"starLantern": {
+			"name": "Hung Lantern", "type": "skill", "rarity": "common", "cost": 0,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_effect("draw", 1), _omen([_effect("block", 5)])],
+			"upgrade": {"effects": [_effect("draw", 1), _omen([_effect("block", 8)])]}
+		},
+		"starTransit": {
+			"name": "Transit", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_hit(5), _omen([_hit(5)]), _aligned(2, [_effect("draw", 2)])],
+			"upgrade": {"effects": [_hit(7), _omen([_hit(7)]), _aligned(2, [_effect("draw", 2)])]}
+		},
+		"starStarwheel": {
+			"name": "Starwheel", "type": "attack", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_effect("area", 4), _aligned(2, [_effect("area", 6)])],
+			"upgrade": {"effects": [_effect("area", 6), _aligned(2, [_effect("area", 7)])]}
+		},
+		"starAzimuth": {
+			"name": "Azimuth", "type": "skill", "rarity": "uncommon", "cost": 1,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_effect("block", 8), _aligned(1, [{"kind": "area_status", "status": "weak", "amount": 1}])],
+			"upgrade": {"effects": [_effect("block", 11), _aligned(1, [{"kind": "area_status", "status": "weak", "amount": 1}])]}
+		},
+		"starGrandCross": {
+			"name": "Grand Cross", "type": "attack", "rarity": "rare", "cost": 2,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_hit(15), _aligned(3, [_hit(15)])],
+			"upgrade": {"effects": [_hit(19), _aligned(3, [_hit(18)])]}
+		},
+		"starZenith": {
+			"name": "Zenith", "type": "skill", "rarity": "rare", "cost": 0, "exhaust": true,
+			"introduced_in": Characters.ALIGNMENT_REWARDS_VERSION,
+			"effects": [_omen([_effect("energy", 1)]), _aligned(2, [_effect("energy", 2)])],
+			"upgrade": {"effects": [_omen([_effect("energy", 2)]), _aligned(2, [_effect("energy", 2)])]}
 		}
 	}
 
@@ -417,5 +469,9 @@ static func deck_presets() -> Dictionary:
 		"longnight": [
 			"starFarArrow", "starDeepWard", "starHasten", "starNightMap", "starDistantStorm", "starLongNight",
 			"starGreatYear", "starPolestar", "starRise", "starShelter", "starHour", "starCounterglow", "starShatter", "starPlumbLine"
+		],
+		"alignment": [
+			"starSextant", "starOrrery", "starLantern", "starTransit", "starStarwheel", "starAzimuth",
+			"starGrandCross", "starZenith", "starRise", "starShelter", "starRing", "starSurveyor", "starVesper", "starCounterglow"
 		]
 	}
