@@ -14,6 +14,7 @@ uniform float metalness_base = 0.0;
 uniform float grain_scale = 8.0;
 uniform float stain_strength = 0.7;
 varying vec3 local_position;
+varying float stage_height;
 
 float grain_hash(vec3 cell) {
 	cell = fract(cell * 0.1031);
@@ -34,6 +35,7 @@ float grain(vec3 point) {
 
 void vertex() {
 	local_position = VERTEX;
+	stage_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 
 void fragment() {
@@ -43,6 +45,12 @@ void fragment() {
 	float tarnish = smoothstep(0.32, 0.74, large_grain * 0.78 + pits * 0.22) * stain_strength;
 	ALBEDO = mix(base_tint.rgb, stain_tint.rgb, tarnish) * (0.85 + 0.27 * pits);
 	METALLIC = metalness_base * (1.0 - tarnish * 0.43);
+	float wear = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
+	ALBEDO *= mix(0.66, 1.0, smoothstep(-0.1, 0.9, stage_height));
+	EMISSION = mix(base_tint.rgb, vec3(1.0, 0.82, 0.62), 0.45) * wear * 0.34;
+	vec2 tilt = vec2(grain(p * 2.1 + vec3(0.35, 0.0, 0.0)) - grain(p * 2.1 - vec3(0.35, 0.0, 0.0)),
+		grain(p * 2.1 + vec3(0.0, 0.35, 0.0)) - grain(p * 2.1 - vec3(0.0, 0.35, 0.0)));
+	NORMAL = normalize(NORMAL + vec3(tilt * 0.22, 0.0));
 	ROUGHNESS = clamp(roughness_base + tarnish * 0.14 + (pits - 0.5) * 0.17, 0.3, 1.0);
 }
 """
@@ -433,7 +441,49 @@ static func _material(tint: String, roughness: float, metalness: float = 0.0, gl
 		material.emission_enabled = true
 		material.emission = Color(tint)
 		material.emission_energy_multiplier = glow
+		return material
+	# Fine mottling, a shallow bump and a soft rim keep plain surfaces from looking like plastic.
+	material.albedo_texture = _surface_grain()
+	material.normal_enabled = true
+	material.normal_texture = _surface_bump()
+	material.normal_scale = 0.38
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE * 1.7
+	material.rim_enabled = true
+	material.rim = 0.42
+	material.rim_tint = 0.35
 	return material
+
+static var _grain_texture: ImageTexture
+static var _bump_texture: ImageTexture
+
+static func _grain_image() -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.018
+	noise.fractal_octaves = 5
+	return noise.get_seamless_image(256, 256)
+
+static func _surface_grain() -> ImageTexture:
+	if _grain_texture == null:
+		var image := _grain_image()
+		image.convert(Image.FORMAT_RGB8)
+		for y in range(image.get_height()):
+			for x in range(image.get_width()):
+				var shade := 0.70 + 0.42 * image.get_pixel(x, y).r
+				image.set_pixel(x, y, Color(shade, shade, shade))
+		image.generate_mipmaps()
+		_grain_texture = ImageTexture.create_from_image(image)
+	return _grain_texture
+
+static func _surface_bump() -> ImageTexture:
+	if _bump_texture == null:
+		var image := _grain_image()
+		image.convert(Image.FORMAT_RGBA8)
+		image.bump_map_to_normal_map(5.0)
+		image.generate_mipmaps()
+		_bump_texture = ImageTexture.create_from_image(image)
+	return _bump_texture
 
 static func _weathered(base: String, stain: String, roughness: float, metalness: float,
 		grain_scale: float) -> ShaderMaterial:
@@ -458,34 +508,124 @@ static func _mesh(host: Node3D, mesh: Mesh, material: Material) -> MeshInstance3
 
 static func _box(host: Node3D, at: Vector3, dimensions: Vector3, material: Material,
 		angles: Vector3 = Vector3.ZERO) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	var instance := _mesh(host, mesh, material)
+	var instance := _mesh(host, rounded_box(dimensions), material)
 	instance.position = at
 	instance.rotation = angles
 
+static var _boxes := {}
+
+# A box with rounded edges that catch the light. Meshes are shared by size.
+static func rounded_box(dimensions: Vector3, softness := 0.3) -> ArrayMesh:
+	var key := "%.3f,%.3f,%.3f,%.2f" % [dimensions.x, dimensions.y, dimensions.z, softness]
+	if _boxes.has(key):
+		return _boxes[key]
+	var half := dimensions.abs() * 0.5
+	var radius := minf(0.07, minf(half.x, minf(half.y, half.z)) * 2.0 * softness)
+	var inner := half - Vector3.ONE * radius
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := 0
+	for axis in range(3):
+		var across := (axis + 1) % 3
+		var along := (axis + 2) % 3
+		for side in [-1.0, 1.0]:
+			var columns := [-half[across], -half[across] + radius * 0.42, -inner[across], inner[across], half[across] - radius * 0.42, half[across]]
+			var rows := [-half[along], -half[along] + radius * 0.42, -inner[along], inner[along], half[along] - radius * 0.42, half[along]]
+			for column in columns:
+				for row in rows:
+					var point := Vector3.ZERO
+					point[axis] = side * half[axis]
+					point[across] = column
+					point[along] = row
+					var core := point.clamp(-inner, inner)
+					var normal := (point - core).normalized()
+					surface.set_normal(normal)
+					surface.add_vertex(core + normal * radius)
+			for column in range(5):
+				for row in range(5):
+					var a := base + column * 6 + row
+					var quad := [a, a + 1, a + 7, a, a + 7, a + 6] if side > 0.0 else [a, a + 7, a + 1, a, a + 6, a + 7]
+					for index in quad:
+						surface.add_index(index)
+			base += 36
+	_boxes[key] = surface.commit()
+	return _boxes[key]
+
+# A tapered limb with domed ends, so joints meet without flat discs showing.
 static func _limb(host: Node3D, start: Vector3, finish: Vector3, start_radius: float, finish_radius: float,
 		material: Material, facets: int = 8) -> void:
-	var mesh := CylinderMesh.new()
 	var direction := finish - start
-	mesh.height = direction.length()
-	mesh.bottom_radius = start_radius
-	mesh.top_radius = finish_radius
-	mesh.radial_segments = facets
-	var instance := _mesh(host, mesh, material)
+	var length := direction.length()
+	var sides := 8 if maxf(start_radius, finish_radius) < 0.03 else maxi(16, facets * 2)
+	var rings: Array = []
+	var dome := 0.0 if facets < 5 else 0.55
+	if dome > 0.0:
+		for step in range(3):
+			var angle := PI * 0.5 * step / 3.0
+			rings.append(Vector3(start_radius * sin(angle), -length * 0.5 - start_radius * dome * cos(angle), start_radius * sin(angle)))
+	rings.append(Vector3(start_radius, -length * 0.5, start_radius))
+	rings.append(Vector3(finish_radius, length * 0.5, finish_radius))
+	if dome > 0.0:
+		for step in range(1, 4):
+			var angle := PI * 0.5 * step / 3.0
+			rings.append(Vector3(finish_radius * cos(angle), length * 0.5 + finish_radius * dome * sin(angle), finish_radius * cos(angle)))
+	var instance := _mesh(host, _turned(rings, sides, 0.0), material)
 	instance.position = (start + finish) * 0.5
-	instance.quaternion = Quaternion(Vector3.UP, direction.normalized())
+	if direction.normalized().dot(Vector3.UP) < -0.9999:
+		instance.rotation.x = PI
+	else:
+		instance.quaternion = Quaternion(Vector3.UP, direction.normalized())
 
 static func _torus(host: Node3D, at: Vector3, inner: float, outer: float,
 		material: Material, facets: int = 10) -> void:
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = inner
 	mesh.outer_radius = outer
-	mesh.rings = facets
-	mesh.ring_segments = 6
+	mesh.rings = maxi(32, facets * 2) if facets > 6 else facets
+	mesh.ring_segments = 10
 	var instance := _mesh(host, mesh, material)
 	instance.position = at
 	instance.rotation.x = PI / 2.0
+
+# A smooth-shaded surface through (x radius, height, z radius) rings.
+static func _turned(rings: Array, sides: int, phase: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in range(rings.size()):
+		var row: Vector3 = rings[ring]
+		var slope: Vector3 = rings[mini(ring + 1, rings.size() - 1)] - rings[maxi(ring - 1, 0)]
+		for step in range(sides + 1):
+			var angle := TAU * step / sides + phase
+			var up := Vector3(slope.x * cos(angle), slope.y, slope.z * sin(angle))
+			var around := Vector3(-maxf(row.x, 0.001) * sin(angle), 0.0, maxf(row.z, 0.001) * cos(angle))
+			var normal := up.cross(around).normalized()
+			if slope.length_squared() < 0.0000001:
+				normal = Vector3(cos(angle), 0.0, sin(angle))
+			surface.set_normal(normal)
+			surface.add_vertex(_ring_point(row, angle))
+	var width := sides + 1
+	for ring in range(rings.size() - 1):
+		for step in range(sides):
+			var a := ring * width + step
+			for index in [a, a + 1, a + width + 1, a, a + width + 1, a + width]:
+				surface.add_index(index)
+	var base := rings.size() * width
+	for cap in [0, rings.size() - 1]:
+		var row: Vector3 = rings[cap]
+		if row.x < 0.002:
+			continue
+		var normal := Vector3.DOWN if cap == 0 else Vector3.UP
+		surface.set_normal(normal)
+		surface.add_vertex(Vector3(0, row.y, 0))
+		for step in range(sides + 1):
+			surface.set_normal(normal)
+			surface.add_vertex(_ring_point(row, TAU * step / sides + phase))
+		for step in range(sides):
+			var triangle := [base, base + step + 2, base + step + 1] if cap == 0 else [base, base + step + 1, base + step + 2]
+			for index in triangle:
+				surface.add_index(index)
+		base += sides + 2
+	return surface.commit()
 
 static func _triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, facing: Vector3) -> void:
 	var normal := (b - a).cross(c - a).normalized()
@@ -495,10 +635,15 @@ static func _triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, 
 		surface.set_normal(normal if flip else -normal)
 		surface.add_vertex(at)
 
-# Profiles use (x radius, height, z radius). Flat normals and explicitly
-# outward winding give the armor and bell their broad planar facets.
+# Profiles use (x radius, height, z radius). Round forms are drawn as smooth
+# curves through the rings. Profiles with six or fewer sides stay faceted, for
+# roofs, crystals and cut stone.
 static func _profile(host: Node3D, at: Vector3, rings: Array, facets: int, material: Material,
 		phase: float = 0.0) -> void:
+	if facets > 6:
+		var smooth_instance := _mesh(host, _turned(_curve_rings(rings), maxi(24, facets * 2), phase), material)
+		smooth_instance.position = at
+		return
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for step in range(facets):
@@ -519,6 +664,42 @@ static func _profile(host: Node3D, at: Vector3, rings: Array, facets: int, mater
 	var instance := _mesh(host, surface.commit(), material)
 	instance.position = at
 
+# Adds points between rings along a gentle curve and eases the two end edges.
+static func _curve_rings(rings: Array) -> Array:
+	var result: Array = []
+	for ring in range(rings.size() - 1):
+		var a: Vector3 = rings[ring]
+		var b: Vector3 = rings[ring + 1]
+		var before: Vector3 = rings[maxi(ring - 1, 0)]
+		var after: Vector3 = rings[mini(ring + 2, rings.size() - 1)]
+		var reach := a.distance_to(b)
+		var into := (b - before).normalized() * reach * 0.62
+		var out := (after - a).normalized() * reach * 0.62
+		for step in range(4):
+			var t := step / 4.0
+			var squared := t * t
+			var cubed := squared * t
+			var point := a * (2.0 * cubed - 3.0 * squared + 1.0) + into * (cubed - 2.0 * squared + t) \
+				+ b * (3.0 * squared - 2.0 * cubed) + out * (cubed - squared)
+			point.x = maxf(point.x, 0.0)
+			point.z = maxf(point.z, 0.0)
+			result.append(point)
+	result.append(rings[-1])
+	for end in [0, result.size() - 1]:
+		var edge: Vector3 = result[end]
+		var near: Vector3 = result[1 if end == 0 else result.size() - 2]
+		var lip := minf(0.02, minf(edge.x, edge.z) * 0.2)
+		if lip > 0.002:
+			var rolled := Vector3(edge.x - lip, edge.y, edge.z - lip)
+			var eased := edge.move_toward(near, minf(lip, edge.distance_to(near) * 0.5))
+			if end == 0:
+				result[0] = eased
+				result.push_front(rolled)
+			else:
+				result[-1] = eased
+				result.append(rolled)
+	return result
+
 static func _ring_point(row: Vector3, angle: float) -> Vector3:
 	return Vector3(row.x * cos(angle), row.y, row.z * sin(angle))
 
@@ -526,11 +707,16 @@ static func _plaque(host: Node3D, at: Vector3, outline: PackedVector2Array, thic
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var triangles := Geometry2D.triangulate_polygon(outline)
+	var lip := minf(0.016, thickness * 0.45)
+	var face := _inset(outline, lip * 1.3)
 	for index in range(0, triangles.size(), 3):
 		var a := outline[triangles[index]]
 		var b := outline[triangles[index + 1]]
 		var c := outline[triangles[index + 2]]
 		_triangle(surface, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(c.x, c.y, 0), Vector3.FORWARD)
+		a = face[triangles[index]]
+		b = face[triangles[index + 1]]
+		c = face[triangles[index + 2]]
 		_triangle(surface, Vector3(a.x, a.y, thickness), Vector3(b.x, b.y, thickness),
 			Vector3(c.x, c.y, thickness), Vector3.BACK)
 	var area := 0.0
@@ -542,37 +728,59 @@ static func _plaque(host: Node3D, at: Vector3, outline: PackedVector2Array, thic
 		var b := outline[(index + 1) % outline.size()]
 		var edge := b - a
 		var outward := Vector3(edge.y, -edge.x, 0) * winding
-		_triangle(surface, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(b.x, b.y, thickness), outward)
-		_triangle(surface, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, thickness), Vector3(a.x, a.y, thickness), outward)
+		var rim := thickness - lip
+		var c := face[index]
+		var d := face[(index + 1) % outline.size()]
+		_triangle(surface, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(b.x, b.y, rim), outward)
+		_triangle(surface, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, rim), Vector3(a.x, a.y, rim), outward)
+		var slope := outward.normalized() + Vector3.BACK
+		_triangle(surface, Vector3(a.x, a.y, rim), Vector3(b.x, b.y, rim), Vector3(d.x, d.y, thickness), slope)
+		_triangle(surface, Vector3(a.x, a.y, rim), Vector3(d.x, d.y, thickness), Vector3(c.x, c.y, thickness), slope)
 	var instance := _mesh(host, surface.commit(), material)
 	instance.position = at
+
+static func _inset(outline: PackedVector2Array, amount: float) -> PackedVector2Array:
+	var area := 0.0
+	for index in range(outline.size()):
+		area += outline[index].cross(outline[(index + 1) % outline.size()])
+	var winding := 1.0 if area > 0.0 else -1.0
+	var result := PackedVector2Array()
+	for index in range(outline.size()):
+		var here := outline[index]
+		var back := (here - outline[posmod(index - 1, outline.size())]).normalized()
+		var ahead := (outline[(index + 1) % outline.size()] - here).normalized()
+		var normal := (Vector2(-back.y, back.x) + Vector2(-ahead.y, ahead.x)).normalized() * winding
+		result.append(here + normal * amount)
+	return result
 
 static func _cape(host: Node3D, outer: StandardMaterial3D, trim: Material) -> void:
 	var cloth: StandardMaterial3D = outer.duplicate()
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.vertex_color_use_as_albedo = true
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for panel in range(8):
-		var angle := -1.78 + 3.56 * float(panel) / 8.0
-		var next_angle := -1.78 + 3.56 * float(panel + 1) / 8.0
-		var tint := Color(0.73, 0.86, 0.87) if panel % 2 == 0 else Color.WHITE
-		surface.set_color(tint)
-		for row in range(3):
-			var a := _cloth_point(row, angle)
-			var b := _cloth_point(row, next_angle)
-			var c := _cloth_point(row + 1, next_angle)
-			var d := _cloth_point(row + 1, angle)
-			_triangle(surface, a, b, c, Vector3.FORWARD)
-			_triangle(surface, a, c, d, Vector3.FORWARD)
-		_limb(host, _cloth_point(3, angle), _cloth_point(3, next_angle), 0.009, 0.009, trim, 5)
+	var panels := 48
+	var rows := 14
+	for row in range(rows + 1):
+		for panel in range(panels + 1):
+			surface.set_uv(Vector2(panel, row))
+			surface.add_vertex(_cloth_point(3.0 * row / rows, -1.78 + 3.56 * panel / panels))
+	for row in range(rows):
+		for panel in range(panels):
+			var a := row * (panels + 1) + panel
+			for index in [a, a + 1, a + panels + 2, a, a + panels + 2, a + panels + 1]:
+				surface.add_index(index)
+	surface.generate_normals()
+	for panel in range(0, panels, 2):
+		_limb(host, _cloth_point(3.0, -1.78 + 3.56 * panel / panels),
+			_cloth_point(3.0, -1.78 + 3.56 * (panel + 2) / panels), 0.009, 0.009, trim, 5)
 	_mesh(host, surface.commit(), cloth)
 
-static func _cloth_point(row: int, angle: float) -> Vector3:
-	var width: float = [0.34, 0.44, 0.51, 0.62][row]
-	var depth: float = [0.15, 0.25, 0.33, 0.42][row]
-	var height: float = [1.77, 1.51, 0.86, 0.26][row]
-	var fold := cos(angle * 7.0) * float(row) * 0.013
-	if row == 3:
-		height += 0.071 * sin(angle * 4.8) + 0.073 * angle
-	return Vector3(width * sin(angle), height, -0.115 - (depth + fold) * cos(angle))
+static func _cloth_point(row: float, angle: float) -> Vector3:
+	var low := mini(int(row), 2)
+	var blend := row - low
+	var width := lerpf([0.34, 0.44, 0.51, 0.62][low], [0.34, 0.44, 0.51, 0.62][low + 1], blend)
+	var depth := lerpf([0.15, 0.25, 0.33, 0.42][low], [0.15, 0.25, 0.33, 0.42][low + 1], blend)
+	var height := lerpf([1.77, 1.51, 0.86, 0.26][low], [1.77, 1.51, 0.86, 0.26][low + 1], blend)
+	var fold := cos(angle * 9.0) * row * 0.021
+	height += maxf(0.0, row - 2.0) * (0.071 * sin(angle * 4.8) + 0.073 * angle)
+	return Vector3((width + fold * 0.4) * sin(angle), height, -0.115 - (depth + fold) * cos(angle))

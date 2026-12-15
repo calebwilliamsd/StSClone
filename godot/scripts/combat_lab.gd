@@ -672,6 +672,7 @@ func _start_fight() -> void:
 		setup["enemyStartBlock"] = preset.enemyStartBlock
 	combat = rules.start(setup)
 	stage.set_encounter(combat.encounter, combat.enemies, true, character)
+	stage.enter_fight()
 	hero_panel.modulate = Color.WHITE
 	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
 	_render()

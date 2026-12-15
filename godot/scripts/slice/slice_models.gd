@@ -1,6 +1,6 @@
 extends RefCounted
-## Loads the vertical slice's Blender-built characters and gives them the
-## slice character shader. The glTF files come from art/blender/characters.py.
+## Loads the Blender-built characters and gives them the character shader. The
+## glTF files come from art/blender/characters.py and art/blender/heroes.py.
 
 const CharacterShader = preload("res://shaders/slice_character.gdshader")
 const MODEL_DIRECTORY := "res://assets/slice/models/"
@@ -21,7 +21,19 @@ const LOOKS := {
 	"DarkStone": {"grime": 0.65, "scale": 2.4},
 	"Iron": {"grime": 0.5, "patina": 0.35, "patina_height": 1.0},
 	"Kelp": {"grime": 0.3},
-	"Barnacle": {"grime": 0.5}
+	"Barnacle": {"grime": 0.5},
+	"Ceramic": {"grime": 0.38, "rim": 0.4},
+	"CeramicDark": {"grime": 0.5},
+	"Wine": {"grime": 0.42, "rim": 0.35},
+	"Glass": {"grime": 0.1, "rim": 0.9},
+	"Plum": {"grime": 0.4, "rim": 0.4},
+	"GoldSilk": {"grime": 0.35, "rim": 0.4},
+	"GoldSilkLight": {"grime": 0.3, "rim": 0.3},
+	"Fur": {"grime": 0.3, "rim": 0.5, "scale": 3.0},
+	"Ink": {"grime": 0.4, "rim": 0.4},
+	"Indigo": {"grime": 0.4, "rim": 0.4},
+	"Midnight": {"grime": 0.35, "rim": 0.45},
+	"Parchment": {"grime": 0.5, "scale": 3.0}
 }
 
 static var _grime: NoiseTexture2D
@@ -32,6 +44,18 @@ static func bellkeeper() -> Node3D:
 static func carillon() -> Node3D:
 	return _load("carillon.glb", "DrownedCarillon")
 
+static func glasswright() -> Node3D:
+	return _load("glasswright.glb", "Glasswright")
+
+static func mothbinder() -> Node3D:
+	return _load("mothbinder.glb", "Mothbinder")
+
+static func starreader() -> Node3D:
+	return _load("starreader.glb", "Starreader")
+
+static func has(character: String) -> bool:
+	return ResourceLoader.exists(MODEL_DIRECTORY + character + ".glb")
+
 static func available() -> bool:
 	return ResourceLoader.exists(MODEL_DIRECTORY + "bellkeeper.glb") and ResourceLoader.exists(MODEL_DIRECTORY + "carillon.glb")
 
@@ -41,10 +65,17 @@ static func _load(file: String, rig_name: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = rig_name
 	body.get_parent().remove_child(body)
+	_release(body)
 	root.add_child(body)
 	scene.free()
 	_restyle(body)
 	return root
+
+# The imported scene root goes away, so nothing may still name it as owner.
+static func _release(node: Node) -> void:
+	node.owner = null
+	for child in node.get_children():
+		_release(child)
 
 static func _noise() -> NoiseTexture2D:
 	if _grime == null:

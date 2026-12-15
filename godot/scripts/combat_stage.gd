@@ -194,8 +194,12 @@ var elapsed := 0.0
 var presentation_revision := 0
 var cinematic := false
 var atmosphere_added := false
-var slice_models := false
+var slice_models := SliceModels.available()
 var camera_home: Transform3D
+var contact_material: StandardMaterial3D
+var flame_shader: Shader
+var frame_fov := 34.0
+var flashes: Dictionary = {}
 var shake_trauma := 0.0
 var dolly := 0.0
 
@@ -209,7 +213,9 @@ shader_type canvas_item;
 void fragment() {
 	vec3 scene = texture(TEXTURE, UV).rgb;
 	vec2 axis = (UV - vec2(0.5, 0.51)) * vec2(2.0, 1.6);
-	float vignette = 1.0 - smoothstep(0.52, 1.23, length(axis)) * 0.34;
+	float vignette = 1.0 - smoothstep(0.52, 1.23, length(axis)) * 0.40;
+	scene = mix(vec3(dot(scene, vec3(0.299, 0.587, 0.114))), scene, 1.16);
+	scene = mix(scene, scene * scene * (3.0 - 2.0 * scene), 0.42);
 	COLOR = vec4(scene * vignette, 1.0);
 }
 """
@@ -218,7 +224,7 @@ void fragment() {
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1120, 440)
 	viewport.own_world_3d = true
-	viewport.msaa_3d = Viewport.MSAA_2X
+	viewport.msaa_3d = Viewport.MSAA_4X
 	add_child(viewport)
 	world = Node3D.new()
 	viewport.add_child(world)
@@ -235,11 +241,12 @@ func _material(color: Color, metallic := 0.0, light := 0.0) -> StandardMaterial3
 		material.emission_energy_multiplier = light
 	return material
 
-func _stone(tint: String, contrast := 0.26) -> ShaderMaterial:
+func _stone(tint: String, contrast := 0.26, courses := 0.0) -> ShaderMaterial:
 	var stone := ShaderMaterial.new()
 	stone.shader = StoneShader
 	stone.set_shader_parameter("stone_tint", Color(tint))
 	stone.set_shader_parameter("contrast", contrast)
+	stone.set_shader_parameter("courses", courses)
 	return stone
 
 func _place(parent: Node3D, mesh: Mesh, material: Material, location: Vector3,
@@ -254,9 +261,7 @@ func _place(parent: Node3D, mesh: Mesh, material: Material, location: Vector3,
 
 func _box(parent: Node3D, dimensions: Vector3, point: Vector3, material: Material,
 		orientation := Vector3.ZERO) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	return _place(parent, mesh, material, point, orientation)
+	return _place(parent, Models.rounded_box(dimensions, 0.16), material, point, orientation)
 
 func _column(parent: Node3D, base: float, top: float, height: float, point: Vector3,
 		material: Material, sides := 10) -> MeshInstance3D:
@@ -264,8 +269,50 @@ func _column(parent: Node3D, base: float, top: float, height: float, point: Vect
 	mesh.bottom_radius = base
 	mesh.top_radius = top
 	mesh.height = height
-	mesh.radial_segments = sides
+	mesh.radial_segments = sides if sides < 8 else maxi(28, sides)
 	return _place(parent, mesh, material, point)
+
+func _flame_quad() -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.95, 1.35)
+	return quad
+
+# A licking flame drawn on a card that always faces the camera.
+func _flame_material(phase: float) -> ShaderMaterial:
+	if flame_shader == null:
+		flame_shader = Shader.new()
+		flame_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+uniform float phase = 0.0;
+uniform float clock = 0.0;
+float cell(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); }
+float smoke(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(cell(i), cell(i + vec2(1, 0)), f.x), mix(cell(i + vec2(0, 1)), cell(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], MODEL_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
+	float t = clock + phase;
+	float rough = smoke(vec2(p.x * 2.6 + phase, p.y * 3.2 - t * 2.4)) * 0.65 + smoke(vec2(p.x * 6.0, p.y * 7.0 - t * 4.1)) * 0.35;
+	p.x += (rough - 0.5) * 0.75 * p.y;
+	float body = (1.0 - p.y) * 0.62 * smoothstep(-0.02, 0.22, p.y);
+	float heat = smoothstep(0.0, 1.0, 1.0 - abs(p.x) / max(body, 0.001)) * smoothstep(1.0, 0.35, p.y + (1.0 - rough) * 0.45);
+	vec3 tint = mix(vec3(0.95, 0.16, 0.03), vec3(1.0, 0.56, 0.12), smoothstep(0.08, 0.45, heat));
+	tint = mix(tint, vec3(1.0, 0.92, 0.62), smoothstep(0.45, 0.95, heat));
+	ALBEDO = tint * 1.35;
+	ALPHA = clamp(heat * 1.7, 0.0, 1.0);
+}
+"""
+	var fire := ShaderMaterial.new()
+	fire.shader = flame_shader
+	fire.set_shader_parameter("phase", phase)
+	return fire
 
 func _ring(parent: Node3D, radius: float, thickness: float, point: Vector3,
 		material: Material, tilt := 0.0) -> MeshInstance3D:
@@ -294,7 +341,13 @@ func _build_environment() -> void:
 	atmosphere.ambient_light_energy = 0.39
 	atmosphere.fog_enabled = true
 	atmosphere.fog_light_color = Color("#2b253c")
-	atmosphere.fog_density = 0.048
+	atmosphere.fog_density = 0.034
+	atmosphere.glow_enabled = true
+	atmosphere.glow_intensity = 0.5
+	atmosphere.glow_bloom = 0.06
+	atmosphere.glow_hdr_threshold = 0.95
+	atmosphere.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	atmosphere.tonemap_exposure = 1.16
 	var scenery := WorldEnvironment.new()
 	scenery.environment = atmosphere
 	vault_environment = atmosphere
@@ -315,19 +368,19 @@ func _build_environment() -> void:
 	camera.fov = 34.0
 	camera.far = 46.0
 	world.add_child(camera)
-	camera.look_at(Vector3(0, 1.58, -0.25))
+	camera.look_at(Vector3(0, 1.50, -0.25))
+	camera_home = camera.transform
 	camera.make_current()
 
-	var slate := _stone("#3d4051", 0.47)
-	var deep_stone := _stone("#303142", 0.34)
+	var slate := _stone("#3d4051", 0.27)
+	var deep_stone := _stone("#303142", 0.28)
 	var gild := _material(Color("#ae8456"), 0.47)
 	var floor_palette := [
 		_stone("#444457"), _stone("#383c4e"), _stone("#494958"),
 		_stone("#39394a"), _stone("#45404a")]
 	var patina := _material(Color("#34505c"), 0.45)
-	var ash := _stone("#282739", 0.35)
+	var ash := _stone("#33324a", 0.42, 1.0)
 	var coal := _material(Color("#ff783a"), 0.0, 1.5)
-	var wick := _material(EMBER, 0.0, 1.15)
 	_box(world, Vector3(50, 0.24, 44), Vector3(0, -0.31, -8), deep_stone)
 	for row in range(-8, 4):
 		for col in range(-8, 9):
@@ -369,11 +422,9 @@ func _build_environment() -> void:
 		_column(world, 0.42, 0.21, 1.01, torch + Vector3.UP * 0.48, patina, 8)
 		_column(world, 0.17, 0.45, 0.28, torch + Vector3.UP * 1.02, gild, 10)
 		_column(world, 0.31, 0.12, 0.18, torch + Vector3.UP * 1.19, coal, 9)
-		for i in range(3):
-			var flame := _column(world, 0.12, 0.01, 0.35 + i * 0.08,
-				torch + Vector3((i - 1) * 0.13, 1.35 + i * 0.06, 0), wick, 5)
-			flame.rotation.z = 0.20 - i * 0.18
-			flames.append(flame)
+		var flame := _place(world, _flame_quad(), _flame_material(side * 3.7), torch + Vector3(0, 1.78, 0.06))
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flames.append(flame)
 		torch_lights.append(_lamp(torch + Vector3.UP * 1.55, EMBER, 1.8, 6.5))
 
 	# Repeated vaulted frames and a lit apse separate the middle and far planes.
@@ -393,6 +444,7 @@ func _build_environment() -> void:
 	world.add_child(effects)
 	region_details = Node3D.new()
 	world.add_child(region_details)
+	_add_atmosphere()
 
 func _show_region(encounter: String) -> void:
 	for detail in region_details.get_children():
@@ -1302,6 +1354,10 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	home.clear()
 	if is_instance_valid(hero):
 		hero.queue_free()
+	for fade in flashes.values():
+		if fade.is_valid():
+			fade.kill()
+	flashes.clear()
 	for actor in opponents:
 		actor.queue_free()
 	opponents.clear()
@@ -1314,13 +1370,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	var hero_height := 2.25
 	match character:
 		Characters.GLASSWRIGHT:
-			hero = GlasswrightModel.glasswright()
+			hero = SliceModels.glasswright() if slice_models and SliceModels.has("glasswright") else GlasswrightModel.glasswright()
 			hero_height = 2.35
 		Characters.MOTHBINDER:
-			hero = MothbinderModel.mothbinder()
+			hero = SliceModels.mothbinder() if slice_models and SliceModels.has("mothbinder") else MothbinderModel.mothbinder()
 			hero_height = 2.50
 		Characters.STARREADER:
-			hero = StarreaderModel.starreader()
+			hero = SliceModels.starreader() if slice_models and SliceModels.has("starreader") else StarreaderModel.starreader()
 			hero_height = 2.50
 		_:
 			hero = SliceModels.bellkeeper() if slice_models else Models.bellkeeper()
@@ -2035,6 +2091,7 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 	actor.position = point
 	actor.rotation.y = facing
 	world.add_child(actor)
+	_ground_shadow(actor, height)
 	var torso := actor.get_node("Body") as Node3D
 	var left := torso.get_node("LeftArm") as Node3D
 	var right := torso.get_node("RightArm") as Node3D
@@ -2045,7 +2102,28 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 		"head": head.rotation if head != null else Vector3.ZERO,
 		"mantle": torso.get_node_or_null("Mantle"),
 		"astrolabe": torso.get_node_or_null("Astrolabe"),
-		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false}
+		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false, "idle": 1.0}
+
+# A soft dark pool under the feet settles each figure on the floor.
+func _ground_shadow(actor: Node3D, height: float) -> void:
+	if contact_material == null:
+		var falloff := Gradient.new()
+		falloff.colors = PackedColorArray([Color(0.02, 0.015, 0.04, 0.78), Color(0.02, 0.015, 0.04, 0.42), Color(0.02, 0.015, 0.04, 0.0)])
+		falloff.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		var pool := GradientTexture2D.new()
+		pool.gradient = falloff
+		pool.fill = GradientTexture2D.FILL_RADIAL
+		pool.fill_from = Vector2(0.5, 0.5)
+		pool.fill_to = Vector2(1.0, 0.5)
+		contact_material = StandardMaterial3D.new()
+		contact_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		contact_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		contact_material.albedo_texture = pool
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(1.5, 1.2) * clampf(height / 2.2, 0.55, 1.7)
+	var shadow := _place(actor, plane, contact_material, Vector3(0, 0.012, 0))
+	shadow.name = "ContactShadow"
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # The vertical slice frames the full window, shakes on heavy hits and opens
 # with a slow dolly toward the arena.
@@ -2162,8 +2240,45 @@ func _update_cinematic_camera(delta: float) -> void:
 	var drift := Vector3(sin(elapsed * 0.31) * 0.06, sin(elapsed * 0.23) * 0.03, 0.0)
 	if reduced_motion:
 		drift = Vector3.ZERO
+	if not cinematic:
+		camera.fov = _fitted_fov()
 	var transform := camera_home.translated_local(Vector3(0.0, dolly * 0.9, dolly * 4.2) + wobble + drift)
 	camera.transform = transform.rotated_local(Vector3.FORWARD, tilt)
+
+# Moves in on small foes but always keeps every fighter and the tallest head in view.
+func _fitted_fov() -> float:
+	var aspect := size.x / maxf(size.y, 1.0)
+	var tallest := 2.3
+	var widest := 3.1
+	for actor in home:
+		if not is_instance_valid(actor):
+			continue
+		var spot: Vector3 = home[actor].position
+		tallest = maxf(tallest, float(home[actor].height))
+		widest = maxf(widest, absf(spot.x) + 0.55 + float(home[actor].height) * 0.14)
+	var upright := clampf(remap(tallest, 2.5, 3.5, 25.0, 34.0), 25.0, 34.0)
+	var across := rad_to_deg(2.0 * atan(widest / 8.6 / maxf(aspect, 0.5)))
+	return clampf(maxf(upright, across), 25.0, 34.0)
+
+# The fighters step into the light as a fight opens.
+func enter_fight() -> void:
+	if reduced_motion or not is_inside_tree():
+		return
+	dolly = 0.62
+	var glide := create_tween()
+	glide.tween_property(self, "dolly", 0.0, 1.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var order := 0
+	for actor in [hero] + opponents:
+		if home[actor].dead or home[actor].defeated:
+			continue
+		var side := -1.0 if actor == hero else 1.0
+		var rest: Vector3 = home[actor].position
+		actor.position = rest + Vector3(side * 1.5, 0.0, -0.35)
+		var walk := create_tween()
+		actor_motion[actor] = walk
+		walk.tween_interval(0.07 * order)
+		walk.tween_property(actor, "position", rest, 0.62).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		order += 1
 
 func pick_enemy(point: Vector2) -> int:
 	var nearest := -1
@@ -2966,10 +3081,13 @@ func _play_pose(actor: Node3D, action: String) -> void:
 		tween.parallel().tween_property(torso, "rotation", rest.body_rotation + Vector3(-0.17, 0.15, -0.10), 0.065)
 	elif action in ["attack", "heavy_attack"]:
 		var windup := 0.82 if action == "heavy_attack" else 0.50
+		# Draw back and coil first so the lunge has somewhere to come from.
 		tween.tween_property(right, "rotation", rest.right + Vector3(windup, 0.06, 0.12), 0.085)
+		tween.parallel().tween_property(actor, "position", rest.position + Vector3(-toward * (0.24 if action == "heavy_attack" else 0.15), -0.05, 0.0), 0.085)
 		tween.parallel().tween_property(torso, "rotation",
 			rest.body_rotation + Vector3(0.0, -toward * 0.13, toward * 0.10), 0.085)
 	elif action == "death":
+		_sparks(rest.position + Vector3(0, float(rest.height) * 0.5, 0.2), EMBER, 46, 2.2, 2.4, 1.5)
 		tween.tween_property(torso, "rotation",
 			rest.body_rotation + Vector3(0.20, 0.0, toward * 0.22), 0.14)
 		tween.parallel().tween_property(actor, "position", rest.position - Vector3.UP * 0.17, 0.14)
@@ -2980,9 +3098,19 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	tween.parallel().tween_property(actor, "position", rest.position + position_delta, out_time)
 	if head != null:
 		tween.parallel().tween_property(head, "rotation", head_pose, out_time)
-	if action != "death":
-		if action == "defend":
+	if action == "death":
+		# Settle with one small bounce.
+		tween.tween_property(actor, "position:y", rest.position.y + position_delta.y + 0.07, 0.07)
+		tween.tween_property(actor, "position:y", rest.position.y + position_delta.y, 0.10).set_ease(Tween.EASE_IN)
+	else:
+		if action in ["defend", "heavy_attack"]:
 			tween.tween_interval(0.09)
+		elif action == "attack":
+			tween.tween_interval(0.05)
+		if action == "hit":
+			tween.set_trans(Tween.TRANS_BACK)
+		else:
+			tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_property(torso, "rotation", rest.body_rotation, duration - out_time)
 		tween.parallel().tween_property(left, "rotation", rest.left, duration - out_time)
 		tween.parallel().tween_property(right, "rotation", rest.right, duration - out_time)
@@ -3162,6 +3290,65 @@ func _ward(actor: Node3D) -> void:
 	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.30)
 	tween.chain().tween_callback(ward.queue_free)
 
+# Lights the whole figure for a moment when a blow lands.
+func _flash(actor: Node3D, color: Color, strength := 0.75) -> void:
+	if reduced_motion:
+		return
+	if flashes.has(actor) and flashes[actor].is_valid():
+		flashes[actor].kill()
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.albedo_color = Color(color, strength)
+	var parts := actor.get_node("Body").find_children("*", "MeshInstance3D", true, false)
+	for part in parts:
+		(part as MeshInstance3D).material_overlay = glow
+	var fade := create_tween()
+	flashes[actor] = fade
+	fade.tween_property(glow, "albedo_color:a", 0.0, 0.20).set_ease(Tween.EASE_IN)
+	fade.tween_callback(func():
+		for part in parts:
+			if is_instance_valid(part):
+				(part as MeshInstance3D).material_overlay = null)
+
+# A short burst of glowing particles.
+func _sparks(at: Vector3, color: Color, count: int, speed: float, lift := 1.0, life := 0.55) -> void:
+	if reduced_motion:
+		return
+	var burst := CPUParticles3D.new()
+	burst.position = at
+	burst.one_shot = true
+	burst.explosiveness = 0.96
+	burst.amount = count
+	burst.lifetime = life
+	burst.direction = Vector3(0, lift, 0.35)
+	burst.spread = 85.0
+	burst.gravity = Vector3(0, -5.2 if lift < 2.0 else 0.7, 0)
+	burst.initial_velocity_min = speed * 0.35
+	burst.initial_velocity_max = speed
+	burst.damping_min = 1.0
+	burst.damping_max = 2.5
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(1, 0))
+	burst.scale_amount_curve = shrink
+	burst.scale_amount_min = 0.5
+	burst.scale_amount_max = 1.3
+	var mote := SphereMesh.new()
+	mote.radius = 0.028
+	mote.height = 0.056
+	mote.radial_segments = 6
+	mote.rings = 3
+	var glow := _material(color.lightened(0.25), 0.0, 3.2)
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote.material = glow
+	burst.mesh = mote
+	burst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	effects.add_child(burst)
+	burst.emitting = true
+	burst.finished.connect(burst.queue_free)
+
 func _impact(actor: Node3D, result: Dictionary) -> void:
 	if reduced_motion:
 		return
@@ -3189,12 +3376,22 @@ func _impact(actor: Node3D, result: Dictionary) -> void:
 		color = POISON_LIGHT
 	elif result.get("scorch", false):
 		color = SLAG_LIGHT
+	var force := clampf(float(result.damage) / 24.0, 0.0, 1.0)
+	_flash(actor, color.lightened(0.3), 0.42 + 0.4 * force if result.damage > 0 else 0.22)
+	_sparks(actor.position + Vector3(0, float(home[actor].height) * 0.54, 0.45), color, 12 + int(26 * force), 2.6 + 2.6 * force)
+	if not cinematic:
+		shake((0.24 + 0.46 * force) if result.damage > 0 else 0.14)
 	var material := _material(color, 0.0, 1.2)
-	var wave := _ring(effect, 0.9, 0.045, Vector3.UP * 0.15, material)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color.a = 0.85
+	var wave := _ring(effect, 0.9, 0.018, Vector3.UP * 0.06, material)
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wave.scale = Vector3.ONE * 0.38
 	var tween := effect.create_tween().set_parallel()
 	tween.tween_property(wave, "scale", Vector3.ONE * (2.05 if result.broken else 1.43), 0.29)
 	tween.tween_property(material, "emission_energy_multiplier", 0.05, 0.28)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.30)
 	var origin := Vector3.UP * (float(home[actor].height) * 0.54)
 	for i in range(11 if result.broken else 7):
 		var angle := i * 2.39996
@@ -4190,13 +4387,13 @@ func _process(delta: float) -> void:
 		return
 	impact_light.light_energy = move_toward(impact_light.light_energy, 0.0, delta * 19.0)
 	elapsed += delta
-	if cinematic:
-		_update_cinematic_camera(delta)
+	_update_cinematic_camera(delta)
 	for index in range(torch_lights.size()):
 		torch_lights[index].light_energy = 1.8 if reduced_motion else 1.8 + sin(elapsed * 8.0 + index) * 0.2
 	for index in range(flames.size()):
 		var flicker := 0.0 if reduced_motion else sin(elapsed * 8.7 + index * 2.1) * 0.13
 		flames[index].scale.y = 1.0 + flicker
+		(flames[index].material_override as ShaderMaterial).set_shader_parameter("clock", 0.0 if reduced_motion else elapsed)
 	for actor in home:
 		var baseline: Dictionary = home[actor]
 		var flywheel: Node3D = baseline.flywheel
@@ -4207,11 +4404,18 @@ func _process(delta: float) -> void:
 		if astrolabe != null and not reduced_motion and not baseline.defeated:
 			astrolabe.rotate_y(delta * (0.66 + 0.31 * mini(3, omen_count)))
 		if baseline.dead or (actor_motion.has(actor) and actor_motion[actor].is_running()):
+			baseline.idle = 0.0
 			continue
+		baseline.idle = move_toward(baseline.idle, 1.0, delta * 2.2)
 		var torso := actor.get_node("Body") as Node3D
-		var sway := 0.0 if reduced_motion else sin(elapsed * 2.1 + actor.position.x)
+		var sway: float = 0.0 if reduced_motion else sin(elapsed * 2.1 + baseline.position.x) * baseline.idle
+		var shift: float = 0.0 if reduced_motion else sin(elapsed * 0.83 + baseline.position.x * 2.3) * baseline.idle
 		var drift := sway * (0.11 if actor in [patrol_lantern, casting_skimmer, echo_shade] else 0.026)
-		torso.position = baseline.body + Vector3.UP * drift
+		torso.position = baseline.body + Vector3(shift * 0.018, drift, 0.0)
+		# Breathing, a slow shift of weight and arms that lag behind the chest.
+		torso.rotation = baseline.body_rotation + Vector3(sway * 0.010, shift * 0.030, shift * 0.014)
+		(torso.get_node("LeftArm") as Node3D).rotation = baseline.left + Vector3(sway * 0.034, 0.0, shift * 0.020)
+		(torso.get_node("RightArm") as Node3D).rotation = baseline.right + Vector3(sway * -0.030, 0.0, shift * 0.020)
 		if actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME:
 			var left := torso.get_node("LeftArm") as Node3D
 			var right := torso.get_node("RightArm") as Node3D
