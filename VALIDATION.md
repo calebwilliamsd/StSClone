@@ -2,6 +2,36 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Rotsilk cards
+
+- Campaign version 107 adds eight Mothbinder cards, for 68 of 75. They add a new condition, Festering: a bonus that happens only while any living enemy has at least that much Poison. It gives the Mothbinder's Poison cards a payoff that does not depend on Follow.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 216 Mothbinder, 219 Glasswright, 176 Starreader, 242 Bellkeeper, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It found that the combat lab's Festering badge ignored Poison the same card applies first, that Blight Barb+ and Rot Lure+ always met their own Festering check, that the bot did not count Poison inside a Festering bonus, and some weak test names and gaps. All were fixed: the two upgrades now apply less Poison than their threshold, and the tests cover every upgrade's bonus and check that a restored campaign fight replays a Festering bonus.
+- The Mothbinder already wins the most Final measure campaigns, so the batch was tuned to stay close to even. The first values gained about 1 to 2 points; the upgrade fix trimmed that.
+
+| Final values, fresh seeds | v106 | v107 |
+|---|---:|---:|
+| Final measure, Mothbinder, 60000–64199 | 1,413 of 4,200 (33.6%) | 1,464 of 4,200 (34.9%) |
+| Final measure, Mothbinder, 70000–74199 | 1,415 of 4,200 (33.7%) | 1,465 of 4,200 (34.9%) |
+| Final measure with replay and save checks, 31200–31295 | 28 of 96 | 40 of 96 |
+| Pilgrim with replay and save checks, 31200–31295 | 88 of 96 | 91 of 96 |
+
+- The gain is about 1 point on two fresh ranges of 4,200 seeds. The 96-seed report swings much more and should not be read as the size of the change. The other characters' pools are unchanged.
+- Bots draft Blight Barb, Rot Lure, Creeping Rot and the two rares almost every time, and almost never take Puffball or Spore Quilt. Judge Puffball in human play.
+
+| Card | Reward offers, Final measure (31200–31295) | Drafted |
+|---|---:|---:|
+| Blight Barb | 23 | 21 |
+| Spore Quilt | 38 | 10 |
+| Puffball | 39 | 1 |
+| Rot Lure | 24 | 21 |
+| Mildew Shroud | 23 | 14 |
+| Creeping Rot | 14 | 11 |
+| Bloomburst | 7 | 5 |
+| Deep Rot | 10 | 10 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
 ## December 15, 2026 — Brimwork cards
 
 - Campaign version 106 adds eight Glasswright cards, for 68 of 75. They add a new condition, Brimming: a bonus that happens only while you hold at least that much Heat, without spending it. Temper spends Heat and Cold needs none, so Brimming rewards saving Heat instead.
