@@ -1948,7 +1948,7 @@ Its targeted effects require the chosen enemy to survive."
 	if card.effects.any(func(effect): return effect.kind == "cold"):
 		detail += "\nCold: This happens only if you have no Heat at that point."
 	if card.effects.any(func(effect): return effect.kind == "peal"):
-		detail += "\nPealing: This happens only if this card is at least that numbered card you have played this turn, counting itself. Potions do not count."
+		detail += "\nPealing: This happens only if this is at least the card of that number you have played this turn, counting this one. Potions do not count."
 	if card.effects.any(func(effect): return effect.kind == "fester"):
 		detail += "\nFestering: This happens only if any living enemy has at least that much Poison at that point, counting Poison this card has already added. The bonus still goes to the enemy you chose."
 	if card.effects.any(func(effect): return effect.kind == "brim"):

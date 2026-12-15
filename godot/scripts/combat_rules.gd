@@ -167,7 +167,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 			return effect.amount > 0 and _natural(effect.get("bonus")) and effect.bonus > 0 \
 				and _natural(effect.get("limit")) and effect.limit > 0
 		"create":
-			return definitions.has(effect.get("card"))
+			# A fight only counts plays when its starting deck holds a Pealing card, so none can be created.
+			return definitions.has(effect.get("card")) and not _uses_peal(definitions[effect.card])
 		"attack_guard", "attack_poison", "attack_own_block":
 			return _natural(effect.get("bonus"))
 		"attack_empty_draw":

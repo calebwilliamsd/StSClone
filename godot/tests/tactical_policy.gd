@@ -303,7 +303,7 @@ static func _peal_order(card: Dictionary, hand: Array, visible: Dictionary) -> f
 		return 0.0
 	var energy := int(visible.energy)
 	var own := _peal_threshold(card)
-	var fillers := 0
+	var filler_costs: Array[int] = []
 	var unlocks := 0.0
 	for other in hand:
 		if other.uid == card.uid or other.get("unplayable", false):
@@ -311,10 +311,18 @@ static func _peal_order(card: Dictionary, hand: Array, visible: Dictionary) -> f
 		var need := _peal_threshold(other)
 		if need > plays + 1 and other.cost <= energy - card.cost:
 			unlocks = maxf(unlocks, 2.5 if need <= plays + 2 else 1.0)
-		if need == 0 and other.cost + card.cost <= energy:
-			fillers += 1
+		if need == 0:
+			filler_costs.append(int(other.cost))
 	if own > plays + 1:
-		return -4.0 if fillers >= own - plays - 1 else 0.0
+		# Wait only if enough of the cheapest other cards fit beside this one in the Energy left.
+		var wanted := own - plays - 1
+		if filler_costs.size() < wanted:
+			return 0.0
+		filler_costs.sort()
+		var spent: int = int(card.cost)
+		for index in range(wanted):
+			spent += filler_costs[index]
+		return -4.0 if spent <= energy else 0.0
 	return unlocks
 
 

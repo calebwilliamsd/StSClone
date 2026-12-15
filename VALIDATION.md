@@ -2,6 +2,38 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Pealwork cards
+
+- Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. They add a new condition, Pealing: a bonus that happens only if the card is at least the Nth card played this turn, counting itself. Potions do not count. It rewards playing many cheap cards, which suits the Bellkeeper's Copper Splinters.
+- Fights whose starting deck has no Pealing card keep no play count, so older fights and replays keep their exact saved state. No card may create a Pealing card.
+- Built and tested in a Linux cloud sandbox with the official Godot 4.7.2 Linux build. 286 Bellkeeper, 216 Mothbinder, 219 Glasswright, 176 Starreader, 654 combat, 4 display, 148 act, 38 campaign relic, 22 save, 161 oath, 56 Belfry event, 18 Kilnward event, 102 neutral card and 153 slice checks passed, along with the campaign screen checks.
+- An independent review found no rules or save defects. It suggested rejecting a created Pealing card, testing the upgraded Call Change and Quarter Peal thresholds, base Plain Hunt played first and the potion step, adding up filler costs in the bot, counting Splinter powers as cheap cards, and clearer lab help text. All were done.
+- The first values lost about 7 points (1,086 against 1,365 of 4,200, seeds 40000–44199). Lower thresholds and stronger cards brought that to about 1 point down. The bot played Pealing cards greedily, often first, so `tests/tactical_policy.gd` now holds a Pealing card back while enough cheaper cards fit in the Energy left, and plays a card first when it brings a waiting bonus within reach. This changes nothing for decks without Pealing cards. Round of Bells became a two-hit attack.
+
+| Final values | v107 | v108 |
+|---|---:|---:|
+| Final measure, Bellkeeper, 40000–44199 (tuning range) | 1,365 of 4,200 (32.5%) | 1,397 of 4,200 (33.3%) |
+| Final measure, Bellkeeper, 60000–64199 | 1,242 of 4,200 (29.6%) | 1,433 of 4,200 (34.1%) |
+| Pilgrim, Bellkeeper, 52000–56199 | 4,021 of 4,200 (95.7%) | 4,038 of 4,200 (96.1%) |
+| Final measure with replay and save checks, 31400–31495 | 39 of 96 | 34 of 96 |
+| Pilgrim with replay and save checks, 31400–31495 | 95 of 96 | 93 of 96 |
+
+- The fresh range gains about 4.5 points and the tuning range about 1 point. Part of the gain is the smarter bot rather than the cards, since a human already orders cards this way. The 96-seed report swings much more and goes the other way; read the 4,200-seed rows. A second fresh range (70000–74199) gave 1,267 against 1,451 before the last small bot fix. The other characters' pools are unchanged. The Bellkeeper now sits near the Mothbinder, about 34%.
+- Bots draft Grandsire, Rope Sally, Change Ringer and Plain Hunt often, and rarely take Tenor Strike. Judge Tenor Strike in human play.
+
+| Card | Reward offers, Final measure (31400–31495) | Drafted |
+|---|---:|---:|
+| Change Ringer | 24 | 15 |
+| Rope Sally | 35 | 24 |
+| Tenor Strike | 24 | 5 |
+| Call Change | 15 | 7 |
+| Round of Bells | 28 | 13 |
+| Plain Hunt | 23 | 15 |
+| Grandsire | 11 | 11 |
+| Quarter Peal | 7 | 5 |
+
+- Not done for this batch: the 3D showcase recording, card illustrations and the Windows export, because the sandbox has no display or Windows toolchain.
+
 ## December 15, 2026 — Rotsilk cards
 
 - Campaign version 107 adds eight Mothbinder cards, for 68 of 75. They add a new condition, Festering: a bonus that happens only while any living enemy has at least that much Poison. It gives the Mothbinder's Poison cards a payoff that does not depend on Follow.

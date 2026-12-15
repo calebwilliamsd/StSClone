@@ -218,7 +218,8 @@ func _typical_follows(deck: Array) -> float:
 func _cheap_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
-		return cards[id].cost == 0 or cards[id].effects.any(func(effect): return effect.get("card", "") == "copperSplinter")).size()
+		return cards[id].cost == 0 or cards[id].effects.any(func(effect):
+			return effect.get("card", "") == "copperSplinter" or effect.kind == "turn_splinter")).size()
 
 func _poison_cards(deck: Array) -> int:
 	return deck.filter(func(entry):

@@ -842,6 +842,25 @@ Campaign version 101 adds eight Glasswright cards, for 60 of 75. Version 100 and
 - Each copy of Rose Window deals its damage at the start of your turn, before you draw. Strength does not change it.
 - Shatter the Pane loses only the Block it uses.
 
+## Pealwork cards
+
+Campaign version 108 adds eight Bellkeeper cards, for 68 of 75. Version 107 and older journals keep their original card pool.
+
+| Card | Type, rarity, cost | Effect | Upgraded |
+|---|---|---|---|
+| Change Ringer | Attack, common, 1 | Deal 7 damage. Pealing 2: deal 4 more. | 9, then 6 |
+| Rope Sally | Skill, common, 1 | Gain 7 Block. Pealing 2: gain 4 more Block. | 9, then 6 |
+| Tenor Strike | Attack, common, 0 | Deal 4 damage. Pealing 3: draw 1 card. | 6 damage |
+| Call Change | Skill, uncommon, 0 | Add a Copper Splinter to your hand. Pealing 3: gain 1 Energy. | 2 Splinters |
+| Round of Bells | Attack, uncommon, 1 | Deal 3 damage twice. Pealing 3: deal 3 damage twice more. | 4 twice, then 4 twice |
+| Plain Hunt | Skill, uncommon, 1 | Gain 8 Block. Pealing 2: apply 1 Vulnerable to every enemy. | 11 Block |
+| Grandsire | Attack, rare, 2 | Deal 20 damage. Pealing 4: deal 12 more. | 25, then 14 |
+| Quarter Peal | Skill, rare, 0, Exhaust | Draw 2 cards. Pealing 4: gain 2 Energy. | Draw 3 |
+
+- **Pealing N** effects work only if this card is at least the Nth card you have played this turn, counting itself. The count starts again at the start of each turn. Potions do not count; Copper Splinters and every other card do.
+- Every threshold is at least 2, so a Pealing card played first never gets its bonus.
+- No card can create a Pealing card in a fight, because the count is kept only in fights whose starting deck holds one. Older fights keep their exact saved state.
+
 ## Rotsilk cards
 
 Campaign version 107 adds eight Mothbinder cards, for 68 of 75. Version 106 and older journals keep their original card pool.

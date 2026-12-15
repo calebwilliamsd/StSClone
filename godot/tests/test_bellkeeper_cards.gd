@@ -9,7 +9,7 @@ const Run = preload("res://scripts/act_run.gd")
 const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Tactics = preload("res://tests/tactical_policy.gd")
 
-const EXPECTED_CHECKS := 282
+const EXPECTED_CHECKS := 286
 
 var rules := Rules.new()
 var checks := 0
@@ -922,7 +922,8 @@ func _test_pealwork() -> void:
 
 	var vial := rules.start({"seed": 42, "encounter": "sexton", "deck": ["ropeSally", "ropeSally", "bellHammer"], "relics": [], "potions": ["sparkVial"]})
 	vial.energy = 12
-	rules.dispatch(vial, {"type": "potion", "slot": 0})
+	var drank: bool = rules.dispatch(vial, {"type": "potion", "slot": 0}).ok
+	_check("the Spark Vial is drunk", drank and vial.energy == 14 and vial.potions[0] == null)
 	_play(vial, "ropeSally")
 	_check("a potion is not a played card, so Rope Sally played first blocks 7 only", vial.player.block == 7 and rules.view(vial).turn_plays == 1)
 	_play(vial, "ropeSally")
@@ -949,6 +950,8 @@ func _test_pealwork() -> void:
 		and tenor.piles.hand.size() == 2 and tenor.piles.hand.any(func(item): return item.card == "closeShutters"))
 
 	var tower := _copper(["roundOfBells", "plainHunt", "bellHammer", "bellHammer"], "rookery")
+	var hunt := _copper(["plainHunt"], "rookery")
+	_check("Plain Hunt played first blocks 8 and makes no enemy Vulnerable", _play(hunt, "plainHunt") and hunt.player.block == 8 and _vulnerable(hunt) == [0, 0])
 	_play(tower, "bellHammer")
 	_play(tower, "plainHunt")
 	_check("Plain Hunt as the second card blocks 8 and makes every enemy Vulnerable", tower.player.block == 8 and _vulnerable(tower) == [1, 1])
@@ -981,10 +984,19 @@ func _test_pealwork() -> void:
 			and better.player.block == case[2] and _vulnerable(better) == [0])
 	var spare := _copper([_copy("callChange", true), _copy("quarterPeal", true)])
 	spare.piles.draw = [rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters"), rules._add_card(spare, "closeShutters")]
+	var full: int = spare.energy
 	_play(spare, "callChange")
 	_play(spare, "quarterPeal")
-	_check("Call Change+ makes 2 Splinters and Quarter Peal+ draws 3", spare.piles.hand.size() == 5
-		and spare.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2)
+	_check("Call Change+ makes 2 Splinters and Quarter Peal+ draws 3, with no Energy played first and second", spare.piles.hand.size() == 5
+		and spare.piles.hand.filter(func(item): return item.card == "copperSplinter").size() == 2 and spare.energy == full)
+	var late := _copper([_copy("callChange", true), _copy("quarterPeal", true), "bellHammer", "bellHammer"])
+	late.piles.draw = [rules._add_card(late, "closeShutters"), rules._add_card(late, "closeShutters"), rules._add_card(late, "closeShutters")]
+	_play(late, "bellHammer")
+	_play(late, "bellHammer")
+	var spent: int = late.energy
+	_play(late, "callChange")
+	_play(late, "quarterPeal")
+	_check("Call Change+ as the third card refunds 1 and Quarter Peal+ as the fourth gains 2", late.energy == spent + 3)
 	var bonus := _copper([_copy("changeRinger", true), _copy("roundOfBells", true), _copy("grandsire", true), "bellHammer", "bellHammer"])
 	_play(bonus, "bellHammer")
 	_play(bonus, "bellHammer")
@@ -1014,6 +1026,9 @@ func _test_pealwork() -> void:
 		var definitions := Content.cards()
 		definitions.ropeSally.effects[1] = bad
 		_check("malformed Pealing is rejected: %s" % JSON.stringify(bad), not Rules.new(definitions).validation_error.is_empty())
+	var spawner := Content.cards()
+	spawner.ropeSally.effects = [{"kind": "create", "card": "changeRinger", "amount": 1}]
+	_check("no card may create a Pealing card", not Rules.new(spawner).validation_error.is_empty())
 
 	var prior := Run.new(42, [], 3, 0, Characters.ROTSILK_REWARDS_VERSION)
 	var current := Run.new(42, [], 3, 0, Characters.PEALWORK_REWARDS_VERSION)
