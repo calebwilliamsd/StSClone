@@ -47,7 +47,8 @@ static func choose(visible: Dictionary) -> Dictionary:
 							func(effect): return effect.kind == "follow" and Rules.follow_ready(effect.after, card.type)):
 					setup = 3.0
 					break
-		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible)
+		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
+			+ _dim_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -394,6 +395,30 @@ static func _plain_block(card: Dictionary, dexterity: int, heat := 0) -> int:
 			total += maxi(0, int(effect.amount) + heat + dexterity)
 	return total
 
+
+static func _gives_weak(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.get("status", "") == "weak" and effect.kind in ["status", "area_status"] \
+		and (effect.kind == "area_status" or effect.get("target", "") == "enemy"))
+
+static func _has_dimmed(card: Dictionary) -> bool:
+	return card.effects.any(func(effect): return effect.kind == "dimmed")
+
+# Plays a plain Weak card before a Dimmed card when no enemy is Weak yet.
+static func _dim_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	if Rules.any_weak(visible.enemies):
+		return 0.0
+	var energy := int(visible.energy)
+	var gives := _gives_weak(card)
+	var waits := _has_dimmed(card) and not gives
+	var best := 0.0
+	for other in hand:
+		if other.uid == card.uid or other.get("unplayable", false) or other.cost > energy - card.cost:
+			continue
+		if gives and _has_dimmed(other):
+			best = maxf(best, 2.5)
+		if waits and _gives_weak(other) and not _has_dimmed(other):
+			best = minf(best, -3.0)
+	return best
 
 static func _anneal_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
 	var held := int(visible.player.block)

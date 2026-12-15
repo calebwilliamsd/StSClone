@@ -263,6 +263,8 @@ const LAB_DECKS := [
 		"relics": ["spindleCharm"]},
 	{"key": "rotsilk", "label": "Mothbinder · Rotsilk", "character": Characters.MOTHBINDER,
 		"relics": ["spindleCharm"]},
+	{"key": "eclosion", "label": "Mothbinder · Eclosion", "character": Characters.MOTHBINDER,
+		"relics": ["spindleCharm"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Own Relics", "character": Characters.MOTHBINDER,
 		"relics": ["silkBobbin", "wingDust", "twinSpool"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,

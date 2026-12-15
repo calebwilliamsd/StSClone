@@ -890,6 +890,10 @@ func _initialize() -> void:
 		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32200, 96)
 	if "--recasting-fresh-b" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Characters.RECASTING_REWARDS_VERSION, 32300, 96)
+	if "--eclosion-fresh-a" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ECLOSION_REWARDS_VERSION, 32400, 96)
+	if "--eclosion-fresh-b" in OS.get_cmdline_user_args():
+		_report_card_pool(Characters.MOTHBINDER, Characters.ECLOSION_REWARDS_VERSION, 32500, 96)
 	if "--events-fresh-a" in OS.get_cmdline_user_args():
 		_report_card_pool(Characters.BELLKEEPER, Campaign.REGIONAL_EVENTS_VERSION, 32000, 96)
 	if "--events-fresh-b" in OS.get_cmdline_user_args():

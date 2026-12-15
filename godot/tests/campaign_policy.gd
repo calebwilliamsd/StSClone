@@ -227,12 +227,13 @@ func _poison_cards(deck: Array) -> int:
 	return deck.filter(func(entry):
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect):
-			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind in ["follow", "fester"]
+			return effect.get("status", "") == "poison" or effect.kind == "turn_poison" or effect.get("card", "") == "mothMote" or (effect.kind in ["follow", "fester", "dimmed"]
 				and effect.effects.any(func(inner): return inner.get("status", "") == "poison")))).size()
 
 func _mote_sources(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
-		func(effect): return effect.kind == "turn_mote" or effect.get("card", "") == Rules.MOTE)).size()
+		func(effect): return (effect.kind == "turn_mote" or effect.get("card", "") == Rules.MOTE
+			or (effect.kind in ["follow", "dimmed", "fester"] and effect.effects.any(func(inner): return inner.get("card", "") == Rules.MOTE))))).size()
 
 func _mote_payoffs(deck: Array) -> int:
 	return _card_ids(deck).filter(func(id): return cards[id].effects.any(
