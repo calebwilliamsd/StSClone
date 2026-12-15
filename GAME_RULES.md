@@ -184,6 +184,30 @@ Version 43 rotates Kilnward event rooms among the original Ash Collector and thr
 
 Leaving advances the route without payment. The Auction sale leaves merchant removal prices alone. The bath consumes the exact belt slot and disables at full HP. Curse and status cards cannot be copied. The Press sells one seeded upgrade from Cloudbrace, Splinter Arc, Fuse Coil and Hookline. All choices use their displayed stock and consume no reward RNG.
 
+## More Tideworks and Kilnward events
+
+Version 111 adds five events to each of the Tideworks and the Kilnward, so each region rotates nine. The room seed determines the event and each offer. Version 110 and older runs keep their original rotations.
+
+| Event | Region | Choices |
+|---|---|---|
+| The Salvage Barge | Tideworks | Lose 11 HP for the named unowned relic. Or lose 4 HP to gain 32 gold. |
+| The Brine Font | Tideworks | Spend a chosen potion to gain 6 maximum HP and recover 6 HP. Or pay 18 gold to recover 12 HP. |
+| The Pilot’s Chart | Tideworks | Turn a chosen card into a random class card and gain 18 gold. Or pay 38 gold to add the named upgraded neutral card. |
+| The Wrecker’s Lantern | Tideworks | Lose 8 maximum HP for the named unowned relic. Or lose 5 HP to remove a chosen card. |
+| The Gull Market | Tideworks | Remove a chosen upgraded card for 35 gold. Or pay 22 gold for the named potion. |
+| The Slag Heap | Kilnward | Lose 7 HP to gain 18 gold and the named potion. Or pay 26 gold for the named potion. |
+| The Apprentice’s Bench | Kilnward | Lose 7 HP to turn a chosen card into a random upgraded class card. Or pay 36 gold to add the named upgraded neutral card. |
+| The Bellows Shrine | Kilnward | Lose 7 HP to gain 4 maximum HP. Or remove a chosen card and recover 7 HP. |
+| The Ash Cartographer | Kilnward | Give up a chosen relic for 75 gold. Or pay 56 gold for the named unowned relic. |
+| The Quench Barrel | Kilnward | Lose 9 HP to upgrade 2 random cards. Or recover 9 HP. |
+
+- Every event can be left for free, and you must survive any HP payment.
+- Merchants still lie ahead in these regions, so several of these events pay in gold, unlike the Mute Belfry's.
+- The Chart sells one seeded upgrade from Waypost Lantern, Anchor Pin, Crossing Toll and Shelter Roll. The Bench sells one from Coal Mark, Traveling Forge, Rivet Burst and Bulwark Lash.
+- A relic that paid out when you took it, or that came with a price, cannot be sold to the Cartographer.
+- A removal or sale needs at least two cards in the deck.
+- Healing stops at the maximum HP you had before the event raised it.
+
 ## Mute Belfry events
 
 Version 105 rotates Mute Belfry event rooms among the last bellrope, the region's old three-choice bargain, and eight new events. The room seed determines the event and each offer.
