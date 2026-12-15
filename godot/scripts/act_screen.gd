@@ -10,6 +10,7 @@ const BattleScene = preload("res://scenes/combat_lab.tscn")
 const BattleUI = preload("res://scripts/combat_lab.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
+const Audio = preload("res://scripts/slice/slice_audio.gd")
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
@@ -64,6 +65,7 @@ var relics: Dictionary
 var potions: Dictionary
 var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
+var audio
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
@@ -71,6 +73,8 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
 		return
 	Settings.apply_saved(get_window(), settings_path)
+	audio = Audio.new()
+	add_child(audio)
 	cards = GameContent.cards()
 	relics = GameContent.relics()
 	potions = GameContent.potions()
@@ -349,6 +353,9 @@ func _button(value: String) -> Button:
 		box.content_margin_left = 11
 		box.content_margin_right = 11
 		button.add_theme_stylebox_override(style_entry[0], box)
+	button.pressed.connect(func():
+		if audio != null:
+			audio.play("button"))
 	return button
 
 func _clear(container: Node) -> void:
