@@ -67,6 +67,9 @@ static func choose(visible: Dictionary) -> Dictionary:
 		return action
 	if visible.get("potionsRemaining", 1) == 0:
 		return {"type": "end"}
+	var closing := _closing_brew(visible, living)
+	if not closing.is_empty():
+		return closing
 
 	var incoming := _incoming(enemies, int(visible.player.block))
 	var player: Dictionary = visible.player
@@ -106,7 +109,8 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 	var player: Dictionary = visible.player
 	var gap := maxi(0, _incoming(visible.enemies, player.block) - player.block)
 	var attacks: bool = visible.hand.any(func(card): return card.type == "attack" and card.cost <= visible.energy)
-	var best := 6.0
+	# A full belt of alchemy potions spends more freely, so new finds are not wasted.
+	var best := 4.0 if null not in potions and visible.has("alchemy") else 6.0
 	var action := {}
 	for slot in range(potions.size()):
 		var potion: Variant = potions[slot]
@@ -114,6 +118,10 @@ static func _apothecary_action(visible: Dictionary, living: Array[int]) -> Dicti
 			continue
 		var score := 0.0
 		var target := -1
+		var brewed := _alchemy_score(potion.id, visible, living, gap, total_hp, attacks)
+		if not brewed.is_empty():
+			score = brewed.score
+			target = brewed.get("target", -1)
 		match potion.id:
 			"brassleafCordial":
 				if visible.energy >= 1 and visible.hand.size() <= 7 and visible.counts.draw + visible.counts.discard > 0:
@@ -524,7 +532,7 @@ static func _incoming(enemies: Array, current_block: int) -> int:
 	var total := 0
 	var remaining_block := current_block
 	for enemy in enemies:
-		if enemy.hp <= 0 or enemy.intent == null:
+		if enemy.hp <= 0 or enemy.intent == null or enemy.get("slumber", false):
 			continue
 		if _direct_attack(enemy.intent):
 			var amount := int(enemy.intent.amount) * int(enemy.intent.get("hits", 1))
@@ -1551,3 +1559,194 @@ static func _attack_damage(amount: int, attacker_status: Dictionary, defender_st
 	var weak := 3 if attacker_status.weak > 0 else 4
 	var vulnerable := 3 if defender_status.vulnerable > 0 else 2
 	return (base * weak * vulnerable) / 8
+
+# What a hit of this size is worth against one enemy now.
+static func _hit_value(enemy: Dictionary, amount: int) -> float:
+	var dealt := maxi(0, amount - int(enemy.block))
+	return mini(int(enemy.hp), dealt) * 0.63 + (12.0 if dealt >= enemy.hp else 0.0)
+
+static func _cards_waiting(visible: Dictionary, extra: int) -> bool:
+	return visible.hand.any(func(card): return not card.get("unplayable", false) \
+		and card.cost > visible.energy and card.cost <= visible.energy + extra)
+
+# Scores for the alchemy potions (version 122). Potions that pay best at the end of a turn are in _closing_brew.
+static func _alchemy_score(id: String, visible: Dictionary, living: Array[int], gap: int, total_hp: int, attacks: bool) -> Dictionary:
+	var player: Dictionary = visible.player
+	var record: Dictionary = visible.get("alchemy", {})
+	var missing: int = player.maxHp - player.hp
+	var hand: Array = visible.hand
+	var playable: Array = hand.filter(func(card): return not card.get("unplayable", false) and card.cost <= visible.energy)
+	var fresh_turn: bool = visible.energy >= 3
+	match id:
+		"bottledYesterday":
+			var back: int = mini(record.get("returnable", 0), 10 - hand.size())
+			return {"score": back * 2.6 if back >= 2 else 0.0}
+		"lullabySyrup":
+			var best := {"score": 0.0}
+			for index in living:
+				var intent: Variant = visible.enemies[index].intent
+				if intent != null and _direct_attack(intent):
+					var amount := int(intent.amount) * int(intent.get("hits", 1))
+					var score := mini(gap, amount) * 0.9 + amount * 0.25 + (10.0 if gap >= player.hp else 0.0)
+					if amount >= 8 and score > best.score:
+						best = {"score": score, "target": index}
+			return best
+		"leechLacquer":
+			var best := {"score": 0.0}
+			for index in living:
+				var enemy: Dictionary = visible.enemies[index]
+				if enemy.hp >= 25 and visible.turn <= 3:
+					var score := 4.5 + (2.0 if enemy.intent != null and _direct_attack(enemy.intent) else 0.0) + int(enemy.intent.get("hits", 1) if enemy.intent != null else 1) * 0.5
+					if score > best.score:
+						best = {"score": score, "target": index}
+			return best
+		"hourglassSand":
+			var healed := mini(mini(20, maxi(6, int(record.get("hp_lost", 0)))), missing)
+			return {"score": healed * 0.62 + (10.0 if gap >= player.hp and healed > 0 else 0.0) if healed >= 9 or gap >= player.hp else 0.0}
+		"ladderTonic":
+			return {"score": mini(6, int(visible.turn) + 1) * 1.6 if attacks and total_hp >= 30 else 0.0}
+		"turnaboutTonic":
+			var status: Dictionary = player.status
+			var value: float = (1.8 if status.weak > 0 else 0.0) + (1.8 if status.vulnerable > 0 else 0.0) + (status.poison + status.scorch) * 0.8
+			var target := -1
+			for index in living:
+				if target < 0 or visible.enemies[index].hp > visible.enemies[target].hp:
+					target = index
+			return {"score": value + 4.0 if total_hp >= 30 and attacks else value + 2.0, "target": target}
+		"mimicWine":
+			var cost := 0
+			for card in hand:
+				if not card.get("unplayable", false):
+					cost = maxi(cost, int(card.cost))
+			return {"score": cost * 3.0 + 1.5 if cost >= 1 and hand.size() < 10 else 0.0}
+		"rotBloom":
+			var best := {"score": 0.0}
+			for index in living:
+				var poison: int = visible.enemies[index].status.poison + 6
+				var score := minf(poison * 1.5, visible.enemies[index].hp * 0.5) * 0.63 + poison * (living.size() - 1) * 0.55
+				if visible.enemies[index].hp >= 20 and score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"plumbShot":
+			return {"score": minf(20.0, total_hp) * 0.5 if total_hp >= 30 else 0.0}
+		"bankedEmber":
+			return {"score": 6.4 if _cards_waiting(visible, 1) or (fresh_turn and visible.turn <= 2) else 0.0}
+		"creditBrandy":
+			return {"score": 6.6 if player.hp > 15 and _cards_waiting(visible, 3) else 0.0}
+		"bloodTithe":
+			return {"score": 6.5 if player.hp > 20 and (_cards_waiting(visible, 2) or hand.size() <= 4) else 0.0}
+		"quicksilver":
+			var paid: int = hand.filter(func(card): return not card.get("unplayable", false) and card.cost >= 1).size()
+			return {"score": paid * 2.0 if fresh_turn and paid >= 3 else 0.0}
+		"lyeWash":
+			var junk: int = hand.filter(func(card): return card.type in ["status", "curse"]).size()
+			return {"score": 5.0 + junk * 2.0 if junk >= 1 or (hand.size() <= 5 and visible.energy >= 2) else 0.0}
+		"bellSalts":
+			var score := 0.0
+			for index in living:
+				score += _hit_value(visible.enemies[index], 2 * hand.size())
+			return {"score": score if hand.size() >= 5 else 0.0}
+		"encoreTea":
+			var healed := mini(mini(20, 6 + int(record.get("plays", 0))), missing)
+			return {"score": healed * 0.62 if healed >= 10 else (12.0 if gap >= player.hp and healed > 0 else 0.0)}
+		"glassblowersBreath", "copperFilings":
+			return {"score": 6.5 if fresh_turn and hand.size() <= 6 and total_hp >= 25 else 0.0}
+		"tradeWinds":
+			var stuck: int = hand.filter(func(card): return card.get("unplayable", false) or card.cost > visible.energy).size()
+			return {"score": 4.0 + stuck * 1.5 if stuck >= 2 and hand.size() >= 4 else 0.0}
+		"bottledStorm":
+			var score := 0.0
+			for index in living:
+				score += mini(18, int(visible.enemies[index].hp)) * 0.4
+			return {"score": score if visible.turn <= 4 else 0.0}
+		"lostAndFound":
+			return {"score": 6.5 if visible.counts.get("exhaust", 0) >= 2 and hand.size() <= 8 else 0.0}
+		"spiteDraught":
+			var best := {"score": 0.0}
+			var spite := mini(30, missing)
+			for index in living:
+				var score := _hit_value(visible.enemies[index], spite)
+				if spite >= 15 and score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"secondWind":
+			if player.hp * 2 <= player.maxHp:
+				return {"score": 13.0 if gap >= player.hp else 9.3}
+			return {"score": mini(gap, 12) * 0.8 + (10.0 if gap >= player.hp else 0.0) if gap >= 8 else 0.0}
+		"rhythmOil":
+			return {"score": minf(gap, 3.0 * playable.size()) * 0.9 + 2.0 if fresh_turn and playable.size() >= 3 and gap > 0 else 0.0}
+		"kinshipSalts":
+			var types := {}
+			for card in hand:
+				types[card.type] = true
+			return {"score": 6.5 if types.size() >= 2 and _cards_waiting(visible, types.size()) else 0.0}
+		"spareHand":
+			return {"score": 6.5 if hand.size() <= 4 and visible.energy >= 2 else 0.0}
+		"patienceTea", "slowBalm":
+			return {"score": 6.5 if visible.turn <= 2 and total_hp >= 40 else 0.0}
+		"breakerOil":
+			var best := {"score": 0.0}
+			for index in living:
+				var enemy: Dictionary = visible.enemies[index]
+				var score: float = _hit_value(enemy, 8 + 2 * int(enemy.block)) + int(enemy.block) * 0.4
+				if score > best.score:
+					best = {"score": score, "target": index}
+			return best
+		"smellingSalts":
+			var attackers := 0
+			for index in living:
+				if visible.enemies[index].intent != null and _direct_attack(visible.enemies[index].intent):
+					attackers += 1
+			return {"score": attackers * (2.5 + mini(gap, 5) * 0.6) + (1.5 if _cards_waiting(visible, attackers) else 0.0) if attackers >= 1 else 0.0}
+	return {}
+
+# Potions that pay best once the turn's cards are played.
+static func _closing_brew(visible: Dictionary, living: Array[int]) -> Dictionary:
+	var player: Dictionary = visible.player
+	var record: Dictionary = visible.get("alchemy", {})
+	var gap := maxi(0, _incoming(visible.enemies, player.block) - player.block)
+	var leftover: int = visible.hand.size()
+	# In real danger, any defensive potion is better kept in the fight than in the belt.
+	var danger: bool = gap > 0 and (gap >= player.hp or gap * 3 >= player.hp)
+	for slot in range(visible.get("potions", []).size()):
+		var potion: Variant = visible.potions[slot]
+		if potion == null:
+			continue
+		match potion.id:
+			"echoDraught":
+				var echo: Dictionary = record.get("echo", {})
+				if not echo.is_empty() and echo.type != "power" and (echo.type == "attack" or gap > 0):
+					return {"type": "potion", "slot": slot}
+			"shatterglassTonic":
+				var score := 0.0
+				for index in living:
+					score += _hit_value(visible.enemies[index], int(player.block))
+				if score >= 6.0:
+					return {"type": "potion", "slot": slot}
+			"doublingDram":
+				if player.block >= 4 and gap > 0:
+					return {"type": "potion", "slot": slot}
+			"amberSyrup":
+				if gap >= 4 or visible.hand.filter(func(card): return not card.get("unplayable", false) and card.cost > 0).size() >= 3:
+					return {"type": "potion", "slot": slot}
+			"pactOfAsh":
+				var score := 0.0
+				for index in living:
+					score += _hit_value(visible.enemies[index], 6 * leftover)
+				if leftover >= 2 and score >= 6.0:
+					return {"type": "potion", "slot": slot}
+			"secondWind", "smellingSalts", "lullabySyrup", "hourglassSand", "encoreTea":
+				if danger:
+					var action := {"type": "potion", "slot": slot}
+					if potion.get("target", false):
+						var strongest := living[0]
+						for index in living:
+							var intent: Variant = visible.enemies[index].intent
+							if intent != null and _direct_attack(intent) and int(intent.amount) * int(intent.get("hits", 1)) > 0:
+								strongest = index
+						action["target"] = strongest
+					return action
+			"tradeWinds":
+				if leftover >= 4 and visible.hand.any(func(card): return not card.get("unplayable", false) and card.cost > 0 and card.cost <= leftover / 2):
+					return {"type": "potion", "slot": slot}
+	return {}

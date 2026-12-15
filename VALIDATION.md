@@ -2,6 +2,14 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Alchemy potions (version 122)
+
+- All 35 potions were replaced for new runs. Each new potion bends a rule of the fight instead of adding a plain number: Bottled Yesterday returns last turn's cards free, Echo Draught resolves your last card again, Lullaby Syrup makes an enemy skip its next move, Quicksilver cuts the cost of your hand, Amber Syrup keeps your hand, Credit Brandy borrows Energy from next turn, and Slow Balm, Patience Tea, Banked Ember and Bottled Storm pay on later turns. Older saves keep the earlier potions, which carry `retired_in` 122 and leave the pools of new runs.
+- Combat keeps an `alchemy` record only when a held potion needs it, so fights without these potions keep their exact state. The combat view shows that record, and a sleeping enemy shows "Asleep" as its intent.
+- `test_alchemy_potions.gd` adds 161 checks: content validation, the retired pool, every potion drunk on turn 1 without breaking the fight, and known outcomes for Bottled Yesterday, Echo Draught, Lullaby Syrup, Quicksilver, Amber Syrup, Slow Balm and Mimic Wine. All 25 suites pass.
+- The test bots value and use every new potion. A diagnostic of 100 Bellkeeper campaigns showed Turnabout Tonic, Rot Bloom, Shatterglass Tonic and Breaker Oil held for whole runs, so each now works without setup.
+- `bench_card_pool.gd` on Final measure from seed 5000, 400 seeds, synergy bot: Bellkeeper 31.8% to 25.0%, Glasswright 26.2% to 23.0%, Mothbinder 27.2% to 23.0%, Starreader about 26% to 26.8%. The old pool's fight-long Strength, Dexterity and large heals were worth more to the bot than the new rule-bending potions. The 25% target is now close for all four; relic work comes next and will move these again.
+
 ## December 15, 2026 — Bellkeeper rework (version 121)
 
 - Seven Bellkeeper cards were rebuilt so its exhaust, Vulnerable and Copper Splinter plans feed each other. **Recast** returns the newest exhausted card to hand, free this turn (Salvage Run, Lost Wax Casting). Split the Seam, Ring the Fault and Bring It Down deal more damage for each Vulnerable stack on the target. Singing Copper and Copper Mail make Splinters and add Vulnerable or Block each time a Splinter is played.

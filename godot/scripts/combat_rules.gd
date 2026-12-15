@@ -65,6 +65,15 @@ const PEAL_LIMIT := 10
 const ALIGN_LIMIT := 6
 const ANNEAL_LIMIT := 40
 const HELD_EFFECTS := ["attack_held", "block_held", "area_held"]
+# The alchemy potions (version 122) bend a rule of the fight instead of adding a plain number.
+const ALCHEMY_KINDS := ["replay_turn", "echo_last", "block_burst", "skip_move", "steal_strength", "heal_lost",
+	"strength_per_turn", "transfer_debuffs", "discard_energy", "copy_costliest", "spread_poison", "cost_cut",
+	"keep_hand", "lye_wash", "per_hand", "encore_heal", "lose_hp", "recast", "missing_hp_hit", "play_block",
+	"per_type_energy", "draw_to", "double_block", "ash_pact", "crack_block"]
+const ALCHEMY_TARGET_KINDS := ["skip_move", "steal_strength", "transfer_debuffs", "spread_poison", "missing_hp_hit", "crack_block"]
+const NEXT_TURN_KINDS := ["energy", "draw", "block", "blast", "drain", "lose_hp"]
+# Only fights that hold a potion with one of these kinds keep the alchemy record, so older fights keep their exact state.
+const ALCHEMY_STATE_KINDS := ["replay_turn", "echo_last", "keep_hand", "play_block", "next_turn", "encore_heal", "heal_lost"]
 const OPENING_GUARD_EFFECTS := ["retain_guard", "exhaust_guard"]
 const PASSIVE_POWER_EFFECTS := ["on_pattern", "on_emerge", "spore_count", "on_shard", "kept_heat", "heat_cap", "turn_shard", "turn_wax", "on_burn", "on_splinter", "retain_guard", "exhaust_guard", "exhaust_strength", "opening_heat", "follow_guard", "omen_guard",
 	"temper_guard", "temper_blast", "thread_reward", "turn_poison", "unseal_blast", "dawn_echo",
@@ -140,7 +149,27 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 			continue
 		if not potion:
 			return false
-		if effect.get("kind") in ["blast", "strip_block"]:
+		if effect.get("kind") in ["blast", "strip_block"] or effect.get("kind") in ALCHEMY_KINDS:
+			continue
+		if effect.get("kind") == "next_turn":
+			if (effect.has("turns") and (not _natural(effect.turns) or effect.turns == 0)) \
+					or not _valid_item_effects(effect.get("effects"), true) \
+					or not effect.effects.all(func(delayed): return delayed.kind in NEXT_TURN_KINDS):
+				return false
+			continue
+		if effect.get("kind") == "drain":
+			continue
+		if effect.get("kind") == "create":
+			if not definitions.has(effect.get("card")) or _uses_peal(definitions[effect.card]):
+				return false
+			continue
+		if effect.get("kind") == "heavy_hits":
+			if not _natural(effect.get("hits")) or effect.hits == 0:
+				return false
+			continue
+		if effect.get("kind") in ["second_wind", "per_attacker"]:
+			if not _natural(effect.get("block")) or effect.block == 0:
+				return false
 			continue
 		if effect.get("kind") != "status" or effect.get("target") not in ["self", "enemy"] \
 				or not _actor("", 1).status.has(effect.get("status")):
@@ -149,7 +178,7 @@ func _valid_item_effects(effects: Variant, potion := false) -> bool:
 
 func _potion_needs_target(id: String) -> bool:
 	return potion_definitions[id].effects.any(func(effect):
-		return effect.kind == "strip_block" or (effect.kind == "status" and effect.target == "enemy"))
+		return effect.kind == "strip_block" or effect.kind in ALCHEMY_TARGET_KINDS or (effect.kind == "status" and effect.target == "enemy"))
 
 func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional := true) -> bool:
 	if not effect is Dictionary or effect.get("kind") not in CARD_EFFECTS \
@@ -411,6 +440,7 @@ func validate_content() -> String:
 		if typeof(potion) != TYPE_DICTIONARY or str(potion.get("name", "")).is_empty() \
 				or str(potion.get("description", "")).is_empty() \
 				or (potion.has("introduced_in") and not _natural(potion.introduced_in)) \
+				or (potion.has("retired_in") and not _natural(potion.retired_in)) \
 				or (potion.has("price") and (not _natural(potion.price) or potion.price == 0)) \
 				or not _valid_item_effects(potion.get("effects"), true):
 			return "Invalid potion: " + str(id)
@@ -454,6 +484,10 @@ func _card_of(instance: Dictionary) -> Dictionary:
 		free_card = free_card.duplicate(true)
 		free_card["cost"] = 0
 		return free_card
+	if instance.get("cut", 0) > 0:
+		var cut_card: Dictionary = _card_of(instance.merged({"cut": 0}, true)).duplicate(true)
+		cut_card["cost"] = maxi(0, int(cut_card.cost) - int(instance.cut))
+		return cut_card
 	if not instance["upgraded"]:
 		return base
 	var card: Dictionary = base.duplicate(true)
@@ -811,6 +845,11 @@ func _tick_duration(target: Dictionary, hold_vulnerable := false) -> void:
 
 func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count := 0) -> void:
 	state["turn"] += 1
+	if state.has("alchemy"):
+		state.alchemy.lastTurn = state.alchemy.played
+		state.alchemy.played = []
+		state.alchemy.lastPlay = {}
+		state.alchemy.playBlock = 0
 	_keep_set_block(state)
 	if state.has("lastCardType"):
 		state["lastCardType"] = ""
@@ -882,6 +921,16 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_settle_after_relics(state)
 	if state.result != null:
 		return
+	if state.has("alchemy") and not state.alchemy.nextTurn.is_empty():
+		var due: Array = state.alchemy.nextTurn
+		state.alchemy.nextTurn = []
+		for entry in due:
+			if entry.turns > 1:
+				state.alchemy.nextTurn.append({"source": entry.source, "effects": entry.effects, "turns": entry.turns - 1})
+			_queue_item_effects(state, entry.effects, entry.source)
+		_settle(state)
+		if state.result != null:
+			return
 	var rising_strength: int = state.get("turnFourEnemyStrength", 0)
 	if state.turn == 4 and rising_strength > 0:
 		for enemy in state.enemies:
@@ -1773,6 +1822,227 @@ func _apply_item_effect(state: Dictionary, effect: Dictionary, source: String, t
 				var enemy: Dictionary = state.enemies[index]
 				if enemy.hp > 0 and state.player.hp > 0:
 					_hit_with_block(state, enemy, effect.amount, index, state.player.name)
+		_:
+			_apply_alchemy(state, effect, source, target)
+
+func _alchemy_note(state: Dictionary, source: String, text: String) -> void:
+	_log(state, "alchemy", {"source": source, "text": text})
+
+func _hit_all(state: Dictionary, amount: int) -> void:
+	for index in range(state.enemies.size()):
+		var enemy: Dictionary = state.enemies[index]
+		if enemy.hp > 0 and state.player.hp > 0 and amount > 0:
+			_hit_with_block(state, enemy, amount, index, state.player.name)
+
+func _first_living(state: Dictionary) -> int:
+	for index in range(state.enemies.size()):
+		if state.enemies[index].hp > 0:
+			return index
+	return -1
+
+func _exhaust_from(state: Dictionary, pile: String, index: int) -> void:
+	var instance: Dictionary = state.piles[pile].pop_at(index)
+	state.piles.exhaust.append(instance)
+	_log(state, "move", {"uid": instance.uid, "to": "exhaust"})
+	_trigger_exhaust_strength(state)
+
+# HP the player lost since the start of their previous turn, read from the fight's own events.
+func _recent_hp_lost(state: Dictionary) -> int:
+	var turns := []
+	for index in range(state.events.size()):
+		if state.events[index].kind == "turn":
+			turns.append(index)
+	var first: int = 0 if turns.size() < 2 else turns[-2]
+	var lost := 0
+	for event in state.events.slice(first):
+		if event.kind == "damage" and event.get("target", 0) == -1:
+			lost += int(event.amount)
+	return lost
+
+func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, target: int) -> void:
+	var player: Dictionary = state.player
+	var hand: Array = state.piles.hand
+	var amount: int = effect.amount
+	var foe: Dictionary = state.enemies[target] if target >= 0 and target < state.enemies.size() else {}
+	match effect.kind:
+		"replay_turn":
+			if not state.has("alchemy"):
+				return
+			var returned := 0
+			for uid in state.alchemy.lastTurn:
+				if hand.size() >= HAND_LIMIT:
+					break
+				for index in range(state.piles.discard.size()):
+					if state.piles.discard[index].uid == uid:
+						var instance: Dictionary = state.piles.discard.pop_at(index)
+						instance["free"] = true
+						hand.append(instance)
+						returned += 1
+						break
+			_alchemy_note(state, source, "%d card%s from last turn return" % [returned, "" if returned == 1 else "s"])
+		"echo_last":
+			if not state.has("alchemy") or state.alchemy.lastPlay.is_empty():
+				return
+			var last: Dictionary = state.alchemy.lastPlay
+			var card := _played_card(state, {"card": last.card, "upgraded": last.upgraded, "uid": -1})
+			if card.type == "power":
+				return
+			var aim: int = int(last.target)
+			if _needs_target(card.effects, "") and (aim < 0 or state.enemies[aim].hp <= 0):
+				aim = _first_living(state)
+				if aim < 0:
+					return
+			_alchemy_note(state, source, "%s resolves again" % card.name)
+			for card_effect in card.effects:
+				if card_effect.kind in PASSIVE_POWER_EFFECTS:
+					continue
+				var action := {"type": "card_effect", "effect": card_effect.duplicate(true), "target": aim}
+				if card_effect.kind in HELD_EFFECTS:
+					action.effect["held"] = 0
+				if card_effect.kind == "breach_bonus":
+					action["block_before_play"] = state.enemies[aim].block if aim >= 0 else 0
+				state.actionQueue.append(action)
+		"block_burst":
+			var burst: int = player.block
+			_alchemy_note(state, source, "%d Block bursts outward" % burst)
+			_hit_all(state, burst)
+		"skip_move":
+			if not foe.is_empty() and foe.hp > 0:
+				foe["slumber"] = true
+				_alchemy_note(state, source, "%s falls asleep" % foe.name)
+		"steal_strength":
+			if not foe.is_empty() and foe.hp > 0:
+				_give_status(state, foe, "strength", -amount)
+				_give_status(state, player, "strength", amount)
+		"heal_lost":
+			_card_effect(state, {"kind": "heal", "amount": mini(amount, maxi(int(effect.get("least", 0)), _recent_hp_lost(state)))}, -1)
+		"strength_per_turn":
+			_give_status(state, player, "strength", mini(amount, int(state.turn) + 1))
+		"transfer_debuffs":
+			if foe.is_empty() or foe.hp <= 0:
+				return
+			_give_status(state, foe, "weak", amount)
+			_give_status(state, foe, "vulnerable", amount)
+			for key in REFLUX_KEYS:
+				var stacks: int = player.status[key]
+				if stacks > 0:
+					player.status[key] = 0
+					_log(state, "cleanse", {"source": source, "key": key, "amount": stacks})
+					_give_status(state, foe, key, stacks)
+		"discard_energy":
+			var dropped: int = hand.size()
+			state.piles.discard.append_array(hand)
+			hand.clear()
+			_draw(state, dropped)
+			state.energy += dropped / amount
+			_alchemy_note(state, source, "Discarded %d for %d Energy" % [dropped, dropped / amount])
+		"copy_costliest":
+			if hand.is_empty() or hand.size() >= HAND_LIMIT:
+				return
+			var best: Dictionary = hand[0]
+			for instance in hand:
+				if int(_card_of(instance).cost) > int(_card_of(best).cost):
+					best = instance
+			var copy := _add_card(state, best.card, best.upgraded)
+			copy["free"] = true
+			copy["vanish"] = true
+			hand.append(copy)
+			_alchemy_note(state, source, "Copied %s" % _card_of(best).name)
+		"spread_poison":
+			if foe.is_empty() or foe.hp <= 0:
+				return
+			_give_status(state, foe, "poison", amount)
+			var stacks: int = foe.status.poison
+			for other in state.enemies:
+				if not is_same(other, foe) and other.hp > 0 and stacks > 0:
+					_give_status(state, other, "poison", stacks)
+		"heavy_hits":
+			for _hit in range(int(effect.hits)):
+				var heaviest := -1
+				for index in range(state.enemies.size()):
+					if state.enemies[index].hp > 0 and (heaviest < 0 or state.enemies[index].hp > state.enemies[heaviest].hp):
+						heaviest = index
+				if heaviest < 0 or player.hp <= 0:
+					return
+				_hit_with_block(state, state.enemies[heaviest], amount, heaviest, player.name)
+		"cost_cut":
+			for instance in hand:
+				instance["cut"] = int(instance.get("cut", 0)) + amount
+			_alchemy_note(state, source, "Cards in hand cost %d less" % amount)
+		"keep_hand":
+			if state.has("alchemy"):
+				state.alchemy.keepHand = true
+				_alchemy_note(state, source, "Your hand stays this turn")
+		"lye_wash":
+			var washed := 0
+			for pile in ["hand", "draw", "discard"]:
+				for index in range(state.piles[pile].size() - 1, -1, -1):
+					if _card_of(state.piles[pile][index]).type in ["status", "curse"]:
+						_exhaust_from(state, pile, index)
+						washed += 1
+			if washed > 0:
+				_gain_block(state, player, amount * washed)
+		"per_hand":
+			_hit_all(state, amount * hand.size())
+		"encore_heal":
+			var plays: int = state.events.filter(func(event): return event.kind == "play").size()
+			_card_effect(state, {"kind": "heal", "amount": mini(amount, int(effect.get("least", 0)) + plays)}, -1)
+		"lose_hp":
+			_card_effect(state, {"kind": "selfLoss", "amount": amount}, -1)
+		"drain":
+			var drained := mini(amount, int(state.energy))
+			state.energy -= drained
+			_alchemy_note(state, source, "%d less Energy this turn" % drained)
+		"create", "recast":
+			_card_effect(state, effect, -1)
+		"missing_hp_hit":
+			if not foe.is_empty() and foe.hp > 0:
+				_hit_with_block(state, foe, mini(amount, int(player.maxHp) - int(player.hp)), target, player.name)
+		"second_wind":
+			if int(player.hp) * 2 <= int(player.maxHp):
+				_card_effect(state, {"kind": "heal", "amount": amount}, -1)
+			else:
+				_gain_block(state, player, int(effect.block))
+		"play_block":
+			if state.has("alchemy"):
+				state.alchemy.playBlock += amount
+				_alchemy_note(state, source, "+%d Block per card played this turn" % state.alchemy.playBlock)
+		"per_type_energy":
+			var types := {}
+			for instance in hand:
+				types[_card_of(instance).type] = true
+			state.energy += amount * types.size()
+			_log(state, "energy", {"source": source, "amount": amount * types.size()})
+		"draw_to":
+			if hand.size() < amount:
+				_draw(state, amount - hand.size())
+		"double_block":
+			if player.block > 0:
+				_gain_block(state, player, int(player.block))
+		"ash_pact":
+			var burned: int = hand.size()
+			for index in range(hand.size() - 1, -1, -1):
+				_exhaust_from(state, "hand", index)
+			_hit_all(state, amount * burned)
+		"crack_block":
+			if foe.is_empty() or foe.hp <= 0:
+				return
+			var shell: int = foe.block
+			_strip_block(state, target, shell)
+			_hit_with_block(state, foe, amount + shell, target, player.name)
+		"per_attacker":
+			var attackers := 0
+			for index in range(state.enemies.size()):
+				if state.enemies[index].hp > 0 and _enemy_move(state, index).kind in ATTACK_MOVES:
+					attackers += 1
+			if attackers > 0:
+				state.energy += amount * attackers
+				_log(state, "energy", {"source": source, "amount": amount * attackers})
+				_gain_block(state, player, int(effect.block) * attackers)
+		"next_turn":
+			if state.has("alchemy"):
+				state.alchemy.nextTurn.append({"source": source, "effects": effect.effects.duplicate(true), "turns": int(effect.get("turns", 1))})
+				_alchemy_note(state, source, "Waits for your next turn")
 
 func _queue_item_effects(state: Dictionary, effects: Array, source: String, target := -1) -> void:
 	for effect in effects:
@@ -1883,6 +2153,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			break
 	var instance: Dictionary = hand.pop_at(index)
 	var card := _played_card(state, instance)
+	instance.erase("cut")
 	# A card counts the turns it was held only until it is played.
 	var held: int = instance.get("held", 0)
 	instance.erase("held")
@@ -1918,9 +2189,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var weakened := _play_weakened_enemy(state, first_effect)
 	var cracked := _play_weakened_enemy(state, first_effect, "vulnerable")
-	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) else "discard")
+	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard")
 	state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
+	if state.has("alchemy"):
+		state.alchemy.played.append(instance.uid)
+		state.alchemy.lastPlay = {"card": instance.card, "upgraded": instance.upgraded, "target": enemy_index}
+		if state.alchemy.playBlock > 0 and state.player.hp > 0:
+			_gain_block(state, state.player, state.alchemy.playBlock)
 	match destination:
 		"exhaust":
 			_trigger_relics(state, "first_played_exhaust")
@@ -2179,6 +2455,14 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 		enemy.hp += healed
 		_log(state, "stoke", {"actor": enemy.name, "target": index, "amount": healed})
 	var moves: Array = fights[state["encounter"]][index]["moves"]
+	if enemy.get("slumber", false):
+		# Lullaby Syrup: the enemy sleeps through this move, and its pattern still moves on.
+		enemy.erase("slumber")
+		_log(state, "alchemy", {"source": "lullabySyrup", "text": "%s sleeps through its move" % enemy.name})
+		_tick_duration(enemy, not _power_effects(state, "vulnerable_hold").is_empty())
+		enemy["move"] = (int(enemy["move"]) + 1) % moves.size()
+		_settle(state)
+		return
 	state["actionQueue"].append({"type": "enemy_move", "index": index, "move": move.duplicate(true)})
 	if state.has("echoHits") and move.kind in ATTACK_MOVES and move.kind != "echo":
 		state.echoHits[index] = maxi(0, int(move.amount) + int(enemy.status.strength))
@@ -2205,13 +2489,17 @@ func _end_turn(state: Dictionary) -> void:
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
 	var retained := []
+	var keep_all: bool = state.has("alchemy") and state.alchemy.keepHand
+	if state.has("alchemy"):
+		state.alchemy.keepHand = false
 	for instance in state["piles"]["hand"]:
 		instance.erase("free")
+		instance.erase("cut")
 		var card := _card_of(instance)
-		if card.get("ethereal", false):
+		if card.get("ethereal", false) or instance.get("vanish", false):
 			state["piles"]["exhaust"].append(instance)
 			_log(state, "move", {"uid": instance["uid"], "to": "exhaust"})
-		elif card.get("retain", false):
+		elif card.get("retain", false) or keep_all:
 			instance["held"] = instance.get("held", 0) + 1
 			retained.append(instance)
 		else:
@@ -2345,6 +2633,10 @@ func start(options: Dictionary) -> Dictionary:
 	elif character == Characters.STARREADER:
 		state["omens"] = []
 		state["omensKept"] = 0
+	for id in held_potions:
+		if id != null and potion_definitions[id].effects.any(func(effect): return effect.kind in ALCHEMY_STATE_KINDS):
+			state["alchemy"] = {"played": [], "lastTurn": [], "lastPlay": {}, "playBlock": 0, "keepHand": false, "nextTurn": []}
+			break
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
@@ -2730,6 +3022,8 @@ func view(state: Dictionary) -> Dictionary:
 			shown["mantle"] = enemy.mantle
 		if enemy.has("gate_seals"):
 			shown["gate_seals"] = enemy.gate_seals.filter(func(seal): return enemy.hp > seal)
+		if enemy.get("slumber", false):
+			shown["slumber"] = true
 		enemies.append(shown)
 	var visible := {
 		"player": state["player"].duplicate(true), "turn": state["turn"],
@@ -2737,6 +3031,18 @@ func view(state: Dictionary) -> Dictionary:
 		"counts": counts, "relics": relics, "potions": potions, "enemies": enemies,
 		"events": state["events"].slice(maxi(0, state["events"].size() - 12)).duplicate(true)
 	}
+	if state.has("alchemy"):
+		var record: Dictionary = state.alchemy
+		var echo := {}
+		if not record.lastPlay.is_empty():
+			var echoed := _played_card(state, {"card": record.lastPlay.card, "upgraded": record.lastPlay.upgraded, "uid": -1})
+			echo = {"name": echoed.name, "type": echoed.type, "cost": echoed.cost, "effects": echoed.effects.duplicate(true)}
+		var discarded: Array = state.piles.discard.map(func(instance): return instance.uid)
+		visible["alchemy"] = {
+			"returnable": record.lastTurn.filter(func(uid): return uid in discarded).size(), "echo": echo,
+			"play_block": record.playBlock, "keep_hand": record.keepHand, "pending": record.nextTurn.size(),
+			"plays": state.events.filter(func(event): return event.kind == "play").size(), "hp_lost": _recent_hp_lost(state)
+		}
 	var ready_strength := 0
 	for power in _ready_turn_powers(state, "exhaust_strength"):
 		ready_strength += int(power.amount)

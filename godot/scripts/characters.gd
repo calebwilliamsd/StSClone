@@ -49,6 +49,8 @@ const MOTHBINDER_BROOD_VERSION := 118
 const GLASS_FURNACE_VERSION := 119
 const STAR_CHART_VERSION := 120
 const BELL_FOUNDRY_VERSION := 121
+# Every potion was replaced by the alchemy set at this version.
+const ALCHEMY_VERSION := 122
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

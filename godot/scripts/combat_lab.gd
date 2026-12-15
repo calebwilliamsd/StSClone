@@ -833,6 +833,8 @@ func _render() -> void:
 	for index in range(enemies.size()):
 		var enemy: Dictionary = enemies[index]
 		var intent_text := _intent_text(enemy.intent, CombatRules.dawn_omens(current), enemy.name)
+		if enemy.get("slumber", false):
+			intent_text = "Asleep: skips its next move"
 		var predicted_damage := 0
 		var predicted_block := 0
 		var predicted_glaze := 0
@@ -1088,6 +1090,8 @@ func _render() -> void:
 			lines.append("Burst %d Poison for %d damage" % [event.stacks, event.amount])
 		elif event.kind == "recast":
 			lines.append("Recast %s" % event.card)
+		elif event.kind == "alchemy":
+			lines.append(str(event.text))
 		elif event.kind == "wax":
 			lines.append("%s  ·  Wax %d on %d Omen%s" % [event.source, event.amount, event.omens, "" if event.omens == 1 else "s"])
 		elif event.kind == "omen_burn":

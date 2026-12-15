@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.BELL_FOUNDRY_VERSION
+const VERSION := Characters.ALCHEMY_VERSION
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -307,7 +307,7 @@ func _reward_cards(elite: bool) -> Array:
 	return offers if elite else offers.slice(0, _oath_rules.fight_reward_cards)
 
 func _potion_pool() -> Array:
-	var pool := _potions.keys().filter(func(id): return _potions[id].get("introduced_in", 0) <= state.version)
+	var pool := _potions.keys().filter(func(id): return _potions[id].get("introduced_in", 0) <= state.version and state.version < _potions[id].get("retired_in", 1 << 30))
 	pool.sort()
 	return pool
 

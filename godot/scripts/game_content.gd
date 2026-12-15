@@ -7,6 +7,7 @@ const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
+const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -1125,7 +1126,18 @@ static func relics() -> Dictionary:
 		}
 	}
 
+# Version 122 retires every earlier potion from new runs and adds the alchemy set.
 static func potions() -> Dictionary:
+	var result := {}
+	var legacy := _legacy_potions()
+	for id in legacy:
+		var potion: Dictionary = legacy[id]
+		potion["retired_in"] = AlchemyPotions.ALCHEMY_VERSION
+		result[id] = potion
+	result.merge(AlchemyPotions.potions())
+	return result
+
+static func _legacy_potions() -> Dictionary:
 	return {
 		"sparkVial": {
 			"name": "Spark Vial", "price": 40,

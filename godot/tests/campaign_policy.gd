@@ -900,6 +900,41 @@ func potion_value(id: String, visible: Dictionary) -> float:
 		"wardensBalm": return 5.0 if visible.hp < visible.maxHp - 12 else 3.8
 		"brokenSeal": return 4.1 if visible.act != 1 else 3.6
 		"fogInk": return 4.0
+		"bottledYesterday": return 4.6
+		"echoDraught": return 4.4
+		"shatterglassTonic": return 3.8
+		"lullabySyrup": return 5.0 if visible.hp <= 36 else 4.5
+		"leechLacquer": return 4.3
+		"hourglassSand": return 4.6 if visible.hp <= 36 else 4.0
+		"ladderTonic": return 4.4
+		"turnaboutTonic": return 3.7
+		"tradeWinds": return 3.4
+		"mimicWine": return 4.4
+		"rotBloom": return 3.6
+		"plumbShot": return 4.9 if visible.act < 2 else 4.4
+		"bankedEmber": return 4.5
+		"creditBrandy": return 4.3
+		"quicksilver": return 4.6
+		"amberSyrup": return 4.0
+		"lyeWash": return 3.6
+		"bellSalts": return 4.6 if visible.act < 2 else 4.2
+		"encoreTea": return 4.5 if visible.hp <= 36 else 3.9
+		"bloodTithe": return 4.2
+		"glassblowersBreath": return 4.3
+		"copperFilings": return 4.2
+		"bottledStorm": return 4.6
+		"lostAndFound": return 3.9
+		"spiteDraught": return 4.3
+		"secondWind": return 5.0 if visible.hp <= 36 else 4.4
+		"rhythmOil": return 4.3
+		"kinshipSalts": return 4.3
+		"spareHand": return 4.3
+		"doublingDram": return 4.0
+		"pactOfAsh": return 4.2
+		"patienceTea": return 4.3
+		"breakerOil": return 3.9
+		"smellingSalts": return 4.5
+		"slowBalm": return 4.4 if visible.hp <= 36 else 4.0
 	return 0.0
 
 func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
