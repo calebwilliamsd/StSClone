@@ -7,6 +7,7 @@ signal menu_requested
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const CardRevisions = preload("res://scripts/card_revisions.gd")
+const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Music = preload("res://scripts/music_player.gd")
@@ -1210,6 +1211,8 @@ func _render() -> void:
 			lines.append("Stoke  ·  The %s heals %d" % [event.actor, event.amount])
 		elif event.kind == "grief":
 			lines.append("Grief  ·  The %s gains %d Strength" % [event.actor, event.amount])
+		elif event.kind == "trait":
+			lines.append(EnemyTraits.event_line(event))
 		elif event.kind == "burst":
 			lines.append("Burst  ·  The %s bursts for %d" % [event.actor, event.amount])
 		elif event.kind == "lulled":
@@ -1686,6 +1689,12 @@ func _intent_panel(enemy: Dictionary, intent_text: String, index: int, predicted
 		heading_text += "   ·   Stoke %d%s" % [enemy.stoke, " (struck)" if enemy.struck else ""]
 		panel.tooltip_text = "If you deal it no damage this turn, it heals %d at the start of its turn. Damage into Block counts." % enemy.stoke
 		panel.accessibility_name += " " + panel.tooltip_text
+	if enemy.has("traits"):
+		for key in enemy.traits:
+			heading_text += "   ·   " + EnemyTraits.label(key, int(enemy.traits[key]))
+			panel.tooltip_text = (panel.tooltip_text + "\n" if not panel.tooltip_text.is_empty() else "") \
+				+ EnemyTraits.describe(key, int(enemy.traits[key]))
+			panel.accessibility_name += " " + EnemyTraits.describe(key, int(enemy.traits[key]))
 	if enemy.has("grief"):
 		heading_text += "   ·   Grief %d" % enemy.grief
 		panel.tooltip_text = "Whenever another enemy dies, it gains %d Strength." % enemy.grief

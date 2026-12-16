@@ -81,7 +81,7 @@ func _exercise_screen() -> void:
 		_fail("The first action after recovery must preserve the good backup and install a new active save.")
 		return
 
-	for step in range(120):
+	for step in range(240):
 		var visible: Dictionary = battle.rules.view(battle.combat)
 		if visible.result != null:
 			break
@@ -91,11 +91,17 @@ func _exercise_screen() -> void:
 			if enemy.hp > 0:
 				break
 			target += 1
+		# Guard against a big incoming hit, otherwise strike.
+		var incoming := 0
+		for enemy in visible.enemies:
+			if enemy.hp > 0 and str(enemy.get("intent", {}).get("kind", "")) == "attack":
+				incoming += int(enemy.intent.get("amount", 0)) * int(enemy.intent.get("hits", 1))
+		var preferred := "skill" if incoming > int(battle.combat.player.block) + 6 else "attack"
 		for card in visible.hand:
 			if card.get("unplayable", false) or card.cost > visible.energy:
 				continue
 			action = {"type": "play", "uid": card.uid, "target": target}
-			if card.type == "attack":
+			if card.type == preferred:
 				break
 		battle._commit(action)
 		await process_frame

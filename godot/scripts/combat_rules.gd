@@ -17,6 +17,7 @@ extends RefCounted
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
 const RefitRelics = preload("res://scripts/refit_relics.gd")
+const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
 const MAX_SIPHON := 2
@@ -742,6 +743,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if moored > 0:
 		hit["moored"] = moored
 	_log(state, "damage", hit)
+	if target_index >= 0 and defender.has("traits") and source == state.player.name:
+		EnemyTraits.enemy_hit(self, state, defender, loss, absorbed, burning)
 	if shadowed:
 		_log(state, "relic", {"id": state.rules.second_shadow})
 		_gain_block(state, defender, SHADOW_GUARD)
@@ -1198,7 +1201,9 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.alchemy.lastPlay = {}
 		state.alchemy.playBlock = 0
 	_keep_set_block(state)
-	if state.has("bell"):
+	if state.has("traitPlays"):
+		EnemyTraits.turn_start(self, state)
+	if state.has("bell") and not state.get("muffled", false):
 		_bell_turn_start(state)
 	if state.has("crucible"):
 		_crucible_turn_start(state)
@@ -1277,7 +1282,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			draw_count -= lulled
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
-	if state.has("orrery"):
+	if state.has("orrery") and not state.get("muffled", false):
 		_orrery_dawn(state)
 	_emerge_cocoons(state)
 	if state.has("chrysalis"):
@@ -2900,6 +2905,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	EnemyTraits.card_played(self, state, card)
 	if state.has("turnPlays"):
 		state.turnPlays += 1
 	if state.has("verdictEvidence"):
@@ -3270,6 +3276,8 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 	if state["result"] != null or enemy["hp"] == 0:
 		return
+	if enemy.has("traits"):
+		EnemyTraits.enemy_turn(self, state, index)
 	if enemy.has("stoke") and not enemy.struck and enemy.hp < enemy.maxHp:
 		var healed := mini(int(enemy.stoke), int(enemy.maxHp - enemy.hp))
 		enemy.hp += healed
@@ -3297,6 +3305,9 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 
 func _end_turn(state: Dictionary) -> void:
+	if state.has("traitPlays"):
+		EnemyTraits.turn_end(self, state)
+		_settle(state)
 	var borrowed := _rule_relic(state, "borrowed_hour")
 	if not borrowed.is_empty() and state.energy > 0:
 		_log(state, "relic", {"id": borrowed})
@@ -3581,6 +3592,12 @@ func start(options: Dictionary) -> Dictionary:
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
 			actor["mantle"] = 0
+		if options.get("enemyTraits", false):
+			var traits := EnemyTraits.for_enemy(encounter, state["enemies"].size())
+			if not traits.is_empty():
+				# Enemy traits (version 140) are passive rules read by enemy_traits.gd.
+				actor["traits"] = traits
+				state["traitPlays"] = 0
 		state["enemies"].append(actor)
 		if opening_block > 0:
 			_gain_block(state, actor, opening_block)
@@ -3939,6 +3956,8 @@ func view(state: Dictionary) -> Dictionary:
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": state.enemies[index].status.duplicate(true), "intent": intent
 		}
+		if enemy.has("traits"):
+			shown["traits"] = enemy.traits.duplicate()
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
 		if enemy.has("shell"):
@@ -4650,6 +4669,8 @@ func _spend_heat(state: Dictionary, amount: int) -> void:
 func _crucible_turn_start(state: Dictionary) -> void:
 	var crucible: Dictionary = state.crucible
 	crucible.returned = false
+	if state.get("muffled", false):
+		return
 	if int(crucible.coals) > 0:
 		_gain_heat(state, int(crucible.coals), "Ember Bed")
 	var extra := crucible_draw_bonus(crucible)
@@ -5457,16 +5478,17 @@ func _chrysalis_turn_start(state: Dictionary) -> void:
 	chrysalis.stolen_turn = false
 	chrysalis.restless_used = false
 	# Night Bloom reads the Chrysalis as the turn begins, before anything ages or hatches.
+	var muffled: bool = state.get("muffled", false)
 	var bloom := _rule_relic(state, "night_bloom")
-	if not bloom.is_empty() and chrysalis.slots.size() >= chrysalis_size(state) and state.player.hp > 0:
+	if not muffled and not bloom.is_empty() and chrysalis.slots.size() >= chrysalis_size(state) and state.player.hp > 0:
 		_log(state, "relic", {"id": bloom})
 		state.energy += NIGHT_BLOOM_ENERGY
 		_log(state, "energy", {"source": bloom, "amount": NIGHT_BLOOM_ENERGY})
-	if int(chrysalis.silkmother) > 0:
+	if int(chrysalis.silkmother) > 0 and not muffled:
 		chrysalis.silk += int(chrysalis.silkmother)
 	for slot in chrysalis.slots:
 		slot.age += 1
-	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty():
+	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty() and not muffled:
 		_gain_block(state, state.player, maxi(0, int(chrysalis.deep_sleep) * chrysalis.slots.size()))
 	# A Ghost hatches by itself.
 	var index := 0
@@ -5475,7 +5497,7 @@ func _chrysalis_turn_start(state: Dictionary) -> void:
 			_hatch(state, index, "")
 		else:
 			index += 1
-	if int(chrysalis.puppeteer) > 0 and state.result == null:
+	if int(chrysalis.puppeteer) > 0 and state.result == null and not muffled:
 		var smallest := -1
 		for foe in range(state.enemies.size()):
 			var damage := net_damage(state, foe)

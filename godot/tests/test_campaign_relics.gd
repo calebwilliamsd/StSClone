@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Characters = preload("res://scripts/characters.gd")
+
 const Run = preload("res://scripts/act_run.gd")
 const Content = preload("res://scripts/game_content.gd")
 const Rules = preload("res://scripts/combat_rules.gd")
@@ -213,7 +215,8 @@ func _verify_bargains() -> void:
 		clean = clean and older._bargain_offer() == null and not run._available_relics().has(id)
 	_check("bargains appear only at boss passages, and all six turn up", clean and offered.size() == 6 and not offered.has(null))
 	for seed in range(60):
-		var played := Run.new(seed)
+		# Version 140 enemies are much tougher than this simple route clearer, so it keeps the 139 enemies.
+		var played := Run.new(seed, [], 3, 0, Characters.ACT_HEAL_VERSION)
 		while played.state.result == null and played.state.phase == "route":
 			if not played.enter(played.legal_rooms()[0]).ok or not _clear_room(played):
 				break

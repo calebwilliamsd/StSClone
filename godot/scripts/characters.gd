@@ -86,8 +86,10 @@ const MOTH_CHRYSALIS_VERSION := 137
 const RELIC_REFIT_VERSION := 138
 # Beating an act's boss heals the hero to full before the next act.
 const ACT_HEAL_VERSION := 139
+# Plain fights, elites and bosses gain traits that test deck weaknesses, and enemies grow tougher.
+const ENEMY_TRAITS_VERSION := 140
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := ACT_HEAL_VERSION
+const LATEST_VERSION := ENEMY_TRAITS_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

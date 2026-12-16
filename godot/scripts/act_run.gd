@@ -27,6 +27,9 @@ const ENEMY_ATTACK_EXTRA := 1
 # From version 133 toughness rises act by act, so the first boss is no longer a wall and the last act is the hardest.
 const ACT_ENEMY_HP_PERCENT := [100, 130, 200]
 const ACT_ENEMY_ATTACK_EXTRA := [0, 1, 4]
+# Version 140 enemies, which also carry traits, are tougher again in every act.
+const TRAIT_ENEMY_HP_PERCENT := [135, 190, 255]
+const TRAIT_ENEMY_ATTACK_EXTRA := [2, 3, 6]
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -739,6 +742,11 @@ func combat_options() -> Dictionary:
 			var act_index: int = clampi(int(state.act), 0, ACT_ENEMY_HP_PERCENT.size() - 1)
 			hp_percent = ACT_ENEMY_HP_PERCENT[act_index]
 			attack_extra = ACT_ENEMY_ATTACK_EXTRA[act_index]
+		if state.version >= Characters.ENEMY_TRAITS_VERSION:
+			var trait_index: int = clampi(int(state.act), 0, TRAIT_ENEMY_HP_PERCENT.size() - 1)
+			hp_percent = TRAIT_ENEMY_HP_PERCENT[trait_index]
+			attack_extra = TRAIT_ENEMY_ATTACK_EXTRA[trait_index]
+			options["enemyTraits"] = true
 		options["enemyHpPercent"] = hp_percent
 		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
