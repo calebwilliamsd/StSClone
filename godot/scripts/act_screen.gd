@@ -14,6 +14,12 @@ const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const RouteMap = preload("res://scripts/route_map.gd")
 const RouteGuide = preload("res://scripts/route_guide.gd")
+const PauseMenu = preload("res://scripts/pause_menu.gd")
+const Profiles = preload("res://scripts/profiles.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Music = preload("res://scripts/music_player.gd")
+const CardText = preload("res://scripts/card_text.gd")
+const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
@@ -34,8 +40,10 @@ var seed_input: LineEdit
 var title: Label
 var oath_picker: OptionButton
 var character_picker: OptionButton
-var save_path: String = Save.DEFAULT_PATH
-var ledger_path: String = Ledger.DEFAULT_PATH
+# The profile slot the title screen chose decides both files. Tests may still
+# set either path directly.
+var save_path: String = Profiles.run_path(Profiles.active)
+var ledger_path: String = Profiles.ledger_path(Profiles.active)
 var ledger: Dictionary
 var run_recovered := false
 var ledger_recovered := false
@@ -66,8 +74,15 @@ var potions: Dictionary
 var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
 var audio
+var pause_menu
+# The first new run offers How to play once. Headless test runs skip it.
+var tutorial_hint_enabled := DisplayServer.get_name() != "headless"
+var tutorial_hint: ConfirmationDialog
+# Set by the title screen: "new" clears the saved run before starting.
+static var launch := ""
 
 func _ready() -> void:
+	get_tree().paused = false
 	get_window().min_size = Vector2i(900, 700)
 	if "--vertical-slice" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
@@ -88,6 +103,9 @@ func _ready() -> void:
 		else:
 			history_error = "Could not load run history. " + str(receipt.reason)
 	_build_screen()
+	if launch == "new":
+		Save.remove(save_path)
+	launch = ""
 	if not _resume_run():
 		_new_run()
 	if not history_error.is_empty():
@@ -112,7 +130,7 @@ func _build_screen() -> void:
 	title = _label("The Tideworks", 32, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	header.add_child(_label("Seed", 16))
+	header.add_child(_label(tr("ACT_SEED"), 16))
 	seed_input = LineEdit.new()
 	seed_input.text = "42"
 	seed_input.custom_minimum_size = Vector2(112, 40)
@@ -121,31 +139,32 @@ func _build_screen() -> void:
 	oath_picker.custom_minimum_size = Vector2(178, 40)
 	oath_picker.fit_to_longest_item = false
 	oath_picker.clip_text = true
-	oath_picker.accessibility_name = "Campaign oath for the next run"
+	oath_picker.accessibility_name = tr("ACT_OATH_NAME")
 	for oath in Campaign.OATHS:
 		oath_picker.add_item(oath.name)
 	_refresh_oaths()
 	oath_picker.item_selected.connect(_oath_selected)
 	oath_picker.tooltip_text = Campaign.oath_description(0)
 	header.add_child(oath_picker)
-	new_run_button = _button("New run")
+	new_run_button = _button(tr("ACT_NEW_RUN"))
 	new_run_button.custom_minimum_size.x = 96
 	new_run_button.pressed.connect(_new_run)
 	header.add_child(new_run_button)
-	var slice_button := _button("Vertical slice")
+	var slice_button := _button(tr("ACT_SLICE"))
 	slice_button.custom_minimum_size.x = 140
-	slice_button.tooltip_text = "Play the polished one-fight vertical slice against the Drowned Carillon."
+	slice_button.tooltip_text = tr("ACT_SLICE_TIP")
 	slice_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/vertical_slice.tscn"))
 	header.add_child(slice_button)
-	lab_button = _button("3D combat demo")
+	lab_button = _button(tr("ACT_LAB"))
 	lab_button.custom_minimum_size.x = 154
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))
 	header.add_child(lab_button)
-	var settings_button := _button("Settings")
+	var settings_button := _button(tr("ACT_SETTINGS"))
 	settings_button.custom_minimum_size.x = 104
-	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_button.tooltip_text = tr("ACT_SETTINGS_TIP")
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
+	settings_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
 	settings_button.pressed.connect(settings_dialog.open)
 	settings_dialog.settings_changed.connect(func(changed: Dictionary):
 		if route_board.still != changed.reduced_motion:
@@ -153,6 +172,17 @@ func _build_screen() -> void:
 			if run != null:
 				_render_route())
 	header.add_child(settings_button)
+	var menu_button := _button(tr("ACT_MENU"))
+	menu_button.custom_minimum_size.x = 86
+	menu_button.tooltip_text = tr("ACT_MENU_TIP")
+	header.add_child(menu_button)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+	menu_button.pressed.connect(pause_menu.open)
+	pause_menu.settings_requested.connect(settings_dialog.open)
+	pause_menu.restart_requested.connect(restart_run)
+	pause_menu.title_requested.connect(quit_to_title)
+	pause_menu.quit_requested.connect(func(): get_tree().quit())
 
 	var status := HBoxContainer.new()
 	frame.add_child(status)
@@ -168,20 +198,20 @@ func _build_screen() -> void:
 	status_copy.add_child(oath_note)
 	character_picker = OptionButton.new()
 	character_picker.custom_minimum_size = Vector2(158, 40)
-	character_picker.accessibility_name = "Playable character"
+	character_picker.accessibility_name = tr("ACT_CHARACTER_NAME")
 	for id in Characters.IDS:
 		character_picker.add_item(Characters.profile(id).label)
 	character_picker.item_selected.connect(_character_selected)
 	status.add_child(character_picker)
-	potion_button = _button("Potions")
+	potion_button = _button(tr("ACT_POTIONS"))
 	potion_button.custom_minimum_size.x = 112
 	potion_button.pressed.connect(_show_potions)
 	status.add_child(potion_button)
-	var deck_button := _button("View deck")
+	var deck_button := _button(tr("ACT_VIEW_DECK"))
 	deck_button.custom_minimum_size.x = 111
 	deck_button.pressed.connect(_show_deck)
 	status.add_child(deck_button)
-	var history_button := _button("Records")
+	var history_button := _button(tr("ACT_RECORDS"))
 	history_button.custom_minimum_size.x = 116
 	history_button.pressed.connect(_show_history)
 	status.add_child(history_button)
@@ -231,29 +261,29 @@ func _build_screen() -> void:
 	room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_panel.add_child(room_message)
 	deck_dialog = AcceptDialog.new()
-	deck_dialog.title = "Deck"
+	deck_dialog.title = tr("ACT_DECK_TITLE")
 	deck_list = RichTextLabel.new()
 	deck_list.custom_minimum_size = Vector2(460, 490)
 	deck_dialog.add_child(deck_list)
 	add_child(deck_dialog)
 	history_dialog = AcceptDialog.new()
-	history_dialog.title = "Records"
+	history_dialog.title = tr("ACT_RECORDS_TITLE")
 	history_list = RichTextLabel.new()
 	history_list.custom_minimum_size = Vector2(600, 520)
 	history_list.bbcode_enabled = true
 	history_dialog.add_child(history_list)
 	add_child(history_dialog)
 	potion_dialog = AcceptDialog.new()
-	potion_dialog.title = "Potions"
-	potion_dialog.ok_button_text = "Done"
+	potion_dialog.title = tr("ACT_POTIONS_TITLE")
+	potion_dialog.ok_button_text = tr("ACT_DONE")
 	potion_slots = VBoxContainer.new()
 	potion_slots.custom_minimum_size.x = 410
 	potion_slots.add_theme_constant_override("separation", 10)
 	potion_dialog.add_child(potion_slots)
 	add_child(potion_dialog)
 	removal_dialog = AcceptDialog.new()
-	removal_dialog.ok_button_text = "Remove selected card"
-	removal_dialog.add_cancel_button("Cancel")
+	removal_dialog.ok_button_text = tr("ACT_REMOVE_SELECTED")
+	removal_dialog.add_cancel_button(tr("ACT_CANCEL"))
 	removal_dialog.confirmed.connect(_confirm_removal)
 	removal_dialog.canceled.connect(_cancel_selection)
 	var picker_body := VBoxContainer.new()
@@ -289,6 +319,46 @@ func _new_run() -> void:
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+	_offer_tutorial()
+
+func _offer_tutorial() -> void:
+	if not tutorial_hint_enabled or Settings.tutorial_seen(settings_path):
+		return
+	Settings.mark_tutorial_seen(settings_path)
+	if tutorial_hint == null:
+		tutorial_hint = ConfirmationDialog.new()
+		tutorial_hint.title = "New here?"
+		tutorial_hint.dialog_text = "How to play explains a run in a few short pages.\nYou can also open it later from the title screen or the pause menu."
+		tutorial_hint.ok_button_text = "Show me"
+		tutorial_hint.cancel_button_text = "Not now"
+		tutorial_hint.confirmed.connect(func(): pause_menu.how_to_play.open())
+		add_child(tutorial_hint)
+	tutorial_hint.popup_centered.call_deferred()
+
+# Starts the current run over from the first room with the same character, seed
+# and oath. The abandoned attempt is not recorded.
+func restart_run() -> void:
+	pause_menu.close()
+	if run == null:
+		return
+	if is_instance_valid(battle):
+		battle.queue_free()
+		battle = null
+	map_layout.show()
+	seed_input.text = str(run.state.seed)
+	character_picker.select(Characters.IDS.find(run.character_id()))
+	oath_picker.select(run.state.difficulty)
+	var finished: bool = run.state.result != null
+	if not finished:
+		run = null
+	_new_run()
+	_save_run()
+	room_message.text = "Run restarted."
+
+func quit_to_title() -> void:
+	pause_menu.close()
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().change_scene_to_file(TITLE_SCENE)
 
 func _character_selected(index: int) -> void:
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[index]).description
@@ -399,6 +469,7 @@ func _render() -> void:
 	lab_button.visible = can_reset
 	_render_route()
 	_render_room()
+	Music.request(music_context())
 
 func _render_route() -> void:
 	var names := {}
@@ -435,8 +506,20 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	battle.prepare_encounter(options, restored, run.state.version)
 	battle.fight_finished.connect(_finish_battle)
 	battle.command_accepted.connect(_save_run)
+	battle.menu_requested.connect(pause_menu.open)
 	map_layout.hide()
 	add_child(battle)
+	Music.request(music_context())
+
+# The music for what the screen shows: the fight, the route, or the end of the run.
+func music_context() -> String:
+	if run == null:
+		return "map"
+	if run.state.result != null:
+		return "victory" if run.state.result == "victory" else "defeat"
+	if is_instance_valid(battle):
+		return Music.context_for_room(str(run.state.roomKind))
+	return "map"
 
 func _finish_battle(final_state: Dictionary) -> void:
 	var result: Dictionary = run.finish_combat(final_state)
@@ -760,17 +843,7 @@ func _card_name(entry: Variant) -> String:
 	return definition.name + ("+" if upgraded else "")
 
 func _describe_card(id: String, upgraded := false) -> String:
-	var card: Dictionary = cards[id]
-	var version: Dictionary = card.upgrade if upgraded else card
-	var tags: Array[String] = []
-	for keyword in ["exhaust", "retain", "ethereal"]:
-		if card.get(keyword, false):
-			tags.append(keyword.capitalize())
-	var details := "%d Energy · %s%s\n%s" % [version.get("cost", card.cost), card.type.capitalize(),
-		" · Neutral" if card.get("character") == Characters.NEUTRAL else "", BattleUI.effect_text(version.effects, cards)]
-	if not tags.is_empty():
-		details += "\n" + " · ".join(tags)
-	return details
+	return CardText.describe(cards, id, upgraded)
 
 func _name_list(names: Array) -> String:
 	if names.size() < 3:
@@ -987,31 +1060,53 @@ func _render_room() -> void:
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.keycode == KEY_F11:
+	_handle_action(event)
+
+# Controller buttons do the same as their keys. Keys already went through
+# _unhandled_key_input, so only other events are handled here.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		_handle_action(event)
+
+func _handle_action(event: InputEvent) -> void:
+	if Controls.capturing or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action_pressed("pause"):
+		pause_menu.toggle()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
 		return
 	_steer_route(event)
 
-# Arrow keys move between open rooms, and number keys pick the room with that badge.
+# The route keys move between open rooms, and the pick keys choose the room with that badge.
 func _steer_route(event: InputEvent) -> void:
-	if not event.pressed or event.echo or run == null or run.state.phase != "route" or is_instance_valid(battle) \
+	if not event.is_pressed() or event.is_echo() or run == null or run.state.phase != "route" or is_instance_valid(battle) \
 			or not map_layout.visible:
 		return
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner is LineEdit:
 		return
 	var step := 0
-	match event.keycode:
-		KEY_LEFT, KEY_DOWN:
-			step = -1
-		KEY_RIGHT, KEY_UP:
-			step = 1
+	if event.is_action_pressed("map_left"):
+		step = -1
+	elif event.is_action_pressed("map_right"):
+		step = 1
 	if step != 0 and (owner == null or owner in route_tiles.values()):
 		if route_board.focus_route(step):
 			get_viewport().set_input_as_handled()
 		return
-	var choice: int = event.keycode - KEY_1
+	var choice := -1
+	for index in range(9):
+		if event.is_action_pressed("pick_%d" % (index + 1)):
+			choice = index
+			break
 	if choice >= 0 and choice < route_board.legal.size() and route_board.legal.size() > 1:
 		get_viewport().set_input_as_handled()
 		_enter_room(route_board.legal[choice])
+	elif owner == null and event is InputEventJoypadButton and event.is_action_pressed("confirm"):
+		# A controller has no pointer, so its first press wakes focus on the route.
+		if route_board.focus_route(0):
+			get_viewport().set_input_as_handled()

@@ -2,11 +2,14 @@ extends Control
 
 signal fight_finished(state: Dictionary)
 signal command_accepted(commands: Array)
+signal menu_requested
 
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const CardRevisions = preload("res://scripts/card_revisions.gd")
 const Settings = preload("res://scripts/game_settings.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Music = preload("res://scripts/music_player.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const BattleSounds = preload("res://scripts/battle_sounds.gd")
 const Audio = preload("res://scripts/slice/slice_audio.gd")
@@ -304,6 +307,9 @@ var card_version := CardRevisions.CURRENT
 var selected_uid := -1
 var selected_potion_slot := -1
 var busy := false
+# True while the player uses keys or a controller rather than the mouse, so
+# focus follows their choices.
+var steering := false
 
 var seed_input: LineEdit
 var encounter_picker: OptionButton
@@ -387,6 +393,11 @@ func _build_interface() -> void:
 			reduced_motion.button_pressed = changed.reduced_motion)
 	settings_button.pressed.connect(settings_dialog.open)
 	header.add_child(settings_button)
+	if not run_encounter.is_empty():
+		var menu_button := _button("Menu", Color("#4a5167"), Color("#bcaa88"))
+		menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
+		menu_button.pressed.connect(func(): menu_requested.emit())
+		header.add_child(menu_button)
 
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 10)
@@ -650,6 +661,8 @@ func _start_fight() -> void:
 	selected_potion_slot = -1
 	sound_revision += 1
 	audio.start_ambience()
+	if run_encounter.is_empty():
+		Music.request("fight")
 	if not run_encounter.is_empty():
 		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
 		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0,
@@ -2308,6 +2321,8 @@ func _on_card_pressed(uid: int) -> void:
 					if omen_target >= 0 and current.enemies[omen_target].hp > 0:
 						message_label.text += " Unseal keeps the Omen on %s." % current.enemies[omen_target].name
 				_render()
+				if steering:
+					_focus_target()
 			else:
 				_commit({"type": "play", "uid": uid})
 			return
@@ -2369,6 +2384,8 @@ func _on_potion_pressed(slot: int) -> void:
 		message_label.text = ("Choose a living enemy for %s. Escape cancels." % potions[slot].name \
 			if selected_potion_slot >= 0 else "Potion targeting cancelled.")
 		_render()
+		if steering and selected_potion_slot >= 0:
+			_focus_target()
 		return
 	selected_uid = -1
 	selected_potion_slot = -1
@@ -2387,6 +2404,8 @@ func _commit(command: Dictionary) -> void:
 	else:
 		message_label.text = result.reason
 	_render()
+	if steering and get_viewport() != null and get_viewport().gui_get_focus_owner() == null:
+		_focus_hand()
 	if result.ok:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
@@ -2409,20 +2428,73 @@ func _play_sounds(command: Dictionary, events: Array) -> void:
 				audio.play("victory" if combat.result == "victory" else "defeat", 0.0))
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F11:
-			Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_ESCAPE and (selected_uid >= 0 or selected_potion_slot >= 0):
-			selected_uid = -1
-			selected_potion_slot = -1
-			message_label.text = "Choose a card to play."
-			_render()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_SPACE and not event.alt_pressed and not event.ctrl_pressed \
-			and not event.meta_pressed and not seed_input.has_focus() \
+	if event is InputEventMouseButton:
+		steering = false
+	if not (event is InputEventKey or event is InputEventJoypadButton) or not event.pressed or event.is_echo() \
+			or Controls.capturing:
+		return
+	steering = true
+	if event.is_action_pressed("fullscreen"):
+		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0):
+		selected_uid = -1
+		selected_potion_slot = -1
+		message_label.text = "Choose a card to play."
+		_render()
+		_focus_hand()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("end_turn") and not (event is InputEventKey and (event.alt_pressed
+			or event.ctrl_pressed or event.meta_pressed)) and not seed_input.has_focus() \
 			and not encounter_picker.has_focus() and not encounter_picker.get_popup().visible \
 			and not deck_picker.has_focus() and not deck_picker.get_popup().visible \
 			and not reduced_motion.has_focus():
-			_end_turn()
+		_end_turn()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("confirm") and not event.is_action_pressed("ui_accept") and _press_focused():
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and get_viewport().gui_get_focus_owner() == null \
+			and (event.is_action_pressed("confirm") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		# A controller has no pointer, so its first press wakes focus in the hand.
+		if _focus_hand():
 			get_viewport().set_input_as_handled()
+
+# A rebound Confirm presses the focused card, enemy or button. The default
+# keys and A already do that through the interface's own accept action.
+func _press_focused() -> bool:
+	var owner := get_viewport().gui_get_focus_owner()
+	if not owner is Button or owner is OptionButton or owner.disabled or owner.toggle_mode or not is_ancestor_of(owner):
+		return false
+	owner.pressed.emit()
+	return true
+
+# Puts focus on the first playable card, or the first card, or End turn.
+func _focus_hand() -> bool:
+	if not is_inside_tree() or not is_instance_valid(hand_row):
+		return false
+	var fallback: Control = null
+	for child in hand_row.get_children():
+		if child is Button and not child.is_queued_for_deletion():
+			if not child.disabled:
+				child.grab_focus()
+				return true
+			if fallback == null:
+				fallback = child
+	if fallback == null and is_instance_valid(end_button) and not end_button.disabled:
+		fallback = end_button
+	if fallback != null:
+		fallback.grab_focus()
+		return true
+	return false
+
+# After a card that needs a target is chosen with keys or a controller, focus
+# moves to the first living enemy so left and right pick between targets.
+func _focus_target() -> void:
+	if not is_inside_tree() or not is_instance_valid(enemy_row):
+		return
+	var enemies: Array = combat.get("enemies", [])
+	for index in range(mini(enemies.size(), enemy_row.get_child_count())):
+		var panel := enemy_row.get_child(index)
+		if enemies[index].hp > 0 and panel is Button and not panel.is_queued_for_deletion():
+			panel.grab_focus()
+			return
