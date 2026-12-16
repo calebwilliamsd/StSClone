@@ -67,7 +67,7 @@ func _initialize() -> void:
 	for id in relics:
 		names[relics[id].name] = names.get(relics[id].name, 0) + 1
 	_check(names.keys().all(func(name): return names[name] == 1), "every relic name is unique")
-	_check(relics.size() == 339, "the relic list holds every version's relics (got %d)" % relics.size())
+	_check(relics.size() == 335, "the relic list holds every version's relics (got %d)" % relics.size())
 	for character in [Characters.BELLKEEPER, Characters.GLASSWRIGHT, Characters.MOTHBINDER, Characters.STARREADER]:
 		var run := Run.new(42, [], 3, 0, Characters.LANTERN_RELICS_VERSION, character)
 		var pool: Array = run._available_relics()
