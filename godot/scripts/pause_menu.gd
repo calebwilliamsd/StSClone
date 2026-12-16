@@ -9,11 +9,15 @@ signal title_requested
 signal quit_requested
 
 const GOLD := Color("#edcf9b")
+const HowToPlay = preload("res://scripts/how_to_play.gd")
+const LibraryScreen = preload("res://scripts/library_screen.gd")
 
 var panel: PanelContainer
 var buttons := {}
 var restart_confirm: ConfirmationDialog
 var was_paused := false
+var how_to_play
+var library
 
 func _init() -> void:
 	layer = 40
@@ -47,6 +51,8 @@ func _init() -> void:
 	heading.add_theme_color_override("font_color", GOLD)
 	column.add_child(heading)
 	for entry in [["resume", "Resume", close], ["restart", "Restart run", _ask_restart],
+			["help", "How to play", func(): how_to_play.open()],
+			["library", "Library", func(): library.open()],
 			["settings", "Settings", func(): settings_requested.emit()],
 			["title", "Quit to title", func(): title_requested.emit()],
 			["quit", "Quit game", func(): quit_requested.emit()]]:
@@ -70,6 +76,10 @@ func _init() -> void:
 	restart_confirm.process_mode = Node.PROCESS_MODE_ALWAYS
 	restart_confirm.confirmed.connect(func(): restart_requested.emit())
 	add_child(restart_confirm)
+	how_to_play = HowToPlay.new()
+	add_child(how_to_play)
+	library = LibraryScreen.new()
+	add_child(library)
 
 func open() -> void:
 	if visible:
@@ -84,6 +94,8 @@ func close() -> void:
 		return
 	visible = false
 	restart_confirm.hide()
+	how_to_play.hide()
+	library.hide()
 	get_tree().paused = was_paused
 
 func toggle() -> void:

@@ -14,6 +14,12 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 
 The game opens on a title screen. **Continue** picks up the saved run and shows its character, act and HP; **New run** starts over (after a warning if a run is saved); **Settings**, **Credits** and **Quit** are there too. During a run, press Escape or choose **Menu** on the route map or combat screen to pause. The pause menu offers **Resume**, **Restart run** (the same character, seed and oath from the first room, not recorded in Records), **Settings**, **Quit to title** and **Quit game**. Every room and combat move is autosaved, so quitting never loses a run.
 
+#### How to play and Library
+
+**How to play** (on the title screen between New run and Settings, and in the pause menu) is a short guide in seven pages, turned with Back and Next: the climb and the route map, fighting (Energy, Block, intents, End turn or Space), card rarities and upgrades, relics and potions, rest sites, merchants and events, the rule-bending keywords, and the four characters. The first new run offers it once; the offer is remembered as `seen_tutorial` in `settings.json`.
+
+The **Library** (title screen and pause menu) lists everything a new run can meet at the current content version. The Cards tab filters by character and rarity, searches names and rules text, and shows each card's cost, type, rarity, text and upgraded text. The Relics tab filters by character and searches, the Potions tab shows each potion's effect and price, and the Keywords tab explains each keyword in one line.
+
 ### Settings
 
 Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.

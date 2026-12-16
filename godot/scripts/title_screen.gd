@@ -9,6 +9,8 @@ const Characters = preload("res://scripts/characters.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const ActScreen = preload("res://scripts/act_screen.gd")
+const HowToPlay = preload("res://scripts/how_to_play.gd")
+const LibraryScreen = preload("res://scripts/library_screen.gd")
 const ACT_SCENE := "res://scenes/act_screen.tscn"
 const GOLD := Color("#edcf9b")
 const CREDITS := """[center][font_size=26][color=#edcf9b]Bellwrought[/color][/font_size]
@@ -33,6 +35,8 @@ var new_confirm: ConfirmationDialog
 var credits_dialog: AcceptDialog
 var license_dialog: AcceptDialog
 var settings_dialog
+var how_to_play
+var library
 var opened_scene := ""
 
 func _ready() -> void:
@@ -76,6 +80,7 @@ func _build() -> void:
 	gap.custom_minimum_size.y = 22
 	column.add_child(gap)
 	for entry in [["continue", "Continue", _continue], ["new", "New run", _ask_new_run],
+			["help", "How to play", func(): how_to_play.open()], ["library", "Library", func(): library.open()],
 			["settings", "Settings", _open_settings], ["credits", "Credits", _show_credits],
 			["quit", "Quit", _quit]]:
 		var button := Button.new()
@@ -119,6 +124,10 @@ func _build() -> void:
 	add_child(license_dialog)
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
+	how_to_play = HowToPlay.new()
+	add_child(how_to_play)
+	library = LibraryScreen.new()
+	add_child(library)
 
 # Shows Continue only when a saved run can be read, and says whose run it is.
 func refresh() -> void:

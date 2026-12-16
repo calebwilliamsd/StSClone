@@ -15,6 +15,7 @@ const Achievements = preload("res://scripts/achievements.gd")
 const RouteMap = preload("res://scripts/route_map.gd")
 const RouteGuide = preload("res://scripts/route_guide.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
+const CardText = preload("res://scripts/card_text.gd")
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
@@ -69,6 +70,9 @@ var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
 var audio
 var pause_menu
+# The first new run offers How to play once. Headless test runs skip it.
+var tutorial_hint_enabled := DisplayServer.get_name() != "headless"
+var tutorial_hint: ConfirmationDialog
 # Set by the title screen: "new" clears the saved run before starting.
 static var launch := ""
 
@@ -310,6 +314,21 @@ func _new_run() -> void:
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+	_offer_tutorial()
+
+func _offer_tutorial() -> void:
+	if not tutorial_hint_enabled or Settings.tutorial_seen(settings_path):
+		return
+	Settings.mark_tutorial_seen(settings_path)
+	if tutorial_hint == null:
+		tutorial_hint = ConfirmationDialog.new()
+		tutorial_hint.title = "New here?"
+		tutorial_hint.dialog_text = "How to play explains a run in a few short pages.\nYou can also open it later from the title screen or the pause menu."
+		tutorial_hint.ok_button_text = "Show me"
+		tutorial_hint.cancel_button_text = "Not now"
+		tutorial_hint.confirmed.connect(func(): pause_menu.how_to_play.open())
+		add_child(tutorial_hint)
+	tutorial_hint.popup_centered.call_deferred()
 
 # Starts the current run over from the first room with the same character, seed
 # and oath. The abandoned attempt is not recorded.
@@ -807,17 +826,7 @@ func _card_name(entry: Variant) -> String:
 	return definition.name + ("+" if upgraded else "")
 
 func _describe_card(id: String, upgraded := false) -> String:
-	var card: Dictionary = cards[id]
-	var version: Dictionary = card.upgrade if upgraded else card
-	var tags: Array[String] = []
-	for keyword in ["exhaust", "retain", "ethereal"]:
-		if card.get(keyword, false):
-			tags.append(keyword.capitalize())
-	var details := "%d Energy · %s%s\n%s" % [version.get("cost", card.cost), card.type.capitalize(),
-		" · Neutral" if card.get("character") == Characters.NEUTRAL else "", BattleUI.effect_text(version.effects, cards)]
-	if not tags.is_empty():
-		details += "\n" + " · ".join(tags)
-	return details
+	return CardText.describe(cards, id, upgraded)
 
 func _name_list(names: Array) -> String:
 	if names.size() < 3:
