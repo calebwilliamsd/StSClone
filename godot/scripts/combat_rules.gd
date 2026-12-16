@@ -748,6 +748,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 		EnemyTraits.enemy_hit(self, state, defender, loss, absorbed, burning)
 	if target_index >= 0 and source == state.player.name:
 		BossRelics.enemy_hit(self, state, defender, target_index, loss)
+	if is_same(defender, state.player):
+		BossRelics.player_hit(self, state, loss, absorbed, source if burning.is_empty() else burning)
 	if shadowed:
 		_log(state, "relic", {"id": state.rules.second_shadow})
 		_gain_block(state, defender, SHADOW_GUARD)
@@ -1292,6 +1294,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_emerge_cocoons(state)
 	if state.has("chrysalis"):
 		_chrysalis_turn_start(state)
+	BossRelics.after_draw(self, state)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
 		state.bead = {"type": "", "draws": 0}
@@ -3117,6 +3120,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			for enemy in state.enemies:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
+	if state.result == null and BossRelics.active(state):
+		BossRelics.card_resolved(self, state, card, instance)
+		_settle(state)
 
 # Energy left unspent when the player ends the turn feeds every living vigil Strength.
 func _keep_vigils(state: Dictionary) -> void:
@@ -3447,6 +3453,8 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid turn four Strength"
 	if not _natural(options.get("bossFourthCardBlock", 0)):
 		return "Invalid fourth card Block"
+	if not options.get("bossMemory", {}) is Dictionary or not _natural(options.get("gold", 0)):
+		return "Invalid boss relic memory"
 	var growth: Variant = options.get("bossGrowth", {})
 	if not growth is Dictionary or growth.keys().any(func(id): return not id is String) \
 			or growth.values().any(func(amount): return not _natural(amount)):
@@ -3667,6 +3675,9 @@ func start(options: Dictionary) -> Dictionary:
 	if owned_relics.any(func(id): return relic_definitions[id].get("boss", false)):
 		state["bossRelics"] = true
 		state["bossGrowth"] = options.get("bossGrowth", {}).duplicate()
+		state["bossMemory"] = options.get("bossMemory", {}).duplicate(true)
+		state["runGold"] = int(options.get("gold", 0))
+		state["bossGold"] = 0
 		BossRelics.fight_start(self, state)
 	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")

@@ -782,6 +782,9 @@ func combat_options() -> Dictionary:
 		options["character"] = character_id()
 	if state.has("bossGrowth"):
 		options["bossGrowth"] = state.bossGrowth.duplicate()
+	if state.relics.any(func(id): return _relics[id].get("boss", false)):
+		options["bossMemory"] = state.get("bossMemory", {}).duplicate(true)
+		options["gold"] = state.gold
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":
 		options["reserveSiphonEnergy"] = true
 	return options
@@ -808,6 +811,10 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 	state["hp"] = combat_state["player"]["hp"]
 	state["potions"] = combat_state["potions"].duplicate(true)
 	_keep_boss_growth(combat_state.get("bossGrowth", {}))
+	if combat_state.get("bossMemory") is Dictionary and not combat_state.bossMemory.is_empty():
+		state["bossMemory"] = combat_state.bossMemory.duplicate(true)
+	if _natural(combat_state.get("bossGold", 0)):
+		state.gold += int(combat_state.get("bossGold", 0))
 	var accepted := _record("finish_combat", [combat_state.get("commands", []).duplicate(true)])
 	if state.roomKind == "trial":
 		state.trial_result = "victory" if combat_state.result == "victory" and state.hp > 0 else "defeat"

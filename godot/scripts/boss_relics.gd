@@ -1,22 +1,20 @@
 extends RefCounted
-# Boss relics (version 141). After each act's boss but the last, the passage offers three: two for the
-# hero's own board piece and one shared. Each changes a rule of the fight and grows as the run goes on.
+# Boss relics (version 141). After each act's boss but the last, the passage offers three. Every boss relic
+# works for every hero. Each breaks a rule of the game and grows as the run goes on.
 # Growth is a counter per relic kept in the run (state.bossGrowth), carried into every fight and
 # brought back when the fight ends, so a boss relic picked in act 1 is far stronger by act 3.
 
 const Characters = preload("res://scripts/characters.gd")
-const Shared = preload("res://scripts/boss/boss_shared.gd")
-const Bell = preload("res://scripts/boss/boss_bell.gd")
-const Glass = preload("res://scripts/boss/boss_glass.gd")
-const Moth = preload("res://scripts/boss/boss_moth.gd")
-const Star = preload("res://scripts/boss/boss_star.gd")
+const TimeGroup = preload("res://scripts/boss/boss_time.gd")
+const DamageGroup = preload("res://scripts/boss/boss_damage.gd")
+const EngineGroup = preload("res://scripts/boss/boss_engine.gd")
+const ControlGroup = preload("res://scripts/boss/boss_control.gd")
 const VERSION := Characters.BOSS_RELICS_VERSION
-const MODULES := [Shared, Bell, Glass, Moth, Star]
+const MODULES := [TimeGroup, DamageGroup, EngineGroup, ControlGroup]
 # Every boss relic's rule name, for the fight's list of rule relics.
-const RULES := Shared.RULES + Bell.RULES + Glass.RULES + Moth.RULES + Star.RULES
-# How many of the hero's own boss relics and how many shared ones each passage offers.
-const OWN_OFFERS := 2
-const SHARED_OFFERS := 1
+const RULES := TimeGroup.RULES + DamageGroup.RULES + EngineGroup.RULES + ControlGroup.RULES
+# How many boss relics each passage offers.
+const OFFERS := 3
 
 # Every boss relic, marked so ordinary relic rewards and shops never offer them.
 static func relics() -> Dictionary:
@@ -36,6 +34,22 @@ static func relics() -> Dictionary:
 # The id of the owned boss relic with this rule, or "".
 static func held_id(state: Dictionary, rule: String) -> String:
 	return state.get("rules", {}).get(rule, "")
+
+# Run-long notes a relic keeps for itself, carried between fights like growth. Any plain data.
+static func memory(state: Dictionary, id: String) -> Variant:
+	return state.get("bossMemory", {}).get(id)
+
+static func remember(state: Dictionary, id: String, value: Variant) -> void:
+	if not state.has("bossMemory"):
+		state["bossMemory"] = {}
+	state.bossMemory[id] = value
+
+# Gold won during this fight, added to the run's gold when the fight ends.
+static func earn_gold(rules, state: Dictionary, id: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	state["bossGold"] = int(state.get("bossGold", 0)) + amount
+	rules._log(state, "boss_gold", {"id": id, "amount": amount})
 
 static func growth(state: Dictionary, id: String) -> int:
 	return int(state.get("bossGrowth", {}).get(id, 0))
@@ -61,6 +75,21 @@ static func turn_start(rules, state: Dictionary) -> void:
 	if active(state):
 		for module in MODULES:
 			module.turn_start(rules, state)
+
+static func after_draw(rules, state: Dictionary) -> void:
+	if active(state):
+		for module in MODULES:
+			module.after_draw(rules, state)
+
+static func card_resolved(rules, state: Dictionary, card: Dictionary, instance: Dictionary) -> void:
+	if active(state):
+		for module in MODULES:
+			module.card_resolved(rules, state, card, instance)
+
+static func player_hit(rules, state: Dictionary, loss: int, absorbed: int, source: String) -> void:
+	if active(state):
+		for module in MODULES:
+			module.player_hit(rules, state, loss, absorbed, source)
 
 static func card_played(rules, state: Dictionary, card: Dictionary) -> void:
 	if active(state):
@@ -89,25 +118,16 @@ static func turn_end(rules, state: Dictionary) -> void:
 		for module in MODULES:
 			module.turn_end(rules, state)
 
-# The passage's offer: two of the hero's own boss relics and one shared, none already owned.
-static func offer(relic_data: Dictionary, character: String, owned: Array, roll: Callable) -> Array:
-	var own := []
-	var shared := []
+# The passage's offer: three boss relics the hero does not already own.
+static func offer(relic_data: Dictionary, _character: String, owned: Array, roll: Callable) -> Array:
+	var pool := []
 	for id in relic_data:
-		var relic: Dictionary = relic_data[id]
-		if not relic.get("boss", false) or id in owned:
-			continue
-		if relic.get("character", "") == character:
-			own.append(id)
-		elif not relic.has("character"):
-			shared.append(id)
-	own.sort()
-	shared.sort()
+		if relic_data[id].get("boss", false) and not id in owned:
+			pool.append(id)
+	pool.sort()
 	var picks := []
-	for pool_size in [[own, OWN_OFFERS], [shared, SHARED_OFFERS]]:
-		var pool: Array = pool_size[0].duplicate()
-		for _pick in range(pool_size[1]):
-			if pool.is_empty():
-				break
-			picks.append(pool.pop_at(int(roll.call()) % pool.size()))
+	for _pick in range(OFFERS):
+		if pool.is_empty():
+			break
+		picks.append(pool.pop_at(int(roll.call()) % pool.size()))
 	return picks
