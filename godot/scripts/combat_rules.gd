@@ -28,7 +28,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["bell", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["chrysalis", "bell", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
@@ -273,6 +273,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	match effect.kind:
 		"bell":
 			return _valid_bell_effect(effect, status_names, allow_conditional)
+		"chrysalis":
+			return _valid_chrysalis_effect(effect, status_names, allow_conditional)
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"area_status":
@@ -554,6 +556,8 @@ func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> i
 	return (base * weak * vulnerable) / 8
 
 func _card_of(instance: Dictionary) -> Dictionary:
+	if instance.has("form") or instance.has("dream"):
+		return _hatched_card(instance)
 	var base: Dictionary = definitions[instance["card"]]
 	if instance.get("free", false):
 		var free_card: Dictionary = _card_of(instance.merged({"free": false}, true))
@@ -594,6 +598,8 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				or (effect.kind == "bell" and effect.op == "attack_peals"):
 			return true
 		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
+			return true
+		if effect.kind == "chrysalis" and _chrysalis_needs_target(effect, previous_type):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -1183,6 +1189,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
 	_emerge_cocoons(state)
+	if state.has("chrysalis"):
+		_chrysalis_turn_start(state)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
 		state.bead = {"type": "", "draws": 0}
@@ -1572,6 +1580,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 	match effect["kind"]:
 		"bell":
 			_bell_effect(state, effect, enemy_index)
+		"chrysalis":
+			_chrysalis_effect(state, effect, enemy_index)
 		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
@@ -2281,7 +2291,8 @@ func _metamorph(state: Dictionary, amount: int, rarity: String) -> void:
 		var card: Dictionary = definitions[id]
 		var mine: bool = card.get("character", "") == owner if not owner.is_empty() else not card.has("character")
 		if mine and card.get("rarity", "") == rarity and card.type in ["attack", "skill", "power"] \
-				and not card.get("combat_only", false) and not uses_kinds(card, ["metamorph"]):
+				and not card.get("combat_only", false) and not uses_kinds(card, ["metamorph"]) \
+				and card.get("chrysalis", false) == state.has("chrysalis"):
 			pool.append(id)
 	pool.sort()
 	if pool.is_empty():
@@ -2816,7 +2827,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
-	if twinned and state.player.hp > 0 and state.result == null:
+	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card)):
+		if state.player.hp <= 0 or state.result != null:
+			break
 		_log(state, "twinned", {"card": card.name})
 		var aim := enemy_index
 		if _needs_target(card.effects, "") and (aim < 0 or state.enemies[aim].hp <= 0):
@@ -2837,7 +2850,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var weakened := _play_weakened_enemy(state, first_effect)
 	var cracked := _play_weakened_enemy(state, first_effect, "vulnerable")
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard")
-	state["piles"][destination].append(instance)
+	destination = _chrysalis_destination(state, instance, card, destination)
+	if destination != "chrysalis":
+		state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
 	if state.has("alchemy"):
 		state.alchemy.played.append(instance.uid)
@@ -3467,6 +3482,12 @@ func start(options: Dictionary) -> Dictionary:
 	if character == Characters.BELLKEEPER and (options.get("bell", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
 		state["bell"] = new_bell()
+	if character == Characters.MOTHBINDER and (options.get("chrysalis", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("chrysalis", false))):
+		state["chrysalis"] = new_chrysalis()
+		# Follow belongs to the older Mothbinder cards, so a Chrysalis fight does not track it.
+		state.erase("lastCardType")
+		state.erase("follows")
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -3529,6 +3550,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		if _potion_needs_target(state.potions[slot]) and not _is_living_target(state, command.get("target")):
 			return "Select a living enemy."
 		return null
+	if command.get("type") in ["wrap", "hatch"]:
+		return _chrysalis_rejection(state, command)
 	if command.get("type") != "play":
 		return "Unknown action."
 	var instance: Dictionary = {}
@@ -3562,6 +3585,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			accepted = {"type": "potion", "slot": command["slot"]}
 			if _potion_needs_target(state.potions[command.slot]):
 				accepted["target"] = command.target
+		"wrap", "hatch":
+			accepted = {"type": command.type, "uid": command.uid} if command.type == "wrap" else {"type": "hatch", "slot": command.slot}
 		_:
 			accepted = {"type": "play", "uid": command["uid"],
 				"target": command.get("target") if _natural(command.get("target")) else null}
@@ -3571,6 +3596,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			_end_turn(state)
 		"potion":
 			_use_potion(state, accepted)
+		"wrap", "hatch":
+			_chrysalis_command(state, accepted)
 		_:
 			_play(state, accepted)
 	# Damage outside the queue, such as a Tower Clock striking at Midnight, resolves before the command returns.
@@ -3898,6 +3925,8 @@ func view(state: Dictionary) -> Dictionary:
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)
 		if ready_guard > 0:
 			visible["follow_guard"] = ready_guard
+	if state.has("chrysalis"):
+		visible["chrysalis"] = chrysalis_view(state)
 	if state.has("bell"):
 		visible["bell"] = state.bell.duplicate(true)
 		visible["bell"].erase("ringing")
@@ -4164,3 +4193,329 @@ func _tune_bell(state: Dictionary) -> void:
 func _bell_turn_start(state: Dictionary) -> void:
 	if int(state.bell.silent) > 0 and state.bell.peals.has("silver"):
 		_gain_block(state, state.player, int(state.bell.silent))
+
+# --- The Mothbinder's Chrysalis (version 137) ----------------------------------------------------
+# The Chrysalis holds up to 3 wrapped cards. Once per turn the Mothbinder may pay 1 Energy to wrap an
+# Attack or Skill from the hand, and each Silk pays for one more wrap. A wrapped card ages 1 at the
+# start of each turn and may be hatched into the hand at any time in the turn: after 1 turn it is
+# Quick (costs 1 less), after 2 Heavy (50% more damage and Block), after 3 a Ghost (plays twice,
+# then exhausts). A Ghost hatches by itself. Hatched forms last the fight. Nets wrap an enemy's
+# attack instead, so it never happens, and it hatches as a Stolen Dream that deals the stolen damage.
+const CHRYSALIS_SLOTS := 3
+const CHRYSALIS_WRAP_COST := 1
+# The Chrysalis begins each fight holding this much Silk.
+const CHRYSALIS_START_SILK := 1
+const CHRYSALIS_FORMS := ["", "quick", "heavy", "ghost"]
+const STOLEN_DREAM := "stolenDream"
+const CHRYSALIS_MODS := ["restless", "swarm", "deep_sleep", "ghost_keep", "feast", "long_night", "puppeteer", "silkmother", "eater"]
+const CHRYSALIS_OPS := ["silk", "wrap_self", "head_start", "age", "hatch_oldest", "hatch_all", "block_wrapped", "attack_wrapped",
+	"attack_hatched", "if_hatched", "if_intent", "if_stolen", "net", "mod", "dream"]
+# Kinds whose amount a Heavy card raises by half, rounded up.
+const HEAVY_KINDS := ["attack", "area", "block"]
+const HEAVY_OPS := ["block_wrapped", "attack_wrapped", "attack_hatched", "dream"]
+
+static func new_chrysalis() -> Dictionary:
+	var chrysalis := {"slots": [], "silk": CHRYSALIS_START_SILK, "paid": false, "hatched": 0, "hatched_turn": 0, "stolen_turn": false,
+		"head_start": 0, "restless_used": false, "wrapping_self": false}
+	for mod in CHRYSALIS_MODS:
+		chrysalis[mod] = 0
+	return chrysalis
+
+# The form a card hatches into after waiting this many turns.
+static func hatch_form(age: int) -> String:
+	return CHRYSALIS_FORMS[clampi(age, 1, CHRYSALIS_FORMS.size() - 1)]
+
+static func heavy_amount(amount: int) -> int:
+	return (amount * 3 + 1) / 2
+
+static func _heavier(effects: Array) -> Array:
+	var raised := []
+	for effect in effects:
+		var copy: Dictionary = effect.duplicate(true)
+		if copy.kind in HEAVY_KINDS or (copy.kind == "chrysalis" and copy.op in HEAVY_OPS):
+			copy.amount = heavy_amount(int(copy.amount))
+			if copy.has("bonus"):
+				copy.bonus = heavy_amount(int(copy.bonus))
+		if copy.get("effects") is Array:
+			copy.effects = _heavier(copy.effects)
+		raised.append(copy)
+	return raised
+
+# A card with a hatched form or a stolen dream inside it. The form changes the card for the fight.
+func _hatched_card(instance: Dictionary) -> Dictionary:
+	var plain := instance.duplicate()
+	plain.erase("form")
+	plain.erase("dream")
+	var card: Dictionary = _card_of(plain).duplicate(true)
+	if instance.has("dream"):
+		card.effects[0].amount = int(instance.dream)
+		card.effects[0].text = "Deal %d damage" % int(instance.dream)
+	match instance.get("form", ""):
+		"quick":
+			card.cost = maxi(0, int(card.cost) - 1)
+		"heavy":
+			card.effects = _heavier(card.effects)
+			if card.has("effects") and instance.has("dream"):
+				card.effects[0].text = "Deal %d damage" % int(card.effects[0].amount)
+		"ghost":
+			card.exhaust = true
+	return card
+
+func _valid_chrysalis_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in CHRYSALIS_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 40:
+		return false
+	match op:
+		"silk", "wrap_self", "head_start", "age", "hatch_oldest", "hatch_all", "dream":
+			return effect.amount > 0 and effect.amount <= 3 or (op == "dream" and effect.amount > 0)
+		"net":
+			return effect.amount > 0
+		"mod":
+			return effect.get("mod") in CHRYSALIS_MODS and effect.amount > 0
+		"block_wrapped", "attack_wrapped", "attack_hatched":
+			return _natural(effect.get("bonus"))
+		"if_hatched", "if_intent", "if_stolen":
+			return allow_conditional and effect.get("effects") is Array and not effect.effects.is_empty() \
+				and effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+	return false
+
+func _chrysalis_needs_target(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in ["attack_wrapped", "attack_hatched", "net", "if_intent", "dream"]:
+		return true
+	return effect.op in ["if_hatched", "if_stolen"] and _needs_target(effect.effects, previous_type)
+
+func _chrysalis_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var amount: int = effect.amount
+	var chrysalis: Dictionary = state.get("chrysalis", new_chrysalis())
+	match effect.op:
+		"dream":
+			# Dream Eater doubles a Stolen Dream; more copies do not stack.
+			var doubled: int = amount * (2 if int(chrysalis.eater) > 0 else 1)
+			_card_effect(state, {"kind": "attack", "amount": doubled}, enemy_index)
+		"block_wrapped":
+			_card_effect(state, {"kind": "block", "amount": amount + int(effect.bonus) * chrysalis.slots.size()}, enemy_index)
+		"attack_wrapped":
+			_card_effect(state, {"kind": "attack", "amount": amount + int(effect.bonus) * chrysalis.slots.size()}, enemy_index)
+		"attack_hatched":
+			_card_effect(state, {"kind": "attack", "amount": amount + int(effect.bonus) * int(chrysalis.hatched)}, enemy_index)
+		"if_hatched", "if_stolen", "if_intent":
+			var ready := false
+			match effect.op:
+				"if_hatched":
+					ready = int(chrysalis.hatched_turn) > 0
+				"if_stolen":
+					ready = chrysalis.stolen_turn
+				"if_intent":
+					ready = enemy_index >= 0 and _intends_attack(state, enemy_index)
+			if ready:
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+	if not state.has("chrysalis"):
+		# Only the Mothbinder has a Chrysalis. Elsewhere wraps, Silk and hatches do nothing.
+		return
+	match effect.op:
+		"silk":
+			chrysalis.silk += amount
+			_log(state, "chrysalis_silk", {"actor": state.player.name, "amount": amount, "silk": chrysalis.silk})
+		"wrap_self":
+			chrysalis.wrapping_self = true
+		"head_start":
+			chrysalis.head_start += amount
+		"age":
+			for slot in chrysalis.slots:
+				slot.age += amount
+			if not chrysalis.slots.is_empty():
+				_log(state, "chrysalis_age", {"actor": state.player.name, "amount": amount})
+		"hatch_oldest":
+			if not chrysalis.slots.is_empty():
+				_hatch(state, 0, "")
+		"hatch_all":
+			while not chrysalis.slots.is_empty() and state.result == null:
+				_hatch(state, 0, "ghost")
+		"net":
+			_net(state, enemy_index, amount)
+		"mod":
+			var stacked: int = int(chrysalis[effect.mod]) + amount
+			# Flags do not stack: two copies of these rares are no stronger than one.
+			if effect.mod in ["feast", "long_night", "eater"]:
+				stacked = 1
+			elif effect.mod == "puppeteer":
+				stacked = maxi(int(chrysalis.puppeteer), amount)
+			chrysalis[effect.mod] = stacked
+			_log(state, "chrysalis_mod", {"actor": state.player.name, "mod": effect.mod, "amount": stacked})
+
+func _intends_attack(state: Dictionary, index: int) -> bool:
+	var enemy: Dictionary = state.enemies[index]
+	return enemy.hp > 0 and not enemy.get("slumber", false) and _enemy_move(state, index).kind in ATTACK_MOVES
+
+# The damage an enemy's attack would deal as its intent shows it, or -1 when it is not attacking.
+func net_damage(state: Dictionary, index: int) -> int:
+	if index < 0 or index >= state.enemies.size() or not _intends_attack(state, index):
+		return -1
+	var enemy: Dictionary = state.enemies[index]
+	var player: Dictionary = state.player.duplicate(true)
+	_tick_duration(player)
+	var move := _enemy_move(state, index)
+	return _attack_value(int(move.get("amount", 0)), enemy, player) * int(move.get("hits", 1))
+
+func _net(state: Dictionary, index: int, cap: int) -> bool:
+	var chrysalis: Dictionary = state.chrysalis
+	var damage := net_damage(state, index)
+	if damage < 0 or damage > cap or chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+		return false
+	var enemy: Dictionary = state.enemies[index]
+	enemy["slumber"] = true
+	enemy["slumber_by"] = STOLEN_DREAM
+	var dream := _add_card(state, STOLEN_DREAM)
+	dream["dream"] = maxi(1, damage)
+	_wrap_instance(state, dream)
+	_log(state, "chrysalis_net", {"actor": state.player.name, "target": index, "enemy": enemy.name, "amount": damage})
+	return true
+
+func _wrap_instance(state: Dictionary, instance: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	var age: int = chrysalis.head_start
+	chrysalis.head_start = 0
+	chrysalis.slots.append({"instance": instance, "age": age})
+	_log(state, "chrysalis_wrap", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "age": age})
+
+func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	var slot: Dictionary = chrysalis.slots.pop_at(slot_index)
+	var instance: Dictionary = slot.instance
+	var form := forced if not forced.is_empty() else hatch_form(int(slot.age))
+	var stolen: bool = instance.card == STOLEN_DREAM
+	if stolen and int(chrysalis.feast) > 0:
+		form = "ghost"
+	# A card hatched again never loses the better form it already had.
+	if CHRYSALIS_FORMS.find(str(instance.get("form", ""))) > CHRYSALIS_FORMS.find(form):
+		form = instance.form
+	instance["form"] = form
+	var pile: Array = state.piles.hand if state.piles.hand.size() < HAND_LIMIT else state.piles.discard
+	pile.append(instance)
+	chrysalis.hatched += 1
+	chrysalis.hatched_turn += 1
+	if stolen:
+		chrysalis.stolen_turn = true
+	_log(state, "chrysalis_hatch", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "form": form})
+	if int(chrysalis.restless) > 0 and not chrysalis.restless_used:
+		chrysalis.restless_used = true
+		_draw(state, int(chrysalis.restless))
+	if int(chrysalis.swarm) > 0:
+		_hit_all(state, int(chrysalis.swarm))
+	_settle(state)
+
+# Whether a card in hand may be wrapped now, or why not.
+func _chrysalis_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("chrysalis"):
+		return "Only the Mothbinder has a Chrysalis."
+	var chrysalis: Dictionary = state.chrysalis
+	if command.type == "hatch":
+		var slot: Variant = command.get("slot")
+		if not _natural(slot) or slot >= chrysalis.slots.size():
+			return "Choose a wrapped card."
+		if int(chrysalis.slots[slot].age) < 1:
+			return "A card wrapped this turn cannot hatch yet."
+		return null
+	var instance: Dictionary = {}
+	for item in state.piles.hand:
+		if item.uid == command.get("uid"):
+			instance = item
+	if instance.is_empty():
+		return "Card is no longer in hand."
+	var card := _card_of(instance)
+	if not card.type in ["attack", "skill"] or card.get("unplayable", false):
+		return "Only Attacks and Skills can be wrapped."
+	if chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+		return "The Chrysalis is full."
+	if int(chrysalis.silk) <= 0 and (chrysalis.paid or int(state.energy) < CHRYSALIS_WRAP_COST):
+		return "You already wrapped a card this turn." if chrysalis.paid else "Insufficient energy."
+	return null
+
+func _chrysalis_command(state: Dictionary, command: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	if command.type == "hatch":
+		_hatch(state, int(command.slot), "")
+		return
+	var hand: Array = state.piles.hand
+	var index := -1
+	for cursor in range(hand.size()):
+		if hand[cursor].uid == command.uid:
+			index = cursor
+	var instance: Dictionary = hand.pop_at(index)
+	instance.erase("free")
+	instance.erase("cut")
+	instance.erase("eager")
+	instance.erase("held")
+	if int(chrysalis.silk) > 0:
+		chrysalis.silk -= 1
+	else:
+		chrysalis.paid = true
+		state.energy -= CHRYSALIS_WRAP_COST
+	_wrap_instance(state, instance)
+	_settle(state)
+
+# A card that wraps itself goes to the Chrysalis instead of the discard pile when there is room.
+# A Ghost after Ghost Silk goes to the discard pile instead of exhausting.
+func _chrysalis_destination(state: Dictionary, instance: Dictionary, card: Dictionary, destination: String) -> String:
+	if not state.has("chrysalis"):
+		return destination
+	var chrysalis: Dictionary = state.chrysalis
+	var wrapping: bool = chrysalis.wrapping_self
+	chrysalis.wrapping_self = false
+	if destination == "exhaust" and instance.get("form", "") == "ghost" and int(chrysalis.ghost_keep) > 0 \
+			and not definitions[instance.card].get("exhaust", false):
+		chrysalis.ghost_keep -= 1
+		destination = "discard"
+	if wrapping and destination == "discard" and chrysalis.slots.size() < CHRYSALIS_SLOTS and state.result == null:
+		_wrap_instance(state, instance)
+		return "chrysalis"
+	return destination
+
+# How many more times a Ghost resolves after its first play.
+func _ghost_repeats(state: Dictionary, instance: Dictionary, card: Dictionary) -> int:
+	if instance.get("form", "") != "ghost" or card.type == "power":
+		return 0
+	return 2 if state.has("chrysalis") and int(state.chrysalis.long_night) > 0 else 1
+
+func _chrysalis_turn_start(state: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	chrysalis.paid = false
+	chrysalis.hatched_turn = 0
+	chrysalis.stolen_turn = false
+	chrysalis.restless_used = false
+	if int(chrysalis.silkmother) > 0:
+		chrysalis.silk += int(chrysalis.silkmother)
+	for slot in chrysalis.slots:
+		slot.age += 1
+	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty():
+		_gain_block(state, state.player, maxi(0, int(chrysalis.deep_sleep) * chrysalis.slots.size()))
+	# A Ghost hatches by itself.
+	var index := 0
+	while index < chrysalis.slots.size() and state.result == null:
+		if int(chrysalis.slots[index].age) >= CHRYSALIS_FORMS.size() - 1:
+			_hatch(state, index, "")
+		else:
+			index += 1
+	if int(chrysalis.puppeteer) > 0 and state.result == null:
+		var smallest := -1
+		for foe in range(state.enemies.size()):
+			var damage := net_damage(state, foe)
+			if damage >= 0 and damage <= int(chrysalis.puppeteer) and (smallest < 0 or damage < net_damage(state, smallest)):
+				smallest = foe
+		if smallest >= 0:
+			_net(state, smallest, int(chrysalis.puppeteer))
+
+func chrysalis_view(state: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = state.chrysalis
+	var shown := chrysalis.duplicate(true)
+	shown.erase("wrapping_self")
+	shown.slots = []
+	for slot in chrysalis.slots:
+		var card := _card_of(slot.instance)
+		shown.slots.append({"card": slot.instance.card, "name": card.name, "uid": slot.instance.uid, "age": slot.age,
+			"type": card.type, "cost": card.cost, "form": hatch_form(int(slot.age)) if int(slot.age) > 0 else "",
+			"dream": int(slot.instance.get("dream", 0)), "upgraded": slot.instance.upgraded})
+	shown["can_wrap"] = chrysalis.slots.size() < CHRYSALIS_SLOTS and (int(chrysalis.silk) > 0 \
+		or (not chrysalis.paid and int(state.energy) >= CHRYSALIS_WRAP_COST))
+	return shown

@@ -77,6 +77,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
 			"bell": score += _bell_value(effect, visible, defensive)
+			"chrysalis": score += _chrysalis_value(effect, visible, defensive)
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
@@ -478,6 +479,8 @@ func _plans(card: Dictionary) -> Array:
 		found.append("shards")
 	for plan in _bell_plans(card):
 		found.append("bell_" + plan)
+	for plan in _chrysalis_plans(card):
+		found.append("chrysalis_" + plan)
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
@@ -1185,3 +1188,77 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			if entry is String and entry == basic_attack:
 				return {"action": "remove", "index": index}
 	return {}
+
+func _chrysalis_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _chrysalis_plans(cards[id])).size()
+
+func _chrysalis_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	match effect.op:
+		"silk":
+			return 1.6 * amount
+		"wrap_self":
+			return 1.8
+		"head_start":
+			return 0.8
+		"age":
+			return 1.2 * amount
+		"hatch_oldest":
+			return 1.6 + minf(2.0, _chrysalis_cards(visible.deck, "swarm") * 0.3)
+		"hatch_all":
+			return 3.0 + minf(4.0, _chrysalis_cards(visible.deck, "sleep") * 0.5)
+		"block_wrapped":
+			return (amount + effect.bonus * 1.4) * defensive
+		"attack_wrapped":
+			return (amount + effect.bonus * 1.4) * 0.56
+		"attack_hatched":
+			return (amount + effect.bonus * (2.0 + minf(4.0, _chrysalis_cards(visible.deck, "swarm") * 0.5))) * 0.56
+		"if_hatched":
+			return _effect_value(effect.effects, visible) * (0.35 + minf(0.4, _chrysalis_cards(visible.deck, "swarm") * 0.08))
+		"if_stolen":
+			return _effect_value(effect.effects, visible) * minf(0.7, 0.1 + _chrysalis_cards(visible.deck, "dream") * 0.12)
+		"if_intent":
+			return _effect_value(effect.effects, visible) * 0.6
+		"net":
+			return minf(float(amount), 12.0) * 0.45 + 1.0
+		"dream":
+			return 3.0
+		"mod":
+			var swarm := _chrysalis_cards(visible.deck, "swarm")
+			var sleep := _chrysalis_cards(visible.deck, "sleep")
+			var dream := _chrysalis_cards(visible.deck, "dream")
+			match effect.mod:
+				"restless": return 1.5 + amount * 0.8 + minf(3.0, swarm * 0.4)
+				"swarm": return amount * (0.8 + minf(1.2, swarm * 0.25))
+				"deep_sleep": return amount * (1.2 + minf(1.2, sleep * 0.25))
+				"ghost_keep": return 1.0 + minf(2.0, sleep * 0.3)
+				"feast": return 1.0 + minf(4.0, dream * 0.7)
+				"long_night": return 1.5 + minf(5.0, sleep * 0.6)
+				"puppeteer": return 2.5 + minf(4.0, dream * 0.6)
+				"silkmother": return 4.0 + minf(3.0, (swarm + sleep) * 0.25)
+				"eater": return 0.5 + minf(5.0, dream * 0.8)
+			return 1.0
+	return 0.0
+
+# Which of the Chrysalis themes a card serves: Swarm hatches often, Deep Sleep waits, Dream Thief Nets.
+func _chrysalis_plans(card: Dictionary) -> Array:
+	if not card.get("chrysalis", false):
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "chrysalis":
+			continue
+		var plan := ""
+		match effect.op:
+			"wrap_self", "hatch_oldest", "attack_hatched", "if_hatched", "silk":
+				plan = "swarm"
+			"age", "block_wrapped", "attack_wrapped", "hatch_all", "head_start":
+				plan = "sleep"
+			"net", "if_intent", "if_stolen", "dream":
+				plan = "dream"
+			"mod":
+				plan = {"restless": "swarm", "swarm": "swarm", "silkmother": "swarm", "deep_sleep": "sleep", "ghost_keep": "sleep",
+					"long_night": "sleep"}.get(effect.mod, "dream")
+		if not plan.is_empty() and plan not in found:
+			found.append(plan)
+	return found

@@ -335,6 +335,9 @@ var turn_label: Label
 var lab_controls: HBoxContainer
 var heat_label: Label
 var bell_label: Label
+var chrysalis_label: Label
+var chrysalis_row: HFlowContainer
+var wrapping := false
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
@@ -605,10 +608,16 @@ func _build_side_panel() -> void:
 	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
 	bell_label = Style.label("", "title", 18, Color("#e8c879"), 5)
 	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 4 to all enemies, silver gives 4 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
-	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label]:
+	chrysalis_label = Style.label("", "title", 18, Color("#d9c6f2"), 5)
+	chrysalis_label.tooltip_text = CHRYSALIS_HELP
+	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label, chrysalis_label]:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(counter)
+	chrysalis_row = HFlowContainer.new()
+	chrysalis_row.add_theme_constant_override("h_separation", 4)
+	chrysalis_row.add_theme_constant_override("v_separation", 4)
+	stack.add_child(chrysalis_row)
 	event_label = Style.label("", "body", 15, Color("#c9cedb"), 5)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -938,8 +947,9 @@ func _render() -> void:
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
 	_render_bell(current)
+	_render_chrysalis(current)
 	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
-		or bell_label.visible
+		or bell_label.visible or chrysalis_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -1283,6 +1293,8 @@ func _render() -> void:
 			if event.draw > 0:
 				paid.append("draw %d" % event.draw)
 			lines.append("%s  ·  %s" % ["The Bell plays a chord" if event.chord else "The Bell rings", ", ".join(paid)])
+		elif event.kind.begins_with("chrysalis_"):
+			lines.append(chrysalis_event_text(event))
 		elif event.kind == "bell_tune":
 			lines.append("Retuned a %s Peal to %s" % [event.from, event.to])
 		elif event.kind == "fester":
@@ -1385,6 +1397,80 @@ static func bell_text(bell: Dictionary) -> String:
 	if not extras.is_empty():
 		text += "\n" + " · ".join(extras)
 	return text
+
+const CHRYSALIS_HELP := "The Chrysalis holds 3 wrapped cards. Once per turn, pay 1 Energy to wrap an Attack or Skill from your hand.\nEach Silk pays for one more wrap, and each fight starts with 1 Silk. Wrapped cards age 1 at the start of each turn, and you can hatch them any time.\nAfter 1 turn: Quick, costs 1 less. After 2: Heavy, 50% more damage and Block. After 3: Ghost, plays twice, then exhausts.\nA Ghost hatches by itself. Hatched forms last the fight, and a card never hatches into a weaker form."
+const FORM_HELP := {"quick": "Quick: costs 1 less this fight.", "heavy": "Heavy: 50% more damage and Block this fight.",
+	"ghost": "Ghost: plays twice, then exhausts."}
+
+static func chrysalis_text(chrysalis: Dictionary) -> String:
+	var parts: Array[String] = []
+	for slot in chrysalis.slots:
+		var waited := "wrapped" if int(slot.age) == 0 else str(slot.form).capitalize()
+		var label := "Dream %d" % slot.dream if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)
+		parts.append("%s (%s)" % [label, waited])
+	while parts.size() < CombatRules.CHRYSALIS_SLOTS:
+		parts.append("·")
+	var text := "CHRYSALIS  %s" % "  ".join(parts)
+	var extras: Array[String] = []
+	if int(chrysalis.silk) > 0:
+		extras.append("Silk %d" % chrysalis.silk)
+	extras.append("wrap ready" if chrysalis.get("can_wrap", false) else ("wrapped this turn" if chrysalis.paid else "full"))
+	if int(chrysalis.hatched) > 0:
+		extras.append("%d hatched" % chrysalis.hatched)
+	return text + "\n" + " · ".join(extras)
+
+static func chrysalis_event_text(event: Dictionary) -> String:
+	match event.kind:
+		"chrysalis_wrap":
+			return "Wrapped %s%s" % [event.card, "" if int(event.age) == 0 else "  ·  %d turn old" % event.age]
+		"chrysalis_hatch":
+			return "%s hatches %s" % [event.card, str(event.form).capitalize()]
+		"chrysalis_net":
+			return "Netted %s's attack of %d" % [event.enemy, event.amount]
+		"chrysalis_silk":
+			return "Silk +%d" % event.amount
+		"chrysalis_age":
+			return "Wrapped cards age %d" % event.amount
+	return ""
+
+func _render_chrysalis(current: Dictionary) -> void:
+	chrysalis_label.visible = current.has("chrysalis")
+	chrysalis_row.visible = chrysalis_label.visible
+	_clear(chrysalis_row)
+	if not chrysalis_label.visible:
+		wrapping = false
+		return
+	var chrysalis: Dictionary = current.chrysalis
+	chrysalis_label.text = chrysalis_text(chrysalis)
+	if not chrysalis.get("can_wrap", false) or current.result != null:
+		wrapping = false
+	var wrap := _button("Cancel wrap" if wrapping else ("Wrap (Silk)" if int(chrysalis.silk) > 0 else "Wrap (1 Energy)"), "QuietButton")
+	wrap.disabled = not chrysalis.get("can_wrap", false) or current.result != null
+	wrap.tooltip_text = "Choose a card in your hand to wrap.\n" + CHRYSALIS_HELP
+	wrap.pressed.connect(_toggle_wrap)
+	chrysalis_row.add_child(wrap)
+	for index in range(chrysalis.slots.size()):
+		var slot: Dictionary = chrysalis.slots[index]
+		var hatch := _button("Hatch %s" % ("Dream" if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)), "QuietButton")
+		hatch.disabled = int(slot.age) < 1 or current.result != null
+		hatch.tooltip_text = "Wrapped this turn: it can hatch next turn." if int(slot.age) < 1 else FORM_HELP[slot.form]
+		hatch.pressed.connect(_hatch_slot.bind(index))
+		chrysalis_row.add_child(hatch)
+
+func _toggle_wrap() -> void:
+	if busy or combat.is_empty():
+		return
+	wrapping = not wrapping
+	selected_uid = -1
+	selected_potion_slot = -1
+	message_label.text = "Choose a card to wrap. Press Cancel wrap to stop." if wrapping else "Choose a card to play."
+	_render()
+
+func _hatch_slot(index: int) -> void:
+	if busy or combat.is_empty():
+		return
+	wrapping = false
+	_commit({"type": "hatch", "slot": index})
 
 func _render_bell(current: Dictionary) -> void:
 	bell_label.visible = current.has("bell")
@@ -1562,6 +1648,8 @@ func _render_hand(current: Dictionary) -> void:
 	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
 		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		if wrapping:
+			playable = rules.rejection(combat, {"type": "wrap", "uid": card.uid}) == null
 		var button := CombatCard.new()
 		var previous_type: String = current.get("last_card_type", "")
 		var ready := ""
@@ -2330,7 +2418,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
-			"bend", "bell":
+			"bend", "bell", "chrysalis":
 				parts.append(str(effect.text))
 			"mirror":
 				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
@@ -2384,6 +2472,8 @@ static func _held_note(effect: Dictionary) -> String:
 
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
+	if FORM_HELP.has(card.get("form", "")):
+		detail = "Hatched %s\n" % FORM_HELP[card.form] + detail
 	if card.get("character", "") == Characters.NEUTRAL:
 		detail = "Neutral card: Any character can play this.\n" + detail
 	if card.effects.any(func(effect): return effect.kind == "follow" and effect.after != "any"):
@@ -2591,6 +2681,10 @@ func _on_card_pressed(uid: int) -> void:
 	if busy or combat.is_empty():
 		return
 	selected_potion_slot = -1
+	if wrapping:
+		wrapping = false
+		_commit({"type": "wrap", "uid": uid})
+		return
 	var current: Dictionary = rules.view(combat)
 	for item in current.hand:
 		if item.uid == uid:
@@ -2621,6 +2715,7 @@ func _on_enemy_pressed(index: int) -> void:
 
 func _cancel_targeting() -> void:
 	selected_uid = -1
+	wrapping = false
 	selected_potion_slot = -1
 	message_label.text = "Choose a card to play."
 	_render()
@@ -2687,6 +2782,7 @@ func _drop_on_stage(point: Vector2, data: Variant) -> void:
 func _end_turn() -> void:
 	if busy or combat.is_empty():
 		return
+	wrapping = false
 	selected_uid = -1
 	selected_potion_slot = -1
 	_commit({"type": "end"})
@@ -2755,7 +2851,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0):
+	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0 or wrapping):
 		_cancel_targeting()
 		_focus_hand()
 		get_viewport().set_input_as_handled()
