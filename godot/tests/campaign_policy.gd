@@ -77,6 +77,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
 			"bell": score += _bell_value(effect, visible, defensive)
+			"crucible": score += _crucible_value(effect, visible, defensive)
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
@@ -478,6 +479,8 @@ func _plans(card: Dictionary) -> Array:
 		found.append("shards")
 	for plan in _bell_plans(card):
 		found.append("bell_" + plan)
+	for plan in _crucible_plans(card):
+		found.append("glass_" + plan)
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
@@ -1185,3 +1188,85 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			if entry is String and entry == basic_attack:
 				return {"action": "remove", "index": index}
 	return {}
+
+# --- The Glasswright's Crucible --------------------------------------------------------------------
+func _crucible_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _crucible_plans(cards[id])).size()
+
+func _crucible_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	var melt := _crucible_cards(visible.deck, "melt")
+	var stain := _crucible_cards(visible.deck, "stain")
+	var master := _crucible_cards(visible.deck, "master")
+	# The chance the furnace holds a given tint when the card is played.
+	var tinted := minf(0.7, 0.3 + stain * 0.05)
+	match effect.op:
+		"heat":
+			return amount * (0.3 + minf(0.5, melt * 0.05))
+		"attack":
+			var bonus: float = effect.get("bonus", 0) * tinted if effect.has("tint") else 0.0
+			var fused: float = (int(effect.fused) - amount) * minf(0.5, 0.2 + master * 0.04) if effect.has("fused") else 0.0
+			return (amount + bonus + fused) * effect.get("hits", 1) * 0.56
+		"block":
+			var bonus: float = effect.get("bonus", 0) * tinted if effect.has("tint") else 0.0
+			var fused: float = (int(effect.fused) - amount) * minf(0.5, 0.2 + master * 0.04) if effect.has("fused") else 0.0
+			return (amount + bonus + fused) * defensive
+		"if_fused":
+			return _effect_value(effect.effects, visible) * minf(0.5, 0.2 + master * 0.04)
+		"if_tint":
+			return _effect_value(effect.effects, visible) * tinted
+		"if_heat":
+			return _effect_value(effect.effects, visible) * minf(0.7, 0.3 + melt * 0.06)
+		"cool":
+			return _effect_value(effect.effects, visible) * minf(0.8, 0.3 + melt * 0.07) - 0.5
+		"fuse_free":
+			return 1.3
+		"fuse_more":
+			return 1.6 + minf(2.0, master * 0.3)
+		"mod":
+			match effect.mod:
+				"lehr": return 2.0 + minf(3.0, master * 0.45)
+				"deep": return 2.5 + minf(3.0, stain * 0.45)
+				"rose": return 3.5 + minf(4.0, stain * 0.6)
+				"magnum": return 3.0 + minf(4.0, master * 0.6)
+				"annealed": return 2.5 + minf(4.5, melt * 0.6)
+				"heart": return 2.0 + minf(4.0, melt * 0.55)
+				"glow": return 2.0 + minf(4.0, melt * 0.55)
+				"coals": return amount * (1.0 + minf(1.0, melt * 0.12))
+			return 1.0
+		"attack_fuses":
+			return (amount + effect.bonus * (1.0 + minf(1.5, master * 0.25))) * 0.56
+		"attack_tints":
+			return (amount + effect.bonus * (0.9 + minf(1.5, stain * 0.15))) * 0.56
+		"area_seen":
+			return amount + effect.bonus * (1.0 + minf(1.5, stain * 0.2))
+		"turn_tint":
+			return 1.0 + minf(2.0, stain * 0.3)
+		"block_heat":
+			return (amount + 3.0 + minf(4.0, melt * 0.5)) * defensive
+		"attack_heat":
+			return (amount + effect.bonus * (3.0 + minf(3.0, melt * 0.4))) * 0.56
+		"fuse_hand":
+			return 3.0 + minf(3.0, master * 0.4)
+	return 0.0
+
+# Which of the Crucible's three themes a card serves: big fused cards, the furnace's tint, or Heat.
+func _crucible_plans(card: Dictionary) -> Array:
+	if not card.get("crucible", false) or card.get("rarity") == "basic":
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "crucible":
+			continue
+		var plan := ""
+		if effect.has("fused") or effect.op in ["if_fused", "fuse_free", "fuse_more", "attack_fuses", "fuse_hand"]:
+			plan = "master"
+		elif effect.has("tint") or effect.op in ["attack_tints", "area_seen", "turn_tint"]:
+			plan = "stain"
+		elif effect.op in ["heat", "block_heat", "attack_heat", "cool", "if_heat"]:
+			plan = "melt"
+		elif effect.op == "mod":
+			plan = {"lehr": "master", "magnum": "master", "deep": "stain", "rose": "stain"}.get(effect.mod, "melt")
+		if not plan.is_empty() and plan not in found:
+			found.append(plan)
+	return found

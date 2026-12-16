@@ -73,8 +73,11 @@ const ACT_CURVE_HP := {MOTHBINDER: -4}
 # The Bellkeeper's Bell: exhausted cards add Peals, and three Peals ring for damage, Block or draws.
 # The older Bellkeeper cards leave new runs at this version.
 const BELL_TOWER_VERSION := 134
+# The Glasswright's Crucible: Fuse two cards in hand once per fight, tint the furnace, and vent at 10 Heat.
+# The older Glasswright cards leave new runs at this version.
+const GLASS_CRUCIBLE_VERSION := 135
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := BELL_TOWER_VERSION
+const LATEST_VERSION := GLASS_CRUCIBLE_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -90,8 +93,8 @@ const PROFILES := {
 	},
 	GLASSWRIGHT: {
 		"name": "The Glasswright", "label": "Glasswright", "max_hp": 60, "relics": ["bankedCrucible"],
-		"starter_basics": ["glassScore", "glassApron"],
-		"description": "Build up to 6 Heat. Temper cards spend Heat for stronger effects."
+		"starter_basics": ["glassScore", "glassApron", "blowpipe", "glaze"],
+		"description": "Fuse two cards into one each fight to tint the furnace. At 10 Heat the Crucible vents."
 	},
 	MOTHBINDER: {
 		"name": "The Mothbinder", "label": "Mothbinder", "max_hp": 62, "relics": ["spindleCharm"],

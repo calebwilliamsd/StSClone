@@ -38,7 +38,9 @@ func _play(rules: RefCounted, combat: Dictionary, id: String, target: int = -1) 
 func _initialize() -> void:
 	var rules := Rules.new(Content.cards(OLD))
 	var cards := Content.cards(OLD)
-	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT and not cards[id].get("combat_only", false))
+	# The Crucible cards (version 135) are checked in test_glass_crucible.gd.
+	var glass_cards := cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT \
+		and not cards[id].get("combat_only", false) and not cards[id].get("crucible", false))
 	_check("75 Glasswright cards and the 10-card starter are registered", rules.validation_error.is_empty()
 		and glass_cards.size() == 75 and Content.starting_deck(Characters.GLASSWRIGHT).size() == 10)
 	_check("combat setup rejects another character's cards and exclusive relic",
@@ -138,15 +140,17 @@ func _initialize() -> void:
 
 	var campaign := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
 	_check("campaign selects the character deck, relic and HP", campaign.character_id() == Characters.GLASSWRIGHT
-		and campaign.state.deck == Content.starting_deck(Characters.GLASSWRIGHT)
+		and campaign.state.deck == Content.starting_deck(Characters.GLASSWRIGHT, true, true, Run.VERSION)
 		and campaign.state.relics == ["bankedCrucible"] and campaign.state.hp == 66)
 	_check("starter relic is unavailable to the Bellkeeper loot pool", not Run.new(42)._available_relics().has("bankedCrucible"))
+	# The pool before the Crucible (version 135) is the one these cards belong to.
+	var pre_crucible := Run.new(42, [], 3, 0, Characters.BELL_TOWER_VERSION, Characters.GLASSWRIGHT)
 	_check("reward pool contains only Glasswright cards outside the base attack and skill",
-		campaign._reward_pool().size() == 73 and campaign._reward_pool().all(func(id): return id in glass_cards)
-		and "glassScore" not in campaign._reward_pool() and "glassApron" not in campaign._reward_pool())
+		pre_crucible._reward_pool().size() == 73 and pre_crucible._reward_pool().all(func(id): return id in glass_cards)
+		and "glassScore" not in pre_crucible._reward_pool() and "glassApron" not in pre_crucible._reward_pool())
 	var older := Run.new(42, [], 3, 0, Run.CHARACTER_VERSION, Characters.GLASSWRIGHT)
 	_check("version 7 offers the original pool as an ordered subset", older._reward_pool().size() == 16
-		and campaign._reward_pool().filter(func(id): return cards[id].get("introduced_in", 0) < Run.FORGEWORK_VERSION)
+		and pre_crucible._reward_pool().filter(func(id): return cards[id].get("introduced_in", 0) < Run.FORGEWORK_VERSION)
 			== older._reward_pool())
 	var previous := Run.new(42, [], 3, 0, Characters.STARREADER_REWARDS_VERSION, Characters.GLASSWRIGHT)
 	var original_pool: Array = previous._reward_pool()
@@ -154,7 +158,7 @@ func _initialize() -> void:
 	var additions := crucible_run._reward_pool().filter(func(id): return id not in original_pool)
 	var crucible: Array = Content.deck_presets().crucible
 	_check("v27 keeps 22 rewards while v28 adds six pool cards and keeps the same starter",
-		original_pool.size() == 22 and additions.size() == 6 and previous.initial_deck == campaign.initial_deck
+		original_pool.size() == 22 and additions.size() == 6 and previous.initial_deck == pre_crucible.initial_deck
 		and additions.all(func(id): return cards[id].introduced_in == Characters.GLASSWRIGHT_REWARDS_VERSION and id in crucible))
 	_verify_reserve_campaign(Run.new(42, [], 3, 0, Characters.KILN_RESERVE_REWARDS_VERSION, Characters.GLASSWRIGHT))
 	var basin_snapshot := Snapshot.take(Run.new(42, ["glassBasin"], 3, 0, Run.VERSION, Characters.GLASSWRIGHT))

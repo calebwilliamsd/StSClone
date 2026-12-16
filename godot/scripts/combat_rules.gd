@@ -28,7 +28,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["bell", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["bell", "crucible", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
@@ -273,6 +273,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	match effect.kind:
 		"bell":
 			return _valid_bell_effect(effect, status_names, allow_conditional)
+		"crucible":
+			return _valid_crucible_effect(effect, status_names, allow_conditional)
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"area_status":
@@ -564,6 +566,8 @@ func _card_of(instance: Dictionary) -> Dictionary:
 		var cut_card: Dictionary = _card_of(instance.merged({"cut": 0}, true)).duplicate(true)
 		cut_card["cost"] = maxi(0, int(cut_card.cost) - int(instance.cut))
 		return cut_card
+	if instance.has("fused"):
+		return _crucible_fused_card(instance)
 	if not instance["upgraded"]:
 		return base
 	var card: Dictionary = base.duplicate(true)
@@ -594,6 +598,8 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				or (effect.kind == "bell" and effect.op == "attack_peals"):
 			return true
 		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
+			return true
+		if effect.kind == "crucible" and _crucible_needs_target(effect, previous_type):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -1109,6 +1115,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_keep_set_block(state)
 	if state.has("bell"):
 		_bell_turn_start(state)
+	if state.has("crucible"):
+		_crucible_turn_start(state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -1325,6 +1333,8 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 
 # Heat Cap powers raise the limit on held Heat for the rest of the fight.
 func heat_limit(state: Dictionary) -> int:
+	if state.has("crucible"):
+		return CRUCIBLE_HEAT_LIMIT
 	var raised := 0
 	for power in _power_effects(state, "heat_cap"):
 		raised += power.amount
@@ -1334,6 +1344,8 @@ func _gain_heat(state: Dictionary, amount: int, power_name := "") -> void:
 	var player: Dictionary = state.player
 	if not player.has("heat"):
 		return
+	if state.has("crucible"):
+		return _crucible_gain_heat(state, amount, power_name)
 	var gained := mini(amount, heat_limit(state) - int(player.heat))
 	var core := _rule_relic(state, "overheat_core")
 	var vented := _heaviest_enemy(state) if amount > maxi(0, gained) and not core.is_empty() and player.hp > 0 else -1
@@ -1569,9 +1581,13 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		if bonus > 0:
 			amount += bonus
 			_log(state, "draw_bonus", {"actor": player.name, "amount": bonus, "remaining": remaining, "effect": effect.kind})
+	if state.has("crucible"):
+		amount += crucible_tint_bonus(state.crucible, effect.kind)
 	match effect["kind"]:
 		"bell":
 			_bell_effect(state, effect, enemy_index)
+		"crucible":
+			_crucible_effect(state, effect, enemy_index)
 		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
@@ -2730,7 +2746,7 @@ func _count_vocation(state: Dictionary, played: Array, broke: bool) -> void:
 		_count_tally(state, "break")
 	var spent := 0
 	for event in played:
-		spent += int(event.amount) if event.kind in ["temper", "quench", "vent"] else 0
+		spent += int(event.amount) if event.kind in ["temper", "quench", "vent", "crucible_spend"] else 0
 	_count_tally(state, "heat_spent", spent)
 	_count_tally(state, "follow", int(played.any(func(event): return event.kind == "follow")))
 	var resolved := played.filter(func(event): return event.kind == "omen_resolve").size()
@@ -2839,6 +2855,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard")
 	state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
+	if state.has("crucible") and instance.has("fused"):
+		_crucible_after_play(state, instance, destination)
 	if state.has("alchemy"):
 		state.alchemy.played.append(instance.uid)
 		state.alchemy.lastPlay = {"card": instance.card, "upgraded": instance.upgraded, "target": enemy_index}
@@ -3467,6 +3485,9 @@ func start(options: Dictionary) -> Dictionary:
 	if character == Characters.BELLKEEPER and (options.get("bell", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
 		state["bell"] = new_bell()
+	if character == Characters.GLASSWRIGHT and (options.get("crucible", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("crucible", false))):
+		state["crucible"] = new_crucible()
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -3520,6 +3541,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		return "Combat is over."
 	if command.get("type") == "end":
 		return null
+	if command.get("type") == "fuse":
+		return _fuse_rejection(state, command)
 	if command.get("type") == "potion":
 		var slot: Variant = command.get("slot")
 		if not _natural(slot) or slot >= state["potions"].size() or state["potions"][slot] == null:
@@ -3562,6 +3585,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			accepted = {"type": "potion", "slot": command["slot"]}
 			if _potion_needs_target(state.potions[command.slot]):
 				accepted["target"] = command.target
+		"fuse":
+			accepted = {"type": "fuse", "uids": [command.uids[0], command.uids[1]]}
 		_:
 			accepted = {"type": "play", "uid": command["uid"],
 				"target": command.get("target") if _natural(command.get("target")) else null}
@@ -3571,6 +3596,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			_end_turn(state)
 		"potion":
 			_use_potion(state, accepted)
+		"fuse":
+			_fuse(state, accepted.uids)
 		_:
 			_play(state, accepted)
 	# Damage outside the queue, such as a Tower Clock striking at Midnight, resolves before the command returns.
@@ -3901,6 +3928,8 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("bell"):
 		visible["bell"] = state.bell.duplicate(true)
 		visible["bell"].erase("ringing")
+	if state.has("crucible"):
+		visible["crucible"] = crucible_view(state)
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
 		visible["omens_kept"] = state.omensKept
@@ -4164,3 +4193,353 @@ func _tune_bell(state: Dictionary) -> void:
 func _bell_turn_start(state: Dictionary) -> void:
 	if int(state.bell.silent) > 0 and state.bell.peals.has("silver"):
 		_gain_block(state, state.player, int(state.bell.silent))
+
+# --- The Glasswright's Crucible (version 135) ----------------------------------------------------
+# Once per fight the Glasswright may pay 1 Energy to Fuse two Attacks or Skills in hand into one card.
+# It costs the sum, does both, and lasts the fight. The Fuse tints the furnace: two Attacks red (Attack
+# effects deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each
+# turn). Heat comes only from cards that say so. At 10 it vents: 8 damage to every enemy, 3 to you.
+const CRUCIBLE_HEAT_LIMIT := 10
+const CRUCIBLE_VENT_DAMAGE := 8
+const CRUCIBLE_VENT_SELF := 3
+const CRUCIBLE_GLOW_BLOCK := 6
+const FUSE_COST := 1
+const FUSE_PIECE_LIMIT := 8
+const TINTS := ["red", "blue", "gold"]
+const TINT_DAMAGE := 2
+const TINT_BLOCK := 2
+const TINT_DRAW := 1
+const CRUCIBLE_MODS := ["lehr", "deep", "rose", "magnum", "annealed", "heart", "glow", "coals"]
+const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "if_heat", "cool", "fuse_free", "fuse_more", "mod",
+	"attack_fuses", "attack_tints", "area_seen", "turn_tint", "block_heat", "attack_heat", "fuse_hand"]
+const CRUCIBLE_TARGET_OPS := ["attack", "attack_fuses", "attack_tints", "attack_heat"]
+const CRUCIBLE_BONUS_OPS := ["if_fused", "if_tint", "if_heat", "cool"]
+
+static func new_crucible() -> Dictionary:
+	var crucible := {"fuses": 1, "fused": 0, "free": 0, "tint": "", "seen": [], "vents": 0, "returned": false}
+	for mod in CRUCIBLE_MODS:
+		crucible[mod] = 0
+	return crucible
+
+static func crucible_has_tint(crucible: Dictionary, tint: String) -> bool:
+	return int(crucible.get("rose", 0)) > 0 or crucible.get("tint", "") == tint
+
+# How many tints the furnace holds now (Rose Window holds all three).
+static func crucible_tints(crucible: Dictionary) -> int:
+	return 3 if int(crucible.get("rose", 0)) > 0 else (0 if str(crucible.get("tint", "")).is_empty() else 1)
+
+static func crucible_tints_seen(crucible: Dictionary) -> int:
+	return 3 if int(crucible.get("rose", 0)) > 0 else crucible.get("seen", []).size()
+
+# The furnace's bonus to an ordinary card effect of this kind.
+static func crucible_tint_bonus(crucible: Dictionary, kind: String) -> int:
+	var scale := 1 + int(crucible.get("deep", 0))
+	if kind in ["attack", "area"] and crucible_has_tint(crucible, "red"):
+		return TINT_DAMAGE * scale
+	if kind == "block" and crucible_has_tint(crucible, "blue"):
+		return TINT_BLOCK * scale
+	return 0
+
+static func crucible_draw_bonus(crucible: Dictionary) -> int:
+	return TINT_DRAW * (1 + int(crucible.get("deep", 0))) if crucible_has_tint(crucible, "gold") else 0
+
+static func fuse_cost(crucible: Dictionary) -> int:
+	return 0 if int(crucible.get("free", 0)) > 0 else FUSE_COST
+
+static func can_fuse(card: Dictionary) -> bool:
+	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false)
+
+# The tint a Fuse of these pieces gives: every piece an Attack is red, every piece a Skill blue, else gold.
+static func fuse_tint(kinds: Array) -> String:
+	if kinds.all(func(kind): return kind == "attack"):
+		return "red"
+	if kinds.all(func(kind): return kind == "skill"):
+		return "blue"
+	return "gold"
+
+func crucible_view(state: Dictionary) -> Dictionary:
+	var shown: Dictionary = state.crucible.duplicate(true)
+	shown["fuse_cost"] = fuse_cost(state.crucible)
+	shown["tints"] = crucible_tints(state.crucible)
+	return shown
+
+func _valid_crucible_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in CRUCIBLE_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 40:
+		return false
+	if effect.has("fused") and (not _natural(effect.fused) or str(effect.get("fused_text", "")).is_empty()):
+		return false
+	if effect.has("tint") and not effect.tint in TINTS:
+		return false
+	match op:
+		"attack", "block":
+			return not effect.has("tint") or _natural(effect.get("bonus"))
+		"if_fused", "if_tint", "if_heat", "cool":
+			if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+				return false
+			if op == "if_tint" and not effect.has("tint"):
+				return false
+			return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"mod":
+			return effect.get("mod") in CRUCIBLE_MODS and effect.amount > 0
+		"attack_fuses", "attack_tints", "area_seen", "attack_heat":
+			return _natural(effect.get("bonus"))
+		"heat", "fuse_free", "fuse_more", "turn_tint", "fuse_hand":
+			return effect.amount > 0
+		"block_heat":
+			return true
+	return false
+
+func _crucible_needs_target(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in CRUCIBLE_TARGET_OPS:
+		return true
+	return effect.op in CRUCIBLE_BONUS_OPS and _needs_target(effect.effects, previous_type)
+
+# A fused card: its pieces' names, the sum of their costs, and all their effects in order. A piece's
+# "Fused" wording takes over here, so a fused Glass Hammer hits for its fused damage.
+func _crucible_fused_card(instance: Dictionary) -> Dictionary:
+	var names := []
+	var cost := 0
+	var effects := []
+	var exhaust := false
+	for piece in instance.fused:
+		var upgraded: bool = (bool(piece.get("upgraded", false)) or bool(instance.get("upgraded", false))) \
+			and definitions[piece.card].has("upgrade")
+		var part := _card_of({"card": piece.card, "upgraded": upgraded, "uid": -1})
+		names.append(part.name)
+		cost += int(part.cost)
+		exhaust = exhaust or part.get("exhaust", false)
+		for effect in part.effects:
+			effects.append_array(_fused_effects(effect))
+	var tint := str(instance.get("tint", "gold"))
+	var card := {"name": " + ".join(names), "type": "skill" if tint == "blue" else "attack", "rarity": "special",
+		"cost": maxi(0, cost - int(instance.get("discount", 0))), "effects": effects, "fused": true, "tint": tint,
+		"crucible": true, "character": Characters.GLASSWRIGHT, "introduced_in": Characters.GLASS_CRUCIBLE_VERSION}
+	if exhaust:
+		card["exhaust"] = true
+	return card
+
+static func _fused_effects(effect: Dictionary) -> Array:
+	if effect.kind != "crucible":
+		return [effect.duplicate(true)]
+	if effect.op == "if_fused":
+		return effect.effects.duplicate(true)
+	var copy: Dictionary = effect.duplicate(true)
+	if copy.has("fused"):
+		copy.amount = copy.fused
+		copy.text = copy.fused_text
+		copy.erase("fused")
+		copy.erase("fused_text")
+	return [copy]
+
+func _fuse_pieces(instance: Dictionary) -> Array:
+	if not instance.has("fused"):
+		return [{"card": instance.card, "upgraded": bool(instance.get("upgraded", false))}]
+	return instance.fused.map(func(piece): return {"card": piece.card,
+		"upgraded": (bool(piece.get("upgraded", false)) or bool(instance.get("upgraded", false))) and definitions[piece.card].has("upgrade")})
+
+func _piece_kind(instance: Dictionary) -> String:
+	if instance.has("fused"):
+		return {"red": "attack", "blue": "skill"}.get(instance.get("tint", "gold"), "mixed")
+	return str(_card_of(instance).type)
+
+func _hand_index(state: Dictionary, uid: Variant) -> int:
+	for index in range(state.piles.hand.size()):
+		if state.piles.hand[index].uid == uid:
+			return index
+	return -1
+
+func _fuse_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("crucible"):
+		return "Only the Glasswright has a Crucible."
+	var uids: Variant = command.get("uids")
+	if not uids is Array or uids.size() != 2 or not _natural(uids[0]) or not _natural(uids[1]) or uids[0] == uids[1]:
+		return "Choose two different cards to Fuse."
+	if int(state.crucible.fuses) <= 0:
+		return "No Fuse left this fight."
+	if state.energy < fuse_cost(state.crucible):
+		return "Insufficient energy."
+	var pieces := 0
+	for uid in uids:
+		var index := _hand_index(state, uid)
+		if index < 0:
+			return "Card is no longer in hand."
+		if not can_fuse(_card_of(state.piles.hand[index])):
+			return "Only Attacks and Skills can be fused."
+		pieces += _fuse_pieces(state.piles.hand[index]).size()
+	if pieces > FUSE_PIECE_LIMIT:
+		return "That is too many cards for one piece."
+	return null
+
+func _fuse(state: Dictionary, uids: Array) -> void:
+	var crucible: Dictionary = state.crucible
+	state.energy -= fuse_cost(crucible)
+	if int(crucible.free) > 0:
+		crucible.free -= 1
+	crucible.fuses -= 1
+	var hand: Array = state.piles.hand
+	var first_index := _hand_index(state, uids[0])
+	var first: Dictionary = hand[first_index]
+	var second: Dictionary = hand[_hand_index(state, uids[1])]
+	hand[first_index] = _make_fused(state, [first, second], 0)
+	hand.erase(second)
+	_settle(state)
+
+# Melds these instances into one new fused card and tints the furnace.
+func _make_fused(state: Dictionary, instances: Array, discount: int) -> Dictionary:
+	var pieces := []
+	var kinds := []
+	for instance in instances:
+		pieces.append_array(_fuse_pieces(instance))
+		kinds.append(_piece_kind(instance))
+	var item := _add_card(state, pieces[0].card)
+	item["fused"] = pieces
+	item["tint"] = fuse_tint(kinds)
+	item["discount"] = int(state.crucible.lehr) + discount
+	state.crucible.fused += 1
+	var made := _card_of(item)
+	_log(state, "fuse", {"actor": state.player.name, "name": made.name, "cost": made.cost, "tint": item.tint,
+		"uids": instances.map(func(instance): return instance.uid), "uid": item.uid})
+	_set_tint(state, item.tint)
+	return item
+
+func _set_tint(state: Dictionary, tint: String) -> void:
+	state.crucible.tint = tint
+	if not state.crucible.seen.has(tint):
+		state.crucible.seen.append(tint)
+	_log(state, "tint", {"actor": state.player.name, "tint": tint})
+
+func _crucible_gain_heat(state: Dictionary, amount: int, power_name := "") -> void:
+	var player: Dictionary = state.player
+	var gained := clampi(CRUCIBLE_HEAT_LIMIT - int(player.heat), 0, amount)
+	if gained > 0:
+		player.heat += gained
+		var event := {"actor": player.name, "amount": gained}
+		if not power_name.is_empty():
+			event["source"] = power_name
+		_log(state, "heat" if power_name.is_empty() else "opening_heat", event)
+	var core := _rule_relic(state, "overheat_core")
+	var scalded := _heaviest_enemy(state) if amount > gained and not core.is_empty() and player.hp > 0 else -1
+	if scalded >= 0:
+		# Overheated Core: Heat past the limit scalds the enemy with the most HP.
+		_log(state, "relic", {"id": core})
+		_damage(state, state.enemies[scalded], OVERHEAT_DAMAGE * (amount - gained), scalded, false, player.name)
+	if int(player.heat) >= CRUCIBLE_HEAT_LIMIT:
+		_crucible_vent(state)
+
+# At 10 Heat the Crucible vents into every enemy and scalds the Glasswright.
+func _crucible_vent(state: Dictionary) -> void:
+	var crucible: Dictionary = state.crucible
+	var player: Dictionary = state.player
+	var vented: int = player.heat
+	player.heat = mini(int(crucible.heart), CRUCIBLE_HEAT_LIMIT - 1)
+	crucible.vents += 1
+	var annealed: bool = int(crucible.annealed) > 0
+	var damage: int = CRUCIBLE_VENT_DAMAGE * (2 if annealed else 1)
+	_log(state, "vent", {"actor": player.name, "amount": vented, "bonus": damage, "crucible": true})
+	_hit_all(state, damage)
+	if not annealed and player.hp > 0:
+		_damage(state, player, CRUCIBLE_VENT_SELF, -1)
+	for _glow in range(int(crucible.glow)):
+		if player.hp <= 0:
+			break
+		_gain_block(state, player, CRUCIBLE_GLOW_BLOCK)
+		_draw(state, 1)
+
+func _spend_heat(state: Dictionary, amount: int) -> void:
+	if amount <= 0:
+		return
+	state.player.heat -= amount
+	_log(state, "crucible_spend", {"actor": state.player.name, "amount": amount})
+
+func _crucible_turn_start(state: Dictionary) -> void:
+	var crucible: Dictionary = state.crucible
+	crucible.returned = false
+	if int(crucible.coals) > 0:
+		_gain_heat(state, int(crucible.coals), "Banked Coals")
+	var extra := crucible_draw_bonus(crucible)
+	if extra > 0 and state.player.hp > 0:
+		_log(state, "tint_draw", {"actor": state.player.name, "amount": extra})
+		_draw(state, extra)
+
+# Magnum Opus: the first fused card played each turn comes back to hand.
+func _crucible_after_play(state: Dictionary, instance: Dictionary, destination: String) -> void:
+	var crucible: Dictionary = state.crucible
+	if int(crucible.magnum) <= 0 or crucible.returned or destination != "discard" or state.piles.hand.size() >= HAND_LIMIT:
+		return
+	var index: int = state.piles.discard.find(instance)
+	if index < 0:
+		return
+	crucible.returned = true
+	state.piles.hand.append(state.piles.discard.pop_at(index))
+	_log(state, "fuse_return", {"actor": state.player.name, "name": _card_of(instance).name})
+
+func _crucible_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var player: Dictionary = state.player
+	var crucible: Dictionary = state.get("crucible", new_crucible())
+	var amount: int = effect.amount
+	var red := crucible_tint_bonus(crucible, "attack")
+	var blue := crucible_tint_bonus(crucible, "block")
+	var heat: int = int(player.get("heat", 0))
+	match effect.op:
+		"heat":
+			_gain_heat(state, amount)
+		"attack":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and crucible_has_tint(crucible, effect.tint) else 0
+			_strike(state, player, [enemy_index], amount + bonus + red, effect.get("hits", 1))
+		"block":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and crucible_has_tint(crucible, effect.tint) else 0
+			_gain_block(state, player, maxi(0, amount + bonus + blue + int(player.status.dexterity)))
+		"if_tint":
+			if crucible_has_tint(crucible, effect.tint):
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"if_heat":
+			if heat >= amount:
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"cool":
+			if heat >= amount:
+				_spend_heat(state, amount)
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"fuse_free":
+			crucible.free += amount
+		"fuse_more":
+			crucible.fuses += amount
+		"mod":
+			crucible[effect.mod] = int(crucible[effect.mod]) + amount
+			_log(state, "crucible_mod", {"actor": player.name, "mod": effect.mod, "amount": crucible[effect.mod]})
+			if effect.mod == "lehr":
+				for pile in state.piles.values():
+					for instance in pile:
+						if instance.has("fused"):
+							instance["discount"] = int(instance.get("discount", 0)) + amount
+			elif effect.mod == "rose":
+				for tint in TINTS:
+					if not crucible.seen.has(tint):
+						crucible.seen.append(tint)
+		"attack_fuses":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(crucible.fused) + red)
+		"attack_tints":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * crucible_tints(crucible) + red)
+		"area_seen":
+			_strike(state, player, range(state.enemies.size()), amount + int(effect.bonus) * crucible_tints_seen(crucible) + red)
+		"turn_tint":
+			if state.has("crucible"):
+				var order := {"": "red", "red": "blue", "blue": "gold", "gold": "red"}
+				for _step in range(amount):
+					_set_tint(state, order.get(crucible.tint, "red"))
+		"block_heat":
+			_gain_block(state, player, maxi(0, heat + amount + blue + int(player.status.dexterity)))
+			_spend_heat(state, heat)
+		"attack_heat":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * heat + red)
+			_spend_heat(state, heat)
+		"fuse_hand":
+			if state.has("crucible"):
+				var melted: Array = state.piles.hand.filter(func(instance): return can_fuse(_card_of(instance)))
+				var pieces := 0
+				for instance in melted:
+					pieces += _fuse_pieces(instance).size()
+				if melted.size() >= 2 and pieces <= FUSE_PIECE_LIMIT * 2:
+					for instance in melted:
+						state.piles.hand.erase(instance)
+					state.piles.hand.append(_make_fused(state, melted, amount))
