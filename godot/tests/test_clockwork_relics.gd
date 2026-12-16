@@ -65,7 +65,11 @@ func _initialize() -> void:
 		_check(relics[id].retired_in == Characters.CLOCKWORK_RELICS_VERSION and not relics[id].has("character") \
 			and relics[id].get("introduced_in", 0) <= Clockwork.RETIRED_THROUGH, "only old shared relics retire: " + id)
 	for id in fresh:
-		_check(not relics.has(id) or relics[id] == fresh[id], "no id clash: " + id)
+		# The version 138 refit retires a few clockwork relics; apart from that mark they match.
+		var held: Dictionary = relics.get(id, fresh[id]).duplicate()
+		if held.get("retired_in", 0) == Characters.RELIC_REFIT_VERSION:
+			held.erase("retired_in")
+		_check(held == fresh[id], "no id clash: " + id)
 	var names := {}
 	for id in relics:
 		names[relics[id].name] = names.get(relics[id].name, 0) + 1

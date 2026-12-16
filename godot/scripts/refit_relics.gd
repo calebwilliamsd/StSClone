@@ -129,5 +129,5 @@ static func _shared_b() -> Dictionary:
 		"dripClock": _rule("Drip Clock",
 			"At the start of your turn, gain Block equal to the turn number, up to 6.", "drip_clock"),
 		"jewelersLoupe": _rule("Jeweler's Loupe",
-			"The first Attack you play each turn deals 4 more damage.", "jewelers_loupe"),
+			"The first Attack you play each turn deals 4 more damage with its first hit.", "jewelers_loupe"),
 	}

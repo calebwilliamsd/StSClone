@@ -815,10 +815,22 @@ func _settle(state: Dictionary) -> void:
 			return
 	state["result"] = "victory"
 
+# Refit shared relics: Ash Pollen's cap, Numbing Balm's cut, Drip Clock's cap and Jeweler's Loupe's bonus.
+const ASH_POLLEN_LIMIT := 4
+const BALM_CUT := 3
+const DRIP_CLOCK_LIMIT := 6
+const LOUPE_BONUS := 4
+
 func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amount: int, hits: int = 1) -> void:
 	if state.get("refracting", false) and is_same(source, state.player) and target_indices.size() == 1 and int(target_indices[0]) >= 0:
 		# Refract: the attack being played splits across every enemy.
 		target_indices = range(state.enemies.size())
+	var loupe := 0
+	if state.get("loupe", false) and is_same(source, state.player):
+		# Jeweler's Loupe: the first hit of the turn's first Attack lands on every enemy it strikes 4 harder.
+		state.loupe = false
+		loupe = LOUPE_BONUS
+		_log(state, "relic", {"id": state.rules.jewelers_loupe})
 	for _hit in range(hits):
 		if source["hp"] == 0:
 			break
@@ -830,13 +842,15 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 			if target["hp"] > 0:
 				var base := amount
 				if index >= 0 and is_same(source, state.player) and state.has("rules"):
-					base += _hero_hit_bonus(state)
+					base += _hero_hit_bonus(state) + (loupe if _hit == 0 else 0)
 					base += _riptide_bonus(state, index)
 				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
 					base = maxi(0, base + _foe_hit_change(state, source))
 				if index == -1 and not is_same(source, state.player) and _bent_strike(state, source, base):
 					continue
 				var dealt := _attack_value(base, source, target)
+				if index == -1 and not is_same(source, state.player) and state.has("rules"):
+					dealt = _numbing_balm(state, dealt)
 				if index >= 0 and is_same(source, state.player) and int(target.block) > 0 \
 						and not _rule_relic(state, "sappers_ring").is_empty():
 					# Sapper's Ring: your hits count double against Block.
@@ -855,6 +869,15 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				_hit_with_block(state, target, dealt, index, source["name"])
 				if dealt > 0 and index >= 0 and is_same(source, state.player) and target.hp > 0 and target.get("mantle", 0) > 0:
 					_shed_mantle(state, target, index)
+
+# Numbing Balm: the first enemy attack hit on you each turn deals 3 less damage, after Strength, Weak and Vulnerable.
+func _numbing_balm(state: Dictionary, dealt: int) -> int:
+	var balm := _rule_relic(state, "numbing_balm")
+	if balm.is_empty() or int(state.get("balmTurn", -1)) == int(state.turn):
+		return dealt
+	state["balmTurn"] = int(state.turn)
+	_log(state, "relic", {"id": balm})
+	return maxi(0, dealt - BALM_CUT)
 
 # Mirror sends a hit back at its attacker; a Turncoat enemy's hits land on another enemy instead.
 func _bent_strike(state: Dictionary, source: Dictionary, base: int) -> bool:
@@ -1278,6 +1301,11 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			instance["cut"] = int(instance.get("cut", 0)) + 1
 			instance["eager"] = true
 	_flush_relic_triggers(state)
+	var clock := _rule_relic(state, "drip_clock")
+	if not clock.is_empty():
+		# Drip Clock: Block equal to the turn number, up to 6.
+		_log(state, "relic", {"id": clock})
+		_gain_block(state, state.player, mini(DRIP_CLOCK_LIMIT, int(state.turn)))
 	for id in state.relics:
 		if relic_definitions[id].trigger == "each_turn":
 			if relic_definitions[id].effects.all(func(effect): return _pays_nothing(state, effect)):
@@ -2884,6 +2912,11 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				var intent := _enemy_move(state, foe_index)
 				if intent.kind == "backpressure" and state.turnAttacks <= intent.limit:
 					_log(state, "pressure_rise", {"actor": enemy.name, "charges": intent.charges, "limit": intent.limit})
+	if card.type == "attack" and state.has("rules") and state.rules.has("jewelers_loupe") \
+			and int(state.get("loupeTurn", -1)) != int(state.turn):
+		# Jeweler's Loupe arms on the turn's first Attack; its first hit spends it.
+		state["loupeTurn"] = int(state.turn)
+		state["loupe"] = true
 	var first_effect: int = state.events.size()
 	if held > 0 and card.type == "attack" and state.has("rules") and state.rules.has("steeping_jar"):
 		# Steeping Jar: a Retained attack hits harder for every turn it waited.
@@ -2928,6 +2961,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	state.erase("steep")
 	state.erase("firstHit")
 	state.erase("refracting")
+	state.erase("loupe")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var weakened := _play_weakened_enemy(state, first_effect)
@@ -3273,6 +3307,12 @@ func _end_turn(state: Dictionary) -> void:
 		_hit_all(state, int(state.gong))
 		_settle(state)
 	var violet_kept := _full_hand_relics(state)
+	var pollen := _rule_relic(state, "ash_pollen")
+	if not pollen.is_empty() and not state.piles.exhaust.is_empty() and state.result == null:
+		# Ash Pollen: one damage to every enemy for each exhausted card, up to 4.
+		_log(state, "relic", {"id": pollen})
+		_hit_all(state, mini(ASH_POLLEN_LIMIT, state.piles.exhaust.size()))
+		_settle(state)
 	var coil := _rule_relic(state, "overcharge_coil")
 	var struck := _heaviest_enemy(state) if not coil.is_empty() and state.energy > 0 and state.result == null else -1
 	if struck >= 0:
