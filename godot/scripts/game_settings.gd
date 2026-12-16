@@ -50,6 +50,9 @@ static func sanitize(raw: Variant) -> Dictionary:
 	for key in ["fullscreen", "reduced_motion"]:
 		if typeof(raw.get(key)) == TYPE_BOOL:
 			clean[key] = raw[key]
+	# Present only once the first-run hint has been shown.
+	if raw.get("seen_tutorial") is bool and raw.seen_tutorial:
+		clean["seen_tutorial"] = true
 	var resolution: Variant = raw.get("resolution")
 	if typeof(resolution) == TYPE_STRING:
 		resolution = parse_resolution(resolution)
@@ -100,6 +103,9 @@ static func load_from(path := DEFAULT_PATH) -> Dictionary:
 
 # Writes beside the file first, so a failed write leaves the old settings.
 static func save_to(settings: Dictionary, path := DEFAULT_PATH) -> bool:
+	# The first-run hint is shown once. A settings window opened before it never brings it back.
+	if not settings.get("seen_tutorial", false) and tutorial_seen(path):
+		settings = settings.merged({"seen_tutorial": true}, true)
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -179,6 +185,15 @@ static func apply_saved(window: Window, path := DEFAULT_PATH) -> Dictionary:
 
 static func _rescale_from_file(window: Window, path: String) -> void:
 	apply_scale(load_from(path), window)
+
+# The first new run offers the How to play guide once.
+static func tutorial_seen(path := DEFAULT_PATH) -> bool:
+	return load_from(path).get("seen_tutorial", false)
+
+static func mark_tutorial_seen(path := DEFAULT_PATH) -> bool:
+	var settings := load_from(path)
+	settings.seen_tutorial = true
+	return save_to(settings, path)
 
 # F11 and the settings window both use this.
 static func set_fullscreen(enabled: bool, window: Window, path := DEFAULT_PATH) -> Dictionary:
