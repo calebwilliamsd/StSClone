@@ -1237,7 +1237,7 @@ func _initialize() -> void:
 	var rewards: Dictionary = Rewards.cards()
 	var all_cards: Dictionary = Content.cards(OLD)
 	var bell_cards := all_cards.keys().filter(func(id):
-		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false))
+		return not all_cards[id].has("character") and not all_cards[id].get("combat_only", false) and int(all_cards[id].get("introduced_in", 0)) < Characters.BELL_TOWER_VERSION)
 	_check("all sixty-one added cards are included in the seventy-five Bellkeeper definitions",
 		rewards.size() == 61 and bell_cards.size() == 75
 		and rewards.keys().all(func(id): return all_cards.has(id) and all_cards[id].has("upgrade")))

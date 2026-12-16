@@ -604,7 +604,7 @@ func _build_side_panel() -> void:
 	omen_label = Style.label("", "body", 16, Color("#c5b8ff"), 4)
 	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
 	bell_label = Style.label("", "title", 18, Color("#e8c879"), 5)
-	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 4 to all enemies, silver gives 4 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
+	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 6 to all enemies, silver gives 6 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
 	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label]:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS

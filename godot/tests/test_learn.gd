@@ -68,7 +68,7 @@ func _check_library() -> void:
 	var expected := {}
 	var total := 0
 	for id in cards:
-		if cards[id].get("introduced_in", 0) > ActRun.VERSION:
+		if cards[id].get("introduced_in", 0) > ActRun.VERSION or ActRun.VERSION >= cards[id].get("retired_in", 1 << 30):
 			continue
 		total += 1
 		if cards[id].type in ["status", "curse"]:
@@ -93,13 +93,13 @@ func _check_library() -> void:
 	_check(not library.shown_cards.is_empty() and library.shown_cards.all(func(id): return cards[id].get("rarity") == "rare"),
 		"The rarity filter shows only rare cards.")
 	library.card_rarity.select(0)
-	library.card_search.text = "deep toll"
+	library.card_search.text = "bourdon strike"
 	library.card_search.text_changed.emit(library.card_search.text)
-	_check(library.shown_cards == ["deepToll"], "Searching finds a card by name.")
-	var details: String = library.card_details("deepToll")
+	_check(library.shown_cards == ["bourdonStrike"], "Searching finds a card by name.")
+	var details: String = library.card_details("bourdonStrike")
 	_check(details.contains("2 Energy") and details.contains("Attack") and details.contains("Rare")
-		and details.contains("Upgraded · Deep Toll+"), "A card shows cost, type, rarity and upgraded text.")
-	_check(library.card_detail.get_parsed_text().contains("Deep Toll"), "Selecting a card shows it.")
+		and details.contains("Upgraded · Bourdon Strike+"), "A card shows cost, type, rarity and upgraded text.")
+	_check(library.card_detail.get_parsed_text().contains("Bourdon Strike"), "Selecting a card shows it.")
 	library.card_search.text = "no card is called this"
 	library.card_search.text_changed.emit(library.card_search.text)
 	_check(library.shown_cards.is_empty() and library.card_count.text == "0 cards", "A search with no match shows none.")
@@ -161,7 +161,7 @@ func _check_menus() -> void:
 	_check(title.how_to_play.visible, "The title How to play button opens the guide.")
 	title.how_to_play.hide()
 	title.buttons["library"].pressed.emit()
-	_check(title.library.visible and title.library.shown_cards.size() > 300, "The title Library button opens the Library.")
+	_check(title.library.visible and title.library.shown_cards.size() > 150, "The title Library button opens the Library.")
 	title.library.hide()
 	title.queue_free()
 

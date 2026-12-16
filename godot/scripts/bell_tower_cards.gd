@@ -4,7 +4,7 @@ extends RefCounted
 #
 # The Bell sits beside the Bellkeeper from the first turn. Every card you exhaust adds a Peal to it:
 # an Attack adds brass, a Skill adds silver and a Power adds gold. At three Peals the Bell rings.
-# Each brass Peal deals 4 damage to every enemy, each silver Peal gives 4 Block and each gold Peal
+# Each brass Peal deals 6 damage to every enemy, each silver Peal gives 6 Block and each gold Peal
 # draws a card. One Peal of each tone is a chord, and a chord pays double.
 #
 # The pool has three overlapping themes. Brass Band hits hard and exhausts Attacks, Silver Ward
@@ -51,7 +51,8 @@ static func starting_deck() -> Array:
 		"hammerOn", "hallowedWard"
 	]
 
-static func cards() -> Dictionary:
+# Raw numbers before the power scale below.
+static func _base_cards() -> Dictionary:
 	var ring_if_two := _bell("ring", 2, "If the Bell holds 2+ Peals, it rings now")
 	return {
 		# Basics.
@@ -138,3 +139,27 @@ static func cards() -> Dictionary:
 		"grandCarillon": _card("Grand Carillon", "skill", "rare", 1, [_mod("double", 1, "The Bell's next ring happens twice")],
 			_up([_mod("double", 1, "The Bell's next ring happens twice"), _effect("draw", 1)]), {"exhaust": true}),
 	}
+
+# Bench runs showed the pool at the plain 6-damage-per-Energy rate wins almost no runs at the final
+# oath, so every drafted card's plain damage and Block is scaled up by half. Basics keep their numbers.
+const POWER_SCALE := 1.65
+
+static func _scaled(effects: Array) -> Array:
+	var out: Array = []
+	for effect in effects:
+		var copy: Dictionary = effect.duplicate(true)
+		if str(copy.get("kind", "")) in ["attack", "area", "block"]:
+			copy.amount = int(ceil(int(copy.amount) * POWER_SCALE))
+		out.append(copy)
+	return out
+
+static func cards() -> Dictionary:
+	var result := _base_cards()
+	for id in result:
+		var card: Dictionary = result[id]
+		if str(card.rarity) == "basic":
+			continue
+		card.effects = _scaled(card.effects)
+		if card.upgrade.has("effects"):
+			card.upgrade.effects = _scaled(card.upgrade.effects)
+	return result

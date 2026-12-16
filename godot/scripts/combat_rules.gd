@@ -3942,8 +3942,8 @@ func view(state: Dictionary) -> Dictionary:
 # Power gold. Statuses and curses add nothing. At three Peals the Bell rings with the oldest three.
 const BELL_TONES := ["brass", "silver", "gold"]
 const BELL_RING_SIZE := 3
-const BELL_BRASS_DAMAGE := 4
-const BELL_SILVER_BLOCK := 4
+const BELL_BRASS_DAMAGE := 6
+const BELL_SILVER_BLOCK := 6
 const BELL_GOLD_DRAW := 1
 const BELL_MODS := ["brass", "echo", "sanctuary", "silent", "vesper", "crescendo", "hymn", "consecrate", "double"]
 const BELL_OPS := ["peal", "missing", "ring", "tune", "mod", "if_tone", "if_tones", "attack_peals", "block_peals",

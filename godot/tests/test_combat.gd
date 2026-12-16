@@ -2497,8 +2497,11 @@ func _initialize() -> void:
 	_check("content definitions valid", rules.validation_error.is_empty())
 	var definitions := Content.cards()
 	var bell_cards := definitions.keys().filter(func(id):
-		return not definitions[id].has("character") and not definitions[id].get("combat_only", false))
+		return not definitions[id].has("character") and not definitions[id].get("combat_only", false) and int(definitions[id].get("introduced_in", 0)) < Characters.BELL_TOWER_VERSION)
 	_check("Bellkeeper starter deck and cards loaded", Content.starting_deck().size() == 10 and bell_cards.size() == 75)
+	var bell_tower_cards := definitions.keys().filter(func(id):
+		return int(definitions[id].get("introduced_in", 0)) == Characters.BELL_TOWER_VERSION)
+	_check("the Bell's card pool is loaded", bell_tower_cards.size() == 32)
 	_verify_duet(rules)
 	_verify_sluiceheart(rules)
 	_verify_glaze(rules)

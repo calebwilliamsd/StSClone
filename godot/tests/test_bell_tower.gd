@@ -95,7 +95,7 @@ func _bell_checks(rules: Rules) -> void:
 	_check(not _fight(rules, Content.starting_deck(Characters.GLASSWRIGHT), 200, Characters.GLASSWRIGHT).has("bell"),
 		"only the Bellkeeper has a Bell")
 
-	# Three exhausted Attacks ring brass: 4 damage to every enemy for each.
+	# Three exhausted Attacks ring brass: 6 damage to every enemy for each.
 	state = _fight(rules)
 	var before := _enemy_hp(state)
 	_give_and_play(rules, state, "shatteredToll")
@@ -104,16 +104,16 @@ func _bell_checks(rules: Rules) -> void:
 	_give_and_play(rules, state, "shatteredToll")
 	_check(state.bell.peals.is_empty(), "the third Peal rings the Bell")
 	var living: int = state.enemies.filter(func(enemy): return enemy.hp > 0).size()
-	_check(before - _enemy_hp(state) == 15 + 12 * living, "brass ring deals 12 to each enemy: %d" % (before - _enemy_hp(state)))
+	_check(before - _enemy_hp(state) == 27 + 18 * living, "brass ring deals 18 to each enemy: %d" % (before - _enemy_hp(state)))
 	_check(_rings(state).size() == 1 and not _rings(state)[0].chord, "one plain ring")
 
-	# A chord pays double: brass 8, silver 8 Block, gold 2 draws.
+	# A chord pays double: brass 12, silver 12 Block, gold 2 draws.
 	state = _fight(rules)
 	state.piles.hand.clear()
 	var block_before: int = state.player.block
 	_give_and_play(rules, state, "counterpoint")
 	_check(_rings(state).size() == 1 and _rings(state)[0].chord, "Counterpoint plus its own Peal plays a chord")
-	_check(state.player.block - block_before == 8, "chord silver gives 8 Block")
+	_check(state.player.block - block_before == 12, "chord silver gives 12 Block")
 	_check(state.piles.hand.size() == 2, "chord gold draws 2: %d" % state.piles.hand.size())
 	_check(state.bell.chords == 1, "the chord is counted")
 
@@ -144,21 +144,21 @@ func _bell_checks(rules: Rules) -> void:
 	_check(state.bell.peals == ["brass", "brass"], "a returned card peals again")
 
 func _card_checks(rules: Rules) -> void:
-	# Brazen Peal raises brass damage to 6.
+	# Brazen Peal raises brass damage to 8.
 	var state := _fight(rules)
 	_give_and_play(rules, state, "brazenPeal")
 	state.bell.peals = ["brass", "brass", "brass"]
 	var before := _enemy_hp(state)
 	rules._toll_bell(state)
 	var living: int = state.enemies.filter(func(enemy): return enemy.hp > 0).size()
-	_check(before - _enemy_hp(state) == 18 * living, "Brazen Peal: 18 to each enemy")
+	_check(before - _enemy_hp(state) == 24 * living, "Brazen Peal: 24 to each enemy")
 
 	# Sanctuary Toll keeps silver Block through the next turn.
 	state = _fight(rules)
 	_give_and_play(rules, state, "sanctuaryToll")
 	state.bell.peals = ["silver", "silver", "silver"]
 	rules._toll_bell(state)
-	_check(int(state.get("setBlock", 0)) == 12, "Sanctuary Toll keeps 12 Block")
+	_check(int(state.get("setBlock", 0)) == 18, "Sanctuary Toll keeps 18 Block")
 
 	# Vesper heals per silver Peal.
 	state = _fight(rules)
@@ -177,7 +177,7 @@ func _card_checks(rules: Rules) -> void:
 	var hp_before := _enemy_hp(state)
 	rules._toll_bell(state)
 	living = state.enemies.filter(func(enemy): return enemy.hp > 0).size()
-	_check(hp_before - _enemy_hp(state) == 12 * living, "second Crescendo chord deals 12 each")
+	_check(hp_before - _enemy_hp(state) == 18 * living, "second Crescendo chord deals 18 each")
 
 	# Hymn gives Energy on a chord, and Grand Carillon rings twice.
 	state = _fight(rules)
