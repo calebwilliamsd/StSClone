@@ -433,4 +433,4 @@ func _run_checks() -> void:
 	_check(old_offer.has("glassPrismEdge") and not old_offer.has("redPane"), "an older run keeps its own pool")
 	_check(old.state.deck.any(func(entry): return (entry.card if entry is Dictionary else entry) == "glassScore"),
 		"an older run keeps its own starter deck")
-	_check(Run.VERSION == Characters.GLASS_CRUCIBLE_VERSION, "new runs use the Crucible version")
+	_check(Run.VERSION >= Characters.GLASS_CRUCIBLE_VERSION, "new runs use the Crucible version")

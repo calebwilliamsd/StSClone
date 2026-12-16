@@ -76,8 +76,11 @@ const BELL_TOWER_VERSION := 134
 # The Glasswright's Crucible: Fuse two cards in hand once per fight, tint the furnace, and vent at 10 Heat.
 # The older Glasswright cards leave new runs at this version.
 const GLASS_CRUCIBLE_VERSION := 135
+# The Starreader's Orrery: the top three cards of the draw pile are face up and can be played or reordered,
+# matching costs Eclipse, and each fight shows three Constellations. The older Starreader cards leave new runs.
+const STAR_ORRERY_VERSION := 136
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := GLASS_CRUCIBLE_VERSION
+const LATEST_VERSION := STAR_ORRERY_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -103,8 +106,8 @@ const PROFILES := {
 	},
 	STARREADER: {
 		"name": "The Starreader", "label": "Starreader", "max_hp": 61, "relics": ["dawnCompass"],
-		"starter_basics": ["starStrike", "starWard"], "introduced_in": STARREADER_VERSION,
-		"description": "Set Omens for the next turn, then Unseal them early when the fight changes."
+		"starter_basics": ["starStrike", "starWard", "orrStarshot", "orrVeil"], "introduced_in": STARREADER_VERSION,
+		"description": "Read the Orrery: the top three cards are face up. Match their costs to Eclipse, and trace Constellations."
 	}
 }
 

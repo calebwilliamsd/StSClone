@@ -8,6 +8,7 @@ const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const CrucibleCards = preload("res://scripts/crucible_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
+const OrreryCards = preload("res://scripts/orrery_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
 const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
@@ -139,7 +140,14 @@ static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 	var starreader := StarreaderCards.cards()
 	for id in starreader:
 		starreader[id]["character"] = Characters.STARREADER
+		# The Orrery (version 136) replaces every earlier Starreader card in new runs. Old saves keep theirs.
+		if starreader[id].type in ["attack", "skill", "power"] and not starreader[id].get("combat_only", false):
+			starreader[id]["retired_in"] = Characters.STAR_ORRERY_VERSION
 	starter.merge(starreader)
+	var orrery := OrreryCards.cards()
+	for id in orrery:
+		orrery[id]["character"] = Characters.STARREADER
+	starter.merge(orrery)
 	starter.merge(NeutralCards.cards())
 	return CardRevisions.apply(starter, version)
 
@@ -217,7 +225,7 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 	if character == Characters.MOTHBINDER:
 		return MothbinderCards.starting_deck(tideworks_starter)
 	if character == Characters.STARREADER:
-		return StarreaderCards.starting_deck(ringfall_starter)
+		return OrreryCards.starting_deck() if version >= Characters.STAR_ORRERY_VERSION else StarreaderCards.starting_deck(ringfall_starter)
 	if version >= Characters.BELL_TOWER_VERSION:
 		return BellTowerCards.starting_deck()
 	return [
