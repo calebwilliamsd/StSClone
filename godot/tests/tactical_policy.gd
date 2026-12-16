@@ -2357,10 +2357,12 @@ static func _orrery_choice(visible: Dictionary, living: Array[int], best: float)
 		return {}
 	var choice := {}
 	var top_score := best
+	# Dawn Astrolabe (version 138) refunds 1 Energy for the fight's first Orrery play, Eclipse included.
+	var astrolabe := 2.8 if _relic_ready(visible, "dawnAstrolabe") else 0.0
 	if orrery.eclipse_ready:
 		var aimed: bool = orrery.cards.any(func(card): return card.target)
 		for target in (living if aimed else [-1]):
-			var total := 2.0
+			var total := 2.0 + astrolabe
 			for card in orrery.cards:
 				var free: Dictionary = card.duplicate(true)
 				free.cost = 0
@@ -2379,7 +2381,7 @@ static func _orrery_choice(visible: Dictionary, living: Array[int], best: float)
 		var aim := -1
 		if not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]:
 			for target in (living if card.target else [-1]):
-				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3
+				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3 + astrolabe
 				if score > card_best:
 					card_best = score
 					aim = target
