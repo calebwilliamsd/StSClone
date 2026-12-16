@@ -1592,7 +1592,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_sluiceheart:
 			unit = SluiceheartModel.sluiceheart()
 		elif is_matron:
-			unit = KilnMatronModel.kiln_matron()
+			unit = _sculpted("matron", "KilnMatron")
+			if unit == null:
+				unit = KilnMatronModel.kiln_matron()
 		elif is_harp:
 			unit = MourningHarpModel.mourning_harp()
 		elif is_witness:
@@ -1643,10 +1645,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = BarnacleHulkModels.hulk()
 		elif is_clock:
-			unit = TowerClockModels.clock()
+			unit = _sculpted("clock", "BelfryClock")
+			if unit == null:
+				unit = TowerClockModels.clock()
 			belfry_clock = unit
 		elif is_bellows:
-			unit = BellowsTwinsModels.bellows(index)
+			unit = _sculpted("bellows%d" % (index % 2), ["EmberBellows", "AshBellows"][index % 2])
+			if unit == null:
+				unit = BellowsTwinsModels.bellows(index)
 		elif is_crewman:
 			unit = _sculpted("crewman%d" % (index % 2), ["DrownedDeckhand", "DrownedBosun"][index % 2])
 			if unit == null:
@@ -1664,9 +1670,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = EmberHusksModels.tender()
 		elif is_shellback:
-			unit = ReefShellbacksModels.shellback()
+			unit = _sculpted("shellback", "Shellback")
+			if unit == null:
+				unit = ReefShellbacksModels.shellback()
 		elif is_darter:
-			unit = ReefShellbacksModels.darter()
+			unit = _sculpted("darter", "ReefDarter")
+			if unit == null:
+				unit = ReefShellbacksModels.darter()
 		elif is_lull:
 			unit = _sculpted("lantern", "LullLantern")
 			if unit == null:
@@ -1705,10 +1715,14 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			unit = KilnSappersModels.bomb()
 			slag_bomb = unit
 		elif is_leech:
-			unit = BrineLeechesModels.leech()
+			unit = _sculpted("leech", "BrineLeech")
+			if unit == null:
+				unit = BrineLeechesModels.leech()
 			brine_leech = unit
 		elif is_drudge:
-			unit = BrineLeechesModels.drudge()
+			unit = _sculpted("drudge", "WrackDrudge")
+			if unit == null:
+				unit = BrineLeechesModels.drudge()
 		elif is_abbess:
 			unit = _sculpted("abbess", "HushAbbess")
 			if unit == null:
@@ -2908,6 +2922,7 @@ const GAITS := {
 	"GutterChime": "flyer", "LeadTalon": "flyer", "SlagHound": "beast",
 	"HollowCrown": "hover", "Veilwright": "hover", "LullLantern": "hover", "EchoShade": "hover",
 	"FurnaceCantor": "heavy", "KilnColossus": "heavy", "BarnacleHulk": "heavy", "ClapperBrute": "heavy",
+	"Shellback": "heavy", "WrackDrudge": "heavy", "BelfryClock": "heavy", "EmberBellows": "beast", "AshBellows": "beast", "KilnMatron": "hover",
 	"KilnTender": "heavy", "PallBearer": "heavy", "RopeToller": "heavy"
 }
 
@@ -2977,11 +2992,16 @@ func _add_aura(actor: Node3D, rig: String, height: float) -> void:
 		"KilnColossus":
 			_emit_aura(actor, Vector3(0, 2.45, 0), Color(0.66, 0.56, 0.56, 0.42), "smoke")
 			_emit_aura(actor, Vector3(0, 1.3, 0.5), EMBER, "embers", 0.45)
+		"EmberBellows", "AshBellows":
+			_emit_aura(actor, Vector3(0, 1.98, -0.16), Color(0.66, 0.58, 0.58, 0.40), "smoke")
+			_emit_aura(actor, Vector3(0, 1.94, -0.16), EMBER, "embers", 0.18)
+		"KilnMatron":
+			_emit_aura(actor, Vector3(0, 1.7, 0.35), EMBER, "embers", 0.35)
 		"KilnWorker":
 			_emit_aura(actor, Vector3(0.05, 2.05, -0.05), Color(0.66, 0.58, 0.58, 0.36), "smoke")
 		"EmberHusk", "CinderHusk", "SlagHound":
 			_emit_aura(actor, Vector3(0, height * 0.5, 0), EMBER, "embers", 0.25)
-		"DrownedAnchorite", "WreckCaptain", "DrownedDeckhand", "DrownedBosun", "KelpLurker", "BarnacleHulk":
+		"DrownedAnchorite", "WreckCaptain", "DrownedDeckhand", "DrownedBosun", "WrackDrudge", "Shellback", "KelpLurker", "BarnacleHulk":
 			_emit_aura(actor, Vector3(0, 1.0, 0.1), Color("#9fe6dc"), "drips", 0.34)
 		"HollowCrown", "Veilwright", "LullLantern", "EchoShade":
 			_emit_aura(actor, Vector3(0, 0.7, 0), Color("#a9c8ff"), "motes", 0.5)
@@ -4422,7 +4442,7 @@ func _show_leech_heal(actor_name: String, amount: int) -> void:
 		return
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var mouth := leech.find_child("Mouth", true, false) as Marker3D
+	var mouth := leech.find_child("Mouth", true, false) as Node3D
 	var to := mouth.global_position
 	var from := hero.position + Vector3(0.12, 1.1, 0.24)
 	var red := _material(LEECH_LIGHT, 0.0, 1.8)
