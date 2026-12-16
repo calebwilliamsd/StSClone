@@ -16,6 +16,7 @@ extends RefCounted
 # No arbitrary action cap is imposed on separate player-controlled commands.
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
+const RefitRelics = preload("res://scripts/refit_relics.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
 const MAX_SIPHON := 2
@@ -100,7 +101,8 @@ const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shephe
 	"steeping_jar", "spinning_top", "dinner_gong", "second_shadow", "cracked_loupe", "numbing_net", "ember_heart",
 	"glass_knuckles", "steady_drip", "sappers_ring", "pinfeather", "overcharge_coil", "stoic_mask", "spite_lens",
 	"echo_clapper", "splinter_quiver", "tolling_hammer", "shard_lens", "overheat_core", "mirror_kiln", "silk_loom", "rot_bloom",
-	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"]
+	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"] \
+	+ RefitRelics.RULES
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3

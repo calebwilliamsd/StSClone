@@ -82,8 +82,10 @@ const STAR_ORRERY_VERSION := 136
 # The Mothbinder's Chrysalis: wrap cards for a few turns and they hatch Quick, Heavy or Ghost.
 # The older Mothbinder cards leave new runs at this version.
 const MOTH_CHRYSALIS_VERSION := 137
+# The relic refit: 21 relics that did little with the rebuilt characters are replaced, and two starters change.
+const RELIC_REFIT_VERSION := 138
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := MOTH_CHRYSALIS_VERSION
+const LATEST_VERSION := RELIC_REFIT_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -133,6 +135,13 @@ static func starting_max_hp(id: String, version: int) -> int:
 		# Version 133 trims the Mothbinder again once the first boss is gentler.
 		bonus += ACT_CURVE_HP.get(id, 0)
 	return PROFILES[id].max_hp + bonus
+
+# Starting relics for a run at this version. The refit swaps the Mothbinder's and the Starreader's starters.
+static func starting_relics(id: String, version: int) -> Array:
+	var relics: Array = PROFILES[id].relics.duplicate()
+	if version >= RELIC_REFIT_VERSION:
+		relics = relics.map(func(relic): return {"spindleCharm": "mothSpindle", "dawnCompass": "dawnAstrolabe"}.get(relic, relic))
+	return relics
 
 static func available_in(id: Variant, version: int) -> bool:
 	return valid(id) and PROFILES[id].get("introduced_in", 0) <= version

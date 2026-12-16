@@ -70,12 +70,12 @@ func _initialize() -> void:
 		_check(relics[id].get("bargain", false) or relics[id].has("character"), "only bargains and character relics retire: " + id)
 		_check(not relics[id].get("starter_only", false), "starting relics stay: " + id)
 	for id in ["bankedCrucible", "spindleCharm", "dawnCompass"]:
-		_check(relics.has(id) and not relics[id].has("retired_in"), "starting relic kept: " + id)
+		_check(relics.has(id) and relics[id].get("retired_in", 1 << 30) > Characters.KINDRED_RELICS_VERSION, "starting relic kept: " + id)
 	var names := {}
 	for id in relics:
 		names[relics[id].name] = names.get(relics[id].name, 0) + 1
 	_check(names.keys().all(func(name): return names[name] == 1), "every relic name is unique")
-	_check(relics.size() == 298, "the relic list holds every version's relics (got %d)" % relics.size())
+	_check(relics.size() == 319, "the relic list holds every version's relics (got %d)" % relics.size())
 	for character in Characters.IDS:
 		var run := Run.new(42, [], 3, 0, Characters.KINDRED_RELICS_VERSION, character)
 		var pool: Array = run._available_relics()

@@ -95,7 +95,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
 		"hp": Characters.starting_max_hp(character, version), "maxHp": Characters.starting_max_hp(character, version),
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - _oath_rules.gold_penalty,
-		"relics": profile.relics.duplicate(), "potions": belt, "offers": {},
+		"relics": Characters.starting_relics(character, version), "potions": belt, "offers": {},
 		"result": null, "roomsCleared": 0
 	}
 	if version >= ECONOMY_VERSION:
