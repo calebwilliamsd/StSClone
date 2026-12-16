@@ -4,6 +4,7 @@ extends AcceptDialog
 # change is saved and applied at once.
 const Settings = preload("res://scripts/game_settings.gd")
 const Localization = preload("res://scripts/localization.gd")
+const ControlsDialog = preload("res://scripts/controls_dialog.gd")
 
 signal settings_changed(settings: Dictionary)
 
@@ -20,6 +21,7 @@ var volumes := {}
 var volume_labels := {}
 var scale_note: Label
 var updating := false
+var controls_dialog
 
 const VOLUME_NAMES := {
 	"master_volume": "SETTINGS_MASTER_VOLUME",
@@ -80,6 +82,7 @@ func _build() -> void:
 		slider.value_changed.connect(func(value: float): _change(key, roundi(value)))
 		column.add_child(slider)
 		volumes[key] = slider
+	_build_controls(column)
 	var restore := Button.new()
 	restore.text = tr("SETTINGS_RESTORE")
 	restore.pressed.connect(restore_defaults)
@@ -91,6 +94,23 @@ func _build() -> void:
 		language.add_item(Localization.display_name(code))
 	language.item_selected.connect(func(index: int): _change("language", language_codes[index]))
 	language.tooltip_text = tr("SETTINGS_LANGUAGE_NOTE")
+
+# Keys and controller buttons have their own window, opened from here.
+func _build_controls(column: VBoxContainer) -> void:
+	var heading := Label.new()
+	heading.text = "Controls"
+	column.add_child(heading)
+	var open_controls := Button.new()
+	open_controls.text = "Keys and controller…"
+	open_controls.tooltip_text = "Rebind each action to another key or controller button."
+	column.add_child(open_controls)
+	controls_dialog = ControlsDialog.new(settings_path)
+	add_child(controls_dialog)
+	open_controls.pressed.connect(controls_dialog.open)
+	controls_dialog.bindings_changed.connect(func(bindings: Dictionary):
+		settings.erase("bindings")
+		if not bindings.is_empty():
+			settings.bindings = bindings)
 
 func _picker(column: VBoxContainer, label_text: String) -> OptionButton:
 	var row := HBoxContainer.new()
@@ -138,9 +158,13 @@ func restore_defaults() -> void:
 	var was_fullscreen: bool = settings.fullscreen
 	var size_before: Vector2i = settings.resolution
 	var slot := Settings.profile_slot_of(settings)
+	var bindings: Dictionary = settings.get("bindings", {})
 	settings = Settings.defaults()
 	if slot != 1:
 		settings.profile_slot = slot
+	# Controls keep their own Restore in the Controls window.
+	if not bindings.is_empty():
+		settings.bindings = bindings
 	_commit(was_fullscreen != settings.fullscreen or size_before != settings.resolution)
 
 func _commit(display: bool) -> void:

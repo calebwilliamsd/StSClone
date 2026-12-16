@@ -12,6 +12,7 @@ const VOLUMES := {
 }
 
 const Settings = preload("res://scripts/game_settings.gd")
+const Music = preload("res://scripts/music_player.gd")
 
 var streams := {}
 var players: Array[AudioStreamPlayer] = []
@@ -47,8 +48,10 @@ func play(sound: String, pitch_spread := 0.06, volume_offset := 0.0) -> void:
 			player.play()
 			return
 
+# The music player owns the music bus when it is running, and plays this
+# same loop where a context has no track of its own.
 func start_ambience() -> void:
-	if muted or not streams.has("ambience"):
+	if muted or not streams.has("ambience") or Music.present():
 		return
 	ambience.stream = streams["ambience"]
 	ambience.volume_db = VOLUMES["ambience"]

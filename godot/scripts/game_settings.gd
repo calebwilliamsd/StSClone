@@ -2,7 +2,7 @@ class_name GameSettings
 extends RefCounted
 
 # Player settings: window, interface size, animation speed, motion, volume,
-# language and the last profile slot used.
+# controls, language and the last profile slot used.
 # They are kept apart from runs, as plain JSON, so a damaged settings file
 # never touches a save and never decodes anything but plain values.
 const DEFAULT_PATH := "user://settings.json"
@@ -16,6 +16,7 @@ const VOLUME_KEYS := ["master_volume", "music_volume", "sfx_volume"]
 const Localization = preload("res://scripts/localization.gd")
 const PROFILE_SLOTS := 3
 const MUSIC_BUS := "Music"
+const Controls = preload("res://scripts/controls.gd")
 const SFX_BUS := "SFX"
 # The smallest layout every screen is built for. A larger interface size only
 # applies where the window still holds this layout.
@@ -58,6 +59,9 @@ static func sanitize(raw: Variant) -> Dictionary:
 	for key in ["fullscreen", "reduced_motion"]:
 		if typeof(raw.get(key)) == TYPE_BOOL:
 			clean[key] = raw[key]
+	# Present only once the first-run hint has been shown.
+	if raw.get("seen_tutorial") is bool and raw.seen_tutorial:
+		clean["seen_tutorial"] = true
 	var resolution: Variant = raw.get("resolution")
 	if typeof(resolution) == TYPE_STRING:
 		resolution = parse_resolution(resolution)
@@ -81,6 +85,10 @@ static func sanitize(raw: Variant) -> Dictionary:
 	if typeof(slot) in [TYPE_INT, TYPE_FLOAT] and float(slot) == roundf(float(slot)) \
 			and int(slot) >= 1 and int(slot) <= PROFILE_SLOTS:
 		clean.profile_slot = int(slot)
+	# Changed keys and buttons. Left out entirely while every action is at its default.
+	var bindings := Controls.sanitize(raw.get("bindings"))
+	if not bindings.is_empty():
+		clean.bindings = bindings
 	return clean
 
 static func resolution_text(resolution: Vector2i) -> String:
@@ -112,6 +120,9 @@ static func load_from(path := DEFAULT_PATH) -> Dictionary:
 
 # Writes beside the file first, so a failed write leaves the old settings.
 static func save_to(settings: Dictionary, path := DEFAULT_PATH) -> bool:
+	# The first-run hint is shown once. A settings window opened before it never brings it back.
+	if not settings.get("seen_tutorial", false) and tutorial_seen(path):
+		settings = settings.merged({"seen_tutorial": true}, true)
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -174,6 +185,7 @@ static func apply(settings: Dictionary, window: Window) -> void:
 	Engine.time_scale = settings.animation_speed
 	Localization.apply(language_of(settings))
 	apply_audio(settings)
+	Controls.apply(settings.get("bindings", {}))
 	apply_scale(settings, window)
 
 # Called by each screen as it opens: loads the saved settings and applies them.
@@ -191,6 +203,15 @@ static func apply_saved(window: Window, path := DEFAULT_PATH) -> Dictionary:
 
 static func _rescale_from_file(window: Window, path: String) -> void:
 	apply_scale(load_from(path), window)
+
+# The first new run offers the How to play guide once.
+static func tutorial_seen(path := DEFAULT_PATH) -> bool:
+	return load_from(path).get("seen_tutorial", false)
+
+static func mark_tutorial_seen(path := DEFAULT_PATH) -> bool:
+	var settings := load_from(path)
+	settings.seen_tutorial = true
+	return save_to(settings, path)
 
 # F11 and the settings window both use this.
 static func set_fullscreen(enabled: bool, window: Window, path := DEFAULT_PATH) -> Dictionary:

@@ -16,6 +16,9 @@ const RouteMap = preload("res://scripts/route_map.gd")
 const RouteGuide = preload("res://scripts/route_guide.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
 const Profiles = preload("res://scripts/profiles.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Music = preload("res://scripts/music_player.gd")
+const CardText = preload("res://scripts/card_text.gd")
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
@@ -72,6 +75,9 @@ var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
 var audio
 var pause_menu
+# The first new run offers How to play once. Headless test runs skip it.
+var tutorial_hint_enabled := DisplayServer.get_name() != "headless"
+var tutorial_hint: ConfirmationDialog
 # Set by the title screen: "new" clears the saved run before starting.
 static var launch := ""
 
@@ -313,6 +319,21 @@ func _new_run() -> void:
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+	_offer_tutorial()
+
+func _offer_tutorial() -> void:
+	if not tutorial_hint_enabled or Settings.tutorial_seen(settings_path):
+		return
+	Settings.mark_tutorial_seen(settings_path)
+	if tutorial_hint == null:
+		tutorial_hint = ConfirmationDialog.new()
+		tutorial_hint.title = "New here?"
+		tutorial_hint.dialog_text = "How to play explains a run in a few short pages.\nYou can also open it later from the title screen or the pause menu."
+		tutorial_hint.ok_button_text = "Show me"
+		tutorial_hint.cancel_button_text = "Not now"
+		tutorial_hint.confirmed.connect(func(): pause_menu.how_to_play.open())
+		add_child(tutorial_hint)
+	tutorial_hint.popup_centered.call_deferred()
 
 # Starts the current run over from the first room with the same character, seed
 # and oath. The abandoned attempt is not recorded.
@@ -448,6 +469,7 @@ func _render() -> void:
 	lab_button.visible = can_reset
 	_render_route()
 	_render_room()
+	Music.request(music_context())
 
 func _render_route() -> void:
 	var names := {}
@@ -487,6 +509,17 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	battle.menu_requested.connect(pause_menu.open)
 	map_layout.hide()
 	add_child(battle)
+	Music.request(music_context())
+
+# The music for what the screen shows: the fight, the route, or the end of the run.
+func music_context() -> String:
+	if run == null:
+		return "map"
+	if run.state.result != null:
+		return "victory" if run.state.result == "victory" else "defeat"
+	if is_instance_valid(battle):
+		return Music.context_for_room(str(run.state.roomKind))
+	return "map"
 
 func _finish_battle(final_state: Dictionary) -> void:
 	var result: Dictionary = run.finish_combat(final_state)
@@ -810,17 +843,7 @@ func _card_name(entry: Variant) -> String:
 	return definition.name + ("+" if upgraded else "")
 
 func _describe_card(id: String, upgraded := false) -> String:
-	var card: Dictionary = cards[id]
-	var version: Dictionary = card.upgrade if upgraded else card
-	var tags: Array[String] = []
-	for keyword in ["exhaust", "retain", "ethereal"]:
-		if card.get(keyword, false):
-			tags.append(keyword.capitalize())
-	var details := "%d Energy · %s%s\n%s" % [version.get("cost", card.cost), card.type.capitalize(),
-		" · Neutral" if card.get("character") == Characters.NEUTRAL else "", BattleUI.effect_text(version.effects, cards)]
-	if not tags.is_empty():
-		details += "\n" + " · ".join(tags)
-	return details
+	return CardText.describe(cards, id, upgraded)
 
 func _name_list(names: Array) -> String:
 	if names.size() < 3:
@@ -1037,35 +1060,53 @@ func _render_room() -> void:
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+	_handle_action(event)
+
+# Controller buttons do the same as their keys. Keys already went through
+# _unhandled_key_input, so only other events are handled here.
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		_handle_action(event)
+
+func _handle_action(event: InputEvent) -> void:
+	if Controls.capturing or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action_pressed("pause"):
 		pause_menu.toggle()
 		get_viewport().set_input_as_handled()
 		return
-	if event.pressed and not event.echo and event.keycode == KEY_F11:
+	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
 		return
 	_steer_route(event)
 
-# Arrow keys move between open rooms, and number keys pick the room with that badge.
+# The route keys move between open rooms, and the pick keys choose the room with that badge.
 func _steer_route(event: InputEvent) -> void:
-	if not event.pressed or event.echo or run == null or run.state.phase != "route" or is_instance_valid(battle) \
+	if not event.is_pressed() or event.is_echo() or run == null or run.state.phase != "route" or is_instance_valid(battle) \
 			or not map_layout.visible:
 		return
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner is LineEdit:
 		return
 	var step := 0
-	match event.keycode:
-		KEY_LEFT, KEY_DOWN:
-			step = -1
-		KEY_RIGHT, KEY_UP:
-			step = 1
+	if event.is_action_pressed("map_left"):
+		step = -1
+	elif event.is_action_pressed("map_right"):
+		step = 1
 	if step != 0 and (owner == null or owner in route_tiles.values()):
 		if route_board.focus_route(step):
 			get_viewport().set_input_as_handled()
 		return
-	var choice: int = event.keycode - KEY_1
+	var choice := -1
+	for index in range(9):
+		if event.is_action_pressed("pick_%d" % (index + 1)):
+			choice = index
+			break
 	if choice >= 0 and choice < route_board.legal.size() and route_board.legal.size() > 1:
 		get_viewport().set_input_as_handled()
 		_enter_room(route_board.legal[choice])
+	elif owner == null and event is InputEventJoypadButton and event.is_action_pressed("confirm"):
+		# A controller has no pointer, so its first press wakes focus on the route.
+		if route_board.focus_route(0):
+			get_viewport().set_input_as_handled()

@@ -14,13 +14,43 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 
 The game opens on a title screen. **Continue** picks up the saved run and shows its character, act and HP; **New run** starts over (after a warning if a run is saved); **Settings**, **Credits** and **Quit** are there too. During a run, press Escape or choose **Menu** on the route map or combat screen to pause. The pause menu offers **Resume**, **Restart run** (the same character, seed and oath from the first room, not recorded in Records), **Settings**, **Quit to title** and **Quit game**. Every room and combat move is autosaved, so quitting never loses a run.
 
+#### How to play and Library
+
+**How to play** (on the title screen between New run and Settings, and in the pause menu) is a short guide in seven pages, turned with Back and Next: the climb and the route map, fighting (Energy, Block, intents, End turn or Space), card rarities and upgrades, relics and potions, rest sites, merchants and events, the rule-bending keywords, and the four characters. The first new run offers it once; the offer is remembered as `seen_tutorial` in `settings.json`.
+
+The **Library** (title screen and pause menu) lists everything a new run can meet at the current content version. The Cards tab filters by character and rarity, searches names and rules text, and shows each card's cost, type, rarity, text and upgraded text. The Relics tab filters by character and searches, the Potions tab shows each potion's effect and price, and the Keywords tab explains each keyword in one line.
+
 #### Profiles
 
 The title screen has three profiles. Each one keeps its own saved run and its own run history: Records, oath unlocks and achievements. Each profile button shows its run (character, act and HP), or **Empty**, and its wins. **Continue** and **New run** use the chosen profile, and the game reopens on the last profile used. **Delete profile** clears the chosen profile's run and history after a confirmation; settings are shared by all profiles and are kept. Profile 1 uses the save files from before profiles existed (`bellwrought-run.dat` and `bellwrought-ledger.dat`), so an earlier run and its records appear there; Profiles 2 and 3 use `bellwrought-run-profile2.dat`, `bellwrought-ledger-profile2.dat` and so on in the Godot user folder.
 
 ### Settings
 
-Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, separate master, music and sound effect volumes, and keys and controller buttons. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+
+#### Music
+
+A music player runs on every screen and crossfades when the game moves between the title, the route map, a fight, an elite, a boss, and the end of a run (victory or defeat). It loops, follows the **Music and ambience** volume, and keeps playing under the pause menu. The track list is the `TRACKS` table at the top of `godot/scripts/music_player.gd`: to add a track, drop an original file such as `res://assets/music/boss.ogg` into `godot/assets/music/` (the paths are already listed). A listed file that is missing is skipped.
+
+**All seven music tracks are still placeholders.** No real music has been made yet, so every context (title, map, fight, elite, boss, victory, defeat) plays the existing original ambience loop (`assets/slice/audio/ambience.wav`) in their place.
+
+#### Controls
+
+**Settings → Keys and controller…** lists every action with its keys and controller buttons. Choose **Rebind**, then press a key or a controller button; Escape backs out. A key that another action already uses is swapped with the old one, or refused with a reason when there is nothing to swap. **Restore default controls** brings back the defaults. Changes are saved in `settings.json` and apply on the next launch.
+
+| Action | Keys | Controller |
+| --- | --- | --- |
+| Confirm | Enter | A |
+| Cancel or back (cancel targeting) | Escape | B |
+| Pause menu | Escape | Start |
+| End turn | Space, E | Y |
+| Route: previous / next room | Left, Down / Right, Up | D-pad left, down / right, up |
+| Full screen | F11 | — |
+| Pick 1 to 9 (route rooms, slice cards) | 1 to 9 | — |
+
+#### Controller
+
+The title screen, pause menu, Settings and route map move by focus with the d-pad or left stick; A accepts and B backs out. On the route map, the first d-pad or A press puts focus on a room. In a fight, the first press focuses the hand: move between cards with left and right, press A to play one, and a card that needs a target moves focus to the first living enemy, where left and right choose the enemy and A plays the card. B cancels targeting, Y ends the turn and Start opens the pause menu.
 
 #### Language
 

@@ -13,6 +13,8 @@ const Icons = preload("res://scripts/slice/slice_icons.gd")
 const Text = preload("res://scripts/slice/slice_text.gd")
 const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Settings = preload("res://scripts/game_settings.gd")
+const Controls = preload("res://scripts/controls.gd")
+const Music = preload("res://scripts/music_player.gd")
 const Characters = preload("res://scripts/characters.gd")
 const OrbShader = preload("res://shaders/slice_orb.gdshader")
 const MenuScene = "res://scenes/act_screen.tscn"
@@ -132,6 +134,7 @@ func start_fight(new_seed: int) -> void:
 	_refresh_hud()
 	phase = "intro"
 	audio.start_ambience()
+	Music.request("boss")
 	if instant:
 		_begin_player_turn(true)
 		return
@@ -629,19 +632,31 @@ func _gui_input(event: InputEvent) -> void:
 				_release_hold()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
+	_handle_action(event)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		_handle_action(event)
+
+func _handle_action(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo() or Controls.capturing:
 		return
-	if event.keycode == KEY_F11:
+	var pick := -1
+	for index in range(9):
+		if event.is_action_pressed("pick_%d" % (index + 1)):
+			pick = index
+			break
+	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window())
-	elif event.keycode == KEY_ESCAPE:
+	elif event.is_action_pressed("pause") or event.is_action_pressed("cancel"):
 		if screen_overlay.visible and phase != "over":
 			_close_overlay()
 		else:
 			_cancel_hold()
-	elif event.keycode == KEY_E or event.keycode == KEY_SPACE:
+	elif event.is_action_pressed("end_turn"):
 		end_turn()
-	elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
-		var index: int = event.keycode - KEY_1
+	elif pick >= 0:
+		var index: int = pick
 		if phase == "player" and index < hand_order.size():
 			_cancel_hold()
 			held_uid = hand_order[index]

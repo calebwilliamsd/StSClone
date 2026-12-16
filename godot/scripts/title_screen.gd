@@ -8,9 +8,12 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
+const Music = preload("res://scripts/music_player.gd")
 const ActScreen = preload("res://scripts/act_screen.gd")
 const Profiles = preload("res://scripts/profiles.gd")
 const ProfilePicker = preload("res://scripts/profile_picker.gd")
+const HowToPlay = preload("res://scripts/how_to_play.gd")
+const LibraryScreen = preload("res://scripts/library_screen.gd")
 const ACT_SCENE := "res://scenes/act_screen.tscn"
 const GOLD := Color("#edcf9b")
 const CREDITS := """[center][font_size=26][color=#edcf9b]Bellwrought[/color][/font_size]
@@ -39,6 +42,8 @@ var new_confirm: ConfirmationDialog
 var credits_dialog: AcceptDialog
 var license_dialog: AcceptDialog
 var settings_dialog
+var how_to_play
+var library
 var opened_scene := ""
 
 func _ready() -> void:
@@ -54,6 +59,7 @@ func _ready() -> void:
 		save_path = Profiles.run_path(Profiles.active)
 	_build()
 	refresh()
+	Music.request("title")
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#141926"))
@@ -90,6 +96,7 @@ func _build() -> void:
 	profile_picker.slot_deleted.connect(func(_slot: int): refresh())
 	column.add_child(profile_picker)
 	for entry in [["continue", "TITLE_CONTINUE", _continue], ["new", "TITLE_NEW_RUN", _ask_new_run],
+			["help", "How to play", func(): how_to_play.open()], ["library", "Library", func(): library.open()],
 			["settings", "TITLE_SETTINGS", _open_settings], ["credits", "TITLE_CREDITS", _show_credits],
 			["quit", "TITLE_QUIT", _quit]]:
 		var button := Button.new()
@@ -135,6 +142,10 @@ func _build() -> void:
 	settings_dialog = SettingsDialog.new(settings_path)
 	settings_dialog.settings_changed.connect(_settings_changed)
 	add_child(settings_dialog)
+	how_to_play = HowToPlay.new()
+	add_child(how_to_play)
+	library = LibraryScreen.new()
+	add_child(library)
 
 # Shows Continue only when a saved run can be read, and says whose run it is.
 func refresh() -> void:
@@ -190,6 +201,6 @@ func _quit() -> void:
 	get_tree().quit()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.keycode == KEY_F11:
+	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
