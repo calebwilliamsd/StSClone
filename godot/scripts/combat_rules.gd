@@ -4855,6 +4855,10 @@ func _orrery_finish(state: Dictionary, star: Dictionary) -> void:
 	star.progress = star.pattern.size()
 	state.orrery.finished += 1
 	_log(state, "orrery_star", {"actor": state.player.name, "name": star.name, "text": star.text})
+	var lamp := _rule_relic(state, "lodestar_lamp")
+	if not lamp.is_empty() and state.player.hp > 0:
+		_log(state, "relic", {"id": lamp})
+		_gain_block(state, state.player, 6)
 	if star.boon in ["strength", "dexterity"]:
 		_give_status(state, state.player, star.boon, int(star.amount) * _orrery_star_scale(state))
 	if int(state.orrery.atlas) > 0:
@@ -4960,6 +4964,7 @@ func _orrery_command(state: Dictionary, command: Dictionary) -> void:
 				orrery.reordered = true
 				state.energy -= ORRERY_REORDER_COST
 			_log(state, "orrery_reorder", {"actor": state.player.name, "cards": orrery_shown(state).map(func(item): return _card_of(item).name)})
+			_star_relic_draw(state, "brass_gimbal", 1)
 		"orrery":
 			var index := draw.size() - 1
 			while draw[index].uid != command.uid:
@@ -4994,6 +4999,7 @@ func _orrery_command(state: Dictionary, command: Dictionary) -> void:
 			if int(orrery.black_sun) > 0 and state.result == null:
 				_hit_all(state, int(orrery.black_sun))
 				_settle(state)
+			_star_relic_draw(state, "smoked_glass", 2)
 
 # Plays a card taken from the Orrery as though it were in hand.
 func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> void:
@@ -5001,6 +5007,23 @@ func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> v
 	state.orrery.from = true
 	_play(state, {"uid": instance.uid, "target": target})
 	state.orrery.from = false
+	# Dawn Astrolabe (version 138): the first card played from the Orrery each fight, Eclipse included, refunds 1 Energy.
+	var astrolabe := _rule_relic(state, "dawn_astrolabe")
+	if not astrolabe.is_empty() and not state.relicUsed[astrolabe] and state.result == null and state.player.hp > 0:
+		state.relicUsed[astrolabe] = true
+		state.energy += 1
+		_log(state, "relic", {"id": astrolabe})
+		_log(state, "energy", {"source": astrolabe, "amount": 1})
+
+# Smoked Glass and Brass Gimbal (version 138) draw after an Eclipse or a reorder, every time.
+func _star_relic_draw(state: Dictionary, rule: String, amount: int) -> void:
+	var id := _rule_relic(state, rule)
+	if id.is_empty() or state.result != null or state.player.hp <= 0:
+		return
+	_log(state, "relic", {"id": id})
+	var before: int = state.piles.hand.size()
+	_draw(state, amount)
+	_log(state, "draw", {"source": id, "amount": state.piles.hand.size() - before})
 
 func orrery_view(state: Dictionary) -> Dictionary:
 	var orrery: Dictionary = state.orrery
