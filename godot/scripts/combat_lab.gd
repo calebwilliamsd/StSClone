@@ -849,7 +849,7 @@ func _start_fight() -> void:
 	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
 	var preset: Dictionary = LAB_DECKS[deck_picker.selected]
 	var character: String = preset.get("character", Characters.BELLKEEPER)
-	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character, true, true, true) \
+	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character, true, true, Characters.LATEST_VERSION) \
 		if preset.key == "starter" else GameContent.deck_presets()[preset.key])
 	var setup := {
 		"seed": int(seed_text),

@@ -84,9 +84,9 @@ func _pool_checks() -> void:
 			_check(not cards[id].has("retired_in") or cards[id].retired_in != Characters.BELL_TOWER_VERSION,
 				"Glasswright cards stay")
 			break
-	_check(Content.starting_deck(Characters.BELLKEEPER, true, true, true) == BellTower.starting_deck(),
+	_check(Content.starting_deck(Characters.BELLKEEPER, true, true, Characters.BELL_TOWER_VERSION) == BellTower.starting_deck(),
 		"the new starter deck")
-	_check(Content.starting_deck(Characters.BELLKEEPER, true, true, false).has("bellHammer"), "older starter deck kept")
+	_check(Content.starting_deck(Characters.BELLKEEPER, true, true, Characters.ACT_CURVE_VERSION).has("bellHammer"), "older starter deck kept")
 
 func _bell_checks(rules: Rules) -> void:
 	var state := _fight(rules)
