@@ -2988,6 +2988,8 @@ const GAITS := {
 	"FurnaceCantor": "heavy", "KilnColossus": "heavy", "BarnacleHulk": "heavy", "ClapperBrute": "heavy",
 	"Shellback": "heavy", "WrackDrudge": "heavy", "BelfryClock": "heavy", "EmberBellows": "beast", "AshBellows": "beast", "KilnMatron": "hover",
 	"MourningHarp": "hover", "RefluxSmelter": "heavy",
+	"Saltcoil": "serpent", "BrineLeech": "serpent", "ReefDarter": "serpent",
+	"TideglassCrawler": "scuttler", "BrineMimic": "scuttler",
 	"Sluiceheart": "heavy", "StillEngine": "heavy", "DrossSaint": "heavy",
 	"KilnTender": "heavy", "PallBearer": "heavy", "RopeToller": "heavy"
 }
@@ -4878,12 +4880,22 @@ func _process(delta: float) -> void:
 			torso.rotation = baseline.body_rotation + Vector3(pant * 0.008, shift * 0.02, 0.0)
 			(torso.get_node("LeftArm") as Node3D).rotation = baseline.left - Vector3(pant * 0.008, 0.0, 0.0)
 			(torso.get_node("RightArm") as Node3D).rotation = baseline.right - Vector3(pant * 0.008, 0.0, 0.0)
-		if actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME:
-			var left := torso.get_node("LeftArm") as Node3D
-			var right := torso.get_node("RightArm") as Node3D
-			left.rotation = baseline.left + Vector3(0.0, 0.0, sway * 0.065)
-			right.rotation = baseline.right - Vector3(0.0, 0.0, sway * 0.065)
-		elif actor == lockwarden:
+		elif gait == "serpent" and not reduced_motion:
+			# The whole length weaves from its coils.
+			var weave: float = sin(elapsed * 1.25 + baseline.position.x) * baseline.idle
+			var reach: float = sin(elapsed * 2.5 + baseline.position.x) * baseline.idle
+			torso.rotation = baseline.body_rotation + Vector3(reach * 0.022, weave * 0.11, weave * 0.050)
+		elif gait == "scuttler" and not reduced_motion:
+			# Crabs hold still, then skitter a step to one side with their claws up.
+			var count := floorf(elapsed * 0.55 + baseline.position.x)
+			var part := fposmod(elapsed * 0.55 + baseline.position.x, 1.0)
+			var stepping := smoothstep(0.0, 0.22, part)
+			var patter: float = absf(sin(part * 60.0)) * (1.0 - stepping)
+			torso.position = baseline.body + Vector3(0.0, patter * 0.022, lerpf(_glance(count - 1.0), _glance(count), stepping) * 0.09) * baseline.idle
+			torso.rotation.z = baseline.body_rotation.z + patter * 0.018 * baseline.idle
+			(torso.get_node("LeftArm") as Node3D).rotation = baseline.left + Vector3(-0.10 * (1.0 - stepping), 0.0, sway * 0.065) * baseline.idle
+			(torso.get_node("RightArm") as Node3D).rotation = baseline.right - Vector3(0.10 * (1.0 - stepping), 0.0, sway * 0.065) * baseline.idle
+		if actor == lockwarden:
 			var ram := torso.get_node("RightArm") as Node3D
 			ram.rotation = baseline.right + Vector3(sway * 0.022, 0.0, sway * 0.034)
 		elif actor == slagwright:
@@ -4902,6 +4914,9 @@ func _process(delta: float) -> void:
 				head.rotation += Vector3(0.0, turn * 0.42, turn * 0.12) * baseline.idle
 			elif gait == "beast" and not reduced_motion:
 				head.rotation += Vector3(sin(elapsed * 6.4 + baseline.position.x * 3.0) * 0.030, shift * 0.10, 0.0)
+			elif gait == "serpent" and not reduced_motion:
+				# The head stays level and fixed on its prey while the neck moves.
+				head.rotation -= Vector3(0.0, 0.11, 0.050) * sin(elapsed * 1.25 + baseline.position.x) * baseline.idle
 		var mantle: Node3D = baseline.mantle
 		if mantle != null:
 			mantle.rotation.z = sway * 0.042
