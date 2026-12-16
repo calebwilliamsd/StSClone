@@ -3434,7 +3434,7 @@ func setup_error(options: Dictionary) -> String:
 	if not _natural(options.get("enemyStartBlock", 0)):
 		return "Invalid opening enemy Block"
 	var hp_percent: Variant = options.get("enemyHpPercent", 100)
-	if not _natural(hp_percent) or hp_percent < 100 or hp_percent > 400:
+	if not _natural(hp_percent) or hp_percent < 100 or hp_percent > 600:
 		return "Invalid enemy HP percent"
 	if not _natural(options.get("playerStartWeak", 0)):
 		return "Invalid opening player Weak"

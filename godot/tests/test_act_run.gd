@@ -476,7 +476,6 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			if not run.choose_boss_reward("boss%d" % pick).ok:
 				all_actions_ok = false
 				break
-			continue
 		if run.state.phase == "boss_reward":
 			var choice := "heal" if run.state.offers.heal >= 8 else "cache"
 			if planner != null:

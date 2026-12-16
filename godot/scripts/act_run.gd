@@ -31,6 +31,16 @@ const ACT_ENEMY_ATTACK_EXTRA := [0, 1, 4]
 # Version 140 enemies, which also carry traits, are tougher again in every act.
 const TRAIT_ENEMY_HP_PERCENT := [135, 190, 255]
 const TRAIT_ENEMY_ATTACK_EXTRA := [2, 3, 6]
+# Version 141 boss relics make the second and third acts far easier, so those acts are tougher again. The relics
+# differ in strength from hero to hero, so each hero's later acts are tuned to about the same Pilgrim win rate.
+const BOSS_RELIC_ENEMY_HP_PERCENT := {
+	"bellkeeper": [135, 300, 480], "glasswright": [135, 330, 500],
+	"mothbinder": [135, 200, 280], "starreader": [135, 380, 600],
+}
+const BOSS_RELIC_ENEMY_ATTACK_EXTRA := {
+	"bellkeeper": [2, 3, 6], "glasswright": [2, 3, 6],
+	"mothbinder": [2, 3, 6], "starreader": [2, 6, 9],
+}
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -748,6 +758,9 @@ func combat_options() -> Dictionary:
 			hp_percent = TRAIT_ENEMY_HP_PERCENT[trait_index]
 			attack_extra = TRAIT_ENEMY_ATTACK_EXTRA[trait_index]
 			options["enemyTraits"] = true
+			if state.version >= BossRelics.VERSION:
+				hp_percent = BOSS_RELIC_ENEMY_HP_PERCENT[character_id()][trait_index]
+				attack_extra = BOSS_RELIC_ENEMY_ATTACK_EXTRA[character_id()][trait_index]
 		options["enemyHpPercent"] = hp_percent
 		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
