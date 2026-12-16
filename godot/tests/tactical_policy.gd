@@ -27,6 +27,9 @@ static func choose(visible: Dictionary) -> Dictionary:
 	var fuse := _crucible_fuse(visible, false)
 	if not fuse.is_empty():
 		return fuse
+	var hatch := _hatch_choice(visible)
+	if not hatch.is_empty():
+		return hatch
 
 	var best := -1000000.0
 	var action := {}
@@ -76,6 +79,9 @@ static func choose(visible: Dictionary) -> Dictionary:
 	var late_fuse := _crucible_fuse(visible, true)
 	if not late_fuse.is_empty():
 		return late_fuse
+	var wrap := _wrap_choice(visible)
+	if not wrap.is_empty():
+		return wrap
 	if visible.get("potionsRemaining", 1) == 0:
 		return {"type": "end"}
 	var closing := _closing_brew(visible, living)
@@ -668,6 +674,11 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		steps.append({"effect": {"kind": "bell_tone", "tone": Rules.peal_tone(card.type), "amount": 1}, "target": target})
 	# The Crucible: tints add to plain damage and Block, and Heat that reaches 10 vents.
 	var crucible: Dictionary = _crucible_prepare(steps, visible)
+	# The Chrysalis: a Ghost resolves its effects again.
+	var chrysalis: Dictionary = visible.get("chrysalis", {}).duplicate(true)
+	if card.get("form", "") == "ghost" and card.type != "power":
+		for _repeat in range(2 if int(chrysalis.get("long_night", 0)) > 0 else 1):
+			steps.append_array(card.effects.map(func(effect): return {"effect": effect, "target": target}))
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
 		var effect: Dictionary = step.effect
@@ -675,6 +686,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		cursor += 1
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"chrysalis":
+				score += _chrysalis_step(effect, effect_target, chrysalis, card, visible, enemies, steps, cursor)
 			"bell", "bell_tone":
 				score += _bell_step(effect, effect_target, bell, card, visible, steps, cursor)
 			"crucible":
@@ -2392,3 +2405,124 @@ static func _orrery_choice(visible: Dictionary, living: Array[int], best: float)
 						order.append(other.uid)
 				choice = {"score": gain, "action": {"type": "reorder", "order": order}}
 	return choice
+# --- The Chrysalis ---------------------------------------------------------------------------------
+# Steady value of a Chrysalis power for the rest of a fight.
+const CHRYSALIS_MOD_VALUES := {"restless": 3.0, "swarm": 2.2, "deep_sleep": 2.0, "ghost_keep": 2.5, "feast": 4.0,
+	"long_night": 5.0, "puppeteer": 0.9, "silkmother": 6.0, "eater": 4.0}
+
+static func _wrappable(card: Dictionary) -> bool:
+	return card.type in ["attack", "skill"] and not card.get("unplayable", false)
+
+# Scores one Chrysalis step. Damage and Block it makes are queued as ordinary steps.
+static func _chrysalis_step(effect: Dictionary, target: int, chrysalis: Dictionary, card: Dictionary, visible: Dictionary,
+		enemies: Array, steps: Array, cursor: int) -> float:
+	var slots: Array = chrysalis.get("slots", [])
+	match effect.op:
+		"dream":
+			var doubled: int = effect.amount * (2 if int(chrysalis.get("eater", 0)) > 0 else 1)
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": doubled}], target)
+		"block_wrapped":
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount + int(effect.bonus) * slots.size()}], target)
+		"attack_wrapped":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * slots.size()}], target)
+		"attack_hatched":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * int(chrysalis.get("hatched", 0))}], target)
+		"if_hatched":
+			if int(chrysalis.get("hatched_turn", 0)) > 0:
+				_insert_effects(steps, cursor, effect.effects, target)
+		"if_stolen":
+			if chrysalis.get("stolen_turn", false):
+				_insert_effects(steps, cursor, effect.effects, target)
+		"if_intent":
+			var aimed: Dictionary = enemies[target]
+			if aimed.hp > 0 and aimed.intent != null and _direct_attack(aimed.intent) and not aimed.get("slumber", false):
+				_insert_effects(steps, cursor, effect.effects, target)
+	if chrysalis.is_empty():
+		return 0.0
+	var free: int = Rules.CHRYSALIS_SLOTS - slots.size()
+	var alive: int = enemies.filter(func(enemy): return enemy.hp > 0).size()
+	var on_hatch: float = float(chrysalis.get("swarm", 0)) * alive * 0.9 \
+		+ (2.0 if int(chrysalis.get("restless", 0)) > 0 and not chrysalis.get("restless_used", false) else 0.0)
+	match effect.op:
+		"silk":
+			var others: int = visible.hand.filter(func(other): return other.uid != card.uid and _wrappable(other)).size()
+			return effect.amount * (1.8 if free > 0 and others > 0 else 0.6)
+		"wrap_self":
+			if free > 0:
+				slots.append({"age": 0})
+				return 2.0
+		"head_start":
+			return 0.8
+		"age":
+			return 1.4 * slots.size() * effect.amount
+		"hatch_oldest":
+			if not slots.is_empty():
+				slots.pop_front()
+				return 2.5 + on_hatch
+		"hatch_all":
+			var count := slots.size()
+			slots.clear()
+			return count * (4.0 + on_hatch)
+		"net":
+			var aimed: Dictionary = enemies[target]
+			if free <= 0 or aimed.hp <= 0 or aimed.intent == null or not _direct_attack(aimed.intent) or aimed.get("slumber", false):
+				return 0.0
+			var stolen := int(aimed.intent.amount) * int(aimed.intent.get("hits", 1))
+			if stolen > effect.amount:
+				return 0.0
+			aimed["slumber"] = true
+			slots.append({"age": 0})
+			return 1.0 + stolen * 0.45
+		"mod":
+			var fight_left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+			var value: float = CHRYSALIS_MOD_VALUES.get(effect.mod, 2.0) * effect.amount
+			if int(chrysalis.get(effect.mod, 0)) > 0 and effect.mod in ["feast", "long_night", "eater", "puppeteer"]:
+				value = 0.0
+			return value * (1.0 if fight_left > 40 else 0.4)
+	return 0.0
+
+# Hatch at the start of the turn: Heavy and Ghost cards always, Quick ones when hatching pays now.
+static func _hatch_choice(visible: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = visible.get("chrysalis", {})
+	if chrysalis.is_empty() or visible.hand.size() >= 10:
+		return {}
+	var slots: Array = chrysalis.slots
+	var spare: int = int(visible.energy) - visible.hand.filter(func(card): return not card.get("unplayable", false)) \
+		.reduce(func(total, card): return total + int(card.cost), 0)
+	var eager: bool = int(chrysalis.swarm) > 0 or (int(chrysalis.restless) > 0 and not chrysalis.restless_used) \
+		or spare > 0 or (slots.size() >= Rules.CHRYSALIS_SLOTS and int(chrysalis.silk) > 0)
+	for index in range(slots.size()):
+		var slot: Dictionary = slots[index]
+		if int(slot.age) < 1:
+			continue
+		if slot.form in ["heavy", "ghost"] and int(chrysalis.long_night) == 0:
+			return {"type": "hatch", "slot": index}
+		if slot.form == "ghost":
+			return {"type": "hatch", "slot": index}
+		if slot.form == "heavy" and int(chrysalis.long_night) > 0 and slot.card != Rules.STOLEN_DREAM:
+			continue
+		if slot.form == "heavy" or slot.card == Rules.STOLEN_DREAM or eager or int(slot.cost) >= 2:
+			return {"type": "hatch", "slot": index}
+	return {}
+
+# Before ending the turn, wrap the strongest card left in hand while a wrap is ready.
+static func _wrap_choice(visible: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = visible.get("chrysalis", {})
+	if chrysalis.is_empty() or not chrysalis.get("can_wrap", false):
+		return {}
+	var best := 0.5
+	var chosen := -1
+	for card in visible.hand:
+		if not _wrappable(card) or card.get("form", "") == "ghost" \
+				or (card.get("form", "") == "heavy" and int(chrysalis.long_night) == 0):
+			continue
+		var value := float(card.cost) * 1.5 + (0.0 if card.get("form", "") == "quick" else 1.0)
+		for effect in card.effects:
+			if effect.kind in ["attack", "area", "block"]:
+				value += float(effect.amount) * effect.get("hits", 1) * (0.5 if effect.kind == "area" else 0.25)
+			elif effect.kind == "chrysalis" and effect.op in ["attack_wrapped", "block_wrapped", "attack_hatched", "dream"]:
+				value += float(effect.amount) * 0.3
+		if value > best:
+			best = value
+			chosen = card.uid
+	return {} if chosen < 0 else {"type": "wrap", "uid": chosen}

@@ -79,8 +79,11 @@ const GLASS_CRUCIBLE_VERSION := 135
 # The Starreader's Orrery: the top three cards of the draw pile are face up and can be played or reordered,
 # matching costs Eclipse, and each fight shows three Constellations. The older Starreader cards leave new runs.
 const STAR_ORRERY_VERSION := 136
+# The Mothbinder's Chrysalis: wrap cards for a few turns and they hatch Quick, Heavy or Ghost.
+# The older Mothbinder cards leave new runs at this version.
+const MOTH_CHRYSALIS_VERSION := 137
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := STAR_ORRERY_VERSION
+const LATEST_VERSION := MOTH_CHRYSALIS_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -101,8 +104,8 @@ const PROFILES := {
 	},
 	MOTHBINDER: {
 		"name": "The Mothbinder", "label": "Mothbinder", "max_hp": 62, "relics": ["spindleCharm"],
-		"starter_basics": ["mothNick", "mothGuard"], "introduced_in": MOTHBINDER_VERSION,
-		"description": "Sequence attacks and skills. Follow effects reward the immediately preceding card this turn."
+		"starter_basics": ["mothNick", "mothGuard", "wingJab", "silkGuard"], "introduced_in": MOTHBINDER_VERSION,
+		"description": "Wrap cards in the Chrysalis. The longer they wait, the stronger they hatch."
 	},
 	STARREADER: {
 		"name": "The Starreader", "label": "Starreader", "max_hp": 61, "relics": ["dawnCompass"],

@@ -4,6 +4,7 @@ extends RefCounted
 const CardRevisions = preload("res://scripts/card_revisions.gd")
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
 const BellTowerCards = preload("res://scripts/bell_tower_cards.gd")
+const ChrysalisCards = preload("res://scripts/chrysalis_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
 const CrucibleCards = preload("res://scripts/crucible_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
@@ -136,7 +137,11 @@ static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 	var mothbinder := MothbinderCards.cards()
 	for id in mothbinder:
 		mothbinder[id]["character"] = Characters.MOTHBINDER
+		# The Chrysalis (version 137) replaces every earlier Mothbinder card in new runs. Old saves keep theirs.
+		if mothbinder[id].type in ["attack", "skill", "power"] and not mothbinder[id].get("combat_only", false):
+			mothbinder[id]["retired_in"] = Characters.MOTH_CHRYSALIS_VERSION
 	starter.merge(mothbinder)
+	starter.merge(ChrysalisCards.cards())
 	var starreader := StarreaderCards.cards()
 	for id in starreader:
 		starreader[id]["character"] = Characters.STARREADER
@@ -223,6 +228,8 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 	if character == Characters.GLASSWRIGHT:
 		return CrucibleCards.starting_deck() if version >= Characters.GLASS_CRUCIBLE_VERSION else GlasswrightCards.starting_deck()
 	if character == Characters.MOTHBINDER:
+		if version >= Characters.MOTH_CHRYSALIS_VERSION:
+			return ChrysalisCards.starting_deck()
 		return MothbinderCards.starting_deck(tideworks_starter)
 	if character == Characters.STARREADER:
 		return OrreryCards.starting_deck() if version >= Characters.STAR_ORRERY_VERSION else StarreaderCards.starting_deck(ringfall_starter)

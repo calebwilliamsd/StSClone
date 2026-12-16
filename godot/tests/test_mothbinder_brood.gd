@@ -44,7 +44,7 @@ func _initialize() -> void:
 	var cards := Content.cards(Characters.KINDRED_RELICS_VERSION)
 	var rules := Rules.new(cards)
 	_check("the reworked cards are valid", rules.validation_error.is_empty())
-	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false) and id not in ["mothNick", "mothGuard"])
+	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false) and id not in ["mothNick", "mothGuard"] and cards[id].get("introduced_in", 0) < Characters.MOTH_CHRYSALIS_VERSION)
 	var counts := {"common": 0, "uncommon": 0, "rare": 0}
 	for id in owned:
 		counts[cards[id].rarity] += 1
