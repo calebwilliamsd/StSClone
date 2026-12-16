@@ -113,6 +113,13 @@ static func enemy_died(rules, state: Dictionary, enemy: Dictionary, index: int) 
 		for module in MODULES:
 			module.enemy_died(rules, state, enemy, index)
 
+# Damage group: a hook at the top of combat_rules._damage, so a boss relic can change damage before it lands.
+static func damage_scale(rules, state: Dictionary, defender: Dictionary, amount: int, target_index: int,
+		bypass_block: bool, source: String, burning: String) -> int:
+	if not active(state):
+		return amount
+	return DamageGroup.damage_scale(rules, state, defender, amount, target_index, bypass_block, source, burning)
+
 static func turn_end(rules, state: Dictionary) -> void:
 	if active(state):
 		for module in MODULES:
