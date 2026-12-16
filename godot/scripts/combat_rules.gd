@@ -693,6 +693,8 @@ func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
 
 func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index: int,
 		bypass_block := false, source := "", burning := "") -> void:
+	# Damage group boss relics may change the amount before it lands.
+	amount = BossRelics.damage_scale(self, state, defender, amount, target_index, bypass_block, source, burning)
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
 	if target_index >= 0 and defender.has("stoke") and source == state.player.name:
