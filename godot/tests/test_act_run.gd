@@ -718,6 +718,14 @@ func _initialize() -> void:
 		and passage.state == passage_before)
 	_check("campaign boss clears current region", _finish_fast(passage)
 		and passage.state.phase == "boss_reward")
+	_check("beating an act's boss heals to full from version 139",
+		passage.state.version >= Characters.ACT_HEAL_VERSION
+		and passage.state.hp == passage.state.maxHp and passage.state.offers.heal == 0)
+	var old_passage := Run.new(42, [], 3, 0, Characters.RELIC_REFIT_VERSION)
+	_check("older runs reach their first boss", _reach_kind(old_passage, "boss") and _finish_fast(old_passage)
+		and old_passage.state.phase == "boss_reward")
+	_check("older runs keep the capped passage heal", old_passage.state.offers.heal
+		== mini(24, old_passage.state.maxHp - old_passage.state.hp))
 	var previous_deck: Array = passage.state.deck.duplicate(true)
 	var previous_gold: int = passage.state.gold
 	_check("act transition preserves deck and gold", passage.choose_boss_reward("cache").ok

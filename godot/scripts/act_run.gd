@@ -806,6 +806,9 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 				_win_campaign()
 		else:
 			state.gold += 35
+			if state.version >= Characters.ACT_HEAL_VERSION:
+				# From version 139 the hero walks into each new act at full HP, so the passage's heal has nothing left to give.
+				state.hp = state.maxHp
 			var recovery: int = 24 - _oath_rules.passage_heal_penalty
 			state["offers"] = {"relic": _relic_offer(), "heal": mini(recovery, state.maxHp - state.hp)}
 			var bargain: Variant = _bargain_offer()

@@ -84,8 +84,10 @@ const STAR_ORRERY_VERSION := 136
 const MOTH_CHRYSALIS_VERSION := 137
 # The relic refit: 21 relics that did little with the rebuilt characters are replaced, and two starters change.
 const RELIC_REFIT_VERSION := 138
+# Beating an act's boss heals the hero to full before the next act.
+const ACT_HEAL_VERSION := 139
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := RELIC_REFIT_VERSION
+const LATEST_VERSION := ACT_HEAL_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

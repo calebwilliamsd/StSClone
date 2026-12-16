@@ -1321,8 +1321,12 @@ func _render_room() -> void:
 		"boss_reward":
 			phase_heading.text = "The passage opens"
 			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()
-			_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
-				"", offers.heal > 0, func(canvas, center): Icons.heart(canvas, center, 50))
+			if state.version >= Characters.ACT_HEAL_VERSION:
+				# The hero is already back to full HP, so the passage offers no heal.
+				room_description.text = "%s falls. You recover to full HP and find 35 gold. Choose one reward before crossing." % run.boss_name()
+			else:
+				_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
+					"", offers.heal > 0, func(canvas, center): Icons.heart(canvas, center, 50))
 			if offers.relic == null:
 				_action("Take 35 gold", func(): _choose(run.choose_boss_reward.bind("cache")))
 			else:
