@@ -200,7 +200,7 @@ func _fuse_checks(rules: Rules) -> void:
 
 	# Powers cannot be fused, and the Fuse needs its Energy.
 	state = _fight(rules)
-	first = _give(rules, state, "lehr")
+	first = _give(rules, state, "temperedHand")
 	second = _give(rules, state, "blowpipe")
 	state.energy = 3
 	_check(not _fuse(rules, state, first, second).ok, "a Power cannot be fused")
@@ -216,7 +216,7 @@ func _fuse_checks(rules: Rules) -> void:
 	state.energy = 0
 	_check(_fuse(rules, state, first, second).ok and state.energy == 0, "Gather Batch: the next Fuse costs 0")
 
-	# Glass Hammer hits for 18 inside a fused card; Rough Cast for 11.
+	# Glass Hammer hits for 40 inside a fused card; Rough Cast for 24.
 	state = _fight(rules)
 	first = _give(rules, state, "glassHammer")
 	second = _give(rules, state, "roughCast")
@@ -226,7 +226,29 @@ func _fuse_checks(rules: Rules) -> void:
 	_check(rules._card_of(hammer).cost == 3, "Glass Hammer + Rough Cast costs 3")
 	before = _enemy_hp(state)
 	_play(rules, state, hammer)
-	_check(before - _enemy_hp(state) == 20 + 13, "fused Glass Hammer 18 and Rough Cast 11, each +2 red: %d" % (before - _enemy_hp(state)))
+	_check(before - _enemy_hp(state) == 42 + 26, "fused Glass Hammer 40 and Rough Cast 24, each +2 red: %d" % (before - _enemy_hp(state)))
+
+	# The furnace keeps every tint until the fight ends: a second Fuse adds blue beside red.
+	state = _fight(rules)
+	state.piles.hand.clear()
+	_give_and_play(rules, state, "secondFiring")
+	_check(state.crucible.fuses == 2 and state.crucible.free == 1, "Second Firing: another Fuse, and it is free")
+	first = _give(rules, state, "blowpipe")
+	second = _give(rules, state, "blowpipe")
+	state.energy = 3
+	_fuse(rules, state, first, second)
+	_check(state.energy == 3, "the free Fuse costs nothing")
+	first = _give(rules, state, "glaze")
+	second = _give(rules, state, "glaze")
+	_fuse(rules, state, first, second)
+	_check(Rules.crucible_has_tint(state.crucible, "red") and Rules.crucible_has_tint(state.crucible, "blue")
+		and Rules.crucible_tints(state.crucible) == 2, "red and blue are both held")
+	before = _enemy_hp(state)
+	_give_and_play(rules, state, "blowpipe")
+	_check(before - _enemy_hp(state) == 8, "red still adds 2 after the blue Fuse")
+	block = state.player.block
+	_give_and_play(rules, state, "glaze")
+	_check(state.player.block - block == 7, "blue adds 2")
 
 	# A fused card keeps working after a replay of the same commands.
 	state = _fight(rules)
@@ -243,17 +265,34 @@ func _fuse_checks(rules: Rules) -> void:
 	_check(seen.has("crucible") and seen.crucible.fuses == 0 and seen.crucible.has("fuse_cost"), "the view shows the Crucible")
 
 func _card_checks(rules: Rules) -> void:
-	# Thermal Shock deals 2 per Heat and spends it; Heat Sink turns Heat into Block.
+	# Thermal Shock deals 4 per Heat and spends it; Slack Tub turns Heat into Block.
 	var state := _fight(rules)
 	state.player.heat = 6
 	var before := _enemy_hp(state)
 	_give_and_play(rules, state, "thermalShock")
-	_check(before - _enemy_hp(state) == 12 and state.player.heat == 0, "Thermal Shock: 12 from 6 Heat")
+	_check(before - _enemy_hp(state) == 5 + 24 and state.player.heat == 0, "Thermal Shock: 5 + 4 per Heat from 6 Heat")
 	state = _fight(rules)
 	state.player.heat = 5
 	var block: int = state.player.block
-	_give_and_play(rules, state, "heatSink")
-	_check(state.player.block - block == 8 and state.player.heat == 0, "Heat Sink: 5 Heat + 3 Block")
+	_give_and_play(rules, state, "slackTub")
+	_check(state.player.block - block == 6 + 10 and state.player.heat == 0, "Slack Tub: 6 + 2 per Heat from 5 Heat")
+
+	# Heat spenders pay only with enough Heat.
+	state = _fight(rules)
+	state.player.heat = 3
+	before = _enemy_hp(state)
+	_give_and_play(rules, state, "emberGlass")
+	_check(before - _enemy_hp(state) == 18 and state.player.heat == 1, "Ember Glass: 10 + 8 for 2 Heat")
+	before = _enemy_hp(state)
+	_give_and_play(rules, state, "emberGlass")
+	_check(before - _enemy_hp(state) == 10 and state.player.heat == 1, "Ember Glass: 10 without the Heat")
+	block = state.player.block
+	state.player.heat = 3
+	_give_and_play(rules, state, "firebrick")
+	_check(state.player.block - block == 14 + 9 and state.player.heat == 0, "Firebrick: 14 + 9 for 3 Heat")
+	block = state.player.block
+	_give_and_play(rules, state, "flux")
+	_check(state.player.block - block == 9, "Flux: 9 without the Heat")
 
 	# Cooling Bath spends 3 Heat for Energy and a card.
 	state = _fight(rules)
@@ -280,16 +319,16 @@ func _card_checks(rules: Rules) -> void:
 	_check(state.player.heat == 5, "Furnace Heart keeps 5 Heat: %d" % state.player.heat)
 	_check(state.player.block == 6 and state.piles.hand.size() == hand + 2, "Lingering Glow: 6 Block and a card")
 
-	# Banked Coals adds Heat at the start of each turn.
+	# Ember Bed adds Heat at the start of each turn.
 	state = _fight(rules, DECK, 500)
-	_give_and_play(rules, state, "bankedCoals")
+	_give_and_play(rules, state, "emberBed")
 	var heat: int = state.player.heat
 	rules.dispatch(state, {"type": "end"})
-	_check(state.player.heat == heat + 2, "Banked Coals: +2 Heat at turn start")
+	_check(state.player.heat == heat + 3, "Ember Bed: +3 Heat at turn start")
 
-	# Lehr makes fused cards cheaper, Magnum Opus returns the first one each turn.
+	# Tempered Hand gives Strength for each Fuse, Magnum Opus returns the first fused card each turn.
 	state = _fight(rules)
-	_give_and_play(rules, state, "lehr")
+	_give_and_play(rules, state, "temperedHand")
 	_give_and_play(rules, state, "magnumOpus")
 	_check(state.crucible.fuses == 2, "Magnum Opus adds a Fuse")
 	var first := _give(rules, state, "blowpipe")
@@ -297,7 +336,7 @@ func _card_checks(rules: Rules) -> void:
 	state.energy = 9
 	_fuse(rules, state, first, second)
 	var fused: Dictionary = state.piles.hand.filter(func(item): return item.has("fused"))[0]
-	_check(rules._card_of(fused).cost == 1, "Lehr: the fused card costs 1")
+	_check(rules._card_of(fused).cost == 2 and int(state.player.status.get("strength", 0)) == 2, "Tempered Hand: a Fuse gives 2 Strength")
 	_play(rules, state, fused)
 	_check(state.piles.hand.any(func(item): return item.uid == fused.uid), "Magnum Opus returns the fused card")
 	_play(rules, state, fused)
@@ -313,39 +352,39 @@ func _card_checks(rules: Rules) -> void:
 	state.piles.hand.clear()
 	for id in ["blowpipe", "glaze", "roughCast"]:
 		_give(rules, state, id)
-	_give(rules, state, "lehr")
+	_give(rules, state, "temperedHand")
 	_give_and_play(rules, state, "millefiori")
 	var melded: Array = state.piles.hand.filter(func(item): return item.has("fused"))
 	_check(melded.size() == 1 and state.piles.hand.size() == 2, "Millefiori leaves one fused card and the Power")
 	_check(rules._card_of(melded[0]).cost == 1 and state.crucible.fuses == 1, "Millefiori: 3 costs 1, and the Fuse is kept")
 	_check(state.crucible.tint == "gold", "a mixed hand tints gold")
 
-	# Tints: panes, Prism Cut, Leadline, Rose Window, Deep Stain, Kaleidoscope.
+	# Tints: panes, Prism Cut, Leadline, Oculus, Deep Stain, Kaleidoscope.
 	state = _fight(rules)
 	before = _enemy_hp(state)
 	_give_and_play(rules, state, "redPane")
-	_check(before - _enemy_hp(state) == 7, "Red Pane: 7 without red")
+	_check(before - _enemy_hp(state) == 14, "Red Pane: 14 without red")
 	_give_and_play(rules, state, "leadline")
-	_check(state.crucible.tint == "red", "Leadline tints an untinted furnace red")
+	_check(state.crucible.tint == "red" and Rules.crucible_tints(state.crucible) == 1, "Leadline tints an untinted furnace red")
 	before = _enemy_hp(state)
 	_give_and_play(rules, state, "redPane")
-	_check(before - _enemy_hp(state) == 12, "Red Pane: 7 + 3 + red 2")
+	_check(before - _enemy_hp(state) == 22, "Red Pane: 14 + 6 + red 2")
 	_give_and_play(rules, state, "leadline")
-	_check(state.crucible.tint == "blue", "Leadline turns red to blue")
+	_check(Rules.crucible_has_tint(state.crucible, "red") and Rules.crucible_has_tint(state.crucible, "blue"), "Leadline adds blue beside red")
 	block = state.player.block
 	_give_and_play(rules, state, "bluePane")
-	_check(state.player.block - block == 11, "Blue Pane: 6 + 3 + blue 2")
+	_check(state.player.block - block == 21, "Blue Pane: 13 + 6 + blue 2")
 	_give_and_play(rules, state, "deepStain")
 	block = state.player.block
 	_give_and_play(rules, state, "glaze")
 	_check(state.player.block - block == 9, "Deep Stain: blue gives 4")
-	_give_and_play(rules, state, "roseWindow")
+	_give_and_play(rules, state, "oculus")
 	before = _enemy_hp(state)
 	_give_and_play(rules, state, "prismCut")
-	_check(before - _enemy_hp(state) == 6 + 9 + 4, "Rose Window: Prism Cut counts 3 tints, red doubled")
+	_check(before - _enemy_hp(state) == 12 + 18 + 4, "Oculus: Prism Cut counts 3 tints, red doubled")
 	before = _enemy_hp(state)
 	_give_and_play(rules, state, "kaleidoscope")
-	_check(before - _enemy_hp(state) == (3 + 12 + 4) * _alive(state), "Kaleidoscope: 3 + 4 per tint seen to all")
+	_check(before - _enemy_hp(state) == (6 + 18 + 4) * _alive(state), "Kaleidoscope: 6 + 6 per tint to all")
 
 	# Maker's Mark counts Fuses.
 	state = _fight(rules)
@@ -355,13 +394,12 @@ func _card_checks(rules: Rules) -> void:
 	_fuse(rules, state, first, second)
 	before = _enemy_hp(state)
 	_give_and_play(rules, state, "makersMark")
-	_check(before - _enemy_hp(state) == 9, "Maker's Mark: 5 + 4 per Fuse")
+	_check(before - _enemy_hp(state) == 19, "Maker's Mark: 12 + 7 per Fuse")
 
-	# Hot Join at 5+ Heat gives a free extra Fuse.
+	# Gather Batch adds a free Fuse.
 	state = _fight(rules)
-	state.player.heat = 3
-	_give_and_play(rules, state, "hotJoin")
-	_check(state.crucible.fuses == 2 and state.crucible.free == 1, "Hot Join at 5 Heat: another free Fuse")
+	_give_and_play(rules, state, "gatherBatch")
+	_check(state.crucible.fuses == 2 and state.crucible.free == 1, "Gather Batch: another Fuse, and it is free")
 
 	# Every card in the pool can be played without errors.
 	for id in Crucible.cards():

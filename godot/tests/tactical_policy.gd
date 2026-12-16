@@ -1995,7 +1995,7 @@ static func _closing_brew(visible: Dictionary, living: Array[int]) -> Dictionary
 
 # --- The Glasswright's Crucible --------------------------------------------------------------------
 # Steady value of a Crucible power for the rest of a fight.
-const CRUCIBLE_MOD_VALUES := {"lehr": 4.0, "deep": 4.0, "rose": 9.0, "magnum": 6.0, "annealed": 7.0, "heart": 5.0,
+const CRUCIBLE_MOD_VALUES := {"tempered": 4.0, "deep": 4.0, "oculus": 9.0, "magnum": 3.5, "annealed": 7.0, "heart": 5.0,
 	"glow": 5.0, "coals": 2.2}
 
 static func _fight_left(visible: Dictionary) -> float:
@@ -2074,9 +2074,6 @@ static func _crucible_step(effect: Dictionary, target: int, crucible: Dictionary
 		"if_tint":
 			if Rules.crucible_has_tint(crucible, effect.tint):
 				_insert_tinted(steps, cursor, effect.effects, target, crucible)
-		"if_heat":
-			if heat >= amount:
-				_insert_tinted(steps, cursor, effect.effects, target, crucible)
 		"cool":
 			if heat >= amount:
 				crucible.heat_now = heat - amount
@@ -2093,6 +2090,8 @@ static func _crucible_step(effect: Dictionary, target: int, crucible: Dictionary
 			var value: float = CRUCIBLE_MOD_VALUES.get(effect.mod, 2.0) * (amount if effect.mod in ["coals"] else 1)
 			if effect.mod == "deep" and Rules.crucible_tints(crucible) == 0:
 				value *= 0.5
+			if effect.mod == "tempered" and int(crucible.fuses) == 0:
+				value *= 0.15
 			if effect.mod == "annealed" or effect.mod == "glow":
 				value *= 1.0 + 0.4 * visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
 			crucible[effect.mod] = int(crucible.get(effect.mod, 0)) + amount
@@ -2102,15 +2101,16 @@ static func _crucible_step(effect: Dictionary, target: int, crucible: Dictionary
 		"attack_tints":
 			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + int(effect.bonus) * Rules.crucible_tints(crucible) + red}], target)
 		"area_seen":
-			_insert_effects(steps, cursor, [{"kind": "area", "amount": amount + int(effect.bonus) * Rules.crucible_tints_seen(crucible) + red}], target)
+			_insert_effects(steps, cursor, [{"kind": "area", "amount": amount + int(effect.bonus) * Rules.crucible_tints(crucible) + red}], target)
 		"turn_tint":
-			var order := {"": "red", "red": "blue", "blue": "gold", "gold": "red"}
-			var next: String = order.get(crucible.tint, "red")
-			var gain := _tint_value(next, crucible, visible) - _tint_value(str(crucible.tint), crucible, visible)
-			crucible.tint = next
-			return clampf(gain, -3.0, 4.0) if int(crucible.get("rose", 0)) == 0 else 0.0
+			var missing: Array = Rules.TINTS.filter(func(tint): return not Rules.crucible_has_tint(crucible, tint))
+			if missing.is_empty():
+				return 0.0
+			crucible.seen = crucible.seen + [missing[0]]
+			crucible.tint = missing[0]
+			return minf(_tint_value(missing[0], crucible, visible), 8.0)
 		"block_heat":
-			_insert_effects(steps, cursor, [{"kind": "block", "amount": heat + amount + blue}], target)
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": amount + int(effect.get("bonus", 1)) * heat + blue}], target)
 			crucible.heat_now = 0
 			return -heat * per_heat
 		"attack_heat":
@@ -2164,6 +2164,7 @@ static func _crucible_fuse(visible: Dictionary, ending: bool) -> Dictionary:
 	var crucible: Dictionary = visible.get("crucible", {})
 	if crucible.is_empty() or int(crucible.fuses) <= 0 or visible.energy < int(crucible.fuse_cost):
 		return {}
+	# A paid Fuse waits for spare Energy at the end of a turn.
 	if not ending and int(crucible.fuse_cost) > 0:
 		return {}
 	var candidates: Array = visible.hand.filter(func(card): return Rules.can_fuse(card))
@@ -2171,8 +2172,6 @@ static func _crucible_fuse(visible: Dictionary, ending: bool) -> Dictionary:
 		return {}
 	var left := _fight_left(visible)
 	var spare: int = visible.energy - int(crucible.fuse_cost)
-	var lehr: int = int(crucible.get("lehr", 0))
-	var now := _tint_value(str(crucible.tint), crucible, visible) if int(crucible.get("rose", 0)) == 0 else 0.0
 	var best := 2.5 if int(crucible.fuses) == 1 else 1.0
 	var action := {}
 	for i in range(candidates.size()):
@@ -2181,10 +2180,12 @@ static func _crucible_fuse(visible: Dictionary, ending: bool) -> Dictionary:
 			var second: Dictionary = candidates[j]
 			var tint := Rules.fuse_tint([_fuse_kind(first), _fuse_kind(second)])
 			var score := 0.0
-			if int(crucible.get("rose", 0)) == 0:
-				score += _tint_value(tint, crucible, visible) - now
+			if not Rules.crucible_has_tint(crucible, tint):
+				score += _tint_value(tint, crucible, visible)
 			score += (_fused_gain(first) + _fused_gain(second)) * minf(2.0, 0.6 + left * 0.3)
-			var cost: int = maxi(0, int(first.cost) + int(second.cost) - lehr)
+			var cost: int = int(first.cost) + int(second.cost)
+			# Tempered Hand: Strength for the rest of the fight.
+			score += int(crucible.get("tempered", 0)) * 1.2 * left
 			# Energy left at the end of a turn is otherwise lost.
 			score -= 0.0 if ending else int(crucible.fuse_cost) * 3.0
 			if cost > 3:

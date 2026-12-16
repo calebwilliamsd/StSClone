@@ -1202,7 +1202,9 @@ func _crucible_value(effect: Dictionary, visible: Dictionary, defensive: float) 
 	var tinted := minf(0.7, 0.3 + stain * 0.05)
 	match effect.op:
 		"heat":
-			return amount * (0.3 + minf(0.5, melt * 0.05))
+			# Heat is worth most when the deck's spenders want more than it makes.
+			var flow := _heat_flow(visible.deck)
+			return amount * (0.3 + 1.4 * clampf(flow.y / maxf(1.0, flow.x), 0.0, 1.0))
 		"attack":
 			var bonus: float = effect.get("bonus", 0) * tinted if effect.has("tint") else 0.0
 			var fused: float = (int(effect.fused) - amount) * minf(0.5, 0.2 + master * 0.04) if effect.has("fused") else 0.0
@@ -1215,24 +1217,25 @@ func _crucible_value(effect: Dictionary, visible: Dictionary, defensive: float) 
 			return _effect_value(effect.effects, visible) * minf(0.5, 0.2 + master * 0.04)
 		"if_tint":
 			return _effect_value(effect.effects, visible) * tinted
-		"if_heat":
-			return _effect_value(effect.effects, visible) * minf(0.7, 0.3 + melt * 0.06)
 		"cool":
-			return _effect_value(effect.effects, visible) * minf(0.8, 0.3 + melt * 0.07) - 0.5
+			# Every basic adds Heat, but spenders share it.
+			var flow := _heat_flow(visible.deck)
+			return _effect_value(effect.effects, visible) * clampf(flow.x / (flow.y + amount), 0.2, 0.95) - 0.2
 		"fuse_free":
 			return 1.3
 		"fuse_more":
 			return 1.6 + minf(2.0, master * 0.3)
 		"mod":
 			match effect.mod:
-				"lehr": return 2.0 + minf(3.0, master * 0.45)
-				"deep": return 2.5 + minf(3.0, stain * 0.45)
-				"rose": return 3.5 + minf(4.0, stain * 0.6)
-				"magnum": return 3.0 + minf(4.0, master * 0.6)
-				"annealed": return 2.5 + minf(4.5, melt * 0.6)
-				"heart": return 2.0 + minf(4.0, melt * 0.55)
-				"glow": return 2.0 + minf(4.0, melt * 0.55)
-				"coals": return amount * (1.0 + minf(1.0, melt * 0.12))
+				"tempered": return 4.0 + minf(3.0, master * 0.45)
+				"deep": return 4.5 + minf(3.0, stain * 0.45)
+				"oculus": return 6.0 + minf(4.0, stain * 0.6)
+				"magnum": return 5.0 + minf(4.0, master * 0.6)
+				# Venting needs Heat that the deck does not spend first.
+				"annealed": return 1.5 + minf(5.0, _crucible_stokers(visible.deck) * 0.9)
+				"heart": return 1.5 + minf(4.0, _crucible_stokers(visible.deck) * 0.7)
+				"glow": return 1.5 + minf(4.0, _crucible_stokers(visible.deck) * 0.7)
+				"coals": return amount * (2.0 + minf(1.0, melt * 0.12))
 			return 1.0
 		"attack_fuses":
 			return (amount + effect.bonus * (1.0 + minf(1.5, master * 0.25))) * 0.56
@@ -1243,12 +1246,36 @@ func _crucible_value(effect: Dictionary, visible: Dictionary, defensive: float) 
 		"turn_tint":
 			return 1.0 + minf(2.0, stain * 0.3)
 		"block_heat":
-			return (amount + 3.0 + minf(4.0, melt * 0.5)) * defensive
+			return (amount + effect.get("bonus", 1) * _stored_heat(visible.deck)) * defensive
 		"attack_heat":
-			return (amount + effect.bonus * (3.0 + minf(3.0, melt * 0.4))) * 0.56
+			return (amount + effect.bonus * _stored_heat(visible.deck)) * 0.56
 		"fuse_hand":
 			return 3.0 + minf(3.0, master * 0.4)
 	return 0.0
+
+# The Heat a deck makes and spends per pass through it, as (made, spent).
+func _heat_flow(deck: Array) -> Vector2:
+	var flow := Vector2(2.0, 0.0)
+	for id in _card_ids(deck):
+		for effect in cards[id].effects:
+			if effect.kind != "crucible":
+				continue
+			match effect.op:
+				"heat": flow.x += effect.amount
+				"mod": flow.x += 4.0 * int(effect.mod == "coals") * effect.amount
+				"cool": flow.y += effect.amount
+				"block_heat", "attack_heat": flow.y += 4.0
+	return flow
+
+# The Heat a Heat-emptying card typically finds.
+func _stored_heat(deck: Array) -> float:
+	var flow := _heat_flow(deck)
+	return clampf(5.0 * flow.x / (flow.y + 5.0), 1.5, 7.0)
+
+# Drafted cards that add Heat.
+func _crucible_stokers(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].get("rarity") != "basic" \
+		and cards[id].effects.any(func(effect): return effect.kind == "crucible" and (effect.op == "heat" or effect.get("mod") == "coals"))).size()
 
 # Which of the Crucible's three themes a card serves: big fused cards, the furnace's tint, or Heat.
 func _crucible_plans(card: Dictionary) -> Array:
@@ -1258,15 +1285,20 @@ func _crucible_plans(card: Dictionary) -> Array:
 	for effect in card.effects:
 		if effect.kind != "crucible":
 			continue
-		var plan := ""
-		if effect.has("fused") or effect.op in ["if_fused", "fuse_free", "fuse_more", "attack_fuses", "fuse_hand"]:
-			plan = "master"
+		var plans := []
+		if effect.op in ["fuse_more", "fuse_hand"]:
+			# More Fuses mean more fused cards and more tints.
+			plans = ["master", "stain"]
+		elif effect.has("fused") or effect.op in ["if_fused", "fuse_free", "attack_fuses"]:
+			plans = ["master"]
 		elif effect.has("tint") or effect.op in ["attack_tints", "area_seen", "turn_tint"]:
-			plan = "stain"
-		elif effect.op in ["heat", "block_heat", "attack_heat", "cool", "if_heat"]:
-			plan = "melt"
+			plans = ["stain"]
+		elif effect.op in ["heat", "block_heat", "attack_heat"]:
+			# A small Heat spend fits any deck, since every basic adds Heat; stoking and emptying it is a plan.
+			plans = ["melt"]
 		elif effect.op == "mod":
-			plan = {"lehr": "master", "magnum": "master", "deep": "stain", "rose": "stain"}.get(effect.mod, "melt")
-		if not plan.is_empty() and plan not in found:
-			found.append(plan)
+			plans = [{"tempered": "master", "magnum": "master", "deep": "stain", "oculus": "stain"}.get(effect.mod, "melt")]
+		for plan in plans:
+			if plan not in found:
+				found.append(plan)
 	return found

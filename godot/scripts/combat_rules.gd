@@ -4204,16 +4204,17 @@ const CRUCIBLE_VENT_DAMAGE := 8
 const CRUCIBLE_VENT_SELF := 3
 const CRUCIBLE_GLOW_BLOCK := 6
 const FUSE_COST := 1
+const CRUCIBLE_TEMPER_STRENGTH := 2
 const FUSE_PIECE_LIMIT := 8
 const TINTS := ["red", "blue", "gold"]
 const TINT_DAMAGE := 2
 const TINT_BLOCK := 2
 const TINT_DRAW := 1
-const CRUCIBLE_MODS := ["lehr", "deep", "rose", "magnum", "annealed", "heart", "glow", "coals"]
-const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "if_heat", "cool", "fuse_free", "fuse_more", "mod",
+const CRUCIBLE_MODS := ["tempered", "deep", "oculus", "magnum", "annealed", "heart", "glow", "coals"]
+const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "cool", "fuse_free", "fuse_more", "mod",
 	"attack_fuses", "attack_tints", "area_seen", "turn_tint", "block_heat", "attack_heat", "fuse_hand"]
 const CRUCIBLE_TARGET_OPS := ["attack", "attack_fuses", "attack_tints", "attack_heat"]
-const CRUCIBLE_BONUS_OPS := ["if_fused", "if_tint", "if_heat", "cool"]
+const CRUCIBLE_BONUS_OPS := ["if_fused", "if_tint", "cool"]
 
 static func new_crucible() -> Dictionary:
 	var crucible := {"fuses": 1, "fused": 0, "free": 0, "tint": "", "seen": [], "vents": 0, "returned": false}
@@ -4221,15 +4222,13 @@ static func new_crucible() -> Dictionary:
 		crucible[mod] = 0
 	return crucible
 
+# The furnace keeps every tint it takes until the fight ends; "tint" is only the latest one.
 static func crucible_has_tint(crucible: Dictionary, tint: String) -> bool:
-	return int(crucible.get("rose", 0)) > 0 or crucible.get("tint", "") == tint
+	return int(crucible.get("oculus", 0)) > 0 or crucible.get("seen", []).has(tint)
 
-# How many tints the furnace holds now (Rose Window holds all three).
+# How many tints the furnace holds (Oculus holds all three).
 static func crucible_tints(crucible: Dictionary) -> int:
-	return 3 if int(crucible.get("rose", 0)) > 0 else (0 if str(crucible.get("tint", "")).is_empty() else 1)
-
-static func crucible_tints_seen(crucible: Dictionary) -> int:
-	return 3 if int(crucible.get("rose", 0)) > 0 else crucible.get("seen", []).size()
+	return 3 if int(crucible.get("oculus", 0)) > 0 else crucible.get("seen", []).size()
 
 # The furnace's bonus to an ordinary card effect of this kind.
 static func crucible_tint_bonus(crucible: Dictionary, kind: String) -> int:
@@ -4274,7 +4273,7 @@ func _valid_crucible_effect(effect: Dictionary, status_names: Array, allow_condi
 	match op:
 		"attack", "block":
 			return not effect.has("tint") or _natural(effect.get("bonus"))
-		"if_fused", "if_tint", "if_heat", "cool":
+		"if_fused", "if_tint", "cool":
 			if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
 				return false
 			if op == "if_tint" and not effect.has("tint"):
@@ -4287,7 +4286,7 @@ func _valid_crucible_effect(effect: Dictionary, status_names: Array, allow_condi
 		"heat", "fuse_free", "fuse_more", "turn_tint", "fuse_hand":
 			return effect.amount > 0
 		"block_heat":
-			return true
+			return not effect.has("bonus") or _natural(effect.bonus)
 	return false
 
 func _crucible_needs_target(effect: Dictionary, previous_type: String) -> bool:
@@ -4395,12 +4394,15 @@ func _make_fused(state: Dictionary, instances: Array, discount: int) -> Dictiona
 	var item := _add_card(state, pieces[0].card)
 	item["fused"] = pieces
 	item["tint"] = fuse_tint(kinds)
-	item["discount"] = int(state.crucible.lehr) + discount
+	item["discount"] = discount
 	state.crucible.fused += 1
 	var made := _card_of(item)
 	_log(state, "fuse", {"actor": state.player.name, "name": made.name, "cost": made.cost, "tint": item.tint,
 		"uids": instances.map(func(instance): return instance.uid), "uid": item.uid})
 	_set_tint(state, item.tint)
+	# Tempered Hand: each Fuse gives Strength.
+	if int(state.crucible.tempered) > 0:
+		_give_status(state, state.player, "strength", CRUCIBLE_TEMPER_STRENGTH * int(state.crucible.tempered))
 	return item
 
 func _set_tint(state: Dictionary, tint: String) -> void:
@@ -4456,7 +4458,7 @@ func _crucible_turn_start(state: Dictionary) -> void:
 	var crucible: Dictionary = state.crucible
 	crucible.returned = false
 	if int(crucible.coals) > 0:
-		_gain_heat(state, int(crucible.coals), "Banked Coals")
+		_gain_heat(state, int(crucible.coals), "Ember Bed")
 	var extra := crucible_draw_bonus(crucible)
 	if extra > 0 and state.player.hp > 0:
 		_log(state, "tint_draw", {"actor": state.player.name, "amount": extra})
@@ -4493,9 +4495,6 @@ func _crucible_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -
 		"if_tint":
 			if crucible_has_tint(crucible, effect.tint):
 				_apply_card_bonuses(state, effect.effects, enemy_index)
-		"if_heat":
-			if heat >= amount:
-				_apply_card_bonuses(state, effect.effects, enemy_index)
 		"cool":
 			if heat >= amount:
 				_spend_heat(state, amount)
@@ -4507,12 +4506,7 @@ func _crucible_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -
 		"mod":
 			crucible[effect.mod] = int(crucible[effect.mod]) + amount
 			_log(state, "crucible_mod", {"actor": player.name, "mod": effect.mod, "amount": crucible[effect.mod]})
-			if effect.mod == "lehr":
-				for pile in state.piles.values():
-					for instance in pile:
-						if instance.has("fused"):
-							instance["discount"] = int(instance.get("discount", 0)) + amount
-			elif effect.mod == "rose":
+			if effect.mod == "oculus":
 				for tint in TINTS:
 					if not crucible.seen.has(tint):
 						crucible.seen.append(tint)
@@ -4521,14 +4515,15 @@ func _crucible_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -
 		"attack_tints":
 			_strike(state, player, [enemy_index], amount + int(effect.bonus) * crucible_tints(crucible) + red)
 		"area_seen":
-			_strike(state, player, range(state.enemies.size()), amount + int(effect.bonus) * crucible_tints_seen(crucible) + red)
+			_strike(state, player, range(state.enemies.size()), amount + int(effect.bonus) * crucible_tints(crucible) + red)
 		"turn_tint":
 			if state.has("crucible"):
-				var order := {"": "red", "red": "blue", "blue": "gold", "gold": "red"}
 				for _step in range(amount):
-					_set_tint(state, order.get(crucible.tint, "red"))
+					var missing := TINTS.filter(func(tint): return not crucible.seen.has(tint))
+					if not missing.is_empty():
+						_set_tint(state, missing[0])
 		"block_heat":
-			_gain_block(state, player, maxi(0, heat + amount + blue + int(player.status.dexterity)))
+			_gain_block(state, player, maxi(0, amount + int(effect.get("bonus", 1)) * heat + blue + int(player.status.dexterity)))
 			_spend_heat(state, heat)
 		"attack_heat":
 			_strike(state, player, [enemy_index], amount + int(effect.bonus) * heat + red)

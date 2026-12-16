@@ -1300,7 +1300,7 @@ func _render() -> void:
 		elif event.kind == "fuse":
 			lines.append("Fused %s  ·  costs %d" % [event.name, event.cost])
 		elif event.kind == "tint":
-			lines.append("The furnace glows %s" % event.tint)
+			lines.append("The furnace takes a %s tint" % event.tint)
 		elif event.kind == "crucible_spend":
 			lines.append("Spent %d Heat" % event.amount)
 		elif event.kind == "tint_draw":
@@ -1389,10 +1389,11 @@ func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: i
 		pieces.append("Interrupts guard")
 	return "%s → %s" % [potion.name, ", ".join(pieces)]
 
-const CRUCIBLE_HELP := "Fuse: once per fight, pay 1 Energy to merge two Attacks or Skills in hand. The new card costs both, does both and lasts the fight.\nTwo Attacks tint the furnace red (Attacks deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each turn).\nAt 10 Heat the Crucible vents: 8 damage to every enemy and 3 to you."
+const CRUCIBLE_HELP := "Fuse: once per fight, pay 1 Energy to merge two Attacks or Skills in hand. The new card costs both, does both and lasts the fight.\nTwo Attacks add a red tint to the furnace (Attacks deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each turn). Tints last the fight.\nAt 10 Heat the Crucible vents: 8 damage to every enemy and 3 to you."
 
 static func crucible_text(crucible: Dictionary) -> String:
-	var tint: String = "all tints" if int(crucible.get("rose", 0)) > 0 else (str(crucible.tint).to_upper() if not str(crucible.tint).is_empty() else "untinted")
+	var held: Array = CombatRules.TINTS.filter(func(each): return CombatRules.crucible_has_tint(crucible, each))
+	var tint: String = "untinted" if held.is_empty() else " ".join(held.map(func(each): return each.to_upper()))
 	var text := "CRUCIBLE  %s" % tint
 	var extras: Array[String] = []
 	extras.append("%d Fuse%s left" % [crucible.fuses, "" if int(crucible.fuses) == 1 else "s"])
