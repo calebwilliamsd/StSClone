@@ -103,7 +103,7 @@ func _check_library() -> void:
 	library.card_search.text = "no card is called this"
 	library.card_search.text_changed.emit(library.card_search.text)
 	_check(library.shown_cards.is_empty() and library.card_count.text == "0 cards", "A search with no match shows none.")
-	library.card_search.text = "poison"
+	library.card_search.text = "draw"
 	library.card_search.text_changed.emit(library.card_search.text)
 	_check(library.shown_cards.size() > 5, "Searching also reads card text.")
 	library.card_search.text = ""
