@@ -88,8 +88,10 @@ const RELIC_REFIT_VERSION := 138
 const ACT_HEAL_VERSION := 139
 # Plain fights, elites and bosses gain traits that test deck weaknesses, and enemies grow tougher.
 const ENEMY_TRAITS_VERSION := 140
+# From version 141, beating an act's boss offers a choice of boss relics that grow over the run.
+const BOSS_RELICS_VERSION := 141
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := ENEMY_TRAITS_VERSION
+const LATEST_VERSION := BOSS_RELICS_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

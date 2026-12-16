@@ -9,6 +9,7 @@ const Content = preload("res://scripts/game_content.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const Characters = preload("res://scripts/characters.gd")
+const BossRelics = preload("res://scripts/boss_relics.gd")
 const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
 const TRIAL_VERSION := 6
@@ -289,7 +290,7 @@ func _available_relics() -> Array:
 	var character := character_id()
 	for id in _relics:
 		if not state["relics"].has(id) and not _relics[id].get("starter_only", false) \
-				and not _relics[id].get("bargain", false) \
+				and not _relics[id].get("bargain", false) and not _relics[id].get("boss", false) \
 				and _relics[id].get("introduced_in", 0) <= state.version \
 				and state.version < _relics[id].get("retired_in", 1 << 30) \
 				and _relics[id].get("character", character) == character:
@@ -766,6 +767,8 @@ func combat_options() -> Dictionary:
 			options["bossFourthCardBlock"] = _oath_rules.boss_fourth_card_block
 	if character_id() != Characters.BELLKEEPER:
 		options["character"] = character_id()
+	if state.has("bossGrowth"):
+		options["bossGrowth"] = state.bossGrowth.duplicate()
 	if state.version >= SIPHON_RESERVE_VERSION and state.encounter == "hollow_crown":
 		options["reserveSiphonEnergy"] = true
 	return options
@@ -791,6 +794,7 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			return _fail("Combat potion slots are invalid.")
 	state["hp"] = combat_state["player"]["hp"]
 	state["potions"] = combat_state["potions"].duplicate(true)
+	_keep_boss_growth(combat_state.get("bossGrowth", {}))
 	var accepted := _record("finish_combat", [combat_state.get("commands", []).duplicate(true)])
 	if state.roomKind == "trial":
 		state.trial_result = "victory" if combat_state.result == "victory" and state.hp > 0 else "defeat"
@@ -822,6 +826,10 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			var bargain: Variant = _bargain_offer()
 			if bargain != null:
 				state.offers["bargain"] = bargain
+			if state.version >= BossRelics.VERSION:
+				var boss_relics := BossRelics.offer(_relics, character_id(), state.relics, _random)
+				if not boss_relics.is_empty():
+					state.offers["boss"] = boss_relics
 			state["phase"] = "boss_reward"
 		return accepted
 	var elite: bool = state.roomKind == "elite"
@@ -863,9 +871,16 @@ func choose_trial(enter: bool) -> Dictionary:
 func choose_boss_reward(choice: String) -> Dictionary:
 	if state.phase != "boss_reward":
 		return _fail("No passage reward is open.")
+	if state.offers.has("boss") and _boss_pick(choice) == "":
+		return _fail("Choose a boss relic first")
 	if choice == "cache" or (choice == "heal" and state.offers.heal > 0) \
-			or (choice == "bargain" and state.offers.has("bargain")):
+			or (choice == "bargain" and state.offers.has("bargain")) or _boss_pick(choice) != "":
 		state.erase("relicNotes")
+	# The boss relic comes first and on its own; the usual reward is still chosen after it.
+	if _boss_pick(choice) != "":
+		_gain_relic(_boss_pick(choice))
+		state.offers.erase("boss")
+		return _record("boss_reward", [choice])
 	match choice:
 		"heal":
 			if state.offers.heal == 0:
@@ -885,6 +900,24 @@ func choose_boss_reward(choice: String) -> Dictionary:
 	state.offers = {}
 	state.phase = "act_break"
 	return _record("boss_reward", [choice])
+
+# "boss0", "boss1" or "boss2" names one of the passage's boss relics; anything else names none.
+func _boss_pick(choice: String) -> String:
+	var picks: Array = state.get("offers", {}).get("boss", [])
+	if not choice.begins_with("boss") or not choice.substr(4).is_valid_int():
+		return ""
+	var index := choice.substr(4).to_int()
+	return str(picks[index]) if index >= 0 and index < picks.size() else ""
+
+# Takes the growth a fight added to the boss relics held. Counters only ever climb.
+func _keep_boss_growth(growth: Variant) -> void:
+	if not growth is Dictionary:
+		return
+	for id in growth:
+		if id is String and state.relics.has(id) and _relics.get(id, {}).get("boss", false) and _natural(growth[id]):
+			if not state.has("bossGrowth"):
+				state["bossGrowth"] = {}
+			state.bossGrowth[id] = maxi(int(state.bossGrowth.get(id, 0)), int(growth[id]))
 
 func advance_act() -> Dictionary:
 	if state.phase != "act_break" or state.act + 1 >= state.actCount:

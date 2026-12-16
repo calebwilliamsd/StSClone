@@ -471,6 +471,12 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			break
 		if run.state["result"] != null:
 			break
+		if run.state.phase == "boss_reward" and run.state.offers.has("boss"):
+			var pick := 0 if planner == null else planner.boss_relic_pick(run.state.offers.boss)
+			if not run.choose_boss_reward("boss%d" % pick).ok:
+				all_actions_ok = false
+				break
+			continue
 		if run.state.phase == "boss_reward":
 			var choice := "heal" if run.state.offers.heal >= 8 else "cache"
 			if planner != null:

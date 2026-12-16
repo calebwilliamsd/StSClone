@@ -1054,6 +1054,10 @@ func _guild_relic_value(id: String, visible: Dictionary) -> float:
 			return 3.2
 	return INF
 
+# Which boss relic to take. The plain bot takes the first one offered.
+func boss_relic_pick(_choices: Array) -> int:
+	return 0
+
 # Healthy runs take the bargain; hurt ones recover first. Only the visible offer and HP matter.
 func boss_reward(visible: Dictionary, offers: Dictionary) -> String:
 	if offers.has("bargain") and visible.hp * 10 >= visible.maxHp * 6:

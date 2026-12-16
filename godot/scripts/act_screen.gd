@@ -1318,6 +1318,11 @@ func _render_room() -> void:
 			phase_heading.text = "Room cleared"
 			room_description.text = "Choose your next passage."
 			_action("Return to route", func(): _choose(run.continue_route), "", true, Callable(), true)
+		"boss_reward" when offers.has("boss"):
+			phase_heading.text = "A relic of the fallen"
+			room_description.text = "%s falls. Take one boss relic. Each one changes a rule of the fight and grows stronger for the rest of the run." % run.boss_name()
+			for index in offers.boss.size():
+				_relic_action("Take", offers.boss[index], "boss%d" % index)
 		"boss_reward":
 			phase_heading.text = "The passage opens"
 			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()

@@ -17,6 +17,7 @@ extends RefCounted
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
 const RefitRelics = preload("res://scripts/refit_relics.gd")
+const BossRelics = preload("res://scripts/boss_relics.gd")
 const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
@@ -103,7 +104,7 @@ const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shephe
 	"glass_knuckles", "steady_drip", "sappers_ring", "pinfeather", "overcharge_coil", "stoic_mask", "spite_lens",
 	"echo_clapper", "splinter_quiver", "tolling_hammer", "shard_lens", "overheat_core", "mirror_kiln", "silk_loom", "rot_bloom",
 	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"] \
-	+ RefitRelics.RULES
+	+ RefitRelics.RULES + BossRelics.RULES
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3
@@ -745,6 +746,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	_log(state, "damage", hit)
 	if target_index >= 0 and defender.has("traits") and source == state.player.name:
 		EnemyTraits.enemy_hit(self, state, defender, loss, absorbed, burning)
+	if target_index >= 0 and source == state.player.name:
+		BossRelics.enemy_hit(self, state, defender, target_index, loss)
 	if shadowed:
 		_log(state, "relic", {"id": state.rules.second_shadow})
 		_gain_block(state, defender, SHADOW_GUARD)
@@ -776,6 +779,7 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 		if target_index >= 0:
+			BossRelics.enemy_died(self, state, defender, target_index)
 			# Each surviving Mourner gains Strength when another enemy falls.
 			for ally in state.enemies:
 				if ally != defender and ally.hp > 0 and ally.has("grief"):
@@ -908,7 +912,7 @@ func _bent_strike(state: Dictionary, source: Dictionary, base: int) -> bool:
 
 # Fulcrum Weight adds Dexterity to each hit; Grievance Ledger spends its stored HP on the next one.
 func _hero_hit_bonus(state: Dictionary) -> int:
-	var bonus := 0
+	var bonus := BossRelics.hit_bonus(self, state)
 	if not _rule_relic(state, "fulcrum").is_empty():
 		bonus += int(state.player.status.dexterity)
 	if int(state.get("grievance", 0)) > 0:
@@ -1209,6 +1213,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		_crucible_turn_start(state)
 	if state.has("orrery"):
 		_orrery_turn_reset(state)
+	BossRelics.turn_start(self, state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -2906,6 +2911,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
 	EnemyTraits.card_played(self, state, card)
+	BossRelics.card_played(self, state, card)
 	if state.has("turnPlays"):
 		state.turnPlays += 1
 	if state.has("verdictEvidence"):
@@ -3308,6 +3314,9 @@ func _end_turn(state: Dictionary) -> void:
 	if state.has("traitPlays"):
 		EnemyTraits.turn_end(self, state)
 		_settle(state)
+	if BossRelics.active(state):
+		BossRelics.turn_end(self, state)
+		_settle(state)
 	var borrowed := _rule_relic(state, "borrowed_hour")
 	if not borrowed.is_empty() and state.energy > 0:
 		_log(state, "relic", {"id": borrowed})
@@ -3438,6 +3447,10 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid turn four Strength"
 	if not _natural(options.get("bossFourthCardBlock", 0)):
 		return "Invalid fourth card Block"
+	var growth: Variant = options.get("bossGrowth", {})
+	if not growth is Dictionary or growth.keys().any(func(id): return not id is String) \
+			or growth.values().any(func(amount): return not _natural(amount)):
+		return "Invalid boss relic growth"
 	if not options.get("openingRustFlake", false) is bool:
 		return "Invalid opening Rust Flake rule"
 	if not options.get("reserveSiphonEnergy", false) is bool:
@@ -3651,6 +3664,10 @@ func start(options: Dictionary) -> Dictionary:
 	if opening_weak > 0:
 		_give_status(state, state.player, "weak", opening_weak)
 	_pay_fight_costs(state)
+	if owned_relics.any(func(id): return relic_definitions[id].get("boss", false)):
+		state["bossRelics"] = true
+		state["bossGrowth"] = options.get("bossGrowth", {}).duplicate()
+		BossRelics.fight_start(self, state)
 	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")
 	if state.player.hp * 2 <= int(state.player.maxHp):
