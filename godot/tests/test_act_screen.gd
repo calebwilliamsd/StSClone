@@ -44,11 +44,13 @@ func _exercise_screen() -> void:
 	if tile.disabled:
 		_fail("The first room tile should be selectable.")
 		return
-	tile.pressed.emit()
+	if not await _verify_route_guide(screen):
+		return
+	_press_key(screen, KEY_3)
 	await process_frame
 	var battle = screen.battle
-	if battle == null or screen.map_layout.visible:
-		_fail("Selecting a route tile should open its combat scene.")
+	if battle == null or screen.map_layout.visible or screen.run.state.current != first:
+		_fail("The number key on a room's badge should open its combat scene.")
 		return
 	battle._end_turn()
 	var before_resume: Dictionary = battle.combat.duplicate(true)
@@ -149,6 +151,38 @@ func _exercise_screen() -> void:
 		return
 	print("Act screen: route tile, exact battle and ledger recovery, safe rewrite, reward, and next floor passed.")
 	quit()
+
+# The guide names a room before it is entered, and keys reach every open room.
+func _verify_route_guide(screen: Control) -> bool:
+	var rooms: Array = screen.run.legal_rooms()
+	if not screen.route_guide.visible or not screen.route_guide.legend.visible:
+		_fail("The map should explain its symbols before a room is pointed at.")
+		return false
+	screen._preview_room(rooms[0])
+	var kind: String = screen.route_board.rooms[rooms[0]].kind
+	if screen.route_guide.legend.visible or screen.route_guide.heading.text != screen.RouteGuide.NAMES[kind] \
+			or screen.route_guide.note.text != screen.RouteGuide.NOTES[kind]:
+		_fail("Pointing at a room should name it and say what it offers.")
+		return false
+	screen._preview_room("")
+	var seen := {}
+	for press in rooms.size():
+		_press_key(screen, KEY_RIGHT)
+		await process_frame
+		seen[screen.route_tiles.find_key(root.gui_get_focus_owner())] = true
+	if seen.size() != rooms.size() or not seen.has_all(rooms):
+		_fail("The arrow keys should reach every open room and no closed one.")
+		return false
+	if screen.run.state.phase != "route":
+		_fail("Moving between rooms with the arrow keys must not enter one.")
+		return false
+	return true
+
+func _press_key(screen: Control, code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	screen._steer_route(event)
 
 func _stage_event(screen: Control, event_id: String, act := 0, state: Dictionary = {}) -> bool:
 	for seed in range(96):

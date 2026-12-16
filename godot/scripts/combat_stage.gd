@@ -862,12 +862,22 @@ func _show_clock_loft() -> void:
 	vault_environment.fog_light_color = Color("#24222c")
 	var wood := _material(Color("#3a2e26"), 0.05)
 	var brass := _material(Color("#b08a52"), 0.3, 0.8)
-	var glass := _material(Color("#e8e0c8"), 0.3, 0.5)
+	var glass := _material(Color("#8f8468"), 0.1, 0.35)
 	# A clock loft: the back of a great dial, gear trains and a long drive shaft.
-	_column(region_details, 1.5, 1.5, 0.10, Vector3(0.3, 1.8, -6.0), glass, 32)
+	var dial := Vector3(0.3, 1.75, -6.0)
+	_column(region_details, 1.5, 1.5, 0.10, dial, glass, 48).rotation.x = PI * 0.5
+	_ring(region_details, 1.52, 0.09, dial, brass, PI * 0.5)
+	_ring(region_details, 1.05, 0.025, dial + Vector3(0, 0, 0.07), wood, PI * 0.5)
+	for hour in range(12):
+		var turn := hour * TAU / 12.0
+		_box(region_details, Vector3(0.07, 0.30, 0.04), dial + Vector3(sin(turn) * 1.25, cos(turn) * 1.25, 0.07),
+			wood, Vector3(0, 0, -turn))
+	_box(region_details, Vector3(0.09, 1.0, 0.04), dial + Vector3(0.20, 0.42, 0.10), wood, Vector3(0, 0, -0.45))
+	_box(region_details, Vector3(0.11, 0.7, 0.04), dial + Vector3(-0.26, 0.15, 0.10), wood, Vector3(0, 0, 1.05))
 	for gear in range(4):
 		var at := Vector3(-2.2 + gear * 1.5, 0.9 + (gear % 2) * 0.6, -5.4)
-		_ring(region_details, 0.32 + (gear % 2) * 0.12, 0.05, at, brass)
+		if _prop("gear", at, 0.0, 0.85 + (gear % 2) * 0.4) == null:
+			_ring(region_details, 0.32 + (gear % 2) * 0.12, 0.05, at, brass)
 	_box(region_details, Vector3(5.6, 0.08, 0.08), Vector3(0.3, 2.1, -5.3), brass)
 	for post in range(5):
 		_box(region_details, Vector3(0.14, 2.4, 0.14), Vector3(-2.4 + post * 1.35, 1.2, -5.6), wood)
@@ -963,10 +973,12 @@ func _show_reef_shelf() -> void:
 	_box(region_details, Vector3(6.6, 0.05, 2.2), Vector3(0.3, 0.03, -4.8), water)
 	for branch in range(9):
 		var x := -2.6 + branch * 0.65
-		_box(region_details, Vector3(0.07, 0.5 + (branch % 3) * 0.25, 0.07), Vector3(x, 0.35, -5.5), coral,
-			Vector3(0, 0, 0.15 * ((branch % 3) - 1)))
+		if _prop("coral", Vector3(x, 0.0, -5.5 + (branch % 2) * 0.35), 0.5 * ((branch % 3) - 1), 0.85 + (branch % 3) * 0.35) == null:
+			_box(region_details, Vector3(0.07, 0.5 + (branch % 3) * 0.25, 0.07), Vector3(x, 0.35, -5.5), coral,
+				Vector3(0, 0, 0.15 * ((branch % 3) - 1)))
 	for piece in range(4):
-		_column(region_details, 0.34, 0.08, 0.20, Vector3(-2.4 + piece * 1.6, 0.10, -4.2 - (piece % 2) * 0.4), shell, 8)
+		if _prop("shells", Vector3(-2.4 + piece * 1.6, 0.0, -4.2 - (piece % 2) * 0.4), piece * 0.9, 1.2) == null:
+			_column(region_details, 0.34, 0.08, 0.20, Vector3(-2.4 + piece * 1.6, 0.10, -4.2 - (piece % 2) * 0.4), shell, 8)
 	var glow := _lamp(Vector3(0.3, 0.6, -5.0), Color("#7fd8d0"), 1.4, 4.0)
 	glow.reparent(region_details)
 
@@ -982,13 +994,15 @@ func _show_wake_crypt() -> void:
 	_box(region_details, Vector3(6.4, 2.6, 0.4), Vector3(0.3, 1.3, -6.0), stone)
 	for niche in range(5):
 		_box(region_details, Vector3(0.8, 0.42, 0.2), Vector3(-2.0 + niche * 1.1, 1.5 + (niche % 2) * 0.6, -5.78), cloth)
-	_box(region_details, Vector3(2.2, 0.5, 0.9), Vector3(0.3, 0.45, -4.6), wood)
-	_box(region_details, Vector3(2.4, 0.12, 1.1), Vector3(0.3, 0.74, -4.6), cloth)
+	if _prop("bier", Vector3(0.3, 0.0, -4.6)) == null:
+		_box(region_details, Vector3(2.2, 0.5, 0.9), Vector3(0.3, 0.45, -4.6), wood)
+		_box(region_details, Vector3(2.4, 0.12, 1.1), Vector3(0.3, 0.74, -4.6), cloth)
 	for side in [-1, 1]:
 		var at := Vector3(0.3 + side * 1.7, 0.0, -4.6)
-		_box(region_details, Vector3(0.06, 1.2, 0.06), at + Vector3(0, 0.6, 0), wood)
-		for candle in range(3):
-			_box(region_details, Vector3(0.06, 0.2, 0.06), at + Vector3((candle - 1) * 0.12, 1.3, 0), wax)
+		if _prop("candelabra_lit", at, 0.0, 0.9) == null:
+			_box(region_details, Vector3(0.06, 1.2, 0.06), at + Vector3(0, 0.6, 0), wood)
+			for candle in range(3):
+				_box(region_details, Vector3(0.06, 0.2, 0.06), at + Vector3((candle - 1) * 0.12, 1.3, 0), wax)
 		var glow := _lamp(at + Vector3(0, 1.5, 0), LULL_LIGHT, 0.9, 3.0)
 		glow.reparent(region_details)
 
@@ -1008,7 +1022,8 @@ func _show_slag_run() -> void:
 		_box(region_details, Vector3(0.20, 0.09, 2.3), Vector3(x, 0.05, -4.4), slag)
 	for heap in range(4):
 		var at := Vector3(-2.8 + heap * 1.9, 0.0, -4.6 + (heap % 2) * 0.5)
-		_column(region_details, 0.42, 0.10, 0.36, at + Vector3(0, 0.18, 0), crust, 9)
+		if _prop("slag", at, heap * 1.4, 1.1) == null:
+			_column(region_details, 0.42, 0.10, 0.36, at + Vector3(0, 0.18, 0), crust, 9)
 	var glow := _lamp(Vector3(0.3, 0.9, -5.2), PACK_LIGHT, 1.8, 4.5)
 	glow.reparent(region_details)
 
@@ -1021,18 +1036,21 @@ func _show_mimic_pool() -> void:
 	var glass := _material(Color("#a9d6dc"), 0.5, 0.4)
 	var kelp := _material(Color("#3b6b44"), 0.0)
 	# A tidal pool ringed with stones, with mirror-bright shards set into its rim.
-	_column(region_details, 2.6, 2.6, 0.06, Vector3(0.3, 0.03, -4.8), brine, 32)
+	_column(region_details, 2.6, 2.6, 0.06, Vector3(0.3, 0.03, -4.8), _molten_surface(brine.albedo_color, 0.6), 48)
 	for rock in range(14):
 		var angle := float(rock) * TAU / 14.0
 		var at := Vector3(0.3 + cos(angle) * 2.7, 0.0, -4.8 + sin(angle) * 1.2)
-		_box(region_details, Vector3(0.5, 0.26 + (rock % 3) * 0.1, 0.4), at + Vector3(0, 0.14, 0), stone,
-			Vector3(0, angle, 0.1 * ((rock % 3) - 1)))
+		if _prop("rocks", at, -angle, 0.95 + (rock % 3) * 0.2) == null:
+			_box(region_details, Vector3(0.5, 0.26 + (rock % 3) * 0.1, 0.4), at + Vector3(0, 0.14, 0), stone,
+				Vector3(0, angle, 0.1 * ((rock % 3) - 1)))
 		if rock % 3 == 0:
-			_box(region_details, Vector3(0.05, 0.4, 0.22), at + Vector3(0, 0.46, 0), glass, Vector3(0, angle, 0.2))
+			if _prop("shards", at + Vector3(0, 0.10, -0.12), angle, 1.1) == null:
+				_box(region_details, Vector3(0.05, 0.4, 0.22), at + Vector3(0, 0.46, 0), glass, Vector3(0, angle, 0.2))
 	for strand in range(6):
 		var x := -2.2 + strand * 0.9
-		_box(region_details, Vector3(0.05, 1.1 + (strand % 2) * 0.4, 0.05), Vector3(x, 0.6, -6.0), kelp,
-			Vector3(0, 0, 0.1 * ((strand % 3) - 1)))
+		if _prop("kelp", Vector3(x, 0.0, -6.3), strand * 1.9, 0.9 + (strand % 2) * 0.25) == null:
+			_box(region_details, Vector3(0.05, 1.1 + (strand % 2) * 0.4, 0.05), Vector3(x, 0.6, -6.0), kelp,
+				Vector3(0, 0, 0.1 * ((strand % 3) - 1)))
 	var glow := _lamp(Vector3(0.3, 0.6, -4.8), Color("#6fd8d0"), 1.6, 4.0)
 	glow.reparent(region_details)
 
@@ -1048,16 +1066,18 @@ func _show_vesper_nave() -> void:
 	for row in range(3):
 		for side in [-1, 1]:
 			var at := Vector3(side * 2.2 + 0.3, 0.0, -3.6 - row * 0.8)
-			_box(region_details, Vector3(1.6, 0.42, 0.34), at + Vector3(0, 0.21, 0), wood)
-			_box(region_details, Vector3(1.6, 0.56, 0.06), at + Vector3(0, 0.70, -0.16), wood)
+			if _prop("pew", at) == null:
+				_box(region_details, Vector3(1.6, 0.42, 0.34), at + Vector3(0, 0.21, 0), wood)
+				_box(region_details, Vector3(1.6, 0.56, 0.06), at + Vector3(0, 0.70, -0.16), wood)
 	var stand := Vector3(0.3, 0.0, -5.6)
-	_column(region_details, 0.05, 0.05, 1.4, stand + Vector3(0, 0.7, 0), iron, 8)
-	_box(region_details, Vector3(1.6, 0.05, 0.30), stand + Vector3(0, 1.4, 0), iron)
-	for candle in range(7):
-		var at := stand + Vector3(-0.7 + candle * 0.23, 1.52 + (candle % 3) * 0.05, 0)
-		_column(region_details, 0.035, 0.035, 0.20 + (candle % 3) * 0.10, at, wax, 8)
-		if candle == 3:
-			_box(region_details, Vector3(0.03, 0.07, 0.03), at + Vector3(0, 0.18 + 0.05, 0), ember)
+	if _prop("candelabra", stand, 0.0, 1.15) == null:
+		_column(region_details, 0.05, 0.05, 1.4, stand + Vector3(0, 0.7, 0), iron, 8)
+		_box(region_details, Vector3(1.6, 0.05, 0.30), stand + Vector3(0, 1.4, 0), iron)
+		for candle in range(7):
+			var at := stand + Vector3(-0.7 + candle * 0.23, 1.52 + (candle % 3) * 0.05, 0)
+			_column(region_details, 0.035, 0.035, 0.20 + (candle % 3) * 0.10, at, wax, 8)
+			if candle == 3:
+				_box(region_details, Vector3(0.03, 0.07, 0.03), at + Vector3(0, 0.18 + 0.05, 0), ember)
 	var glow := _lamp(stand + Vector3(0, 1.9, 0.4), Color("#ffc27a"), 1.4, 3.4)
 	glow.reparent(region_details)
 
@@ -1078,9 +1098,10 @@ func _show_sapper_trench() -> void:
 	_box(region_details, Vector3(6.2, 0.20, 0.22), Vector3(0.3, 2.55, -5.3), timber)
 	for keg in range(3):
 		var at := Vector3(-2.8 + keg * 0.55, 0.0, -4.2 + (keg % 2) * 0.3)
-		_column(region_details, 0.22, 0.20, 0.5, at + Vector3(0, 0.25, 0), timber, 12)
-		_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.12, 0), iron)
-		_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.38, 0), iron)
+		if _prop("keg", at, keg * 2.0) == null:
+			_column(region_details, 0.22, 0.20, 0.5, at + Vector3(0, 0.25, 0), timber, 12)
+			_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.12, 0), iron)
+			_ring(region_details, 0.23, 0.02, at + Vector3(0, 0.38, 0), iron)
 	_column(region_details, 0.30, 0.30, 0.20, Vector3(3.2, 0.3, -4.0), timber, 14)
 	var glow := _lamp(Vector3(-0.4, 1.4, -5.2), FUSE_LIGHT, 1.8, 4.0)
 	glow.reparent(region_details)
@@ -1106,8 +1127,9 @@ func _show_salvage_pool() -> void:
 			_ring(region_details, 0.07, 0.02, Vector3(x, 3.6 - link * 0.16, -4.9), iron, PI * 0.5 * (link % 2))
 	for strand in range(7):
 		var x := -2.6 + strand * 0.85
-		_box(region_details, Vector3(0.05, 0.9 + (strand % 3) * 0.3, 0.05), Vector3(x, 0.5, -4.2 - (strand % 2) * 0.6), kelp,
-			Vector3(0, 0, 0.12 * ((strand % 3) - 1)))
+		if _prop("kelp", Vector3(x, 0.0, -4.2 - (strand % 2) * 0.6), strand * 1.7, 0.6 + (strand % 3) * 0.2) == null:
+			_box(region_details, Vector3(0.05, 0.9 + (strand % 3) * 0.3, 0.05), Vector3(x, 0.5, -4.2 - (strand % 2) * 0.6), kelp,
+				Vector3(0, 0, 0.12 * ((strand % 3) - 1)))
 	var glow := _lamp(Vector3(0.3, 0.5, -4.4), Color("#5fd1bd"), 1.6, 4.2)
 	glow.reparent(region_details)
 
@@ -2258,6 +2280,16 @@ func set_reduced_motion(enabled: bool) -> void:
 
 func _sculpted(file: String, rig_name: String) -> Node3D:
 	return SliceModels.foe(file, rig_name) if slice_models else null
+
+# Stands a Blender-built prop in the room. Returns null without one, so the room keeps its plain shapes.
+func _prop(file: String, at: Vector3, turn := 0.0, size := 1.0) -> Node3D:
+	var piece := _sculpted("prop_" + file, file.to_pascal_case())
+	if piece != null:
+		region_details.add_child(piece)
+		piece.position = at
+		piece.rotation.y = turn
+		piece.scale = Vector3.ONE * size
+	return piece
 
 func _campaign_model(enemy_name: String) -> Node3D:
 	var sculpted: Node3D = SliceModels.campaign_foe(enemy_name) if slice_models else null
