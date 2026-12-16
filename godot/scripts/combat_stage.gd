@@ -1588,9 +1588,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			or encounter in ["furnace_cantor", "hollow_crown"]
 		var unit: Node3D = (SliceModels.carillon() if slice_models else Models.carillon()) if is_carillon else _campaign_model(name)
 		if is_engine:
-			unit = EndgameModel.still_engine()
+			unit = _sculpted("engine", "StillEngine")
+			if unit == null:
+				unit = EndgameModel.still_engine()
 		elif is_sluiceheart:
-			unit = SluiceheartModel.sluiceheart()
+			unit = _sculpted("sluiceheart", "Sluiceheart")
+			if unit == null:
+				unit = SluiceheartModel.sluiceheart()
 		elif is_matron:
 			unit = _sculpted("matron", "KilnMatron")
 			if unit == null:
@@ -1598,9 +1602,13 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_harp:
 			unit = MourningHarpModel.mourning_harp()
 		elif is_witness:
-			unit = LastWitnessModel.last_witness()
+			unit = _sculpted("witness", "LastWitness")
+			if unit == null:
+				unit = LastWitnessModel.last_witness()
 		elif is_press:
-			unit = DrossSaintModel.dross_saint()
+			unit = _sculpted("dross", "DrossSaint")
+			if unit == null:
+				unit = DrossSaintModel.dross_saint()
 		elif is_saltcoil:
 			unit = SaltcoilModels.saltcoil()
 		elif is_anchor:
@@ -1610,7 +1618,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 		elif is_lantern:
 			unit = TideglassPatrolModels.lantern()
 		elif is_lockwarden:
-			unit = LockwardenModel.lockwarden()
+			unit = _sculpted("lockwarden", "Lockwarden")
+			if unit == null:
+				unit = LockwardenModel.lockwarden()
 			lockwarden = unit
 		elif is_driver:
 			unit = CastingCrewModels.driver()
@@ -2923,6 +2933,7 @@ const GAITS := {
 	"HollowCrown": "hover", "Veilwright": "hover", "LullLantern": "hover", "EchoShade": "hover",
 	"FurnaceCantor": "heavy", "KilnColossus": "heavy", "BarnacleHulk": "heavy", "ClapperBrute": "heavy",
 	"Shellback": "heavy", "WrackDrudge": "heavy", "BelfryClock": "heavy", "EmberBellows": "beast", "AshBellows": "beast", "KilnMatron": "hover",
+	"Sluiceheart": "heavy", "StillEngine": "heavy", "DrossSaint": "heavy",
 	"KilnTender": "heavy", "PallBearer": "heavy", "RopeToller": "heavy"
 }
 
@@ -2995,6 +3006,15 @@ func _add_aura(actor: Node3D, rig: String, height: float) -> void:
 		"EmberBellows", "AshBellows":
 			_emit_aura(actor, Vector3(0, 1.98, -0.16), Color(0.66, 0.58, 0.58, 0.40), "smoke")
 			_emit_aura(actor, Vector3(0, 1.94, -0.16), EMBER, "embers", 0.18)
+		"DrossSaint":
+			_emit_aura(actor, Vector3(0.06, 1.9, 0.45), EMBER, "embers", 0.35)
+			_emit_aura(actor, Vector3(0, 2.75, -0.35), Color(0.60, 0.52, 0.56, 0.36), "smoke")
+		"Sluiceheart":
+			_emit_aura(actor, Vector3(0, 0.90, 0.45), Color("#9fe6dc"), "drips", 0.45)
+		"StillEngine":
+			_emit_aura(actor, Vector3(0, 1.5, 0.45), Color("#63f0b4"), "motes", 0.6)
+		"LastWitness":
+			_emit_aura(actor, Vector3(0, 0.7, 0), Color("#a9c8ff"), "motes", 0.5)
 		"KilnMatron":
 			_emit_aura(actor, Vector3(0, 1.7, 0.35), EMBER, "embers", 0.35)
 		"KilnWorker":
@@ -3898,10 +3918,10 @@ func _show_spill(actor: Node3D, amount: int) -> void:
 	if home[actor].dead:
 		return
 	_play_pose(actor, "spill")
-	var lip := actor.get_node("Body/LeftArm/SpillLip") as Marker3D
+	var lip := actor.get_node("Body/LeftArm/SpillLip") as Node3D
 	_schedule_visual(0.18, presentation_revision, _emit_spill.bind(lip, amount))
 
-func _emit_spill(lip: Marker3D, amount: int) -> void:
+func _emit_spill(lip: Node3D, amount: int) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
 	var origin := lip.global_position
