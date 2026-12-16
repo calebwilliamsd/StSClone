@@ -28,7 +28,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["bell", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["bell", "orrery", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
@@ -273,6 +273,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	match effect.kind:
 		"bell":
 			return _valid_bell_effect(effect, status_names, allow_conditional)
+		"orrery":
+			return _valid_orrery_effect(effect, status_names, allow_conditional)
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"area_status":
@@ -591,7 +593,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
 				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block", "fate"] \
 				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS) \
-				or (effect.kind == "bell" and effect.op == "attack_peals"):
+				or (effect.kind == "bell" and effect.op == "attack_peals") or (effect.kind == "orrery" and _orrery_targets(effect, previous_type)):
 			return true
 		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
 			return true
@@ -1109,6 +1111,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_keep_set_block(state)
 	if state.has("bell"):
 		_bell_turn_start(state)
+	if state.has("orrery"):
+		_orrery_turn_reset(state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -1182,6 +1186,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			draw_count -= lulled
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
+	if state.has("orrery"):
+		_orrery_dawn(state)
 	_emerge_cocoons(state)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
@@ -1572,6 +1578,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 	match effect["kind"]:
 		"bell":
 			_bell_effect(state, effect, enemy_index)
+		"orrery":
+			_orrery_effect(state, effect, enemy_index)
 		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
@@ -2839,6 +2847,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard")
 	state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
+	if state.has("orrery"):
+		_orrery_after_play(state, card, instance, destination)
 	if state.has("alchemy"):
 		state.alchemy.played.append(instance.uid)
 		state.alchemy.lastPlay = {"card": instance.card, "upgraded": instance.upgraded, "target": enemy_index}
@@ -3467,6 +3477,9 @@ func start(options: Dictionary) -> Dictionary:
 	if character == Characters.BELLKEEPER and (options.get("bell", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
 		state["bell"] = new_bell()
+	if character == Characters.STARREADER and (options.get("orrery", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("orrery", false))):
+		state["orrery"] = new_orrery(seed)
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -3529,6 +3542,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		if _potion_needs_target(state.potions[slot]) and not _is_living_target(state, command.get("target")):
 			return "Select a living enemy."
 		return null
+	if command.get("type") in ORRERY_COMMANDS:
+		return _orrery_rejection(state, command)
 	if command.get("type") != "play":
 		return "Unknown action."
 	var instance: Dictionary = {}
@@ -3562,6 +3577,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			accepted = {"type": "potion", "slot": command["slot"]}
 			if _potion_needs_target(state.potions[command.slot]):
 				accepted["target"] = command.target
+		"orrery", "reorder", "eclipse":
+			accepted = orrery_accepted(command)
 		_:
 			accepted = {"type": "play", "uid": command["uid"],
 				"target": command.get("target") if _natural(command.get("target")) else null}
@@ -3571,6 +3588,8 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			_end_turn(state)
 		"potion":
 			_use_potion(state, accepted)
+		"orrery", "reorder", "eclipse":
+			_orrery_command(state, accepted)
 		_:
 			_play(state, accepted)
 	# Damage outside the queue, such as a Tower Clock striking at Midnight, resolves before the command returns.
@@ -3898,6 +3917,8 @@ func view(state: Dictionary) -> Dictionary:
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)
 		if ready_guard > 0:
 			visible["follow_guard"] = ready_guard
+	if state.has("orrery"):
+		visible["orrery"] = orrery_view(state)
 	if state.has("bell"):
 		visible["bell"] = state.bell.duplicate(true)
 		visible["bell"].erase("ringing")
@@ -4164,3 +4185,394 @@ func _tune_bell(state: Dictionary) -> void:
 func _bell_turn_start(state: Dictionary) -> void:
 	if int(state.bell.silent) > 0 and state.bell.peals.has("silver"):
 		_gain_block(state, state.player, int(state.bell.silent))
+
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+# The Orrery shows the top three cards of the draw pile, top first. The top one can be played
+# straight from the draw pile for its cost plus 1 Energy. Once per turn, 1 Energy puts the three in
+# any order. When all three share a cost, the Starreader may Eclipse once per fight: all three play
+# at once for free. Each fight shows three Constellations; playing one's card types in order within
+# a turn finishes it, and its boon lasts the rest of the fight.
+const ORRERY_SIZE := 3
+const ORRERY_REACH_EXTRA := 1
+const ORRERY_REORDER_COST := 1
+const ORRERY_ECLIPSES := 1
+const ORRERY_STARS_SHOWN := 3
+const ORRERY_COMMANDS := ["orrery", "reorder", "eclipse"]
+const ORRERY_MODS := ["umbra", "astrolabe", "atlas", "total", "black_sun", "far_sight", "zodiac"]
+const ORRERY_OPS := ["attack", "block", "area", "attack_per", "if", "steady", "return_top", "wild", "align", "sink",
+	"take", "free_reorder", "free_reach", "eclipse_more", "seek", "finish", "mod"]
+const ORRERY_CONDITIONS := ["shown_cost", "matched", "eclipsed", "from_orrery", "starred"]
+const ORRERY_STARS := [
+	{"name": "The Archer", "pattern": ["attack", "attack", "skill"], "boon": "strength", "amount": 2, "text": "+2 Strength"},
+	{"name": "The Tortoise", "pattern": ["skill", "skill", "attack"], "boon": "dexterity", "amount": 2, "text": "+2 Dexterity"},
+	{"name": "The Lantern", "pattern": ["skill", "attack", "skill"], "boon": "dawn_block", "amount": 6, "text": "Turn start: gain 6 Block"},
+	{"name": "The Hound", "pattern": ["attack", "skill", "attack"], "boon": "dawn_area", "amount": 5, "text": "Turn start: deal 5 to all enemies"},
+	{"name": "The Loom", "pattern": ["attack", "skill", "skill"], "boon": "dawn_draw", "amount": 1, "text": "Turn start: draw 1 more card"},
+	{"name": "The Crown", "pattern": ["skill", "attack", "attack"], "boon": "crown", "amount": 1, "text": "First Orrery card each turn costs no extra"},
+]
+
+# The fight's three Constellations come from the seed through their own stream, so the draw order is untouched.
+func new_orrery(seed: int) -> Dictionary:
+	var order := range(ORRERY_STARS.size())
+	_shuffle(order, {"shuffle": (seed ^ 0x2545f491) & UINT32_MASK})
+	var stars := []
+	for index in order.slice(0, ORRERY_STARS_SHOWN):
+		var star: Dictionary = ORRERY_STARS[index].duplicate(true)
+		star["progress"] = 0
+		star["done"] = false
+		stars.append(star)
+	var orrery := {"eclipses": ORRERY_ECLIPSES, "eclipsed": 0, "reordered": false, "free_reorders": 0, "reached": 0,
+		"free_reach_turn": 0, "aligned_turn": 0, "from": false, "stars": stars, "finished": 0}
+	for mod in ORRERY_MODS:
+		orrery[mod] = 0
+	return orrery
+
+static func orrery_has_op(card: Dictionary, op: String) -> bool:
+	return card.get("effects", []).any(func(effect): return effect.get("kind") == "orrery" and effect.get("op") == op)
+
+# The face-up cards, top first.
+static func orrery_shown(state: Dictionary) -> Array:
+	var draw: Array = state.piles.draw
+	var shown := []
+	for index in range(mini(ORRERY_SIZE, draw.size())):
+		shown.append(draw[draw.size() - 1 - index])
+	return shown
+
+func _orrery_playable(instance: Dictionary) -> bool:
+	var card := _card_of(instance)
+	return not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]
+
+# All three face-up cards can be played and share a cost, or Alignment says they do this turn.
+func orrery_matched(state: Dictionary) -> bool:
+	var shown := orrery_shown(state)
+	if shown.size() < ORRERY_SIZE or not shown.all(func(instance): return _orrery_playable(instance)):
+		return false
+	if int(state.orrery.aligned_turn) == int(state.turn):
+		return true
+	var cost := int(_card_of(shown[0]).cost)
+	return shown.all(func(instance): return int(_card_of(instance).cost) == cost)
+
+# How many face-up cards cost the same as the top one, counting the top one.
+func _orrery_match_count(state: Dictionary) -> int:
+	var shown := orrery_shown(state)
+	if shown.is_empty():
+		return 0
+	if state.has("orrery") and int(state.orrery.aligned_turn) == int(state.turn):
+		return shown.size()
+	var cost := int(_card_of(shown[0]).cost)
+	return shown.filter(func(instance): return int(_card_of(instance).cost) == cost).size()
+
+func _orrery_star_scale(state: Dictionary) -> int:
+	return 2 if int(state.orrery.zodiac) > 0 else 1
+
+func _orrery_boon_total(state: Dictionary, boon: String) -> int:
+	var total := 0
+	for star in state.orrery.stars:
+		if star.done and star.boon == boon:
+			total += int(star.amount)
+	return total * _orrery_star_scale(state)
+
+# The Energy a face-up card costs beyond its own cost when played from the Orrery.
+func orrery_extra(state: Dictionary, instance: Dictionary) -> int:
+	if orrery_has_op(_card_of(instance), "steady") or int(state.orrery.free_reach_turn) == int(state.turn):
+		return 0
+	var free: int = int(state.orrery.astrolabe) + _orrery_boon_total(state, "crown")
+	return 0 if int(state.orrery.reached) < free else ORRERY_REACH_EXTRA
+
+func _orrery_reachable(state: Dictionary, instance: Dictionary) -> bool:
+	var shown := orrery_shown(state)
+	var position := shown.find(instance)
+	return position == 0 or (position > 0 and int(state.orrery.far_sight) > 0)
+
+func _orrery_targets(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in ["attack", "attack_per"]:
+		return true
+	return effect.op == "if" and _needs_target(effect.effects, previous_type)
+
+func _valid_orrery_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in ORRERY_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 30:
+		return false
+	match op:
+		"attack", "block", "area":
+			if effect.has("when") and (not effect.when in ORRERY_CONDITIONS or not _natural(effect.get("bonus"))):
+				return false
+			return effect.amount > 0 and (effect.get("when") != "shown_cost" or _natural(effect.get("cost")))
+		"attack_per":
+			return effect.amount > 0 and effect.get("per") in ["match", "stars"] \
+				and (effect.per != "stars" or _natural(effect.get("bonus")))
+		"if":
+			return allow_conditional and effect.get("when") in ORRERY_CONDITIONS and effect.get("effects") is Array \
+				and not effect.effects.is_empty() and effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"mod":
+			return effect.get("mod") in ORRERY_MODS and effect.amount > 0
+	return effect.amount > 0 and effect.amount <= ORRERY_SIZE
+
+func _orrery_holds(state: Dictionary, effect: Dictionary) -> bool:
+	if not state.has("orrery"):
+		return false
+	match effect.get("when", ""):
+		"shown_cost":
+			return orrery_shown(state).any(func(instance): return int(_card_of(instance).cost) == int(effect.cost))
+		"matched":
+			return orrery_matched(state)
+		"eclipsed":
+			return int(state.orrery.eclipsed) > 0
+		"from_orrery":
+			return bool(state.orrery.from)
+		"starred":
+			return int(state.orrery.finished) > 0
+	return false
+
+func _orrery_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var amount: int = effect.amount
+	match effect.op:
+		"attack", "block", "area":
+			var total: int = amount + (int(effect.get("bonus", 0)) if _orrery_holds(state, effect) else 0)
+			var plain := {"kind": effect.op, "amount": total}
+			if effect.has("hits"):
+				plain["hits"] = effect.hits
+			_card_effect(state, plain, enemy_index)
+			return
+		"attack_per":
+			var total := amount * _orrery_match_count(state) if effect.per == "match" \
+				else amount + int(effect.bonus) * int(state.get("orrery", {"finished": 0}).finished)
+			_card_effect(state, {"kind": "attack", "amount": total}, enemy_index)
+			return
+		"if":
+			if _orrery_holds(state, effect):
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+			return
+	if not state.has("orrery"):
+		# Only the Starreader of version 136 has an Orrery. Elsewhere these steps do nothing.
+		return
+	var orrery: Dictionary = state.orrery
+	var draw: Array = state.piles.draw
+	match effect.op:
+		"align":
+			orrery.aligned_turn = state.turn
+			_log(state, "orrery_align", {"actor": state.player.name})
+		"sink":
+			if draw.size() > 1:
+				var sunk: Dictionary = draw.pop_back()
+				draw.push_front(sunk)
+				_log(state, "orrery_sink", {"actor": state.player.name, "card": _card_of(sunk).name})
+		"take":
+			for _step in range(amount):
+				if draw.is_empty() or state.piles.hand.size() >= HAND_LIMIT:
+					break
+				var taken: Dictionary = draw.pop_back()
+				if effect.get("free", false):
+					taken["free"] = true
+				state.piles.hand.append(taken)
+				_log(state, "orrery_take", {"actor": state.player.name, "card": _card_of(taken).name})
+		"free_reorder":
+			orrery.free_reorders += amount
+		"free_reach":
+			orrery.free_reach_turn = state.turn
+		"eclipse_more":
+			orrery.eclipses += amount
+		"seek":
+			var star := _orrery_nearest_star(state)
+			if not star.is_empty():
+				var step: String = star.pattern[star.progress]
+				for index in range(draw.size() - 1, -1, -1):
+					var card := _card_of(draw[index])
+					if card.type == step or orrery_has_op(card, "wild"):
+						draw.append(draw.pop_at(index))
+						_log(state, "orrery_seek", {"actor": state.player.name, "card": card.name, "star": star.name})
+						break
+		"finish":
+			var star := _orrery_nearest_star(state)
+			if not star.is_empty():
+				_orrery_finish(state, star)
+		"mod":
+			var before := int(orrery[effect.mod])
+			orrery[effect.mod] = before + amount
+			if effect.mod == "total":
+				orrery.eclipses += amount
+			if effect.mod == "zodiac" and before == 0:
+				# Boons already granted once are granted again; turn-start boons read the doubling as they come.
+				for star in orrery.stars:
+					if star.done and star.boon in ["strength", "dexterity"]:
+						_give_status(state, state.player, star.boon, int(star.amount))
+			_log(state, "orrery_mod", {"actor": state.player.name, "mod": effect.mod, "amount": orrery[effect.mod]})
+
+# The unfinished Constellation furthest along, the first shown on a tie.
+static func _orrery_nearest_star(state: Dictionary) -> Dictionary:
+	var nearest := {}
+	for star in state.orrery.stars:
+		if not star.done and (nearest.is_empty() or int(star.progress) > int(nearest.progress)):
+			nearest = star
+	return nearest
+
+func _orrery_finish(state: Dictionary, star: Dictionary) -> void:
+	star.done = true
+	star.progress = star.pattern.size()
+	state.orrery.finished += 1
+	_log(state, "orrery_star", {"actor": state.player.name, "name": star.name, "text": star.text})
+	if star.boon in ["strength", "dexterity"]:
+		_give_status(state, state.player, star.boon, int(star.amount) * _orrery_star_scale(state))
+	if int(state.orrery.atlas) > 0:
+		_draw(state, int(state.orrery.atlas))
+
+func _orrery_after_play(state: Dictionary, card: Dictionary, instance: Dictionary, destination: String) -> void:
+	if destination == "discard" and orrery_has_op(card, "return_top") and state.piles.discard.has(instance):
+		state.piles.discard.erase(instance)
+		state.piles.draw.append(instance)
+		_log(state, "orrery_return", {"actor": state.player.name, "card": card.name})
+	var wild := orrery_has_op(card, "wild")
+	for star in state.orrery.stars:
+		if star.done or state.player.hp <= 0:
+			continue
+		if wild or star.pattern[star.progress] == card.type:
+			star.progress += 1
+			if star.progress >= star.pattern.size():
+				_orrery_finish(state, star)
+
+func _orrery_turn_reset(state: Dictionary) -> void:
+	var orrery: Dictionary = state.orrery
+	orrery.reordered = false
+	orrery.free_reorders = 0
+	orrery.reached = 0
+	for star in orrery.stars:
+		if not star.done:
+			star.progress = 0
+
+# Turn-start boons come after the turn's draw, so Umbra reads the Orrery the player sees.
+func _orrery_dawn(state: Dictionary) -> void:
+	var extra_draw := _orrery_boon_total(state, "dawn_draw")
+	if extra_draw > 0:
+		_draw(state, extra_draw)
+	var block := _orrery_boon_total(state, "dawn_block")
+	if int(state.orrery.umbra) > 0 and orrery_matched(state):
+		block += int(state.orrery.umbra)
+	if block > 0:
+		_gain_block(state, state.player, block)
+	var area := _orrery_boon_total(state, "dawn_area")
+	if area > 0:
+		_hit_all(state, area)
+		_settle(state)
+
+func _orrery_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("orrery"):
+		return "There is no Orrery."
+	var shown := orrery_shown(state)
+	match command.get("type"):
+		"orrery":
+			var instance: Dictionary = {}
+			for item in shown:
+				if item.uid == command.get("uid"):
+					instance = item
+			if instance.is_empty() or not _orrery_reachable(state, instance):
+				return "Only the top Orrery card can be played."
+			if not _orrery_playable(instance):
+				return "Unplayable."
+			if state.energy < int(_card_of(instance).cost) + orrery_extra(state, instance):
+				return "Insufficient energy."
+			if _needs_target(_card_of(instance).effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
+				return "Select a living enemy."
+		"reorder":
+			var order: Variant = command.get("order")
+			var uids: Array = shown.map(func(item): return item.uid)
+			if shown.size() < 2 or not order is Array or order.size() != uids.size() \
+					or not uids.all(func(uid): return order.count(uid) == 1):
+				return "Reorder needs every Orrery card once."
+			if int(state.orrery.free_reorders) == 0:
+				if state.orrery.reordered:
+					return "The Orrery was already reordered this turn."
+				if state.energy < ORRERY_REORDER_COST:
+					return "Insufficient energy."
+		"eclipse":
+			if int(state.orrery.eclipses) <= 0:
+				return "No Eclipse left this fight."
+			if not orrery_matched(state):
+				return "The Orrery's cards must share a cost."
+			if shown.any(func(item): return _needs_target(_card_of(item).effects, "")) and not _is_living_target(state, command.get("target")):
+				return "Select a living enemy."
+	return null
+
+static func orrery_accepted(command: Dictionary) -> Dictionary:
+	match command.type:
+		"reorder":
+			return {"type": "reorder", "order": command.order.duplicate()}
+		"orrery":
+			return {"type": "orrery", "uid": command.uid, "target": command.get("target") if command.get("target") is int else null}
+	return {"type": "eclipse", "target": command.get("target") if command.get("target") is int else null}
+
+func _orrery_command(state: Dictionary, command: Dictionary) -> void:
+	var orrery: Dictionary = state.orrery
+	var draw: Array = state.piles.draw
+	match command.type:
+		"reorder":
+			var shown := orrery_shown(state)
+			for index in range(shown.size()):
+				for item in shown:
+					if item.uid == command.order[index]:
+						draw[draw.size() - 1 - index] = item
+			if int(orrery.free_reorders) > 0:
+				orrery.free_reorders -= 1
+			else:
+				orrery.reordered = true
+				state.energy -= ORRERY_REORDER_COST
+			_log(state, "orrery_reorder", {"actor": state.player.name, "cards": orrery_shown(state).map(func(item): return _card_of(item).name)})
+		"orrery":
+			var index := draw.size() - 1
+			while draw[index].uid != command.uid:
+				index -= 1
+			var instance: Dictionary = draw[index]
+			var extra := orrery_extra(state, instance)
+			if not orrery_has_op(_card_of(instance), "steady") and int(orrery.free_reach_turn) != int(state.turn):
+				orrery.reached += 1
+			draw.remove_at(index)
+			state.energy -= extra
+			_log(state, "orrery_play", {"actor": state.player.name, "card": _card_of(instance).name, "extra": extra})
+			_orrery_play(state, instance, command.target)
+		"eclipse":
+			var shown := orrery_shown(state)
+			orrery.eclipses -= 1
+			orrery.eclipsed += 1
+			_log(state, "orrery_eclipse", {"actor": state.player.name, "cards": shown.map(func(item): return _card_of(item).name)})
+			for instance in shown:
+				if state.result != null or state.player.hp <= 0 or not draw.has(instance):
+					continue
+				draw.erase(instance)
+				if int(orrery.total) > 0 and definitions[instance.card].has("upgrade"):
+					instance.upgraded = true
+				instance["free"] = true
+				var aim: Variant = command.target
+				if _needs_target(_card_of(instance).effects, ""):
+					if aim == null or not _is_living_target(state, aim):
+						aim = _first_living(state)
+				else:
+					aim = null
+				_orrery_play(state, instance, aim)
+			if int(orrery.black_sun) > 0 and state.result == null:
+				_hit_all(state, int(orrery.black_sun))
+				_settle(state)
+
+# Plays a card taken from the Orrery as though it were in hand.
+func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> void:
+	state.piles.hand.append(instance)
+	state.orrery.from = true
+	_play(state, {"uid": instance.uid, "target": target})
+	state.orrery.from = false
+
+func orrery_view(state: Dictionary) -> Dictionary:
+	var orrery: Dictionary = state.orrery
+	var cards := []
+	for instance in orrery_shown(state):
+		var card := _played_card(state, instance).duplicate(true)
+		card.merge(instance.duplicate(true), true)
+		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		card["extra"] = orrery_extra(state, instance)
+		card["reachable"] = _orrery_reachable(state, instance) and _orrery_playable(instance)
+		cards.append(card)
+	var seen := orrery.duplicate(true)
+	seen.erase("from")
+	seen["cards"] = cards
+	seen["matched"] = orrery_matched(state)
+	seen["eclipse_ready"] = int(orrery.eclipses) > 0 and seen.matched
+	seen["reorder_cost"] = 0 if int(orrery.free_reorders) > 0 else (-1 if orrery.reordered or cards.size() < 2 else ORRERY_REORDER_COST)
+	return seen

@@ -335,6 +335,13 @@ var turn_label: Label
 var lab_controls: HBoxContainer
 var heat_label: Label
 var bell_label: Label
+var orrery_label: Label
+var orrery_row: HFlowContainer
+var orrery_reach: Button
+var orrery_reorder: MenuButton
+var orrery_eclipse: Button
+## "orrery" or "eclipse" while the player picks a target for an Orrery play.
+var orrery_pick := ""
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
@@ -609,6 +616,7 @@ func _build_side_panel() -> void:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(counter)
+	_build_orrery(stack)
 	event_label = Style.label("", "body", 15, Color("#c9cedb"), 5)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -938,8 +946,9 @@ func _render() -> void:
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
 	_render_bell(current)
+	_render_orrery(current)
 	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
-		or bell_label.visible
+		or bell_label.visible or orrery_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -1285,6 +1294,8 @@ func _render() -> void:
 			lines.append("%s  ·  %s" % ["The Bell plays a chord" if event.chord else "The Bell rings", ", ".join(paid)])
 		elif event.kind == "bell_tune":
 			lines.append("Retuned a %s Peal to %s" % [event.from, event.to])
+		elif str(event.kind).begins_with("orrery_") and not orrery_event_text(event).is_empty():
+			lines.append(orrery_event_text(event))
 		elif event.kind == "fester":
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
@@ -1392,7 +1403,7 @@ func _render_bell(current: Dictionary) -> void:
 		bell_label.text = bell_text(current.bell)
 
 func _render_omens(current: Dictionary) -> void:
-	omen_label.visible = current.has("omens")
+	omen_label.visible = current.has("omens") and not (current.has("orrery") and current.omens.is_empty())
 	if not omen_label.visible:
 		return
 	var entries: Array[String] = []
@@ -2330,7 +2341,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
-			"bend", "bell":
+			"bend", "bell", "orrery":
 				parts.append(str(effect.text))
 			"mirror":
 				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
@@ -2614,6 +2625,9 @@ func _on_card_pressed(uid: int) -> void:
 func _on_enemy_pressed(index: int) -> void:
 	if busy:
 		return
+	if not orrery_pick.is_empty():
+		_commit({"type": orrery_pick, "uid": selected_uid, "target": index} if orrery_pick == "orrery" else {"type": "eclipse", "target": index})
+		return
 	if selected_potion_slot >= 0:
 		_commit({"type": "potion", "slot": selected_potion_slot, "target": index})
 	elif selected_uid >= 0:
@@ -2621,6 +2635,7 @@ func _on_enemy_pressed(index: int) -> void:
 
 func _cancel_targeting() -> void:
 	selected_uid = -1
+	orrery_pick = ""
 	selected_potion_slot = -1
 	message_label.text = "Choose a card to play."
 	_render()
@@ -2715,6 +2730,7 @@ func _commit(command: Dictionary) -> void:
 	leaving_uid = command.get("uid", -1)
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
+	orrery_pick = ""
 	selected_potion_slot = -1
 	busy = false
 	if result.ok:
@@ -2813,3 +2829,148 @@ func _focus_target() -> void:
 		if enemies[index].hp > 0 and panel is Button and not panel.is_queued_for_deletion():
 			panel.grab_focus()
 			return
+
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+const ORRERY_HELP := "The Orrery shows the top three cards of your draw pile, top first.\n" \
+	+ "Play the top one for its cost plus 1 Energy. Once per turn, pay 1 Energy to reorder the three.\n" \
+	+ "When all three share a cost, Eclipse once per fight: all three play for free.\n" \
+	+ "Play a Constellation's card types in order within one turn to finish it. Its boon lasts the fight."
+
+func _build_orrery(stack: VBoxContainer) -> void:
+	orrery_label = Style.label("", "body", 16, Color("#b9c8ff"), 4)
+	orrery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	orrery_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	orrery_label.tooltip_text = ORRERY_HELP
+	stack.add_child(orrery_label)
+	orrery_row = HFlowContainer.new()
+	orrery_row.add_theme_constant_override("h_separation", 4)
+	orrery_row.add_theme_constant_override("v_separation", 4)
+	stack.add_child(orrery_row)
+	orrery_reach = _button("Play top")
+	orrery_reach.tooltip_text = "Play the top Orrery card from your draw pile for its cost plus the extra shown."
+	orrery_reach.pressed.connect(_on_orrery_reach)
+	orrery_reorder = MenuButton.new()
+	orrery_reorder.text = "Reorder"
+	orrery_reorder.custom_minimum_size = Vector2(0, 40)
+	orrery_reorder.flat = false
+	orrery_reorder.tooltip_text = "Put the Orrery's cards in a new order, top first."
+	orrery_reorder.get_popup().id_pressed.connect(_on_orrery_reorder)
+	orrery_eclipse = _button("Eclipse")
+	orrery_eclipse.tooltip_text = "Play all three Orrery cards for free."
+	orrery_eclipse.pressed.connect(_on_orrery_eclipse)
+	for button in [orrery_reach, orrery_reorder, orrery_eclipse]:
+		orrery_row.add_child(button)
+
+static func orrery_text(orrery: Dictionary) -> String:
+	var names: Array = orrery.cards.map(func(card): return "%s (%d)" % [card.name, card.cost])
+	var text := "ORRERY  %s" % ("  ›  ".join(names) if not names.is_empty() else "—")
+	var marks := {"attack": "A", "skill": "S", "power": "P"}
+	for star in orrery.stars:
+		var steps: Array = []
+		for index in range(star.pattern.size()):
+			var mark: String = marks.get(star.pattern[index], "?")
+			steps.append(mark.to_lower() if star.done or index < int(star.progress) else mark)
+		text += "\n%s %s  %s · %s" % ["★" if star.done else "☆", star.name, "-".join(steps), star.text]
+	var notes: Array[String] = []
+	if orrery.eclipse_ready:
+		notes.append("Eclipse ready")
+	elif int(orrery.eclipses) > 0:
+		notes.append("%d Eclipse left" % orrery.eclipses)
+	if int(orrery.eclipsed) > 0:
+		notes.append("eclipsed ×%d" % orrery.eclipsed)
+	if not notes.is_empty():
+		text += "\n" + " · ".join(notes)
+	return text
+
+func _render_orrery(current: Dictionary) -> void:
+	orrery_label.visible = current.has("orrery")
+	orrery_row.visible = orrery_label.visible
+	if not orrery_label.visible:
+		return
+	var orrery: Dictionary = current.orrery
+	orrery_label.text = orrery_text(orrery)
+	var details: Array[String] = []
+	for card in orrery.cards:
+		details.append("%s (%d): %s" % [card.name, card.cost, effect_text(card.effects, card_definitions, true).replace("\n", " ")])
+	orrery_label.tooltip_text = ORRERY_HELP + ("\n\n" + "\n".join(details) if not details.is_empty() else "")
+	var top: Dictionary = orrery.cards[0] if not orrery.cards.is_empty() else {}
+	orrery_reach.disabled = top.is_empty() or not top.reachable or int(top.cost) + int(top.extra) > int(current.energy)
+	orrery_reach.text = "Play %s (%d)" % [top.name, int(top.cost) + int(top.extra)] if not top.is_empty() else "Play top"
+	orrery_eclipse.disabled = not orrery.eclipse_ready
+	orrery_reorder.disabled = int(orrery.reorder_cost) < 0 or int(orrery.reorder_cost) > int(current.energy)
+	orrery_reorder.text = "Reorder (%d)" % maxi(0, int(orrery.reorder_cost))
+	var popup := orrery_reorder.get_popup()
+	popup.clear()
+	var orders := _orrery_orders(orrery.cards.map(func(card): return card.uid))
+	for index in range(orders.size()):
+		var names: Array = orders[index].map(func(uid): return orrery.cards.filter(func(card): return card.uid == uid)[0].name)
+		popup.add_item(" › ".join(names), index)
+	popup.set_meta("orders", orders)
+
+# Every order of the face-up cards except the current one.
+static func _orrery_orders(uids: Array) -> Array:
+	var orders := []
+	if uids.size() == 2:
+		orders.append([uids[1], uids[0]])
+	elif uids.size() == 3:
+		for order in [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
+			orders.append(order.map(func(index): return uids[index]))
+	return orders
+
+func _on_orrery_reach() -> void:
+	if busy or combat.is_empty():
+		return
+	var current: Dictionary = rules.view(combat)
+	if not current.has("orrery") or current.orrery.cards.is_empty():
+		return
+	var top: Dictionary = current.orrery.cards[0]
+	if top.target:
+		selected_uid = top.uid
+		orrery_pick = "orrery"
+		message_label.text = "Choose a living enemy for %s. Escape cancels." % top.name
+		_render()
+	else:
+		_commit({"type": "orrery", "uid": top.uid})
+
+func _on_orrery_reorder(id: int) -> void:
+	var orders: Array = orrery_reorder.get_popup().get_meta("orders", [])
+	if busy or id < 0 or id >= orders.size():
+		return
+	_commit({"type": "reorder", "order": orders[id]})
+
+func _on_orrery_eclipse() -> void:
+	if busy or combat.is_empty():
+		return
+	var current: Dictionary = rules.view(combat)
+	if not current.has("orrery"):
+		return
+	if current.orrery.cards.any(func(card): return card.target):
+		selected_uid = current.orrery.cards[0].uid
+		orrery_pick = "eclipse"
+		message_label.text = "Choose a living enemy for the Eclipse. Escape cancels."
+		_render()
+	else:
+		_commit({"type": "eclipse"})
+
+static func orrery_event_text(event: Dictionary) -> String:
+	match event.kind:
+		"orrery_eclipse":
+			return "Eclipse  ·  %s" % ", ".join(event.cards)
+		"orrery_star":
+			return "%s rises  ·  %s" % [event.name, event.text]
+		"orrery_reorder":
+			return "Orrery reordered  ·  %s" % " › ".join(event.cards)
+		"orrery_play":
+			return "From the Orrery  ·  %s%s" % [event.card, " (+%d Energy)" % event.extra if int(event.extra) > 0 else ""]
+		"orrery_take":
+			return "Took %s from the Orrery" % event.card
+		"orrery_sink":
+			return "%s sinks to the bottom" % event.card
+		"orrery_seek":
+			return "%s rises for %s" % [event.card, event.star]
+		"orrery_return":
+			return "%s returns to the top" % event.card
+		"orrery_align":
+			return "The Orrery aligns"
+	return ""

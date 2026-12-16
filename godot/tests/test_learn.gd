@@ -68,7 +68,7 @@ func _check_library() -> void:
 	var expected := {}
 	var total := 0
 	for id in cards:
-		if cards[id].get("introduced_in", 0) > ActRun.VERSION:
+		if cards[id].get("introduced_in", 0) > ActRun.VERSION or ActRun.VERSION >= cards[id].get("retired_in", 1 << 30):
 			continue
 		total += 1
 		if cards[id].type in ["status", "curse"]:

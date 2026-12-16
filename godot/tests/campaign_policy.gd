@@ -77,6 +77,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
 			"bell": score += _bell_value(effect, visible, defensive)
+			"orrery": score += _orrery_value(effect, visible, defensive)
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
@@ -478,6 +479,8 @@ func _plans(card: Dictionary) -> Array:
 		found.append("shards")
 	for plan in _bell_plans(card):
 		found.append("bell_" + plan)
+	for plan in _orrery_plans(card):
+		found.append("orrery_" + plan)
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
@@ -1185,3 +1188,119 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			if entry is String and entry == basic_attack:
 				return {"action": "remove", "index": index}
 	return {}
+
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+const ORRERY_PLAN_OPS := {
+	"eclipse": ["align", "eclipse_more"],
+	"navigator": ["steady", "return_top", "sink", "take", "free_reorder", "free_reach"],
+	"astrologer": ["wild", "seek", "finish"],
+}
+const ORRERY_PLAN_WHEN := {"shown_cost": "eclipse", "matched": "eclipse", "eclipsed": "eclipse", "from_orrery": "navigator",
+	"starred": "astrologer"}
+const ORRERY_PLAN_MODS := {"umbra": "eclipse", "total": "eclipse", "black_sun": "eclipse", "astrolabe": "navigator",
+	"far_sight": "navigator", "atlas": "astrologer", "zodiac": "astrologer"}
+
+# Which of the Orrery's three themes a card serves: matching costs, playing from the Orrery, or Constellations.
+func _orrery_plans(card: Dictionary) -> Array:
+	if not card.get("orrery", false):
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "orrery":
+			continue
+		var plan := ""
+		for named in ORRERY_PLAN_OPS:
+			if effect.op in ORRERY_PLAN_OPS[named]:
+				plan = named
+		if effect.has("when"):
+			plan = ORRERY_PLAN_WHEN.get(effect.when, plan)
+		if effect.op == "attack_per":
+			plan = "eclipse" if effect.per == "match" else "astrologer"
+		if effect.op == "mod":
+			plan = ORRERY_PLAN_MODS.get(effect.mod, plan)
+		if not plan.is_empty() and plan not in found:
+			found.append(plan)
+	return found
+
+func _orrery_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _orrery_plans(cards[id])).size()
+
+# The chance that three cards from the deck share a cost, and how many of three match the first.
+func _cost_spread(deck: Array) -> Dictionary:
+	var counts := {}
+	var ids := _card_ids(deck)
+	for id in ids:
+		counts[int(cards[id].cost)] = counts.get(int(cards[id].cost), 0) + 1
+	var total := maxf(1.0, ids.size())
+	var all_three := 0.0
+	var pairs := 0.0
+	for cost in counts:
+		var share: float = counts[cost] / total
+		all_three += share * share * share
+		pairs += share * share
+	return {"matched": all_three, "matches": 1.0 + 2.0 * pairs}
+
+func _orrery_chance(when: String, visible: Dictionary) -> float:
+	match when:
+		"shown_cost":
+			return 0.85
+		"matched":
+			return clampf(_cost_spread(visible.deck).matched, 0.1, 0.9)
+		"eclipsed":
+			return 0.6 + minf(0.25, _orrery_cards(visible.deck, "eclipse") * 0.05)
+		"from_orrery":
+			return minf(0.75, 0.2 + _orrery_cards(visible.deck, "navigator") * 0.08)
+		"starred":
+			return 0.65 + minf(0.25, _orrery_cards(visible.deck, "astrologer") * 0.05)
+	return 0.0
+
+func _orrery_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	var eclipse := _orrery_cards(visible.deck, "eclipse")
+	var navigator := _orrery_cards(visible.deck, "navigator")
+	var astrologer := _orrery_cards(visible.deck, "astrologer")
+	match effect.op:
+		"attack", "block", "area":
+			var expected: float = amount + effect.get("bonus", 0) * _orrery_chance(effect.get("when", ""), visible)
+			var rate: float = {"attack": 0.56 * effect.get("hits", 1), "block": defensive, "area": 1.0}[effect.op]
+			return expected * rate
+		"attack_per":
+			if effect.per == "match":
+				return amount * _cost_spread(visible.deck).matches * 0.56
+			return (amount + effect.bonus * 1.3) * 0.56
+		"if":
+			return _effect_value(effect.effects, visible) * _orrery_chance(effect.when, visible)
+		"steady":
+			return 0.8
+		"return_top":
+			return 2.0
+		"wild":
+			return 1.0 + minf(1.5, astrologer * 0.25)
+		"take":
+			return 1.05 * amount + (1.2 * amount if effect.get("free", false) else 0.0)
+		"sink":
+			return 0.2
+		"free_reorder":
+			return 0.3 + minf(1.0, navigator * 0.15)
+		"free_reach":
+			return 1.0 + minf(2.0, navigator * 0.3)
+		"align":
+			return 1.5 + minf(3.0, eclipse * 0.4)
+		"eclipse_more":
+			return 3.5 + minf(2.0, eclipse * 0.3)
+		"seek":
+			return 1.0 + minf(1.5, astrologer * 0.25)
+		"finish":
+			return 3.0 + minf(2.0, astrologer * 0.3)
+		"mod":
+			match effect.mod:
+				"umbra": return amount * (0.3 + _cost_spread(visible.deck).matched)
+				"astrolabe": return 2.5 + minf(3.0, navigator * 0.5)
+				"atlas": return amount * (0.8 + minf(1.5, astrologer * 0.2))
+				"total": return 4.0 + minf(4.0, eclipse * 0.6)
+				"black_sun": return amount * (0.3 + minf(0.4, eclipse * 0.06))
+				"far_sight": return 2.0 + minf(4.0, navigator * 0.5)
+				"zodiac": return 3.0 + minf(4.0, astrologer * 0.6)
+			return 1.0
+	return 0.0

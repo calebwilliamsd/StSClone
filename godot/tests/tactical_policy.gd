@@ -50,7 +50,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 		if visible.has("turn_types"):
 			setup += _pattern_order(card, hand, visible)
 		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
-			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
+			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible) + _star_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -63,6 +63,10 @@ static func choose(visible: Dictionary) -> Dictionary:
 				action = {"type": "play", "uid": card.uid}
 				if target >= 0:
 					action["target"] = target
+	var orrery_choice := _orrery_choice(visible, living, best)
+	if not orrery_choice.is_empty():
+		best = orrery_choice.score
+		action = orrery_choice.action
 	if best > 0.4:
 		return action
 	if visible.get("potionsRemaining", 1) == 0:
@@ -664,6 +668,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		match effect.kind:
 			"bell", "bell_tone":
 				score += _bell_step(effect, effect_target, bell, card, visible, steps, cursor)
+			"orrery":
+				score += _orrery_step(effect, effect_target, card, visible, steps, cursor)
 			"breach_bonus":
 				if visible.enemies[effect_target].block > 0 and enemies[effect_target].block == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -1981,3 +1987,191 @@ static func _closing_brew(visible: Dictionary, living: Array[int]) -> Dictionary
 				if leftover >= 4 and visible.hand.any(func(card): return not card.get("unplayable", false) and card.cost > 0 and card.cost <= leftover / 2):
 					return {"type": "potion", "slot": slot}
 	return {}
+
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+# Roughly how many more turns this fight lasts, read from the enemies' remaining HP.
+static func _fight_turns(visible: Dictionary) -> float:
+	var left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+	return clampf(left / 28.0, 0.4, 4.0)
+
+static func _star_value(star: Dictionary, visible: Dictionary) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	var turns := _fight_turns(visible)
+	var alive: int = visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+	var value: float = {"strength": 1.6, "dexterity": 1.4, "dawn_block": 0.35 * star.amount, "dawn_area": 0.3 * star.amount * alive,
+		"dawn_draw": 1.6, "crown": 0.9}.get(star.boon, 1.0) * turns
+	return minf(9.0, value * (2.0 if int(orrery.get("zodiac", 0)) > 0 else 1.0))
+
+# Playing a card that advances a Constellation, which the rest of the hand can finish this turn, comes first.
+static func _star_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	if orrery.is_empty():
+		return 0.0
+	var wild := _orrery_op(card, "wild")
+	var score := 0.0
+	for star in orrery.stars:
+		if star.done or not (wild or star.pattern[star.progress] == card.type):
+			continue
+		var rest: Array = star.pattern.slice(int(star.progress) + 1)
+		if rest.is_empty():
+			score += _star_value(star, visible)
+			continue
+		var spare: int = visible.energy - card.cost
+		var used := [card.uid]
+		var feasible := true
+		for step in rest:
+			var pick := {}
+			for other in hand:
+				if other.uid in used or other.get("unplayable", false) or not (other.type == step or _orrery_op(other, "wild")):
+					continue
+				if pick.is_empty() or other.cost < pick.cost:
+					pick = other
+			if pick.is_empty() or pick.cost > spare:
+				feasible = false
+				break
+			spare -= int(pick.cost)
+			used.append(pick.uid)
+		if feasible:
+			score += _star_value(star, visible) * 0.55
+	return score
+
+static func _orrery_op(card: Dictionary, op: String) -> bool:
+	return card.get("effects", []).any(func(effect): return effect.get("kind") == "orrery" and effect.get("op") == op)
+
+static func _orrery_holds(effect: Dictionary, card: Dictionary, orrery: Dictionary) -> bool:
+	if orrery.is_empty():
+		return false
+	match effect.get("when", ""):
+		"shown_cost":
+			return orrery.cards.any(func(other): return other.uid != card.uid and int(other.cost) == int(effect.cost))
+		"matched":
+			return orrery.matched
+		"eclipsed":
+			return int(orrery.eclipsed) > 0
+		"from_orrery":
+			return card.get("from_orrery", false)
+		"starred":
+			return int(orrery.finished) > 0
+	return false
+
+const ORRERY_MOD_VALUES := {"umbra": 0.9, "astrolabe": 4.0, "atlas": 1.3, "total": 7.0, "black_sun": 0.7, "far_sight": 3.0, "zodiac": 3.0}
+
+# Scores one Orrery step, queueing plain attacks, Block and draws in its place where it can.
+static func _orrery_step(effect: Dictionary, target: int, card: Dictionary, visible: Dictionary, steps: Array, cursor: int) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	var amount: int = effect.amount
+	match effect.op:
+		"attack", "block", "area":
+			var plain := {"kind": effect.op, "amount": amount + (int(effect.get("bonus", 0)) if _orrery_holds(effect, card, orrery) else 0)}
+			if effect.has("hits"):
+				plain["hits"] = effect.hits
+			_insert_effects(steps, cursor, [plain], target)
+		"attack_per":
+			var total := amount
+			if effect.per == "stars":
+				total = amount + int(effect.bonus) * int(orrery.get("finished", 0))
+			elif not orrery.is_empty():
+				var shown: Array = orrery.cards.filter(func(other): return other.uid != card.uid)
+				if card.get("from_orrery", false):
+					shown = [card] + shown
+				var matching: int = shown.size() if orrery.get("aligned_turn", -1) == visible.get("turn", 0) \
+					else shown.filter(func(other): return not shown.is_empty() and int(other.cost) == int(shown[0].cost)).size()
+				total = amount * matching
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": total}], target)
+		"if":
+			if _orrery_holds(effect, card, orrery):
+				_insert_effects(steps, cursor, effect.effects, target)
+		"take":
+			_insert_effects(steps, cursor, [{"kind": "draw", "amount": amount}], target)
+			if effect.get("free", false) and not orrery.is_empty():
+				var saved := 0
+				for index in range(mini(amount, orrery.cards.size())):
+					saved += int(orrery.cards[index].cost)
+				return saved * 1.8
+		"sink":
+			return 0.3
+		"free_reorder":
+			return 0.4
+		"free_reach":
+			return 1.5 if visible.energy - card.cost >= 1 and not orrery.get("cards", []).is_empty() else 0.3
+		"align":
+			if not orrery.is_empty() and int(orrery.eclipses) > 0 and not orrery.matched and orrery.cards.size() >= 3:
+				return 6.0
+			return 0.2
+		"eclipse_more":
+			return 7.0 if orrery.get("matched", false) else 3.0
+		"seek":
+			return 1.2
+		"finish":
+			var nearest := {}
+			for star in orrery.get("stars", []):
+				if not star.done and (nearest.is_empty() or int(star.progress) > int(nearest.progress)):
+					nearest = star
+			return _star_value(nearest, visible) if not nearest.is_empty() else 0.0
+		"mod":
+			var value: float = ORRERY_MOD_VALUES.get(effect.mod, 1.0)
+			if effect.mod in ["umbra", "black_sun", "atlas"]:
+				value *= amount
+			if effect.mod == "zodiac":
+				value += 2.0 * int(orrery.get("finished", 0))
+			if effect.mod in ["far_sight", "zodiac"] and int(orrery.get(effect.mod, 0)) > 0:
+				value = 0.0
+			return value * (1.0 if _fight_turns(visible) > 1.5 else 0.4)
+	return 0.0
+
+# Eclipse, a play from the Orrery, or a reorder that brings a better card to the top.
+static func _orrery_choice(visible: Dictionary, living: Array[int], best: float) -> Dictionary:
+	var orrery: Dictionary = visible.get("orrery", {})
+	if orrery.is_empty() or orrery.cards.is_empty():
+		return {}
+	var choice := {}
+	var top_score := best
+	if orrery.eclipse_ready:
+		var aimed: bool = orrery.cards.any(func(card): return card.target)
+		for target in (living if aimed else [-1]):
+			var total := 2.0
+			for card in orrery.cards:
+				var free: Dictionary = card.duplicate(true)
+				free.cost = 0
+				free["from_orrery"] = true
+				total += _card_score(free, target if card.target else -1, visible) + _star_order(free, visible.hand, visible)
+			if total > 3.0 and total > top_score:
+				top_score = total
+				choice = {"score": total, "action": {"type": "eclipse", "target": target if target >= 0 else null}}
+	var reach_scores := []
+	for card in orrery.cards:
+		var paid: int = int(card.cost) + int(card.extra)
+		var reached: Dictionary = card.duplicate(true)
+		reached.cost = paid
+		reached["from_orrery"] = true
+		var card_best := -1000000.0
+		var aim := -1
+		if not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]:
+			for target in (living if card.target else [-1]):
+				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3
+				if score > card_best:
+					card_best = score
+					aim = target
+		reach_scores.append(card_best)
+		if card.reachable and paid <= visible.energy and card_best > top_score:
+			top_score = card_best
+			var action := {"type": "orrery", "uid": card.uid}
+			if aim >= 0:
+				action["target"] = aim
+			choice = {"score": card_best, "action": action}
+	var reorder_cost: int = orrery.reorder_cost
+	if reorder_cost >= 0 and int(orrery.get("far_sight", 0)) == 0:
+		for index in range(1, orrery.cards.size()):
+			var card: Dictionary = orrery.cards[index]
+			if int(card.cost) + int(card.extra) + reorder_cost > visible.energy:
+				continue
+			var gain: float = reach_scores[index] - reorder_cost * 1.6
+			if gain > top_score and gain > 0.8 and gain > reach_scores[0] + 0.5:
+				top_score = gain
+				var order := [card.uid]
+				for other in orrery.cards:
+					if other.uid != card.uid:
+						order.append(other.uid)
+				choice = {"score": gain, "action": {"type": "reorder", "order": order}}
+	return choice
