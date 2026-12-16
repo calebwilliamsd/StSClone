@@ -4,6 +4,10 @@ extends Button
 
 const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
+const Badges = preload("res://scripts/ui/status_badges.gd")
+const RichTooltip = preload("res://scripts/ui/rich_tooltip.gd")
+const BADGE := 34.0
+const BADGE_STEP := 38.0
 const BAR_HEIGHT := 17.0
 const HEIGHT := 92.0
 const STATUS_ORDER := ["strength", "dexterity", "vulnerable", "weak", "poison", "scorch"]
@@ -14,6 +18,13 @@ var max_hp := 1
 var block := 0
 var statuses := {}
 var traits: Array[String] = []
+## The icons under the bar: dictionaries with key, tone, name, amount and text.
+var badges: Array = []
+## What the whole-plate tooltip says above the badge rows.
+var tip_heading := ""
+var tip_lines := ""
+var badge_spots: Array[Rect2] = []
+var hovered_badge := -1
 ## HP the chosen card or potion would remove.
 var forecast := 0
 var forecast_text := ""
@@ -55,8 +66,10 @@ func settle() -> void:
 
 ## Places the plate under a figure's feet and its move above the head.
 func place(foot: Vector2, head: Vector2, wide: float, ceiling: float) -> void:
-	size = Vector2(wide, HEIGHT)
-	position = Vector2(foot.x - wide * 0.5, foot.y + 10.0)
+	var per_row := maxi(1, int((wide + 12.0) / BADGE_STEP))
+	var rows := ceili(float(badges.size()) / per_row)
+	size = Vector2(wide, maxf(HEIGHT, 48.0 + rows * (BADGE_STEP + 2.0)))
+	position = Vector2(foot.x - wide * 0.5, foot.y + 3.0)
 	if intent != null:
 		var top := maxf(ceiling, head.y - intent.size.y - 2.0)
 		intent.position = Vector2(head.x - intent.size.x * 0.5, top) - position
@@ -102,24 +115,63 @@ func _draw() -> void:
 		var badge := Vector2(bar.position.x - 2, bar.get_center().y)
 		Icons.shield_badge(self, badge, 40)
 		_text(self, str(block), badge + Vector2(0, -1), 17)
-	var shown := []
-	for key in STATUS_ORDER:
-		if int(statuses.get(key, 0)) != 0:
-			shown.append(key)
-	for key in statuses:
-		if not key in STATUS_ORDER and int(statuses[key]) != 0:
-			shown.append(key)
-	var step := 31.0
-	var x := middle - (shown.size() - 1) * step * 0.5
-	for key in shown:
-		var point := Vector2(x, bar.end.y + 19)
-		Icons.status(self, key, point, 27)
-		_text(self, str(int(statuses[key])), point + Vector2(9, 8), 15, Style.INK if int(statuses[key]) > 0 else Style.DOWN, "number", 5)
-		x += step
-	var line := bar.end.y + (40 if not shown.is_empty() else 14)
-	for mark in traits:
-		_text(self, mark, Vector2(middle, line), 13, Color("#e9cf9d"), "body", 5)
-		line += 15
+	_draw_badges(bar)
+
+## Lays the badges out in rows under the bar, centred, wrapping when they run out of room.
+func _badge_centers(bar: Rect2) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	var per_row := maxi(1, int((size.x + 12.0) / BADGE_STEP))
+	var count := badges.size()
+	for i in count:
+		var row := i / per_row
+		var in_row := mini(per_row, count - row * per_row)
+		var column := i % per_row
+		var x := size.x * 0.5 + (column - (in_row - 1) * 0.5) * BADGE_STEP
+		points.append(Vector2(x, bar.end.y + 23 + row * (BADGE_STEP + 2)))
+	return points
+
+func _draw_badges(bar: Rect2) -> void:
+	badge_spots.clear()
+	var points := _badge_centers(bar)
+	for i in badges.size():
+		var entry: Dictionary = badges[i]
+		Badges.badge(self, entry.key, entry.tone, points[i], BADGE, str(entry.get("amount", "")), i == hovered_badge)
+		badge_spots.append(Rect2(points[i] - Vector2.ONE * BADGE_STEP * 0.5, Vector2.ONE * BADGE_STEP))
+
+func _badge_at(point: Vector2) -> int:
+	for i in badge_spots.size():
+		if badge_spots[i].has_point(point):
+			return i
+	return -1
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		var over := _badge_at(event.position)
+		if over != hovered_badge:
+			hovered_badge = over
+			queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT and hovered_badge >= 0:
+		hovered_badge = -1
+		queue_redraw()
+
+## Over a badge, the tooltip explains that one; elsewhere it explains the fighter.
+func _get_tooltip(at_position: Vector2) -> String:
+	var over := _badge_at(at_position)
+	if over >= 0:
+		var entry: Dictionary = badges[over]
+		return "%s %s\n%s" % [entry.name, entry.get("amount", ""), entry.text]
+	return tooltip_text
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	if for_text != tooltip_text:
+		for entry in badges:
+			if for_text.begins_with(entry.name + " " + str(entry.get("amount", ""))) and for_text.ends_with(entry.text):
+				return RichTooltip.build([entry])
+	if tip_heading.is_empty() and badges.is_empty():
+		return null
+	return RichTooltip.build(badges, tip_heading, tip_lines)
 
 func _draw_intent() -> void:
 	if intent_icon.is_empty() or hp <= 0:

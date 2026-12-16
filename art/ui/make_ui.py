@@ -187,7 +187,8 @@ framed("choice_hover", 120, 84, (.265, .270, .320), (.120, .125, .165), rim=4, c
 framed("choice_pressed", 120, 84, (.075, .085, .120), (.130, .145, .195), rim=4, cut=13, sunk=True, seed=6)
 framed("choice_disabled", 120, 84, (.115, .120, .135), (.080, .085, .095), rim=4, cut=13, polish=-.18, seed=6)
 soft("plate", 64, 64, (.055, .065, .092), (.62, .46, .27), .80)
-soft("tooltip", 64, 64, (.060, .068, .095), (.86, .66, .38), .97)
+# Tooltips get a slim beveled frame of their own, darker and warmer than a panel, so text reads on any backdrop.
+framed("tooltip", 72, 72, (.115, .092, .084), (.052, .044, .052), rim=4, pad=6, cut=9, shine=.04, polish=.22, alpha=.97, seed=7, drop=2)
 soft("bar", 64, 40, (.050, .058, .082), (.40, .30, .19), .88, radius=3)
 switch("switch_on", True)
 switch("switch_off", False)
