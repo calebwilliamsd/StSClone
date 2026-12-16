@@ -566,6 +566,9 @@ func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> i
 func _card_of(instance: Dictionary) -> Dictionary:
 	if instance.has("form") or instance.has("dream"):
 		return _hatched_card(instance)
+	if instance.has("bossCard"):
+		# Boss relics (control group): a fight-only card that carries its own definition.
+		return instance.bossCard
 	var base: Dictionary = definitions[instance["card"]]
 	if instance.get("free", false):
 		var free_card: Dictionary = _card_of(instance.merged({"free": false}, true))
@@ -4474,7 +4477,7 @@ static func fuse_cost(crucible: Dictionary) -> int:
 	return 0 if int(crucible.get("free", 0)) > 0 else FUSE_COST
 
 static func can_fuse(card: Dictionary) -> bool:
-	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false)
+	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false) and not card.get("unfusable", false)
 
 # The tint a Fuse of these pieces gives: every piece an Attack is red, every piece a Skill blue, else gold.
 static func fuse_tint(kinds: Array) -> String:
