@@ -2,6 +2,7 @@ extends Control
 
 signal fight_finished(state: Dictionary)
 signal command_accepted(commands: Array)
+signal menu_requested
 
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
@@ -387,6 +388,11 @@ func _build_interface() -> void:
 			reduced_motion.button_pressed = changed.reduced_motion)
 	settings_button.pressed.connect(settings_dialog.open)
 	header.add_child(settings_button)
+	if not run_encounter.is_empty():
+		var menu_button := _button("Menu", Color("#4a5167"), Color("#bcaa88"))
+		menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
+		menu_button.pressed.connect(func(): menu_requested.emit())
+		header.add_child(menu_button)
 
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 10)

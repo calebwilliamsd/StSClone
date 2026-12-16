@@ -10,6 +10,10 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 & 'C:\Tools\Godot-4.7.2\Godot_v4.7.2-stable_win64.exe' --path .\godot
 ```
 
+### Title screen and pause menu
+
+The game opens on a title screen. **Continue** picks up the saved run and shows its character, act and HP; **New run** starts over (after a warning if a run is saved); **Settings**, **Credits** and **Quit** are there too. During a run, press Escape or choose **Menu** on the route map or combat screen to pause. The pause menu offers **Resume**, **Restart run** (the same character, seed and oath from the first room, not recorded in Records), **Settings**, **Quit to title** and **Quit game**. Every room and combat move is autosaved, so quitting never loses a run.
+
 ### Settings
 
 Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.

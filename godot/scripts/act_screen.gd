@@ -14,6 +14,8 @@ const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Achievements = preload("res://scripts/achievements.gd")
 const RouteMap = preload("res://scripts/route_map.gd")
 const RouteGuide = preload("res://scripts/route_guide.gd")
+const PauseMenu = preload("res://scripts/pause_menu.gd")
+const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
@@ -66,8 +68,12 @@ var potions: Dictionary
 var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
 var audio
+var pause_menu
+# Set by the title screen: "new" clears the saved run before starting.
+static var launch := ""
 
 func _ready() -> void:
+	get_tree().paused = false
 	get_window().min_size = Vector2i(900, 700)
 	if "--vertical-slice" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
@@ -88,6 +94,9 @@ func _ready() -> void:
 		else:
 			history_error = "Could not load run history. " + str(receipt.reason)
 	_build_screen()
+	if launch == "new":
+		Save.remove(save_path)
+	launch = ""
 	if not _resume_run():
 		_new_run()
 	if not history_error.is_empty():
@@ -146,6 +155,7 @@ func _build_screen() -> void:
 	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
+	settings_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
 	settings_button.pressed.connect(settings_dialog.open)
 	settings_dialog.settings_changed.connect(func(changed: Dictionary):
 		if route_board.still != changed.reduced_motion:
@@ -153,6 +163,17 @@ func _build_screen() -> void:
 			if run != null:
 				_render_route())
 	header.add_child(settings_button)
+	var menu_button := _button("Menu")
+	menu_button.custom_minimum_size.x = 86
+	menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
+	header.add_child(menu_button)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+	menu_button.pressed.connect(pause_menu.open)
+	pause_menu.settings_requested.connect(settings_dialog.open)
+	pause_menu.restart_requested.connect(restart_run)
+	pause_menu.title_requested.connect(quit_to_title)
+	pause_menu.quit_requested.connect(func(): get_tree().quit())
 
 	var status := HBoxContainer.new()
 	frame.add_child(status)
@@ -289,6 +310,31 @@ func _new_run() -> void:
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	room_message.text = ""
 	_render()
+
+# Starts the current run over from the first room with the same character, seed
+# and oath. The abandoned attempt is not recorded.
+func restart_run() -> void:
+	pause_menu.close()
+	if run == null:
+		return
+	if is_instance_valid(battle):
+		battle.queue_free()
+		battle = null
+	map_layout.show()
+	seed_input.text = str(run.state.seed)
+	character_picker.select(Characters.IDS.find(run.character_id()))
+	oath_picker.select(run.state.difficulty)
+	var finished: bool = run.state.result != null
+	if not finished:
+		run = null
+	_new_run()
+	_save_run()
+	room_message.text = "Run restarted."
+
+func quit_to_title() -> void:
+	pause_menu.close()
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().change_scene_to_file(TITLE_SCENE)
 
 func _character_selected(index: int) -> void:
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[index]).description
@@ -435,6 +481,7 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	battle.prepare_encounter(options, restored, run.state.version)
 	battle.fight_finished.connect(_finish_battle)
 	battle.command_accepted.connect(_save_run)
+	battle.menu_requested.connect(pause_menu.open)
 	map_layout.hide()
 	add_child(battle)
 
@@ -987,6 +1034,10 @@ func _render_room() -> void:
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		pause_menu.toggle()
+		get_viewport().set_input_as_handled()
+		return
 	if event.pressed and not event.echo and event.keycode == KEY_F11:
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
