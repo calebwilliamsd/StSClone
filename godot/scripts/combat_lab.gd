@@ -334,6 +334,7 @@ var hero_name: Label
 var turn_label: Label
 var lab_controls: HBoxContainer
 var heat_label: Label
+var bell_label: Label
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
@@ -602,7 +603,9 @@ func _build_side_panel() -> void:
 	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
 	omen_label = Style.label("", "body", 16, Color("#c5b8ff"), 4)
 	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
-	for counter in [heat_label, follow_label, omen_label, oath_label]:
+	bell_label = Style.label("", "title", 18, Color("#e8c879"), 5)
+	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 4 to all enemies, silver gives 4 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
+	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label]:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(counter)
@@ -846,7 +849,7 @@ func _start_fight() -> void:
 	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
 	var preset: Dictionary = LAB_DECKS[deck_picker.selected]
 	var character: String = preset.get("character", Characters.BELLKEEPER)
-	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character) \
+	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character, true, true, true) \
 		if preset.key == "starter" else GameContent.deck_presets()[preset.key])
 	var setup := {
 		"seed": int(seed_text),
@@ -934,7 +937,9 @@ func _render() -> void:
 				follow_label.text += "\nPUPA  %s (%s)" % [cocoon.name, "next turn" if cocoon.wait <= 1 else "%d turns" % cocoon.wait]
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
-	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible
+	_render_bell(current)
+	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
+		or bell_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -1267,6 +1272,19 @@ func _render() -> void:
 			lines.append("Aligned  ·  %d+ Omen%s waiting" % [event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "peal":
 			lines.append("Pealing  ·  Card %d or later this turn" % event.amount)
+		elif event.kind == "bell_peal":
+			lines.append("%s Peal  ·  %s" % [str(event.tone).capitalize(), event.source if event.source != "card" else "added"])
+		elif event.kind == "bell_ring":
+			var paid: Array[String] = []
+			if event.damage > 0:
+				paid.append("%d to all" % event.damage)
+			if event.block > 0:
+				paid.append("%d Block" % event.block)
+			if event.draw > 0:
+				paid.append("draw %d" % event.draw)
+			lines.append("%s  ·  %s" % ["The Bell plays a chord" if event.chord else "The Bell rings", ", ".join(paid)])
+		elif event.kind == "bell_tune":
+			lines.append("Retuned a %s Peal to %s" % [event.from, event.to])
 		elif event.kind == "fester":
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
@@ -1348,6 +1366,30 @@ func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: i
 	if enemy.intent.kind == "charged_attack" and enemy.block > 0 and removed_block >= enemy.block:
 		pieces.append("Interrupts guard")
 	return "%s → %s" % [potion.name, ", ".join(pieces)]
+
+static func bell_text(bell: Dictionary) -> String:
+	var marks := {"brass": "Brass", "silver": "Silver", "gold": "Gold"}
+	var peals: Array = bell.peals.map(func(tone): return marks.get(tone, str(tone)))
+	while peals.size() < 3:
+		peals.append("·")
+	var text := "BELL  %s" % "  ".join(peals)
+	var extras: Array[String] = []
+	if int(bell.get("brass", 0)) > 0:
+		extras.append("brass +%d" % bell.brass)
+	if int(bell.get("double", 0)) > 0:
+		extras.append("next ring twice")
+	if int(bell.get("echo", 0)) > 0:
+		extras.append("silver echo %d" % bell.echo)
+	if int(bell.get("chords", 0)) > 0:
+		extras.append("%d chord%s" % [bell.chords, "" if bell.chords == 1 else "s"])
+	if not extras.is_empty():
+		text += "\n" + " · ".join(extras)
+	return text
+
+func _render_bell(current: Dictionary) -> void:
+	bell_label.visible = current.has("bell")
+	if bell_label.visible:
+		bell_label.text = bell_text(current.bell)
 
 func _render_omens(current: Dictionary) -> void:
 	omen_label.visible = current.has("omens")
@@ -2288,7 +2330,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
-			"bend":
+			"bend", "bell":
 				parts.append(str(effect.text))
 			"mirror":
 				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)

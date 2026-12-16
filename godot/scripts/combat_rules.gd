@@ -28,7 +28,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["bell", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
@@ -271,6 +271,8 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not _natural(effect.get("amount")):
 		return false
 	match effect.kind:
+		"bell":
+			return _valid_bell_effect(effect, status_names, allow_conditional)
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"area_status":
@@ -588,7 +590,10 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_vuln", "attack_fault", "double_vulnerable",
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
 				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block", "fate"] \
-				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS):
+				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS) \
+				or (effect.kind == "bell" and effect.op == "attack_peals"):
+			return true
+		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -784,6 +789,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 					_damage(state, other, int(defender.maxHp) / 5, index, false, state.player.name)
 
 func _settle(state: Dictionary) -> void:
+	if state.has("bell") and not state.bell.ringing and state.result == null:
+		_toll_bell(state)
 	if state["player"]["hp"] == 0:
 		state["result"] = "defeat"
 		return
@@ -1100,6 +1107,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.alchemy.lastPlay = {}
 		state.alchemy.playBlock = 0
 	_keep_set_block(state)
+	if state.has("bell"):
+		_bell_turn_start(state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -1561,6 +1570,8 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 			amount += bonus
 			_log(state, "draw_bonus", {"actor": player.name, "amount": bonus, "remaining": remaining, "effect": effect.kind})
 	match effect["kind"]:
+		"bell":
+			_bell_effect(state, effect, enemy_index)
 		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
@@ -1975,6 +1986,7 @@ func _recast(state: Dictionary, amount: int) -> void:
 		if found < 0:
 			return
 		var instance: Dictionary = state.piles.exhaust.pop_at(found)
+		instance.erase("pealed")
 		instance["free"] = true
 		if not _rule_relic(state, "echo_clapper").is_empty() and definitions[instance.card].has("upgrade"):
 			# Echo Clapper: a Recast card comes back upgraded for the rest of the fight.
@@ -3452,6 +3464,9 @@ func start(options: Dictionary) -> Dictionary:
 			state["patternsFight"] = 0
 			state["cocoons"] = []
 			state["emerged"] = 0
+	if character == Characters.BELLKEEPER and (options.get("bell", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
+		state["bell"] = new_bell()
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -3883,6 +3898,9 @@ func view(state: Dictionary) -> Dictionary:
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)
 		if ready_guard > 0:
 			visible["follow_guard"] = ready_guard
+	if state.has("bell"):
+		visible["bell"] = state.bell.duplicate(true)
+		visible["bell"].erase("ringing")
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
 		visible["omens_kept"] = state.omensKept
@@ -3918,3 +3936,231 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("turnPlays"):
 		visible["turn_plays"] = state.turnPlays
 	return visible
+
+# --- The Bellkeeper's Bell (version 134) ---------------------------------------------------------
+# Every card that reaches the exhaust pile adds a Peal: an Attack adds brass, a Skill silver and a
+# Power gold. Statuses and curses add nothing. At three Peals the Bell rings with the oldest three.
+const BELL_TONES := ["brass", "silver", "gold"]
+const BELL_RING_SIZE := 3
+const BELL_BRASS_DAMAGE := 4
+const BELL_SILVER_BLOCK := 4
+const BELL_GOLD_DRAW := 1
+const BELL_MODS := ["brass", "echo", "sanctuary", "silent", "vesper", "crescendo", "hymn", "consecrate", "double"]
+const BELL_OPS := ["peal", "missing", "ring", "tune", "mod", "if_tone", "if_tones", "attack_peals", "block_peals",
+	"draw_tones", "exhaust_top", "exhaust_hand"]
+
+static func new_bell() -> Dictionary:
+	var bell := {"peals": [], "rings": 0, "chords": 0, "ringing": false}
+	for mod in BELL_MODS:
+		bell[mod] = 0
+	return bell
+
+static func peal_tone(card_type: String) -> String:
+	match card_type:
+		"attack":
+			return "brass"
+		"skill":
+			return "silver"
+		"power":
+			return "gold"
+	return ""
+
+# The tone the Bell lacks, in the order gold, brass, silver. Gold comes first because only
+# Powers make it naturally, and silver last because most Composer cards are Skills that exhaust.
+static func missing_tone(peals: Array) -> String:
+	for tone in ["gold", "brass", "silver"]:
+		if not peals.has(tone):
+			return tone
+	return "gold"
+
+func _valid_bell_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in BELL_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 30:
+		return false
+	match op:
+		"peal":
+			return effect.get("tones") is Array and effect.tones.size() == effect.amount and effect.amount > 0 \
+				and effect.tones.all(func(tone): return tone in BELL_TONES)
+		"missing", "tune", "draw_tones", "exhaust_top":
+			return effect.amount > 0 and effect.amount <= 3
+		"ring":
+			return effect.amount > 0 and effect.amount <= BELL_RING_SIZE
+		"mod":
+			return effect.get("mod") in BELL_MODS and effect.amount > 0
+		"if_tone", "if_tones":
+			if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+				return false
+			if op == "if_tone" and not effect.get("tone") in BELL_TONES:
+				return false
+			if op == "if_tones" and (effect.amount < 1 or effect.amount > 3):
+				return false
+			return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"attack_peals", "block_peals":
+			return _natural(effect.get("bonus"))
+		"exhaust_hand":
+			return true
+	return false
+
+func _bell_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var player: Dictionary = state.player
+	var amount: int = effect.amount
+	if not state.has("bell") and not effect.op in ["attack_peals", "block_peals", "exhaust_top", "exhaust_hand"]:
+		# Only the Bellkeeper has a Bell. Elsewhere Peals, rings and Bell checks do nothing.
+		return
+	match effect.op:
+		"peal":
+			_toll_bell(state)
+			for tone in effect.tones:
+				_add_peal(state, str(tone), "card")
+			_ring_while_full(state)
+		"missing":
+			_toll_bell(state)
+			for _step in range(amount):
+				_add_peal(state, missing_tone(state.bell.peals), "card")
+			_ring_while_full(state)
+		"ring":
+			_toll_bell(state)
+			if state.bell.peals.size() >= amount:
+				_ring_bell(state, true)
+		"tune":
+			_toll_bell(state)
+			_tune_bell(state)
+		"mod":
+			state.bell[effect.mod] = int(state.bell[effect.mod]) + amount
+			_log(state, "bell_mod", {"actor": player.name, "mod": effect.mod, "amount": state.bell[effect.mod]})
+		"if_tone":
+			_toll_bell(state)
+			if state.bell.peals.has(effect.tone):
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+		"if_tones":
+			_toll_bell(state)
+			if bell_tones(state).size() >= amount:
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+		"attack_peals":
+			_toll_bell(state)
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * state.get("bell", {"peals": []}).peals.size())
+		"block_peals":
+			_toll_bell(state)
+			_gain_block(state, player, maxi(0, amount + int(effect.bonus) * state.get("bell", {"peals": []}).peals.size() \
+				+ int(player.status.dexterity)))
+		"draw_tones":
+			_toll_bell(state)
+			_draw(state, amount * bell_tones(state).size())
+		"exhaust_top":
+			for _step in range(amount):
+				if state.piles.draw.is_empty():
+					break
+				_exhaust_from(state, "draw", state.piles.draw.size() - 1)
+				_feed_kiln(state)
+		"exhaust_hand":
+			var struck := 0
+			while not state.piles.hand.is_empty():
+				if _card_of(state.piles.hand[-1]).type == "attack":
+					struck += 1
+				_exhaust_from(state, "hand", state.piles.hand.size() - 1)
+				_feed_kiln(state)
+			for _hit in range(struck):
+				_hit_all(state, amount)
+
+static func bell_tones(state: Dictionary) -> Array:
+	var tones := []
+	if state.has("bell"):
+		for tone in state.bell.peals:
+			if not tones.has(tone):
+				tones.append(tone)
+	return tones
+
+func _add_peal(state: Dictionary, tone: String, source: String) -> void:
+	state.bell.peals.append(tone)
+	_log(state, "bell_peal", {"actor": state.player.name, "tone": tone, "source": source, "peals": state.bell.peals.duplicate()})
+
+# Counts every card in the exhaust pile that has not pealed yet, then rings while the Bell is full.
+func _toll_bell(state: Dictionary) -> void:
+	if not state.has("bell") or state.bell.ringing:
+		return
+	for instance in state.piles.exhaust:
+		if instance.get("pealed", false):
+			continue
+		instance["pealed"] = true
+		var tone := peal_tone(_card_of(instance).type)
+		if not tone.is_empty():
+			_add_peal(state, tone, _card_of(instance).name)
+	_ring_while_full(state)
+
+func _ring_while_full(state: Dictionary) -> void:
+	while state.bell.peals.size() >= BELL_RING_SIZE and state.result == null and state.player.hp > 0 \
+			and state.enemies.any(func(enemy): return enemy.hp > 0):
+		_ring_bell(state)
+
+# The Bell's payout for these Peals, before anything is applied. The policy reads it too.
+static func bell_payout(bell: Dictionary, tones: Array) -> Dictionary:
+	var counts := {"brass": 0, "silver": 0, "gold": 0}
+	for tone in tones:
+		counts[tone] += 1
+	var chord: bool = tones.size() == BELL_RING_SIZE and counts.brass == 1 and counts.silver == 1 and counts.gold == 1
+	var scale := 1.0
+	if chord:
+		scale = 2.0 * pow(1.5, int(bell.chords) * int(bell.crescendo))
+	return {
+		"chord": chord,
+		"damage": roundi(counts.brass * (BELL_BRASS_DAMAGE + int(bell.brass)) * scale),
+		"echo": roundi(counts.silver * int(bell.echo) * scale),
+		"block": roundi(counts.silver * BELL_SILVER_BLOCK * scale),
+		"draw": roundi(counts.gold * BELL_GOLD_DRAW * scale),
+		"heal": counts.silver * int(bell.vesper),
+		"energy": int(bell.hymn) if chord else 0,
+	}
+
+func _ring_bell(state: Dictionary, early := false) -> void:
+	var bell: Dictionary = state.bell
+	var tones: Array = bell.peals.slice(0, BELL_RING_SIZE)
+	bell.peals = bell.peals.slice(tones.size())
+	var repeats := 2 if int(bell.double) > 0 else 1
+	if repeats > 1:
+		bell.double -= 1
+	bell.ringing = true
+	for _ring in range(repeats):
+		if state.result != null or state.player.hp <= 0:
+			break
+		var pay := bell_payout(bell, tones)
+		bell.rings += 1
+		_log(state, "bell_ring", {"actor": state.player.name, "tones": tones, "chord": pay.chord, "early": early,
+			"damage": pay.damage + pay.echo, "block": pay.block, "draw": pay.draw})
+		if pay.chord:
+			bell.chords += 1
+		if pay.damage + pay.echo > 0:
+			_hit_all(state, pay.damage + pay.echo)
+		if pay.block > 0:
+			_gain_block(state, state.player, pay.block)
+			if int(bell.sanctuary) > 0:
+				state["setBlock"] = int(state.get("setBlock", 0)) + pay.block
+			if int(bell.consecrate) > 0:
+				_hit_all(state, pay.block * int(bell.consecrate) / 2)
+		if pay.heal > 0:
+			var restored := mini(pay.heal, int(state.player.maxHp) - int(state.player.hp))
+			if restored > 0:
+				state.player.hp += restored
+				_log(state, "heal", {"actor": state.player.name, "amount": restored})
+		if pay.energy > 0:
+			state.energy += pay.energy
+		if pay.draw > 0:
+			_draw(state, pay.draw)
+	bell.echo = 0
+	bell.ringing = false
+	_settle(state)
+
+# Turns the newest repeated Peal into a tone the Bell lacks.
+func _tune_bell(state: Dictionary) -> void:
+	var peals: Array = state.bell.peals
+	for index in range(peals.size() - 1, -1, -1):
+		if peals.count(peals[index]) > 1:
+			var tone := missing_tone(peals)
+			_log(state, "bell_tune", {"actor": state.player.name, "from": peals[index], "to": tone})
+			peals[index] = tone
+			return
+
+func _bell_turn_start(state: Dictionary) -> void:
+	if int(state.bell.silent) > 0 and state.bell.peals.has("silver"):
+		_gain_block(state, state.player, int(state.bell.silent))

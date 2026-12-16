@@ -70,6 +70,9 @@ const TOUGH_ENEMIES_VERSION := 132
 const TOUGH_ENEMIES_HP := {MOTHBINDER: -10, STARREADER: 12}
 const ACT_CURVE_VERSION := 133
 const ACT_CURVE_HP := {MOTHBINDER: -4}
+# The Bellkeeper's Bell: exhausted cards add Peals, and three Peals ring for damage, Block or draws.
+# The older Bellkeeper cards leave new runs at this version.
+const BELL_TOWER_VERSION := 134
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -80,8 +83,8 @@ const QUENCH_BLOCK_PER_HEAT := 2
 const PROFILES := {
 	BELLKEEPER: {
 		"name": "The Bellkeeper", "label": "Bellkeeper", "max_hp": 64, "relics": [],
-		"starter_basics": ["bellHammer", "closeShutters"],
-		"description": "Break enemy guards and turn exhausted cards into momentum."
+		"starter_basics": ["bellHammer", "closeShutters", "clapperStrike", "tollGuard"],
+		"description": "Exhaust cards to fill the Bell. Three Peals ring for damage, Block or cards."
 	},
 	GLASSWRIGHT: {
 		"name": "The Glasswright", "label": "Glasswright", "max_hp": 60, "relics": ["bankedCrucible"],

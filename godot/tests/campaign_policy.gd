@@ -45,7 +45,9 @@ func _room_value(kind: String, visible: Dictionary) -> float:
 
 func _value(card: Dictionary, effects: Array, visible: Dictionary) -> float:
 	var retention := 0.6 if card.get("retain", false) else 0.0
-	return _effect_value(effects, visible) + retention - card.cost * 1.9
+	# An exhausted card feeds the Bell a Peal, about a third of a ring.
+	var pealing := 2.0 if card.get("bell", false) and card.get("exhaust", false) else 0.0
+	return _effect_value(effects, visible) + retention + pealing - card.cost * 1.9
 
 func _effect_value(effects: Array, visible: Dictionary) -> float:
 	var defensive := 0.69 if visible.hp <= 40 else 0.53
@@ -74,6 +76,7 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal": score += 1.85
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
+			"bell": score += _bell_value(effect, visible, defensive)
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
@@ -362,6 +365,78 @@ func _omen_cards(deck: Array) -> int:
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind == "omen")).size()
 
+func _bell_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _bell_plans(cards[id])).size()
+
+func _bell_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	match effect.op:
+		"peal":
+			return effect.tones.reduce(func(total, tone): return total + (1.6 if tone == "gold" else 1.2), 0.0)
+		"missing":
+			return 1.8 * amount
+		"ring":
+			return 1.5
+		"tune":
+			return 1.6
+		"mod":
+			var brass := _bell_cards(visible.deck, "brass")
+			var silver := _bell_cards(visible.deck, "silver")
+			var composer := _bell_cards(visible.deck, "composer")
+			match effect.mod:
+				"brass": return 3.0 + minf(4.0, brass * 0.45)
+				"echo": return amount * 0.4
+				"sanctuary": return 2.0 + minf(4.0, silver * 0.5)
+				"silent": return amount * (0.4 + minf(0.6, silver * 0.08))
+				"vesper": return 2.5 + minf(3.0, silver * 0.35)
+				"crescendo": return 1.5 + minf(5.0, composer * 0.8)
+				"hymn": return 2.0 + minf(4.0, composer * 0.6)
+				"consecrate": return 2.5 + minf(4.0, silver * 0.5)
+				"double": return 3.0
+			return 1.0
+		"if_tone":
+			return _effect_value(effect.effects, visible) * 0.5
+		"if_tones":
+			return _effect_value(effect.effects, visible) * 0.55
+		"attack_peals":
+			return (amount + effect.bonus * 1.3) * 0.56
+		"block_peals":
+			return (amount + effect.bonus * 1.3) * defensive
+		"draw_tones":
+			return 1.05 * 1.5 * amount
+		"exhaust_top":
+			return 0.8 * amount
+		"exhaust_hand":
+			return amount * 0.6 + minf(3.0, _bell_cards(visible.deck, "brass") * 0.3)
+	return 0.0
+
+# Which of the Bell's three themes a card serves: brass hits, silver Block, or composing chords.
+func _bell_plans(card: Dictionary) -> Array:
+	if not card.get("bell", false):
+		return []
+	var found := []
+	if card.get("exhaust", false):
+		found.append("brass" if card.type == "attack" else "silver")
+	for effect in card.effects:
+		if effect.kind != "bell":
+			continue
+		match effect.op:
+			"mod":
+				var plan: String = {"brass": "brass", "echo": "silver", "sanctuary": "silver", "silent": "silver",
+					"vesper": "silver", "consecrate": "silver"}.get(effect.mod, "composer")
+				if plan not in found:
+					found.append(plan)
+			"attack_peals", "exhaust_hand", "exhaust_top":
+				if "brass" not in found:
+					found.append("brass")
+			"block_peals", "if_tone":
+				if "silver" not in found:
+					found.append("silver")
+			_:
+				if "composer" not in found:
+					found.append("composer")
+	return found
+
 func card_value(id: String, visible: Dictionary) -> float:
 	var card: Dictionary = cards[id]
 	var copies := 0
@@ -401,6 +476,8 @@ func _plans(card: Dictionary) -> Array:
 				found.append(plan)
 	if "shards" not in found and JSON.stringify(card.effects).contains(Rules.SHARD):
 		found.append("shards")
+	for plan in _bell_plans(card):
+		found.append("bell_" + plan)
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.

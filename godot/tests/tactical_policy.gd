@@ -651,6 +651,10 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var omens_waiting: int = visible.get("omens", []).size()
 	var burnt_now := 0
 	var scorch_taken: int = player.status.get("scorch", 0)
+	# The Bell: an exhausted card adds its Peal after its own effects, and three Peals ring.
+	var bell: Dictionary = visible.get("bell", {}).duplicate(true)
+	if not bell.is_empty() and card.get("exhaust", false):
+		steps.append({"effect": {"kind": "bell_tone", "tone": Rules.peal_tone(card.type), "amount": 1}, "target": target})
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
 		var effect: Dictionary = step.effect
@@ -658,6 +662,8 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		cursor += 1
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"bell", "bell_tone":
+				score += _bell_step(effect, effect_target, bell, card, visible, steps, cursor)
 			"breach_bonus":
 				if visible.enemies[effect_target].block > 0 and enemies[effect_target].block == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -1564,6 +1570,112 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	return score
 
 # What Block left after the enemies act is worth when Set keeps it for the next turn.
+# Steady value of a Bell power for the rest of a fight.
+const BELL_MOD_VALUES := {"brass": 6.5, "echo": 0.6, "sanctuary": 6.0, "silent": 1.3, "vesper": 5.0, "crescendo": 7.0,
+	"hymn": 7.0, "consecrate": 8.0, "double": 5.5}
+
+# Scores one Bell step and queues what the Bell would ring as ordinary steps, so damage, Block and
+# draws are counted the same way as the card's own. Peals that do not ring yet still count for a little.
+static func _bell_step(effect: Dictionary, target: int, bell: Dictionary, card: Dictionary, visible: Dictionary,
+		steps: Array, cursor: int) -> float:
+	if bell.is_empty():
+		match effect.get("op", ""):
+			"attack_peals":
+				_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount}], target)
+			"block_peals":
+				_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount}], target)
+		return 0.0
+	var score := 0.0
+	var added := []
+	match effect.kind:
+		"bell_tone":
+			if not str(effect.tone).is_empty():
+				added.append(effect.tone)
+		"bell":
+			match effect.op:
+				"peal":
+					added.append_array(effect.tones)
+				"missing":
+					for _step in range(effect.amount):
+						added.append(Rules.missing_tone(bell.peals + added))
+				"ring":
+					if bell.peals.size() >= effect.amount:
+						score += _bell_ring(bell, target, steps, cursor)
+				"tune":
+					var peals: Array = bell.peals
+					for index in range(peals.size() - 1, -1, -1):
+						if peals.count(peals[index]) > 1:
+							peals[index] = Rules.missing_tone(peals)
+							score += 2.5
+							break
+				"mod":
+					var fight_left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+					var value: float = BELL_MOD_VALUES.get(effect.mod, 2.0) * effect.amount
+					if effect.mod in ["echo"]:
+						value *= 4.0 * maxf(1.0, float(bell.peals.count("silver")))
+					score += value * (1.0 if fight_left > 40 else 0.4)
+					bell[effect.mod] = int(bell.get(effect.mod, 0)) + effect.amount
+				"if_tone":
+					if bell.peals.has(effect.tone):
+						_insert_effects(steps, cursor, effect.effects, target)
+				"if_tones":
+					var tones := []
+					for tone in bell.peals:
+						if not tones.has(tone):
+							tones.append(tone)
+					if tones.size() >= effect.amount:
+						_insert_effects(steps, cursor, effect.effects, target)
+				"attack_peals":
+					_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * bell.peals.size()}], target)
+				"block_peals":
+					_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount + int(effect.bonus) * bell.peals.size()}], target)
+				"draw_tones":
+					var tones := []
+					for tone in bell.peals:
+						if not tones.has(tone):
+							tones.append(tone)
+					_insert_effects(steps, cursor, [{"kind": "draw", "amount": effect.amount * tones.size()}], target)
+				"exhaust_top":
+					score += 1.2 * effect.amount
+				"exhaust_hand":
+					var others: Array = visible.hand.filter(func(other): return other.uid != card.uid)
+					var attacks := others.filter(func(other): return other.type == "attack").size()
+					for other in others:
+						added.append(Rules.peal_tone(other.type))
+						if other.type != "attack" and not other.get("unplayable", false):
+							score -= 3.5
+					added = added.filter(func(tone): return not str(tone).is_empty())
+					if attacks > 0:
+						var alive: int = visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+						score += attacks * effect.amount * alive * 0.9
+	for tone in added:
+		bell.peals.append(tone)
+		score += 1.1
+		if bell.peals.size() >= Rules.BELL_RING_SIZE:
+			score += _bell_ring(bell, target, steps, cursor)
+	return score
+
+static func _bell_ring(bell: Dictionary, target: int, steps: Array, cursor: int) -> float:
+	var tones: Array = bell.peals.slice(0, Rules.BELL_RING_SIZE)
+	bell.peals = bell.peals.slice(tones.size())
+	var pay := Rules.bell_payout(bell, tones)
+	var rings := 2 if int(bell.get("double", 0)) > 0 else 1
+	var queued := []
+	for _ring in range(rings):
+		if pay.damage + pay.echo > 0:
+			queued.append({"kind": "area", "amount": pay.damage + pay.echo})
+		if pay.block > 0:
+			queued.append({"kind": "block", "amount": pay.block})
+		if pay.draw > 0:
+			queued.append({"kind": "draw", "amount": pay.draw})
+		if pay.energy > 0:
+			queued.append({"kind": "energy", "amount": pay.energy})
+	bell.double = 0
+	bell.echo = 0
+	_insert_effects(steps, cursor, queued, target)
+	# Each Peal used up was already counted as progress.
+	return -1.1 * tones.size() + (2.0 if pay.chord else 0.0)
+
 static func _kept_value(visible: Dictionary, incoming: int, block: int, held_over: int) -> float:
 	var kept := mini(maxi(0, block - incoming), held_over)
 	var value := kept * 0.75
