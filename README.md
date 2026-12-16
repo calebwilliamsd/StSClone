@@ -16,7 +16,31 @@ The game opens on a title screen. **Continue** picks up the saved run and shows 
 
 ### Settings
 
-Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, separate master, music and sound effect volumes, and keys and controller buttons. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+
+#### Music
+
+A music player runs on every screen and crossfades when the game moves between the title, the route map, a fight, an elite, a boss, and the end of a run (victory or defeat). It loops, follows the **Music and ambience** volume, and keeps playing under the pause menu. The track list is the `TRACKS` table at the top of `godot/scripts/music_player.gd`: to add a track, drop an original file such as `res://assets/music/boss.ogg` into `godot/assets/music/` (the paths are already listed). A listed file that is missing is skipped.
+
+**All seven music tracks are still placeholders.** No real music has been made yet, so every context (title, map, fight, elite, boss, victory, defeat) plays the existing original ambience loop (`assets/slice/audio/ambience.wav`) in their place.
+
+#### Controls
+
+**Settings → Keys and controller…** lists every action with its keys and controller buttons. Choose **Rebind**, then press a key or a controller button; Escape backs out. A key that another action already uses is swapped with the old one, or refused with a reason when there is nothing to swap. **Restore default controls** brings back the defaults. Changes are saved in `settings.json` and apply on the next launch.
+
+| Action | Keys | Controller |
+| --- | --- | --- |
+| Confirm | Enter | A |
+| Cancel or back (cancel targeting) | Escape | B |
+| Pause menu | Escape | Start |
+| End turn | Space, E | Y |
+| Route: previous / next room | Left, Down / Right, Up | D-pad left, down / right, up |
+| Full screen | F11 | — |
+| Pick 1 to 9 (route rooms, slice cards) | 1 to 9 | — |
+
+#### Controller
+
+The title screen, pause menu, Settings and route map move by focus with the d-pad or left stick; A accepts and B backs out. On the route map, the first d-pad or A press puts focus on a room. In a fight, the first press focuses the hand: move between cards with left and right, press A to play one, and a card that needs a target moves focus to the first living enemy, where left and right choose the enemy and A plays the card. B cancels targeting, Y ends the turn and Start opens the pause menu.
 
 Campaign fights play the vertical slice's synthesized sounds: card plays, light and heavy hits, blocked hits, Block, buffs and debuffs, healing, relics, the enemy turn, the new turn bell, victory and defeat, over the slice's ambience. Route map buttons click. Each command plays at most 14 sounds, so long chains stay readable. Sound never changes a fight: it only reads the events the rules already produced.
 

@@ -1,7 +1,7 @@
 class_name GameSettings
 extends RefCounted
 
-# Player settings: window, interface size, animation speed, motion and volume.
+# Player settings: window, interface size, animation speed, motion, volume and controls.
 # They are kept apart from runs, as plain JSON, so a damaged settings file
 # never touches a save and never decodes anything but plain values.
 const DEFAULT_PATH := "user://settings.json"
@@ -13,6 +13,7 @@ const UI_SCALES: Array[float] = [0.85, 1.0, 1.15, 1.3, 1.5]
 const ANIMATION_SPEEDS: Array[float] = [0.5, 1.0, 1.5, 2.0]
 const VOLUME_KEYS := ["master_volume", "music_volume", "sfx_volume"]
 const MUSIC_BUS := "Music"
+const Controls = preload("res://scripts/controls.gd")
 const SFX_BUS := "SFX"
 # The smallest layout every screen is built for. A larger interface size only
 # applies where the window still holds this layout.
@@ -64,6 +65,10 @@ static func sanitize(raw: Variant) -> Dictionary:
 		var value: Variant = raw.get(key)
 		if typeof(value) in [TYPE_INT, TYPE_FLOAT] and not is_nan(float(value)):
 			clean[key] = clampi(roundi(float(value)), 0, 100)
+	# Changed keys and buttons. Left out entirely while every action is at its default.
+	var bindings := Controls.sanitize(raw.get("bindings"))
+	if not bindings.is_empty():
+		clean.bindings = bindings
 	return clean
 
 static func resolution_text(resolution: Vector2i) -> String:
@@ -156,6 +161,7 @@ static func apply_display(settings: Dictionary, window: Window) -> void:
 static func apply(settings: Dictionary, window: Window) -> void:
 	Engine.time_scale = settings.animation_speed
 	apply_audio(settings)
+	Controls.apply(settings.get("bindings", {}))
 	apply_scale(settings, window)
 
 # Called by each screen as it opens: loads the saved settings and applies them.

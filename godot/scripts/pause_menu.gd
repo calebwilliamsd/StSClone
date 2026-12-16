@@ -92,5 +92,12 @@ func toggle() -> void:
 	else:
 		open()
 
+# The screen under the menu is paused and cannot hear its own pause key, so
+# the menu closes itself on Pause or Cancel (Escape, Start or B).
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and not restart_confirm.visible and (event.is_action_pressed("pause") or event.is_action_pressed("cancel")):
+		close()
+		get_viewport().set_input_as_handled()
+
 func _ask_restart() -> void:
 	restart_confirm.popup_centered()

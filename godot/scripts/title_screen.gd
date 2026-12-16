@@ -8,6 +8,7 @@ const Snapshot = preload("res://scripts/campaign_snapshot.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
+const Music = preload("res://scripts/music_player.gd")
 const ActScreen = preload("res://scripts/act_screen.gd")
 const ACT_SCENE := "res://scenes/act_screen.tscn"
 const GOLD := Color("#edcf9b")
@@ -44,6 +45,7 @@ func _ready() -> void:
 	Settings.apply_saved(get_window(), settings_path)
 	_build()
 	refresh()
+	Music.request("title")
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#141926"))
@@ -169,6 +171,6 @@ func _quit() -> void:
 	get_tree().quit()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.keycode == KEY_F11:
+	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
