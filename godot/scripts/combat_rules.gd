@@ -606,6 +606,7 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
 			return true
 		if effect.kind == "crucible" and _crucible_needs_target(effect, previous_type):
+			return true
 		if effect.kind == "chrysalis" and _chrysalis_needs_target(effect, previous_type):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
