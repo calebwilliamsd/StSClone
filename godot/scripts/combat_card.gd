@@ -150,9 +150,68 @@ func _draw_face() -> void:
 	frame.set_corner_radius_all(8)
 	face.draw_style_box(frame, Rect2(Vector2.ZERO, face.size))
 	var edge := Color(accent, 0.65)
-	face.draw_line(Vector2(9, 31), Vector2(w - 9, 31), edge, 1.0, true)
-	face.draw_line(Vector2(14, h - 7), Vector2(w - 14, h - 7), Color(accent, 0.22), 1.0, true)
-	face.draw_circle(Vector2(23, 17), 13, Color(accent, 0.23), true, -1, true)
-	face.draw_arc(Vector2(23, 17), 13, 0, TAU, 28, edge, 1.0, true)
+	var strength := 0.55 if disabled else 1.0
+	# Colour pools under the header and fades down the card, with a faint emblem for the card type.
+	var band := StyleBoxFlat.new()
+	band.bg_color = Color(accent.darkened(0.45), 0.55 * strength)
+	band.corner_radius_top_left = 7
+	band.corner_radius_top_right = 7
+	face.draw_style_box(band, Rect2(2, 2, w - 4, 29))
+	var glow := Color(accent, (0.24 if over else 0.17) * strength)
+	var clear := Color(accent, 0.0)
+	face.draw_polygon(PackedVector2Array([Vector2(2, 31), Vector2(w - 2, 31), Vector2(w - 2, h * 0.78), Vector2(2, h * 0.78)]),
+		PackedColorArray([glow, glow, clear, clear]))
+	_draw_emblem(Vector2(w * 0.5, h * 0.60), 46.0, Color(accent, (0.13 if over else 0.085) * strength))
+	face.draw_line(Vector2(3, 31), Vector2(w - 3, 31), edge, 1.0, true)
+	face.draw_line(Vector2(14, h - 7), Vector2(w * 0.5 - 8, h - 7), Color(accent, 0.34), 1.0, true)
+	face.draw_line(Vector2(w * 0.5 + 8, h - 7), Vector2(w - 14, h - 7), Color(accent, 0.34), 1.0, true)
+	_draw_gem(Vector2(w * 0.5, h - 7), 3.5, edge)
+	# The energy cost sits in a cut stone.
+	_draw_gem(Vector2(23, 17), 18.0, Color(accent.darkened(0.15), 0.95))
+	_draw_gem(Vector2(23, 17), 15.5, Color("#1d202b").lerp(accent, 0.20))
+	face.draw_colored_polygon(PackedVector2Array([Vector2(23, 2.5), Vector2(36.5, 16), Vector2(9.5, 16)]), Color(1, 1, 1, 0.07 * strength))
 	for corner in [Vector2(8, h - 8), Vector2(w - 8, h - 8)]:
 		face.draw_rect(Rect2(corner - Vector2.ONE, Vector2(2, 2)), edge)
+
+func _draw_gem(at: Vector2, radius: float, tint: Color) -> void:
+	face.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius), at + Vector2(radius, 0),
+		at + Vector2(0, radius), at + Vector2(-radius, 0)]), tint)
+
+## A large, quiet symbol behind the text: blades, a shield, a star or a split drop.
+func _draw_emblem(at: Vector2, radius: float, tint: Color) -> void:
+	match card.type:
+		"attack":
+			for side in [-1.0, 1.0]:
+				var along := Vector2(side * 0.66, -0.75)
+				var across := along.orthogonal()
+				face.draw_colored_polygon(PackedVector2Array([
+					at + along * radius, at + along * radius * 0.78 + across * radius * 0.13,
+					at - along * radius * 0.42 + across * radius * 0.13, at - along * radius * 0.42 - across * radius * 0.13,
+					at + along * radius * 0.78 - across * radius * 0.13]), tint)
+				face.draw_line(at - along * radius * 0.48 - across * radius * 0.36,
+					at - along * radius * 0.48 + across * radius * 0.36, tint, radius * 0.11, true)
+				face.draw_line(at - along * radius * 0.54, at - along * radius * 0.88, tint, radius * 0.11, true)
+		"skill":
+			var outline := PackedVector2Array()
+			for step in range(13):
+				var t := step / 12.0
+				outline.append(at + Vector2(lerpf(-0.74, 0.74, t), -0.78 + 0.16 * absf(sin(t * TAU))) * radius)
+			for step in range(1, 16):
+				var t := step / 16.0
+				outline.append(at + Vector2(0.74 * cos(t * PI), -0.62 + 1.55 * sin(t * PI)) * radius)
+			face.draw_colored_polygon(outline, tint)
+			face.draw_line(at + Vector2(0, -0.62) * radius, at + Vector2(0, 0.80) * radius, tint, radius * 0.07, true)
+		"power":
+			var star := PackedVector2Array()
+			for step in range(16):
+				var reach := radius * (0.36 if step % 2 == 1 else (1.0 if step % 4 == 0 else 0.68))
+				star.append(at + Vector2.from_angle(step * TAU / 16.0 - PI * 0.5) * reach)
+			face.draw_colored_polygon(star, tint)
+			face.draw_arc(at, radius * 0.86, 0, TAU, 48, tint, radius * 0.05, true)
+		_:
+			for side in [-1.0, 1.0]:
+				face.draw_colored_polygon(PackedVector2Array([
+					at + Vector2(side * 0.05, -0.92) * radius, at + Vector2(side * 0.52, -0.05) * radius,
+					at + Vector2(side * 0.56, 0.42) * radius, at + Vector2(side * 0.30, 0.78) * radius,
+					at + Vector2(side * 0.05, 0.84) * radius, at + Vector2(side * 0.05 + 0.10, 0.36) * radius,
+					at + Vector2(side * 0.05 - 0.08, -0.12) * radius]), tint)

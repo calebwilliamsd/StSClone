@@ -8,6 +8,7 @@
 - All 41 lab fights were photographed before and after with `tests/visual_gallery.gd` at 1440×900, and attack frames were checked on 12 fights. The route map was checked at 1440×900 and 900×700.
 - `test_act_screen.gd` now checks the map guide text, that the arrow keys reach every open room without entering one, and that a number key enters the matching room.
 - Campaign fights now use one row of controls and one status row, so the 3D view is 424 pixels high instead of 329 in a 1440×900 window. The fight screen was inspected at 1440×900 and 900×700.
+- Campaign cards have a coloured header, a faint type emblem and a cut-stone cost. `test_combat_display.gd` confirms every card still fits its frame.
 - All 31 suites pass on the finished code.
 - Frame rate with the limit off on this PC at 1440×900: 253 to 529 frames per second over seven fights with up to 370,000 triangles in a frame. Opening a fight took 31 to 90 ms.
 - The exported Windows game opened on the new map and resumed a saved fight with the new models and layout, run in a separate test profile.
