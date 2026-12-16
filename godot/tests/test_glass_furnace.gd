@@ -49,7 +49,8 @@ func _initialize() -> void:
 	var cards := Content.cards(Characters.MOTH_BENDING_VERSION)
 	var rules := Rules.new(cards)
 	_check("the reworked cards are valid", rules.validation_error.is_empty())
-	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT and not cards[id].get("combat_only", false))
+	var owned: Array = cards.keys().filter(func(id): return cards[id].get("character") == Characters.GLASSWRIGHT \
+		and not cards[id].get("combat_only", false) and cards[id].get("introduced_in", 0) <= Characters.MOTH_BENDING_VERSION)
 	_check("the Glasswright keeps 75 draftable cards and the Glass Shard is never a reward", owned.size() == 75
 		and cards.glassShard.combat_only and cards.glassShard.exhaust and cards.glassShard.cost == 0)
 	var old := Content.cards(Characters.GLASS_FURNACE_VERSION - 1)

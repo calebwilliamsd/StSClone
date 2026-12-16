@@ -334,6 +334,22 @@ var hero_name: Label
 var turn_label: Label
 var lab_controls: HBoxContainer
 var heat_label: Label
+var bell_label: Label
+var crucible_label: Label
+var fuse_button: Button
+# The cards picked for a Fuse, while the Fuse button is waiting for a second card.
+var fuse_picks: Array = []
+var fusing := false
+var orrery_label: Label
+var orrery_row: HFlowContainer
+var orrery_reach: Button
+var orrery_reorder: MenuButton
+var orrery_eclipse: Button
+## "orrery" or "eclipse" while the player picks a target for an Orrery play.
+var orrery_pick := ""
+var chrysalis_label: Label
+var chrysalis_row: HFlowContainer
+var wrapping := false
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
@@ -602,10 +618,30 @@ func _build_side_panel() -> void:
 	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
 	omen_label = Style.label("", "body", 16, Color("#c5b8ff"), 4)
 	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
-	for counter in [heat_label, follow_label, omen_label, oath_label]:
+	bell_label = Style.label("", "title", 18, Color("#e8c879"), 5)
+	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 6 to all enemies, silver gives 6 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
+	crucible_label = Style.label("", "title", 18, Color("#f0a36b"), 5)
+	crucible_label.tooltip_text = CRUCIBLE_HELP
+	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label, crucible_label]:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(counter)
+	fuse_button = _button("Fuse")
+	fuse_button.tooltip_text = CRUCIBLE_HELP
+	fuse_button.pressed.connect(_on_fuse_pressed)
+	stack.add_child(fuse_button)
+	_build_orrery(stack)
+	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 4 to all enemies, silver gives 4 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
+	chrysalis_label = Style.label("", "title", 18, Color("#d9c6f2"), 5)
+	chrysalis_label.tooltip_text = CHRYSALIS_HELP
+	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label, chrysalis_label]:
+		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		counter.mouse_filter = Control.MOUSE_FILTER_PASS
+		stack.add_child(counter)
+	chrysalis_row = HFlowContainer.new()
+	chrysalis_row.add_theme_constant_override("h_separation", 4)
+	chrysalis_row.add_theme_constant_override("v_separation", 4)
+	stack.add_child(chrysalis_row)
 	event_label = Style.label("", "body", 15, Color("#c9cedb"), 5)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -846,7 +882,7 @@ func _start_fight() -> void:
 	var encounter_id: String = ENCOUNTER_KEYS[encounter_picker.selected]
 	var preset: Dictionary = LAB_DECKS[deck_picker.selected]
 	var character: String = preset.get("character", Characters.BELLKEEPER)
-	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character) \
+	var deck: Array = preset.deck if preset.has("deck") else (GameContent.starting_deck(character, true, true, Characters.LATEST_VERSION) \
 		if preset.key == "starter" else GameContent.deck_presets()[preset.key])
 	var setup := {
 		"seed": int(seed_text),
@@ -934,7 +970,12 @@ func _render() -> void:
 				follow_label.text += "\nPUPA  %s (%s)" % [cocoon.name, "next turn" if cocoon.wait <= 1 else "%d turns" % cocoon.wait]
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
-	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible
+	_render_bell(current)
+	_render_crucible(current)
+	_render_orrery(current)
+	_render_chrysalis(current)
+	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
+		or bell_label.visible or crucible_label.visible or orrery_label.visible or chrysalis_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -1267,6 +1308,33 @@ func _render() -> void:
 			lines.append("Aligned  ·  %d+ Omen%s waiting" % [event.amount, "" if event.amount == 1 else "s"])
 		elif event.kind == "peal":
 			lines.append("Pealing  ·  Card %d or later this turn" % event.amount)
+		elif event.kind == "bell_peal":
+			lines.append("%s Peal  ·  %s" % [str(event.tone).capitalize(), event.source if event.source != "card" else "added"])
+		elif event.kind == "bell_ring":
+			var paid: Array[String] = []
+			if event.damage > 0:
+				paid.append("%d to all" % event.damage)
+			if event.block > 0:
+				paid.append("%d Block" % event.block)
+			if event.draw > 0:
+				paid.append("draw %d" % event.draw)
+			lines.append("%s  ·  %s" % ["The Bell plays a chord" if event.chord else "The Bell rings", ", ".join(paid)])
+		elif event.kind.begins_with("chrysalis_"):
+			lines.append(chrysalis_event_text(event))
+		elif event.kind == "bell_tune":
+			lines.append("Retuned a %s Peal to %s" % [event.from, event.to])
+		elif event.kind == "fuse":
+			lines.append("Fused %s  ·  costs %d" % [event.name, event.cost])
+		elif event.kind == "tint":
+			lines.append("The furnace takes a %s tint" % event.tint)
+		elif event.kind == "crucible_spend":
+			lines.append("Spent %d Heat" % event.amount)
+		elif event.kind == "tint_draw":
+			lines.append("Gold furnace  ·  draw %d" % event.amount)
+		elif event.kind == "fuse_return":
+			lines.append("Magnum Opus  ·  %s returns to hand" % event.name)
+		elif str(event.kind).begins_with("orrery_") and not orrery_event_text(event).is_empty():
+			lines.append(orrery_event_text(event))
 		elif event.kind == "fester":
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
@@ -1349,8 +1417,157 @@ func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: i
 		pieces.append("Interrupts guard")
 	return "%s → %s" % [potion.name, ", ".join(pieces)]
 
+const CRUCIBLE_HELP := "Fuse: once per fight, pay 1 Energy to merge two Attacks or Skills in hand. The new card costs both, does both and lasts the fight.\nTwo Attacks add a red tint to the furnace (Attacks deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each turn). Tints last the fight.\nAt 10 Heat the Crucible vents: 8 damage to every enemy and 3 to you."
+
+static func crucible_text(crucible: Dictionary) -> String:
+	var held: Array = CombatRules.TINTS.filter(func(each): return CombatRules.crucible_has_tint(crucible, each))
+	var tint: String = "untinted" if held.is_empty() else " ".join(held.map(func(each): return each.to_upper()))
+	var text := "CRUCIBLE  %s" % tint
+	var extras: Array[String] = []
+	extras.append("%d Fuse%s left" % [crucible.fuses, "" if int(crucible.fuses) == 1 else "s"])
+	if int(crucible.get("free", 0)) > 0:
+		extras.append("next Fuse free")
+	if int(crucible.get("vents", 0)) > 0:
+		extras.append("vented %d" % crucible.vents)
+	return text + "\n" + " · ".join(extras)
+
+func _render_crucible(current: Dictionary) -> void:
+	crucible_label.visible = current.has("crucible")
+	fuse_button.visible = crucible_label.visible
+	if not crucible_label.visible:
+		return
+	var crucible: Dictionary = current.crucible
+	crucible_label.text = crucible_text(crucible)
+	heat_label.tooltip_text = "Heat comes from cards that say so. At 10 the Crucible vents: 8 damage to every enemy and 3 to you."
+	var cost: int = crucible.get("fuse_cost", 1)
+	fuse_button.text = "Cancel Fuse" if fusing else "Fuse (%d Energy)" % cost
+	fuse_button.disabled = current.result != null or (not fusing and (int(crucible.fuses) <= 0 or int(current.energy) < cost))
+
+func _on_fuse_pressed() -> void:
+	if busy or combat.is_empty():
+		return
+	if fusing:
+		_cancel_targeting()
+		return
+	selected_uid = -1
+	selected_potion_slot = -1
+	fusing = true
+	fuse_picks.clear()
+	message_label.text = "Choose two Attacks or Skills to Fuse. Escape cancels."
+	_render()
+
+func _pick_fuse(uid: int) -> void:
+	if uid in fuse_picks:
+		fuse_picks.erase(uid)
+		_render()
+		return
+	fuse_picks.append(uid)
+	if fuse_picks.size() < 2:
+		message_label.text = "Choose a second card to Fuse with it. Escape cancels."
+		_render()
+		return
+	_commit({"type": "fuse", "uids": fuse_picks.duplicate()})
+
+static func bell_text(bell: Dictionary) -> String:
+	var marks := {"brass": "Brass", "silver": "Silver", "gold": "Gold"}
+	var peals: Array = bell.peals.map(func(tone): return marks.get(tone, str(tone)))
+	while peals.size() < 3:
+		peals.append("·")
+	var text := "BELL  %s" % "  ".join(peals)
+	var extras: Array[String] = []
+	if int(bell.get("brass", 0)) > 0:
+		extras.append("brass +%d" % bell.brass)
+	if int(bell.get("double", 0)) > 0:
+		extras.append("next ring twice")
+	if int(bell.get("echo", 0)) > 0:
+		extras.append("silver echo %d" % bell.echo)
+	if int(bell.get("chords", 0)) > 0:
+		extras.append("%d chord%s" % [bell.chords, "" if bell.chords == 1 else "s"])
+	if not extras.is_empty():
+		text += "\n" + " · ".join(extras)
+	return text
+
+const CHRYSALIS_HELP := "The Chrysalis holds 3 wrapped cards. Once per turn, pay 1 Energy to wrap an Attack or Skill from your hand.\nEach Silk pays for one more wrap, and each fight starts with 1 Silk. Wrapped cards age 1 at the start of each turn, and you can hatch them any time.\nAfter 1 turn: Quick, costs 1 less. After 2: Heavy, 50% more damage and Block. After 3: Ghost, plays twice, then exhausts.\nA Ghost hatches by itself. Hatched forms last the fight, and a card never hatches into a weaker form."
+const FORM_HELP := {"quick": "Quick: costs 1 less this fight.", "heavy": "Heavy: 50% more damage and Block this fight.",
+	"ghost": "Ghost: plays twice, then exhausts."}
+
+static func chrysalis_text(chrysalis: Dictionary) -> String:
+	var parts: Array[String] = []
+	for slot in chrysalis.slots:
+		var waited := "wrapped" if int(slot.age) == 0 else str(slot.form).capitalize()
+		var label := "Dream %d" % slot.dream if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)
+		parts.append("%s (%s)" % [label, waited])
+	while parts.size() < CombatRules.CHRYSALIS_SLOTS:
+		parts.append("·")
+	var text := "CHRYSALIS  %s" % "  ".join(parts)
+	var extras: Array[String] = []
+	if int(chrysalis.silk) > 0:
+		extras.append("Silk %d" % chrysalis.silk)
+	extras.append("wrap ready" if chrysalis.get("can_wrap", false) else ("wrapped this turn" if chrysalis.paid else "full"))
+	if int(chrysalis.hatched) > 0:
+		extras.append("%d hatched" % chrysalis.hatched)
+	return text + "\n" + " · ".join(extras)
+
+static func chrysalis_event_text(event: Dictionary) -> String:
+	match event.kind:
+		"chrysalis_wrap":
+			return "Wrapped %s%s" % [event.card, "" if int(event.age) == 0 else "  ·  %d turn old" % event.age]
+		"chrysalis_hatch":
+			return "%s hatches %s" % [event.card, str(event.form).capitalize()]
+		"chrysalis_net":
+			return "Netted %s's attack of %d" % [event.enemy, event.amount]
+		"chrysalis_silk":
+			return "Silk +%d" % event.amount
+		"chrysalis_age":
+			return "Wrapped cards age %d" % event.amount
+	return ""
+
+func _render_chrysalis(current: Dictionary) -> void:
+	chrysalis_label.visible = current.has("chrysalis")
+	chrysalis_row.visible = chrysalis_label.visible
+	_clear(chrysalis_row)
+	if not chrysalis_label.visible:
+		wrapping = false
+		return
+	var chrysalis: Dictionary = current.chrysalis
+	chrysalis_label.text = chrysalis_text(chrysalis)
+	if not chrysalis.get("can_wrap", false) or current.result != null:
+		wrapping = false
+	var wrap := _button("Cancel wrap" if wrapping else ("Wrap (Silk)" if int(chrysalis.silk) > 0 else "Wrap (1 Energy)"), "QuietButton")
+	wrap.disabled = not chrysalis.get("can_wrap", false) or current.result != null
+	wrap.tooltip_text = "Choose a card in your hand to wrap.\n" + CHRYSALIS_HELP
+	wrap.pressed.connect(_toggle_wrap)
+	chrysalis_row.add_child(wrap)
+	for index in range(chrysalis.slots.size()):
+		var slot: Dictionary = chrysalis.slots[index]
+		var hatch := _button("Hatch %s" % ("Dream" if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)), "QuietButton")
+		hatch.disabled = int(slot.age) < 1 or current.result != null
+		hatch.tooltip_text = "Wrapped this turn: it can hatch next turn." if int(slot.age) < 1 else FORM_HELP[slot.form]
+		hatch.pressed.connect(_hatch_slot.bind(index))
+		chrysalis_row.add_child(hatch)
+
+func _toggle_wrap() -> void:
+	if busy or combat.is_empty():
+		return
+	wrapping = not wrapping
+	selected_uid = -1
+	selected_potion_slot = -1
+	message_label.text = "Choose a card to wrap. Press Cancel wrap to stop." if wrapping else "Choose a card to play."
+	_render()
+
+func _hatch_slot(index: int) -> void:
+	if busy or combat.is_empty():
+		return
+	wrapping = false
+	_commit({"type": "hatch", "slot": index})
+
+func _render_bell(current: Dictionary) -> void:
+	bell_label.visible = current.has("bell")
+	if bell_label.visible:
+		bell_label.text = bell_text(current.bell)
+
 func _render_omens(current: Dictionary) -> void:
-	omen_label.visible = current.has("omens")
+	omen_label.visible = current.has("omens") and not (current.has("orrery") and current.omens.is_empty())
 	if not omen_label.visible:
 		return
 	var entries: Array[String] = []
@@ -1520,6 +1737,8 @@ func _render_hand(current: Dictionary) -> void:
 	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
 		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		if wrapping:
+			playable = rules.rejection(combat, {"type": "wrap", "uid": card.uid}) == null
 		var button := CombatCard.new()
 		var previous_type: String = current.get("last_card_type", "")
 		var ready := ""
@@ -1562,7 +1781,9 @@ func _render_hand(current: Dictionary) -> void:
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
 		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"])
-		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
+		if fusing:
+			playable = CombatRules.can_fuse(card) and current.result == null
+		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid or card.uid in fuse_picks,
 			reduced_motion.button_pressed, ready)
 		button.card_scale = hand_row.rest_scale
 		button.moves_itself = false
@@ -2288,7 +2509,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
-			"bend":
+			"bend", "bell", "crucible", "orrery", "chrysalis":
 				parts.append(str(effect.text))
 			"mirror":
 				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
@@ -2342,6 +2563,8 @@ static func _held_note(effect: Dictionary) -> String:
 
 func _card_tooltip(card: Dictionary) -> String:
 	var detail := _effect_text(card.effects)
+	if FORM_HELP.has(card.get("form", "")):
+		detail = "Hatched %s\n" % FORM_HELP[card.form] + detail
 	if card.get("character", "") == Characters.NEUTRAL:
 		detail = "Neutral card: Any character can play this.\n" + detail
 	if card.effects.any(func(effect): return effect.kind == "follow" and effect.after != "any"):
@@ -2548,7 +2771,14 @@ Its targeted effects require the chosen enemy to survive."
 func _on_card_pressed(uid: int) -> void:
 	if busy or combat.is_empty():
 		return
+	if fusing:
+		_pick_fuse(uid)
+		return
 	selected_potion_slot = -1
+	if wrapping:
+		wrapping = false
+		_commit({"type": "wrap", "uid": uid})
+		return
 	var current: Dictionary = rules.view(combat)
 	for item in current.hand:
 		if item.uid == uid:
@@ -2572,6 +2802,9 @@ func _on_card_pressed(uid: int) -> void:
 func _on_enemy_pressed(index: int) -> void:
 	if busy:
 		return
+	if not orrery_pick.is_empty():
+		_commit({"type": orrery_pick, "uid": selected_uid, "target": index} if orrery_pick == "orrery" else {"type": "eclipse", "target": index})
+		return
 	if selected_potion_slot >= 0:
 		_commit({"type": "potion", "slot": selected_potion_slot, "target": index})
 	elif selected_uid >= 0:
@@ -2579,7 +2812,11 @@ func _on_enemy_pressed(index: int) -> void:
 
 func _cancel_targeting() -> void:
 	selected_uid = -1
+	orrery_pick = ""
+	wrapping = false
 	selected_potion_slot = -1
+	fusing = false
+	fuse_picks.clear()
 	message_label.text = "Choose a card to play."
 	_render()
 
@@ -2645,6 +2882,7 @@ func _drop_on_stage(point: Vector2, data: Variant) -> void:
 func _end_turn() -> void:
 	if busy or combat.is_empty():
 		return
+	wrapping = false
 	selected_uid = -1
 	selected_potion_slot = -1
 	_commit({"type": "end"})
@@ -2673,7 +2911,10 @@ func _commit(command: Dictionary) -> void:
 	leaving_uid = command.get("uid", -1)
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
+	orrery_pick = ""
 	selected_potion_slot = -1
+	fusing = false
+	fuse_picks.clear()
 	busy = false
 	if result.ok:
 		message_label.text = "Choose a card to play."
@@ -2713,7 +2954,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0):
+	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0 or fusing or wrapping):
 		_cancel_targeting()
 		_focus_hand()
 		get_viewport().set_input_as_handled()
@@ -2771,3 +3012,148 @@ func _focus_target() -> void:
 		if enemies[index].hp > 0 and panel is Button and not panel.is_queued_for_deletion():
 			panel.grab_focus()
 			return
+
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+const ORRERY_HELP := "The Orrery shows the top three cards of your draw pile, top first.\n" \
+	+ "Play the top one for its cost plus 1 Energy. Once per turn, pay 1 Energy to reorder the three.\n" \
+	+ "When all three share a cost, Eclipse once per fight: all three play for free.\n" \
+	+ "Play a Constellation's card types in order within one turn to finish it. Its boon lasts the fight."
+
+func _build_orrery(stack: VBoxContainer) -> void:
+	orrery_label = Style.label("", "body", 16, Color("#b9c8ff"), 4)
+	orrery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	orrery_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	orrery_label.tooltip_text = ORRERY_HELP
+	stack.add_child(orrery_label)
+	orrery_row = HFlowContainer.new()
+	orrery_row.add_theme_constant_override("h_separation", 4)
+	orrery_row.add_theme_constant_override("v_separation", 4)
+	stack.add_child(orrery_row)
+	orrery_reach = _button("Play top")
+	orrery_reach.tooltip_text = "Play the top Orrery card from your draw pile for its cost plus the extra shown."
+	orrery_reach.pressed.connect(_on_orrery_reach)
+	orrery_reorder = MenuButton.new()
+	orrery_reorder.text = "Reorder"
+	orrery_reorder.custom_minimum_size = Vector2(0, 40)
+	orrery_reorder.flat = false
+	orrery_reorder.tooltip_text = "Put the Orrery's cards in a new order, top first."
+	orrery_reorder.get_popup().id_pressed.connect(_on_orrery_reorder)
+	orrery_eclipse = _button("Eclipse")
+	orrery_eclipse.tooltip_text = "Play all three Orrery cards for free."
+	orrery_eclipse.pressed.connect(_on_orrery_eclipse)
+	for button in [orrery_reach, orrery_reorder, orrery_eclipse]:
+		orrery_row.add_child(button)
+
+static func orrery_text(orrery: Dictionary) -> String:
+	var names: Array = orrery.cards.map(func(card): return "%s (%d)" % [card.name, card.cost])
+	var text := "ORRERY  %s" % ("  ›  ".join(names) if not names.is_empty() else "—")
+	var marks := {"attack": "A", "skill": "S", "power": "P"}
+	for star in orrery.stars:
+		var steps: Array = []
+		for index in range(star.pattern.size()):
+			var mark: String = marks.get(star.pattern[index], "?")
+			steps.append(mark.to_lower() if star.done or index < int(star.progress) else mark)
+		text += "\n%s %s  %s · %s" % ["★" if star.done else "☆", star.name, "-".join(steps), star.text]
+	var notes: Array[String] = []
+	if orrery.eclipse_ready:
+		notes.append("Eclipse ready")
+	elif int(orrery.eclipses) > 0:
+		notes.append("%d Eclipse left" % orrery.eclipses)
+	if int(orrery.eclipsed) > 0:
+		notes.append("eclipsed ×%d" % orrery.eclipsed)
+	if not notes.is_empty():
+		text += "\n" + " · ".join(notes)
+	return text
+
+func _render_orrery(current: Dictionary) -> void:
+	orrery_label.visible = current.has("orrery")
+	orrery_row.visible = orrery_label.visible
+	if not orrery_label.visible:
+		return
+	var orrery: Dictionary = current.orrery
+	orrery_label.text = orrery_text(orrery)
+	var details: Array[String] = []
+	for card in orrery.cards:
+		details.append("%s (%d): %s" % [card.name, card.cost, effect_text(card.effects, card_definitions, true).replace("\n", " ")])
+	orrery_label.tooltip_text = ORRERY_HELP + ("\n\n" + "\n".join(details) if not details.is_empty() else "")
+	var top: Dictionary = orrery.cards[0] if not orrery.cards.is_empty() else {}
+	orrery_reach.disabled = top.is_empty() or not top.reachable or int(top.cost) + int(top.extra) > int(current.energy)
+	orrery_reach.text = "Play %s (%d)" % [top.name, int(top.cost) + int(top.extra)] if not top.is_empty() else "Play top"
+	orrery_eclipse.disabled = not orrery.eclipse_ready
+	orrery_reorder.disabled = int(orrery.reorder_cost) < 0 or int(orrery.reorder_cost) > int(current.energy)
+	orrery_reorder.text = "Reorder (%d)" % maxi(0, int(orrery.reorder_cost))
+	var popup := orrery_reorder.get_popup()
+	popup.clear()
+	var orders := _orrery_orders(orrery.cards.map(func(card): return card.uid))
+	for index in range(orders.size()):
+		var names: Array = orders[index].map(func(uid): return orrery.cards.filter(func(card): return card.uid == uid)[0].name)
+		popup.add_item(" › ".join(names), index)
+	popup.set_meta("orders", orders)
+
+# Every order of the face-up cards except the current one.
+static func _orrery_orders(uids: Array) -> Array:
+	var orders := []
+	if uids.size() == 2:
+		orders.append([uids[1], uids[0]])
+	elif uids.size() == 3:
+		for order in [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]:
+			orders.append(order.map(func(index): return uids[index]))
+	return orders
+
+func _on_orrery_reach() -> void:
+	if busy or combat.is_empty():
+		return
+	var current: Dictionary = rules.view(combat)
+	if not current.has("orrery") or current.orrery.cards.is_empty():
+		return
+	var top: Dictionary = current.orrery.cards[0]
+	if top.target:
+		selected_uid = top.uid
+		orrery_pick = "orrery"
+		message_label.text = "Choose a living enemy for %s. Escape cancels." % top.name
+		_render()
+	else:
+		_commit({"type": "orrery", "uid": top.uid})
+
+func _on_orrery_reorder(id: int) -> void:
+	var orders: Array = orrery_reorder.get_popup().get_meta("orders", [])
+	if busy or id < 0 or id >= orders.size():
+		return
+	_commit({"type": "reorder", "order": orders[id]})
+
+func _on_orrery_eclipse() -> void:
+	if busy or combat.is_empty():
+		return
+	var current: Dictionary = rules.view(combat)
+	if not current.has("orrery"):
+		return
+	if current.orrery.cards.any(func(card): return card.target):
+		selected_uid = current.orrery.cards[0].uid
+		orrery_pick = "eclipse"
+		message_label.text = "Choose a living enemy for the Eclipse. Escape cancels."
+		_render()
+	else:
+		_commit({"type": "eclipse"})
+
+static func orrery_event_text(event: Dictionary) -> String:
+	match event.kind:
+		"orrery_eclipse":
+			return "Eclipse  ·  %s" % ", ".join(event.cards)
+		"orrery_star":
+			return "%s rises  ·  %s" % [event.name, event.text]
+		"orrery_reorder":
+			return "Orrery reordered  ·  %s" % " › ".join(event.cards)
+		"orrery_play":
+			return "From the Orrery  ·  %s%s" % [event.card, " (+%d Energy)" % event.extra if int(event.extra) > 0 else ""]
+		"orrery_take":
+			return "Took %s from the Orrery" % event.card
+		"orrery_sink":
+			return "%s sinks to the bottom" % event.card
+		"orrery_seek":
+			return "%s rises for %s" % [event.card, event.star]
+		"orrery_return":
+			return "%s returns to the top" % event.card
+		"orrery_align":
+			return "The Orrery aligns"
+	return ""

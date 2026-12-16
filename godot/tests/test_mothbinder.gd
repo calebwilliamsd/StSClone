@@ -38,7 +38,8 @@ func _initialize() -> void:
 func _exercise() -> void:
 	var rules := Rules.new(Content.cards(OLD))
 	var cards := Content.cards(OLD)
-	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false))
+	# The Chrysalis cards (version 137) replaced this pool in new runs; these checks cover the older pool.
+	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.MOTHBINDER and not cards[id].get("combat_only", false) and cards[id].get("introduced_in", 0) < Characters.MOTH_CHRYSALIS_VERSION)
 	_check("75 valid Mothbinder cards and the ten-card starter are registered", rules.validation_error.is_empty()
 		and owned.size() == 75 and Content.starting_deck(Characters.MOTHBINDER).size() == 10)
 	var options := {"seed": 42, "encounter": "corroded", "character": Characters.MOTHBINDER,
@@ -112,7 +113,7 @@ func _exercise() -> void:
 		and not rules.setup_error(options.merged({"relics": ["bankedCrucible"]}, true)).is_empty()
 		and not Run.new(42)._available_relics().has("spindleCharm"))
 
-	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.MOTHBINDER)
+	var run := Run.new(42, [], 3, 0, Characters.BELL_TOWER_VERSION, Characters.MOTHBINDER)
 	_check("campaign starts with the proper HP, relic and seventy-three eligible rewards", run.state.hp == 56 - 14
 		and run.state.relics == ["spindleCharm"] and run._reward_pool().size() == 73
 		and run._reward_pool().all(func(id): return id in owned))
@@ -1093,31 +1094,33 @@ func _exercise_screen() -> void:
 	var shown := {}
 	for holder in screen.browser.grid.get_children():
 		shown[holder.get_child(0).heading.text] = holder
-	_check("deck viewer shows counts, duplicates and Follow rules",
-		"5 Attacks" in screen.browser.note.text and "5 Skills" in screen.browser.note.text and shown.has("Silk Screen")
-		and shown["Silk Screen"].get_child_count() > 1 and shown["Silk Screen"].get_child(1).text == "×2"
-		and shown.has("Pinwheel") and "Follow Attack" in shown["Pinwheel"].get_child(0).tooltip_text)
+	# New runs use the Chrysalis deck (version 137).
+	_check("deck viewer shows counts, duplicates and Chrysalis cards",
+		"4 Attacks" in screen.browser.note.text and "6 Skills" in screen.browser.note.text and shown.has("Silk Guard")
+		and shown["Silk Guard"].get_child_count() > 1 and shown["Silk Guard"].get_child(1).text == "×3"
+		and shown.has("Spin") and "Silk" in shown["Spin"].get_child(0).tooltip_text)
 	screen.browser.close()
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle
-	var mounted: bool = battle != null and battle.stage.hero.name == "Mothbinder" and battle.follow_label.visible
-	_check("character picker loads the native rig, mantle and Follow HUD", mounted
-		and battle.stage.hero.has_node("Body/Mantle") and battle.follow_label.text == "FOLLOW  —")
+	var mounted: bool = battle != null and battle.stage.hero.name == "Mothbinder" and battle.chrysalis_label.visible
+	_check("character picker loads the native rig, mantle and Chrysalis HUD", mounted
+		and battle.stage.hero.has_node("Body/Mantle") and battle.chrysalis_label.text.begins_with("CHRYSALIS")
+		and not battle.follow_label.visible)
 	if mounted:
 		var panel_width: float = battle.hero_panel.size.x
-		battle.combat.lastCardType = "attack"
-		battle.combat.follows = 12
+		var saved_slots: Array = battle.combat.chrysalis.slots.duplicate(true)
+		for _slot in range(3):
+			battle.combat.chrysalis.slots.append({"instance": {"card": "silkThread", "upgraded": false, "uid": 900 + _slot}, "age": 2})
 		battle._render()
 		await process_frame
-		_check("the Follow count shows without widening the hero panel",
-			battle.follow_label.text == "FOLLOW Attack ×9+" and battle.hero_panel.size.x == panel_width)
-		battle.combat.lastCardType = ""
-		battle.combat.follows = 0
+		_check("a full Chrysalis shows without widening the hero panel",
+			battle.chrysalis_label.text.count("Silk Thread (Heavy)") == 3 and battle.hero_panel.size.x == panel_width)
+		battle.combat.chrysalis.slots = saved_slots
 		battle._render()
 		await process_frame
-		var nick := _hand(battle.rules, battle.combat, "mothNick")
-		_check("the opening hand has Nick for the targeting check", not nick.is_empty())
+		var nick := _hand(battle.rules, battle.combat, "wingJab")
+		_check("the opening hand has Wing Jab for the targeting check", not nick.is_empty())
 		if not nick.is_empty():
 			battle._on_card_pressed(nick.uid)
 			var selected: Control
@@ -1129,9 +1132,14 @@ func _exercise_screen() -> void:
 			_check("selected card has a visible damage forecast with no overlapping tooltip",
 				selected != null and selected.tooltip_text.is_empty() and "Your hit" in forecast and "6 HP" in forecast)
 			battle._on_enemy_pressed(0)
-		_play_from_screen(battle, "mothGuard")
+		var guard := _hand(battle.rules, battle.combat, "silkGuard")
+		if guard.is_empty():
+			guard = _hand(battle.rules, battle.combat, "spin")
+		battle._toggle_wrap()
+		battle._on_card_pressed(guard.uid)
 		var expected: Dictionary = battle.combat.duplicate(true)
-		_check("a played Skill updates the Follow HUD", battle.follow_label.text == "FOLLOW  Skill")
+		_check("a wrapped card shows in the Chrysalis HUD", battle.chrysalis_label.text.contains("(wrapped)")
+			and battle.combat.chrysalis.slots.size() == 1 and not battle.wrapping)
 		screen.queue_free()
 		await process_frame
 		screen = ActScene.instantiate()
@@ -1141,8 +1149,8 @@ func _exercise_screen() -> void:
 		await process_frame
 		battle = screen.battle
 		var resumed: bool = battle != null and battle.combat == expected and battle.stage.hero.name == "Mothbinder"
-		_check("a current autosave resumes the exact fight, rig and Follow HUD", resumed
-			and battle.follow_label.text == "FOLLOW  Skill")
+		_check("a current autosave resumes the exact fight, rig and Chrysalis HUD", resumed
+			and battle.chrysalis_label.text.contains("(wrapped)"))
 		if resumed:
 			for _turn in range(18):
 				if battle.combat.result != null:

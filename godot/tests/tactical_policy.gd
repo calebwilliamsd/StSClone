@@ -23,6 +23,13 @@ static func choose(visible: Dictionary) -> Dictionary:
 		var brew := _apothecary_action(visible, living)
 		if not brew.is_empty():
 			return brew
+	# A free Fuse happens at once; a paid one waits for Energy the turn would otherwise leave unspent.
+	var fuse := _crucible_fuse(visible, false)
+	if not fuse.is_empty():
+		return fuse
+	var hatch := _hatch_choice(visible)
+	if not hatch.is_empty():
+		return hatch
 
 	var best := -1000000.0
 	var action := {}
@@ -50,7 +57,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 		if visible.has("turn_types"):
 			setup += _pattern_order(card, hand, visible)
 		setup += _peal_order(card, hand, visible) + _align_order(card, hand, visible) + _anneal_order(card, hand, visible) \
-			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible)
+			+ _dim_order(card, hand, visible) + _fulfil_order(card, hand, visible) + _star_order(card, hand, visible)
 		var targets: Array = living if card.get("target", false) else [-1]
 		for target in targets:
 			var score := _card_score(card, target, visible) + setup + _fault_setup(card, target, visible, living)
@@ -63,8 +70,18 @@ static func choose(visible: Dictionary) -> Dictionary:
 				action = {"type": "play", "uid": card.uid}
 				if target >= 0:
 					action["target"] = target
+	var orrery_choice := _orrery_choice(visible, living, best)
+	if not orrery_choice.is_empty():
+		best = orrery_choice.score
+		action = orrery_choice.action
 	if best > 0.4:
 		return action
+	var late_fuse := _crucible_fuse(visible, true)
+	if not late_fuse.is_empty():
+		return late_fuse
+	var wrap := _wrap_choice(visible)
+	if not wrap.is_empty():
+		return wrap
 	if visible.get("potionsRemaining", 1) == 0:
 		return {"type": "end"}
 	var closing := _closing_brew(visible, living)
@@ -651,6 +668,17 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	var omens_waiting: int = visible.get("omens", []).size()
 	var burnt_now := 0
 	var scorch_taken: int = player.status.get("scorch", 0)
+	# The Bell: an exhausted card adds its Peal after its own effects, and three Peals ring.
+	var bell: Dictionary = visible.get("bell", {}).duplicate(true)
+	if not bell.is_empty() and card.get("exhaust", false):
+		steps.append({"effect": {"kind": "bell_tone", "tone": Rules.peal_tone(card.type), "amount": 1}, "target": target})
+	# The Crucible: tints add to plain damage and Block, and Heat that reaches 10 vents.
+	var crucible: Dictionary = _crucible_prepare(steps, visible)
+	# The Chrysalis: a Ghost resolves its effects again.
+	var chrysalis: Dictionary = visible.get("chrysalis", {}).duplicate(true)
+	if card.get("form", "") == "ghost" and card.type != "power":
+		for _repeat in range(2 if int(chrysalis.get("long_night", 0)) > 0 else 1):
+			steps.append_array(card.effects.map(func(effect): return {"effect": effect, "target": target}))
 	while cursor < steps.size():
 		var step: Dictionary = steps[cursor]
 		var effect: Dictionary = step.effect
@@ -658,6 +686,14 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 		cursor += 1
 		var amount: int = effect.get("amount", 0)
 		match effect.kind:
+			"chrysalis":
+				score += _chrysalis_step(effect, effect_target, chrysalis, card, visible, enemies, steps, cursor)
+			"bell", "bell_tone":
+				score += _bell_step(effect, effect_target, bell, card, visible, steps, cursor)
+			"crucible":
+				score += _crucible_step(effect, effect_target, crucible, card, visible, steps, cursor)
+			"orrery":
+				score += _orrery_step(effect, effect_target, card, visible, steps, cursor)
 			"breach_bonus":
 				if visible.enemies[effect_target].block > 0 and enemies[effect_target].block == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
@@ -1564,6 +1600,112 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 	return score
 
 # What Block left after the enemies act is worth when Set keeps it for the next turn.
+# Steady value of a Bell power for the rest of a fight.
+const BELL_MOD_VALUES := {"brass": 6.5, "echo": 0.6, "sanctuary": 6.0, "silent": 1.3, "vesper": 5.0, "crescendo": 7.0,
+	"hymn": 7.0, "consecrate": 8.0, "double": 5.5}
+
+# Scores one Bell step and queues what the Bell would ring as ordinary steps, so damage, Block and
+# draws are counted the same way as the card's own. Peals that do not ring yet still count for a little.
+static func _bell_step(effect: Dictionary, target: int, bell: Dictionary, card: Dictionary, visible: Dictionary,
+		steps: Array, cursor: int) -> float:
+	if bell.is_empty():
+		match effect.get("op", ""):
+			"attack_peals":
+				_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount}], target)
+			"block_peals":
+				_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount}], target)
+		return 0.0
+	var score := 0.0
+	var added := []
+	match effect.kind:
+		"bell_tone":
+			if not str(effect.tone).is_empty():
+				added.append(effect.tone)
+		"bell":
+			match effect.op:
+				"peal":
+					added.append_array(effect.tones)
+				"missing":
+					for _step in range(effect.amount):
+						added.append(Rules.missing_tone(bell.peals + added))
+				"ring":
+					if bell.peals.size() >= effect.amount:
+						score += _bell_ring(bell, target, steps, cursor)
+				"tune":
+					var peals: Array = bell.peals
+					for index in range(peals.size() - 1, -1, -1):
+						if peals.count(peals[index]) > 1:
+							peals[index] = Rules.missing_tone(peals)
+							score += 2.5
+							break
+				"mod":
+					var fight_left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+					var value: float = BELL_MOD_VALUES.get(effect.mod, 2.0) * effect.amount
+					if effect.mod in ["echo"]:
+						value *= 4.0 * maxf(1.0, float(bell.peals.count("silver")))
+					score += value * (1.0 if fight_left > 40 else 0.4)
+					bell[effect.mod] = int(bell.get(effect.mod, 0)) + effect.amount
+				"if_tone":
+					if bell.peals.has(effect.tone):
+						_insert_effects(steps, cursor, effect.effects, target)
+				"if_tones":
+					var tones := []
+					for tone in bell.peals:
+						if not tones.has(tone):
+							tones.append(tone)
+					if tones.size() >= effect.amount:
+						_insert_effects(steps, cursor, effect.effects, target)
+				"attack_peals":
+					_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * bell.peals.size()}], target)
+				"block_peals":
+					_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount + int(effect.bonus) * bell.peals.size()}], target)
+				"draw_tones":
+					var tones := []
+					for tone in bell.peals:
+						if not tones.has(tone):
+							tones.append(tone)
+					_insert_effects(steps, cursor, [{"kind": "draw", "amount": effect.amount * tones.size()}], target)
+				"exhaust_top":
+					score += 1.2 * effect.amount
+				"exhaust_hand":
+					var others: Array = visible.hand.filter(func(other): return other.uid != card.uid)
+					var attacks := others.filter(func(other): return other.type == "attack").size()
+					for other in others:
+						added.append(Rules.peal_tone(other.type))
+						if other.type != "attack" and not other.get("unplayable", false):
+							score -= 3.5
+					added = added.filter(func(tone): return not str(tone).is_empty())
+					if attacks > 0:
+						var alive: int = visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+						score += attacks * effect.amount * alive * 0.9
+	for tone in added:
+		bell.peals.append(tone)
+		score += 1.1
+		if bell.peals.size() >= Rules.BELL_RING_SIZE:
+			score += _bell_ring(bell, target, steps, cursor)
+	return score
+
+static func _bell_ring(bell: Dictionary, target: int, steps: Array, cursor: int) -> float:
+	var tones: Array = bell.peals.slice(0, Rules.BELL_RING_SIZE)
+	bell.peals = bell.peals.slice(tones.size())
+	var pay := Rules.bell_payout(bell, tones)
+	var rings := 2 if int(bell.get("double", 0)) > 0 else 1
+	var queued := []
+	for _ring in range(rings):
+		if pay.damage + pay.echo > 0:
+			queued.append({"kind": "area", "amount": pay.damage + pay.echo})
+		if pay.block > 0:
+			queued.append({"kind": "block", "amount": pay.block})
+		if pay.draw > 0:
+			queued.append({"kind": "draw", "amount": pay.draw})
+		if pay.energy > 0:
+			queued.append({"kind": "energy", "amount": pay.energy})
+	bell.double = 0
+	bell.echo = 0
+	_insert_effects(steps, cursor, queued, target)
+	# Each Peal used up was already counted as progress.
+	return -1.1 * tones.size() + (2.0 if pay.chord else 0.0)
+
 static func _kept_value(visible: Dictionary, incoming: int, block: int, held_over: int) -> float:
 	var kept := mini(maxi(0, block - incoming), held_over)
 	var value := kept * 0.75
@@ -1869,3 +2011,518 @@ static func _closing_brew(visible: Dictionary, living: Array[int]) -> Dictionary
 				if leftover >= 4 and visible.hand.any(func(card): return not card.get("unplayable", false) and card.cost > 0 and card.cost <= leftover / 2):
 					return {"type": "potion", "slot": slot}
 	return {}
+
+# --- The Glasswright's Crucible --------------------------------------------------------------------
+# Steady value of a Crucible power for the rest of a fight.
+const CRUCIBLE_MOD_VALUES := {"tempered": 4.0, "deep": 4.0, "oculus": 9.0, "magnum": 3.5, "annealed": 7.0, "heart": 5.0,
+	"glow": 5.0, "coals": 2.2}
+
+static func _fight_left(visible: Dictionary) -> float:
+	var total: int = visible.enemies.reduce(func(sum, enemy): return sum + maxi(0, int(enemy.hp)), 0)
+	return clampf(total / 18.0, 0.5, 6.0)
+
+# Copies the Crucible for this card's estimate and adds the furnace's tint to plain damage and Block.
+static func _crucible_prepare(steps: Array, visible: Dictionary) -> Dictionary:
+	if not visible.has("crucible"):
+		return {}
+	var crucible: Dictionary = visible.crucible.duplicate(true)
+	crucible["heat_now"] = int(visible.player.get("heat", 0))
+	_tint_steps(steps, 0, crucible)
+	return crucible
+
+static func _tint_steps(steps: Array, start: int, crucible: Dictionary) -> void:
+	for index in range(start, steps.size()):
+		var effect: Dictionary = steps[index].effect
+		var bonus := Rules.crucible_tint_bonus(crucible, effect.kind)
+		if bonus > 0:
+			effect = effect.duplicate(true)
+			effect.amount = int(effect.amount) + bonus
+			steps[index] = {"effect": effect, "target": steps[index].target}
+
+static func _insert_tinted(steps: Array, cursor: int, effects: Array, target: int, crucible: Dictionary) -> void:
+	_insert_effects(steps, cursor, effects, target)
+	var tinted := steps.slice(cursor, cursor + effects.size())
+	_tint_steps(tinted, 0, crucible)
+	for index in range(tinted.size()):
+		steps[cursor + index] = tinted[index]
+
+# What one point of Heat is worth as progress toward a vent.
+static func _heat_value(crucible: Dictionary, visible: Dictionary) -> float:
+	var alive: int = visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+	var annealed: bool = int(crucible.get("annealed", 0)) > 0
+	var vent: float = Rules.CRUCIBLE_VENT_DAMAGE * alive * (2.0 if annealed else 1.0) - (0.0 if annealed else 4.0) \
+		+ int(crucible.get("glow", 0)) * 6.0
+	return clampf(vent / Rules.CRUCIBLE_HEAT_LIMIT * 0.6, 0.15, 2.5)
+
+static func _crucible_step(effect: Dictionary, target: int, crucible: Dictionary, card: Dictionary, visible: Dictionary,
+		steps: Array, cursor: int) -> float:
+	var amount: int = effect.amount
+	if crucible.is_empty():
+		if effect.op in ["attack", "attack_fuses", "attack_tints", "attack_heat"]:
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount}], target)
+		elif effect.op in ["block", "block_heat"]:
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": amount}], target)
+		return 0.0
+	var red := Rules.crucible_tint_bonus(crucible, "attack")
+	var blue := Rules.crucible_tint_bonus(crucible, "block")
+	var heat: int = crucible.heat_now
+	var per_heat := _heat_value(crucible, visible)
+	var longer := 1.0 if _fight_left(visible) > 2.0 else 0.35
+	match effect.op:
+		"heat":
+			var before := heat
+			heat = mini(Rules.CRUCIBLE_HEAT_LIMIT, heat + amount)
+			if heat >= Rules.CRUCIBLE_HEAT_LIMIT:
+				var annealed: bool = int(crucible.annealed) > 0
+				var vent := [{"kind": "area", "amount": Rules.CRUCIBLE_VENT_DAMAGE * (2 if annealed else 1)}]
+				if not annealed:
+					vent.append({"kind": "crucible", "op": "vent_burn", "amount": Rules.CRUCIBLE_VENT_SELF})
+				for _glow in range(int(crucible.glow)):
+					vent.append({"kind": "block", "amount": Rules.CRUCIBLE_GLOW_BLOCK})
+					vent.append({"kind": "draw", "amount": 1})
+				_insert_effects(steps, cursor, vent, target)
+				heat = mini(int(crucible.heart), Rules.CRUCIBLE_HEAT_LIMIT - 1)
+			crucible.heat_now = heat
+			return (heat - before) * per_heat
+		"attack":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and Rules.crucible_has_tint(crucible, effect.tint) else 0
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + bonus + red, "hits": effect.get("hits", 1)}], target)
+		"block":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and Rules.crucible_has_tint(crucible, effect.tint) else 0
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": amount + bonus + blue}], target)
+		"if_tint":
+			if Rules.crucible_has_tint(crucible, effect.tint):
+				_insert_tinted(steps, cursor, effect.effects, target, crucible)
+		"cool":
+			if heat >= amount:
+				crucible.heat_now = heat - amount
+				_insert_tinted(steps, cursor, effect.effects, target, crucible)
+				return -amount * per_heat
+			return -1.5
+		"fuse_free":
+			crucible.free = int(crucible.free) + amount
+			return 1.8 if int(crucible.fuses) > 0 else 0.3
+		"fuse_more":
+			crucible.fuses = int(crucible.fuses) + amount
+			return 3.5 * longer * amount
+		"mod":
+			var value: float = CRUCIBLE_MOD_VALUES.get(effect.mod, 2.0) * (amount if effect.mod in ["coals"] else 1)
+			if effect.mod == "deep" and Rules.crucible_tints(crucible) == 0:
+				value *= 0.5
+			if effect.mod == "tempered" and int(crucible.fuses) == 0:
+				value *= 0.15
+			if effect.mod == "annealed" or effect.mod == "glow":
+				value *= 1.0 + 0.4 * visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+			crucible[effect.mod] = int(crucible.get(effect.mod, 0)) + amount
+			return value * (1.0 if _fight_left(visible) > 2.5 else 0.3)
+		"attack_fuses":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + int(effect.bonus) * int(crucible.fused) + red}], target)
+		"attack_tints":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + int(effect.bonus) * Rules.crucible_tints(crucible) + red}], target)
+		"area_seen":
+			_insert_effects(steps, cursor, [{"kind": "area", "amount": amount + int(effect.bonus) * Rules.crucible_tints(crucible) + red}], target)
+		"turn_tint":
+			var missing: Array = Rules.TINTS.filter(func(tint): return not Rules.crucible_has_tint(crucible, tint))
+			if missing.is_empty():
+				return 0.0
+			crucible.seen = crucible.seen + [missing[0]]
+			crucible.tint = missing[0]
+			return minf(_tint_value(missing[0], crucible, visible), 8.0)
+		"block_heat":
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": amount + int(effect.get("bonus", 1)) * heat + blue}], target)
+			crucible.heat_now = 0
+			return -heat * per_heat
+		"attack_heat":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": amount + int(effect.bonus) * heat + red}], target)
+			crucible.heat_now = 0
+			return -heat * per_heat
+		"vent_burn":
+			if int(visible.player.hp) + int(visible.player.block) <= amount:
+				return -1000.0
+			return -amount * (0.5 if int(visible.player.block) >= amount else 1.2)
+		"fuse_hand":
+			var others: Array = visible.hand.filter(func(other): return other.uid != card.uid and Rules.can_fuse(other))
+			if others.size() < 2:
+				return -4.0
+			var total: int = others.reduce(func(sum, other): return sum + int(other.cost), 0) - amount
+			var spare: int = visible.energy - card.cost
+			return 2.0 + others.size() * 1.5 + (3.0 if total <= spare else -1.0)
+	return 0.0
+
+# What a furnace tint is worth per turn of the fight left.
+static func _tint_value(tint: String, crucible: Dictionary, visible: Dictionary) -> float:
+	if tint.is_empty():
+		return 0.0
+	var scale := 1.0 + int(crucible.get("deep", 0))
+	var per_turn: float = {"red": 3.0, "blue": 2.0, "gold": 2.6}.get(tint, 0.0) * scale
+	var panes := 0
+	for other in visible.hand:
+		for effect in other.effects:
+			if effect.kind == "crucible" and effect.get("tint", "") == tint:
+				panes += 1
+	return per_turn * _fight_left(visible) + panes * 2.5
+
+static func _fused_gain(card: Dictionary) -> float:
+	var gain := 0.0
+	for effect in card.effects:
+		if effect.kind != "crucible":
+			continue
+		if effect.has("fused"):
+			gain += (int(effect.fused) - int(effect.amount)) * (0.68 if effect.op == "block" else 1.0)
+		elif effect.op == "if_fused":
+			gain += 1.5
+	return gain
+
+static func _fuse_kind(card: Dictionary) -> String:
+	if card.has("fused") and card.get("tint", "") != "":
+		return {"red": "attack", "blue": "skill"}.get(card.tint, "mixed")
+	return str(card.type)
+
+# Fuses the best pair in hand when the tint and the fused card are worth the Energy for the rest of the fight.
+static func _crucible_fuse(visible: Dictionary, ending: bool) -> Dictionary:
+	var crucible: Dictionary = visible.get("crucible", {})
+	if crucible.is_empty() or int(crucible.fuses) <= 0 or visible.energy < int(crucible.fuse_cost):
+		return {}
+	# A paid Fuse waits for spare Energy at the end of a turn.
+	if not ending and int(crucible.fuse_cost) > 0:
+		return {}
+	var candidates: Array = visible.hand.filter(func(card): return Rules.can_fuse(card))
+	if candidates.size() < 2:
+		return {}
+	var left := _fight_left(visible)
+	var spare: int = visible.energy - int(crucible.fuse_cost)
+	var best := 2.5 if int(crucible.fuses) == 1 else 1.0
+	var action := {}
+	for i in range(candidates.size()):
+		for j in range(i + 1, candidates.size()):
+			var first: Dictionary = candidates[i]
+			var second: Dictionary = candidates[j]
+			var tint := Rules.fuse_tint([_fuse_kind(first), _fuse_kind(second)])
+			var score := 0.0
+			if not Rules.crucible_has_tint(crucible, tint):
+				score += _tint_value(tint, crucible, visible)
+			score += (_fused_gain(first) + _fused_gain(second)) * minf(2.0, 0.6 + left * 0.3)
+			var cost: int = int(first.cost) + int(second.cost)
+			# Tempered Hand: Strength for the rest of the fight.
+			score += int(crucible.get("tempered", 0)) * 1.2 * left
+			# Energy left at the end of a turn is otherwise lost.
+			score -= 0.0 if ending else int(crucible.fuse_cost) * 3.0
+			if cost > 3:
+				score -= 12.0
+			elif cost > spare and not ending:
+				# Neither half can be played this turn.
+				score -= 3.0 + 1.5 * (cost - spare)
+			# A fused card is played less often once the fight is nearly over.
+			score -= 2.0 if left < 1.5 else 0.0
+			if score > best:
+				best = score
+				action = {"type": "fuse", "uids": [first.uid, second.uid]}
+	return action
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+# Roughly how many more turns this fight lasts, read from the enemies' remaining HP.
+static func _fight_turns(visible: Dictionary) -> float:
+	var left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+	return clampf(left / 28.0, 0.4, 4.0)
+
+static func _star_value(star: Dictionary, visible: Dictionary) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	var turns := _fight_turns(visible)
+	var alive: int = visible.enemies.filter(func(enemy): return enemy.hp > 0).size()
+	var value: float = {"strength": 1.6, "dexterity": 1.4, "dawn_block": 0.35 * star.amount, "dawn_area": 0.3 * star.amount * alive,
+		"dawn_draw": 1.6, "crown": 0.9}.get(star.boon, 1.0) * turns
+	return minf(9.0, value * (2.0 if int(orrery.get("zodiac", 0)) > 0 else 1.0))
+
+# Playing a card that advances a Constellation, which the rest of the hand can finish this turn, comes first.
+static func _star_order(card: Dictionary, hand: Array, visible: Dictionary) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	if orrery.is_empty():
+		return 0.0
+	var wild := _orrery_op(card, "wild")
+	var score := 0.0
+	for star in orrery.stars:
+		if star.done or not (wild or star.pattern[star.progress] == card.type):
+			continue
+		var rest: Array = star.pattern.slice(int(star.progress) + 1)
+		if rest.is_empty():
+			score += _star_value(star, visible)
+			continue
+		var spare: int = visible.energy - card.cost
+		var used := [card.uid]
+		var feasible := true
+		for step in rest:
+			var pick := {}
+			for other in hand:
+				if other.uid in used or other.get("unplayable", false) or not (other.type == step or _orrery_op(other, "wild")):
+					continue
+				if pick.is_empty() or other.cost < pick.cost:
+					pick = other
+			if pick.is_empty() or pick.cost > spare:
+				feasible = false
+				break
+			spare -= int(pick.cost)
+			used.append(pick.uid)
+		if feasible:
+			score += _star_value(star, visible) * 0.55
+	return score
+
+static func _orrery_op(card: Dictionary, op: String) -> bool:
+	return card.get("effects", []).any(func(effect): return effect.get("kind") == "orrery" and effect.get("op") == op)
+
+static func _orrery_holds(effect: Dictionary, card: Dictionary, orrery: Dictionary) -> bool:
+	if orrery.is_empty():
+		return false
+	match effect.get("when", ""):
+		"shown_cost":
+			return orrery.cards.any(func(other): return other.uid != card.uid and int(other.cost) == int(effect.cost))
+		"matched":
+			return orrery.matched
+		"eclipsed":
+			return int(orrery.eclipsed) > 0
+		"from_orrery":
+			return card.get("from_orrery", false)
+		"starred":
+			return int(orrery.finished) > 0
+	return false
+
+const ORRERY_MOD_VALUES := {"umbra": 0.9, "astrolabe": 4.0, "atlas": 1.3, "total": 7.0, "black_sun": 0.7, "far_sight": 3.0, "zodiac": 3.0}
+
+# Scores one Orrery step, queueing plain attacks, Block and draws in its place where it can.
+static func _orrery_step(effect: Dictionary, target: int, card: Dictionary, visible: Dictionary, steps: Array, cursor: int) -> float:
+	var orrery: Dictionary = visible.get("orrery", {})
+	var amount: int = effect.amount
+	match effect.op:
+		"attack", "block", "area":
+			var plain := {"kind": effect.op, "amount": amount + (int(effect.get("bonus", 0)) if _orrery_holds(effect, card, orrery) else 0)}
+			if effect.has("hits"):
+				plain["hits"] = effect.hits
+			_insert_effects(steps, cursor, [plain], target)
+		"attack_per":
+			var total := amount
+			if effect.per == "stars":
+				total = amount + int(effect.bonus) * int(orrery.get("finished", 0))
+			elif not orrery.is_empty():
+				var shown: Array = orrery.cards.filter(func(other): return other.uid != card.uid)
+				if card.get("from_orrery", false):
+					shown = [card] + shown
+				var matching: int = shown.size() if orrery.get("aligned_turn", -1) == visible.get("turn", 0) \
+					else shown.filter(func(other): return not shown.is_empty() and int(other.cost) == int(shown[0].cost)).size()
+				total = amount * matching
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": total}], target)
+		"if":
+			if _orrery_holds(effect, card, orrery):
+				_insert_effects(steps, cursor, effect.effects, target)
+		"take":
+			_insert_effects(steps, cursor, [{"kind": "draw", "amount": amount}], target)
+			if effect.get("free", false) and not orrery.is_empty():
+				var saved := 0
+				for index in range(mini(amount, orrery.cards.size())):
+					saved += int(orrery.cards[index].cost)
+				return saved * 1.8
+		"sink":
+			return 0.3
+		"free_reorder":
+			return 0.4
+		"free_reach":
+			return 1.5 if visible.energy - card.cost >= 1 and not orrery.get("cards", []).is_empty() else 0.3
+		"align":
+			if not orrery.is_empty() and int(orrery.eclipses) > 0 and not orrery.matched and orrery.cards.size() >= 3:
+				return 6.0
+			return 0.2
+		"eclipse_more":
+			return 7.0 if orrery.get("matched", false) else 3.0
+		"seek":
+			return 1.2
+		"finish":
+			var nearest := {}
+			for star in orrery.get("stars", []):
+				if not star.done and (nearest.is_empty() or int(star.progress) > int(nearest.progress)):
+					nearest = star
+			return _star_value(nearest, visible) if not nearest.is_empty() else 0.0
+		"mod":
+			var value: float = ORRERY_MOD_VALUES.get(effect.mod, 1.0)
+			if effect.mod in ["umbra", "black_sun", "atlas"]:
+				value *= amount
+			if effect.mod == "zodiac":
+				value += 2.0 * int(orrery.get("finished", 0))
+			if effect.mod in ["far_sight", "zodiac"] and int(orrery.get(effect.mod, 0)) > 0:
+				value = 0.0
+			return value * (1.0 if _fight_turns(visible) > 1.5 else 0.4)
+	return 0.0
+
+# Eclipse, a play from the Orrery, or a reorder that brings a better card to the top.
+static func _orrery_choice(visible: Dictionary, living: Array[int], best: float) -> Dictionary:
+	var orrery: Dictionary = visible.get("orrery", {})
+	if orrery.is_empty() or orrery.cards.is_empty():
+		return {}
+	var choice := {}
+	var top_score := best
+	if orrery.eclipse_ready:
+		var aimed: bool = orrery.cards.any(func(card): return card.target)
+		for target in (living if aimed else [-1]):
+			var total := 2.0
+			for card in orrery.cards:
+				var free: Dictionary = card.duplicate(true)
+				free.cost = 0
+				free["from_orrery"] = true
+				total += _card_score(free, target if card.target else -1, visible) + _star_order(free, visible.hand, visible)
+			if total > 3.0 and total > top_score:
+				top_score = total
+				choice = {"score": total, "action": {"type": "eclipse", "target": target if target >= 0 else null}}
+	var reach_scores := []
+	for card in orrery.cards:
+		var paid: int = int(card.cost) + int(card.extra)
+		var reached: Dictionary = card.duplicate(true)
+		reached.cost = paid
+		reached["from_orrery"] = true
+		var card_best := -1000000.0
+		var aim := -1
+		if not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]:
+			for target in (living if card.target else [-1]):
+				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3
+				if score > card_best:
+					card_best = score
+					aim = target
+		reach_scores.append(card_best)
+		if card.reachable and paid <= visible.energy and card_best > top_score:
+			top_score = card_best
+			var action := {"type": "orrery", "uid": card.uid}
+			if aim >= 0:
+				action["target"] = aim
+			choice = {"score": card_best, "action": action}
+	var reorder_cost: int = orrery.reorder_cost
+	if reorder_cost >= 0 and int(orrery.get("far_sight", 0)) == 0:
+		for index in range(1, orrery.cards.size()):
+			var card: Dictionary = orrery.cards[index]
+			if int(card.cost) + int(card.extra) + reorder_cost > visible.energy:
+				continue
+			var gain: float = reach_scores[index] - reorder_cost * 1.6
+			if gain > top_score and gain > 0.8 and gain > reach_scores[0] + 0.5:
+				top_score = gain
+				var order := [card.uid]
+				for other in orrery.cards:
+					if other.uid != card.uid:
+						order.append(other.uid)
+				choice = {"score": gain, "action": {"type": "reorder", "order": order}}
+	return choice
+# --- The Chrysalis ---------------------------------------------------------------------------------
+# Steady value of a Chrysalis power for the rest of a fight.
+const CHRYSALIS_MOD_VALUES := {"restless": 3.0, "swarm": 2.2, "deep_sleep": 2.0, "ghost_keep": 2.5, "feast": 4.0,
+	"long_night": 5.0, "puppeteer": 0.9, "silkmother": 6.0, "eater": 4.0}
+
+static func _wrappable(card: Dictionary) -> bool:
+	return card.type in ["attack", "skill"] and not card.get("unplayable", false)
+
+# Scores one Chrysalis step. Damage and Block it makes are queued as ordinary steps.
+static func _chrysalis_step(effect: Dictionary, target: int, chrysalis: Dictionary, card: Dictionary, visible: Dictionary,
+		enemies: Array, steps: Array, cursor: int) -> float:
+	var slots: Array = chrysalis.get("slots", [])
+	match effect.op:
+		"dream":
+			var doubled: int = effect.amount * (2 if int(chrysalis.get("eater", 0)) > 0 else 1)
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": doubled}], target)
+		"block_wrapped":
+			_insert_effects(steps, cursor, [{"kind": "block", "amount": effect.amount + int(effect.bonus) * slots.size()}], target)
+		"attack_wrapped":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * slots.size()}], target)
+		"attack_hatched":
+			_insert_effects(steps, cursor, [{"kind": "attack", "amount": effect.amount + int(effect.bonus) * int(chrysalis.get("hatched", 0))}], target)
+		"if_hatched":
+			if int(chrysalis.get("hatched_turn", 0)) > 0:
+				_insert_effects(steps, cursor, effect.effects, target)
+		"if_stolen":
+			if chrysalis.get("stolen_turn", false):
+				_insert_effects(steps, cursor, effect.effects, target)
+		"if_intent":
+			var aimed: Dictionary = enemies[target]
+			if aimed.hp > 0 and aimed.intent != null and _direct_attack(aimed.intent) and not aimed.get("slumber", false):
+				_insert_effects(steps, cursor, effect.effects, target)
+	if chrysalis.is_empty():
+		return 0.0
+	var free: int = Rules.CHRYSALIS_SLOTS - slots.size()
+	var alive: int = enemies.filter(func(enemy): return enemy.hp > 0).size()
+	var on_hatch: float = float(chrysalis.get("swarm", 0)) * alive * 0.9 \
+		+ (2.0 if int(chrysalis.get("restless", 0)) > 0 and not chrysalis.get("restless_used", false) else 0.0)
+	match effect.op:
+		"silk":
+			var others: int = visible.hand.filter(func(other): return other.uid != card.uid and _wrappable(other)).size()
+			return effect.amount * (1.8 if free > 0 and others > 0 else 0.6)
+		"wrap_self":
+			if free > 0:
+				slots.append({"age": 0})
+				return 2.0
+		"head_start":
+			return 0.8
+		"age":
+			return 1.4 * slots.size() * effect.amount
+		"hatch_oldest":
+			if not slots.is_empty():
+				slots.pop_front()
+				return 2.5 + on_hatch
+		"hatch_all":
+			var count := slots.size()
+			slots.clear()
+			return count * (4.0 + on_hatch)
+		"net":
+			var aimed: Dictionary = enemies[target]
+			if free <= 0 or aimed.hp <= 0 or aimed.intent == null or not _direct_attack(aimed.intent) or aimed.get("slumber", false):
+				return 0.0
+			var stolen := int(aimed.intent.amount) * int(aimed.intent.get("hits", 1))
+			if stolen > effect.amount:
+				return 0.0
+			aimed["slumber"] = true
+			slots.append({"age": 0})
+			return 1.0 + stolen * 0.45
+		"mod":
+			var fight_left: int = visible.enemies.reduce(func(total, enemy): return total + maxi(0, int(enemy.hp)), 0)
+			var value: float = CHRYSALIS_MOD_VALUES.get(effect.mod, 2.0) * effect.amount
+			if int(chrysalis.get(effect.mod, 0)) > 0 and effect.mod in ["feast", "long_night", "eater", "puppeteer"]:
+				value = 0.0
+			return value * (1.0 if fight_left > 40 else 0.4)
+	return 0.0
+
+# Hatch at the start of the turn: Heavy and Ghost cards always, Quick ones when hatching pays now.
+static func _hatch_choice(visible: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = visible.get("chrysalis", {})
+	if chrysalis.is_empty() or visible.hand.size() >= 10:
+		return {}
+	var slots: Array = chrysalis.slots
+	var spare: int = int(visible.energy) - visible.hand.filter(func(card): return not card.get("unplayable", false)) \
+		.reduce(func(total, card): return total + int(card.cost), 0)
+	var eager: bool = int(chrysalis.swarm) > 0 or (int(chrysalis.restless) > 0 and not chrysalis.restless_used) \
+		or spare > 0 or (slots.size() >= Rules.CHRYSALIS_SLOTS and int(chrysalis.silk) > 0)
+	for index in range(slots.size()):
+		var slot: Dictionary = slots[index]
+		if int(slot.age) < 1:
+			continue
+		if slot.form in ["heavy", "ghost"] and int(chrysalis.long_night) == 0:
+			return {"type": "hatch", "slot": index}
+		if slot.form == "ghost":
+			return {"type": "hatch", "slot": index}
+		if slot.form == "heavy" and int(chrysalis.long_night) > 0 and slot.card != Rules.STOLEN_DREAM:
+			continue
+		if slot.form == "heavy" or slot.card == Rules.STOLEN_DREAM or eager or int(slot.cost) >= 2:
+			return {"type": "hatch", "slot": index}
+	return {}
+
+# Before ending the turn, wrap the strongest card left in hand while a wrap is ready.
+static func _wrap_choice(visible: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = visible.get("chrysalis", {})
+	if chrysalis.is_empty() or not chrysalis.get("can_wrap", false):
+		return {}
+	var best := 0.5
+	var chosen := -1
+	for card in visible.hand:
+		if not _wrappable(card) or card.get("form", "") == "ghost" \
+				or (card.get("form", "") == "heavy" and int(chrysalis.long_night) == 0):
+			continue
+		var value := float(card.cost) * 1.5 + (0.0 if card.get("form", "") == "quick" else 1.0)
+		for effect in card.effects:
+			if effect.kind in ["attack", "area", "block"]:
+				value += float(effect.amount) * effect.get("hits", 1) * (0.5 if effect.kind == "area" else 0.25)
+			elif effect.kind == "chrysalis" and effect.op in ["attack_wrapped", "block_wrapped", "attack_hatched", "dream"]:
+				value += float(effect.amount) * 0.3
+		if value > best:
+			best = value
+			chosen = card.uid
+	return {} if chosen < 0 else {"type": "wrap", "uid": chosen}

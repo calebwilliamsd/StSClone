@@ -42,7 +42,8 @@ func _initialize() -> void:
 func _exercise() -> void:
 	var rules := Rules.new(Content.cards(OLD))
 	var cards := Content.cards(OLD)
-	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER)
+	# The Orrery cards (version 136) are checked in test_orrery.gd; this file keeps the older Starreader pool.
+	var owned := cards.keys().filter(func(id): return cards[id].get("character") == Characters.STARREADER and cards[id].get("introduced_in", 0) < Characters.STAR_ORRERY_VERSION)
 	_check("Starreader registers seventy-five cards with upgrades and a ten-card starter", rules.validation_error.is_empty()
 		and owned.size() == 75 and owned.all(func(id): return cards[id].has("upgrade"))
 		and Content.starting_deck(Characters.STARREADER).size() == 10)
@@ -127,7 +128,8 @@ func _exercise() -> void:
 	invalid = cards.duplicate(true)
 	invalid.starRechart.effects[-1].amount = 2
 	_check("Rechart rejects a malformed amount", not Rules.new(invalid).validation_error.is_empty())
-	var run := Run.new(42, [], 3, 0, Run.VERSION, Characters.STARREADER)
+	# The last version before the Orrery, whose new runs still start with the Omen cards.
+	var run := Run.new(42, [], 3, 0, Characters.STAR_ORRERY_VERSION - 1, Characters.STARREADER)
 	var previous := Run.new(42, [], 3, 0, Characters.MOTHBINDER_REWARDS_VERSION, Characters.STARREADER)
 	var ringfall := Run.new(42, [], 3, 0, Run.RINGFALL_STARTER_VERSION, Characters.STARREADER)
 	var original := Run.new(42, [], 3, 0, Characters.STARREADER_VERSION, Characters.STARREADER)
@@ -139,7 +141,7 @@ func _exercise() -> void:
 		and original.initial_deck.slice(4) == run.initial_deck.slice(4)
 		and restored.ok and restored.run.state == original.state)
 	_check("Starreader campaign registers starter relic, HP and character-only rewards",
-		run.state.relics == ["dawnCompass"] and run.state.hp == Characters.starting_max_hp(Characters.STARREADER, Run.VERSION)
+		run.state.relics == ["dawnCompass"] and run.state.hp == Characters.starting_max_hp(Characters.STARREADER, run.state.version)
 		and run._reward_pool().size() == 73 and previous._reward_pool().size() == 20
 		and run._reward_pool().all(func(id): return id in owned)
 		and not Run.new(42)._available_relics().has("dawnCompass"))
@@ -1025,6 +1027,11 @@ func _exercise_screen() -> void:
 	var index := Characters.IDS.find(Characters.STARREADER)
 	screen.character_picker.select(index)
 	screen.character_picker.item_selected.emit(index)
+	# The Omen checks below need a run from before the Orrery (version 136), which still deals Omen cards.
+	screen.run = Run.new(int(screen.run.state.seed), [], Campaign.ACTS.size(), 0, Characters.STAR_ORRERY_VERSION - 1,
+		Characters.STARREADER)
+	screen.cards = Content.cards(screen.run.state.version)
+	screen._render()
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle

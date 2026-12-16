@@ -162,7 +162,7 @@ func card_rarity_of(id: String) -> String:
 		return "starter"
 	if card.has("rarity"):
 		return card.rarity
-	return "starter" if Characters.valid(owner) and id in Content.starting_deck(owner) else "common"
+	return "starter" if Characters.valid(owner) and id in Content.starting_deck(owner, true, true, Characters.LATEST_VERSION) else "common"
 
 func filter_cards(owner: String, rarity: String, query: String) -> Array:
 	var needle := query.strip_edges().to_lower()

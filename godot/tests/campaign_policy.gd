@@ -45,7 +45,9 @@ func _room_value(kind: String, visible: Dictionary) -> float:
 
 func _value(card: Dictionary, effects: Array, visible: Dictionary) -> float:
 	var retention := 0.6 if card.get("retain", false) else 0.0
-	return _effect_value(effects, visible) + retention - card.cost * 1.9
+	# An exhausted card feeds the Bell a Peal, about a third of a ring.
+	var pealing := 2.0 if card.get("bell", false) and card.get("exhaust", false) else 0.0
+	return _effect_value(effects, visible) + retention + pealing - card.cost * 1.9
 
 func _effect_value(effects: Array, visible: Dictionary) -> float:
 	var defensive := 0.69 if visible.hp <= 40 else 0.53
@@ -74,6 +76,10 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 			"unseal": score += 1.85
 			"unseal_latest": score += minf(2.25, _omen_cards(visible.deck) * 0.64)
 			"rechart": score += 1.0
+			"bell": score += _bell_value(effect, visible, defensive)
+			"crucible": score += _crucible_value(effect, visible, defensive)
+			"orrery": score += _orrery_value(effect, visible, defensive)
+			"chrysalis": score += _chrysalis_value(effect, visible, defensive)
 			"attack_exhaust": score += (amount + minf(effect.limit, effect.bonus * (1.0 + _exhaust_sources(visible.deck) * 0.8))) * 0.56
 			"attack_motes": score += (amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)) * 0.56 + 2.0
 			"area_motes": score += amount + minf(effect.limit, effect.bonus * _mote_sources(visible.deck) * 0.8)
@@ -362,6 +368,78 @@ func _omen_cards(deck: Array) -> int:
 		var id: String = entry if entry is String else entry.card
 		return cards[id].effects.any(func(effect): return effect.kind == "omen")).size()
 
+func _bell_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _bell_plans(cards[id])).size()
+
+func _bell_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	match effect.op:
+		"peal":
+			return effect.tones.reduce(func(total, tone): return total + (1.6 if tone == "gold" else 1.2), 0.0)
+		"missing":
+			return 1.8 * amount
+		"ring":
+			return 1.5
+		"tune":
+			return 1.6
+		"mod":
+			var brass := _bell_cards(visible.deck, "brass")
+			var silver := _bell_cards(visible.deck, "silver")
+			var composer := _bell_cards(visible.deck, "composer")
+			match effect.mod:
+				"brass": return 3.0 + minf(4.0, brass * 0.45)
+				"echo": return amount * 0.4
+				"sanctuary": return 2.0 + minf(4.0, silver * 0.5)
+				"silent": return amount * (0.4 + minf(0.6, silver * 0.08))
+				"vesper": return 2.5 + minf(3.0, silver * 0.35)
+				"crescendo": return 1.5 + minf(5.0, composer * 0.8)
+				"hymn": return 2.0 + minf(4.0, composer * 0.6)
+				"consecrate": return 2.5 + minf(4.0, silver * 0.5)
+				"double": return 3.0
+			return 1.0
+		"if_tone":
+			return _effect_value(effect.effects, visible) * 0.5
+		"if_tones":
+			return _effect_value(effect.effects, visible) * 0.55
+		"attack_peals":
+			return (amount + effect.bonus * 1.3) * 0.56
+		"block_peals":
+			return (amount + effect.bonus * 1.3) * defensive
+		"draw_tones":
+			return 1.05 * 1.5 * amount
+		"exhaust_top":
+			return 0.8 * amount
+		"exhaust_hand":
+			return amount * 0.6 + minf(3.0, _bell_cards(visible.deck, "brass") * 0.3)
+	return 0.0
+
+# Which of the Bell's three themes a card serves: brass hits, silver Block, or composing chords.
+func _bell_plans(card: Dictionary) -> Array:
+	if not card.get("bell", false):
+		return []
+	var found := []
+	if card.get("exhaust", false):
+		found.append("brass" if card.type == "attack" else "silver")
+	for effect in card.effects:
+		if effect.kind != "bell":
+			continue
+		match effect.op:
+			"mod":
+				var plan: String = {"brass": "brass", "echo": "silver", "sanctuary": "silver", "silent": "silver",
+					"vesper": "silver", "consecrate": "silver"}.get(effect.mod, "composer")
+				if plan not in found:
+					found.append(plan)
+			"attack_peals", "exhaust_hand", "exhaust_top":
+				if "brass" not in found:
+					found.append("brass")
+			"block_peals", "if_tone":
+				if "silver" not in found:
+					found.append("silver")
+			_:
+				if "composer" not in found:
+					found.append("composer")
+	return found
+
 func card_value(id: String, visible: Dictionary) -> float:
 	var card: Dictionary = cards[id]
 	var copies := 0
@@ -401,6 +479,14 @@ func _plans(card: Dictionary) -> Array:
 				found.append(plan)
 	if "shards" not in found and JSON.stringify(card.effects).contains(Rules.SHARD):
 		found.append("shards")
+	for plan in _bell_plans(card):
+		found.append("bell_" + plan)
+	for plan in _crucible_plans(card):
+		found.append("glass_" + plan)
+	for plan in _orrery_plans(card):
+		found.append("orrery_" + plan)
+	for plan in _chrysalis_plans(card):
+		found.append("chrysalis_" + plan)
 	return found
 
 # A synergy drafter adds value for each deck card that shares a plan, and a little for opening a second plan.
@@ -1108,3 +1194,305 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			if entry is String and entry == basic_attack:
 				return {"action": "remove", "index": index}
 	return {}
+
+# --- The Glasswright's Crucible --------------------------------------------------------------------
+func _crucible_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _crucible_plans(cards[id])).size()
+
+func _crucible_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	var melt := _crucible_cards(visible.deck, "melt")
+	var stain := _crucible_cards(visible.deck, "stain")
+	var master := _crucible_cards(visible.deck, "master")
+	# The chance the furnace holds a given tint when the card is played.
+	var tinted := minf(0.7, 0.3 + stain * 0.05)
+	match effect.op:
+		"heat":
+			# Heat is worth most when the deck's spenders want more than it makes.
+			var flow := _heat_flow(visible.deck)
+			return amount * (0.3 + 1.4 * clampf(flow.y / maxf(1.0, flow.x), 0.0, 1.0))
+		"attack":
+			var bonus: float = effect.get("bonus", 0) * tinted if effect.has("tint") else 0.0
+			var fused: float = (int(effect.fused) - amount) * minf(0.5, 0.2 + master * 0.04) if effect.has("fused") else 0.0
+			return (amount + bonus + fused) * effect.get("hits", 1) * 0.56
+		"block":
+			var bonus: float = effect.get("bonus", 0) * tinted if effect.has("tint") else 0.0
+			var fused: float = (int(effect.fused) - amount) * minf(0.5, 0.2 + master * 0.04) if effect.has("fused") else 0.0
+			return (amount + bonus + fused) * defensive
+		"if_fused":
+			return _effect_value(effect.effects, visible) * minf(0.5, 0.2 + master * 0.04)
+		"if_tint":
+			return _effect_value(effect.effects, visible) * tinted
+		"cool":
+			# Every basic adds Heat, but spenders share it.
+			var flow := _heat_flow(visible.deck)
+			return _effect_value(effect.effects, visible) * clampf(flow.x / (flow.y + amount), 0.2, 0.95) - 0.2
+		"fuse_free":
+			return 1.3
+		"fuse_more":
+			return 1.6 + minf(2.0, master * 0.3)
+		"mod":
+			match effect.mod:
+				"tempered": return 4.0 + minf(3.0, master * 0.45)
+				"deep": return 4.5 + minf(3.0, stain * 0.45)
+				"oculus": return 6.0 + minf(4.0, stain * 0.6)
+				"magnum": return 5.0 + minf(4.0, master * 0.6)
+				# Venting needs Heat that the deck does not spend first.
+				"annealed": return 1.5 + minf(5.0, _crucible_stokers(visible.deck) * 0.9)
+				"heart": return 1.5 + minf(4.0, _crucible_stokers(visible.deck) * 0.7)
+				"glow": return 1.5 + minf(4.0, _crucible_stokers(visible.deck) * 0.7)
+				"coals": return amount * (2.0 + minf(1.0, melt * 0.12))
+			return 1.0
+		"attack_fuses":
+			return (amount + effect.bonus * (1.0 + minf(1.5, master * 0.25))) * 0.56
+		"attack_tints":
+			return (amount + effect.bonus * (0.9 + minf(1.5, stain * 0.15))) * 0.56
+		"area_seen":
+			return amount + effect.bonus * (1.0 + minf(1.5, stain * 0.2))
+		"turn_tint":
+			return 1.0 + minf(2.0, stain * 0.3)
+		"block_heat":
+			return (amount + effect.get("bonus", 1) * _stored_heat(visible.deck)) * defensive
+		"attack_heat":
+			return (amount + effect.bonus * _stored_heat(visible.deck)) * 0.56
+		"fuse_hand":
+			return 3.0 + minf(3.0, master * 0.4)
+	return 0.0
+
+# The Heat a deck makes and spends per pass through it, as (made, spent).
+func _heat_flow(deck: Array) -> Vector2:
+	var flow := Vector2(2.0, 0.0)
+	for id in _card_ids(deck):
+		for effect in cards[id].effects:
+			if effect.kind != "crucible":
+				continue
+			match effect.op:
+				"heat": flow.x += effect.amount
+				"mod": flow.x += 4.0 * int(effect.mod == "coals") * effect.amount
+				"cool": flow.y += effect.amount
+				"block_heat", "attack_heat": flow.y += 4.0
+	return flow
+
+# The Heat a Heat-emptying card typically finds.
+func _stored_heat(deck: Array) -> float:
+	var flow := _heat_flow(deck)
+	return clampf(5.0 * flow.x / (flow.y + 5.0), 1.5, 7.0)
+
+# Drafted cards that add Heat.
+func _crucible_stokers(deck: Array) -> int:
+	return _card_ids(deck).filter(func(id): return cards[id].get("rarity") != "basic" \
+		and cards[id].effects.any(func(effect): return effect.kind == "crucible" and (effect.op == "heat" or effect.get("mod") == "coals"))).size()
+
+# Which of the Crucible's three themes a card serves: big fused cards, the furnace's tint, or Heat.
+func _crucible_plans(card: Dictionary) -> Array:
+	if not card.get("crucible", false) or card.get("rarity") == "basic":
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "crucible":
+			continue
+		var plans := []
+		if effect.op in ["fuse_more", "fuse_hand"]:
+			# More Fuses mean more fused cards and more tints.
+			plans = ["master", "stain"]
+		elif effect.has("fused") or effect.op in ["if_fused", "fuse_free", "attack_fuses"]:
+			plans = ["master"]
+		elif effect.has("tint") or effect.op in ["attack_tints", "area_seen", "turn_tint"]:
+			plans = ["stain"]
+		elif effect.op in ["heat", "block_heat", "attack_heat"]:
+			# A small Heat spend fits any deck, since every basic adds Heat; stoking and emptying it is a plan.
+			plans = ["melt"]
+		elif effect.op == "mod":
+			plans = [{"tempered": "master", "magnum": "master", "deep": "stain", "oculus": "stain"}.get(effect.mod, "melt")]
+		for plan in plans:
+			if plan not in found:
+				found.append(plan)
+	return found
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+
+const ORRERY_PLAN_OPS := {
+	"eclipse": ["align", "eclipse_more"],
+	"navigator": ["steady", "return_top", "sink", "take", "free_reorder", "free_reach"],
+	"astrologer": ["wild", "seek", "finish"],
+}
+const ORRERY_PLAN_WHEN := {"shown_cost": "eclipse", "matched": "eclipse", "eclipsed": "eclipse", "from_orrery": "navigator",
+	"starred": "astrologer"}
+const ORRERY_PLAN_MODS := {"umbra": "eclipse", "total": "eclipse", "black_sun": "eclipse", "astrolabe": "navigator",
+	"far_sight": "navigator", "atlas": "astrologer", "zodiac": "astrologer"}
+
+# Which of the Orrery's three themes a card serves: matching costs, playing from the Orrery, or Constellations.
+func _orrery_plans(card: Dictionary) -> Array:
+	if not card.get("orrery", false):
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "orrery":
+			continue
+		var plan := ""
+		for named in ORRERY_PLAN_OPS:
+			if effect.op in ORRERY_PLAN_OPS[named]:
+				plan = named
+		if effect.has("when"):
+			plan = ORRERY_PLAN_WHEN.get(effect.when, plan)
+		if effect.op == "attack_per":
+			plan = "eclipse" if effect.per == "match" else "astrologer"
+		if effect.op == "mod":
+			plan = ORRERY_PLAN_MODS.get(effect.mod, plan)
+		if not plan.is_empty() and plan not in found:
+			found.append(plan)
+	return found
+
+func _orrery_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _orrery_plans(cards[id])).size()
+
+# The chance that three cards from the deck share a cost, and how many of three match the first.
+func _cost_spread(deck: Array) -> Dictionary:
+	var counts := {}
+	var ids := _card_ids(deck)
+	for id in ids:
+		counts[int(cards[id].cost)] = counts.get(int(cards[id].cost), 0) + 1
+	var total := maxf(1.0, ids.size())
+	var all_three := 0.0
+	var pairs := 0.0
+	for cost in counts:
+		var share: float = counts[cost] / total
+		all_three += share * share * share
+		pairs += share * share
+	return {"matched": all_three, "matches": 1.0 + 2.0 * pairs}
+
+func _orrery_chance(when: String, visible: Dictionary) -> float:
+	match when:
+		"shown_cost":
+			return 0.85
+		"matched":
+			return clampf(_cost_spread(visible.deck).matched, 0.1, 0.9)
+		"eclipsed":
+			return 0.6 + minf(0.25, _orrery_cards(visible.deck, "eclipse") * 0.05)
+		"from_orrery":
+			return minf(0.75, 0.2 + _orrery_cards(visible.deck, "navigator") * 0.08)
+		"starred":
+			return 0.65 + minf(0.25, _orrery_cards(visible.deck, "astrologer") * 0.05)
+	return 0.0
+
+func _orrery_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	var eclipse := _orrery_cards(visible.deck, "eclipse")
+	var navigator := _orrery_cards(visible.deck, "navigator")
+	var astrologer := _orrery_cards(visible.deck, "astrologer")
+	match effect.op:
+		"attack", "block", "area":
+			var expected: float = amount + effect.get("bonus", 0) * _orrery_chance(effect.get("when", ""), visible)
+			var rate: float = {"attack": 0.56 * effect.get("hits", 1), "block": defensive, "area": 1.0}[effect.op]
+			return expected * rate
+		"attack_per":
+			if effect.per == "match":
+				return amount * _cost_spread(visible.deck).matches * 0.56
+			return (amount + effect.bonus * 1.3) * 0.56
+		"if":
+			return _effect_value(effect.effects, visible) * _orrery_chance(effect.when, visible)
+		"steady":
+			return 0.8
+		"return_top":
+			return 2.0
+		"wild":
+			return 1.0 + minf(1.5, astrologer * 0.25)
+		"take":
+			return 1.05 * amount + (1.2 * amount if effect.get("free", false) else 0.0)
+		"sink":
+			return 0.2
+		"free_reorder":
+			return 0.3 + minf(1.0, navigator * 0.15)
+		"free_reach":
+			return 1.0 + minf(2.0, navigator * 0.3)
+		"align":
+			return 1.5 + minf(3.0, eclipse * 0.4)
+		"eclipse_more":
+			return 3.5 + minf(2.0, eclipse * 0.3)
+		"seek":
+			return 1.0 + minf(1.5, astrologer * 0.25)
+		"finish":
+			return 3.0 + minf(2.0, astrologer * 0.3)
+		"mod":
+			match effect.mod:
+				"umbra": return amount * (0.3 + _cost_spread(visible.deck).matched)
+				"astrolabe": return 2.5 + minf(3.0, navigator * 0.5)
+				"atlas": return amount * (0.8 + minf(1.5, astrologer * 0.2))
+				"total": return 4.0 + minf(4.0, eclipse * 0.6)
+				"black_sun": return amount * (0.3 + minf(0.4, eclipse * 0.06))
+				"far_sight": return 2.0 + minf(4.0, navigator * 0.5)
+				"zodiac": return 3.0 + minf(4.0, astrologer * 0.6)
+			return 1.0
+	return 0.0
+func _chrysalis_cards(deck: Array, plan: String) -> int:
+	return _card_ids(deck).filter(func(id): return plan in _chrysalis_plans(cards[id])).size()
+
+func _chrysalis_value(effect: Dictionary, visible: Dictionary, defensive: float) -> float:
+	var amount: int = effect.amount
+	match effect.op:
+		"silk":
+			return 1.6 * amount
+		"wrap_self":
+			return 1.8
+		"head_start":
+			return 0.8
+		"age":
+			return 1.2 * amount
+		"hatch_oldest":
+			return 1.6 + minf(2.0, _chrysalis_cards(visible.deck, "swarm") * 0.3)
+		"hatch_all":
+			return 3.0 + minf(4.0, _chrysalis_cards(visible.deck, "sleep") * 0.5)
+		"block_wrapped":
+			return (amount + effect.bonus * 1.4) * defensive
+		"attack_wrapped":
+			return (amount + effect.bonus * 1.4) * 0.56
+		"attack_hatched":
+			return (amount + effect.bonus * (2.0 + minf(4.0, _chrysalis_cards(visible.deck, "swarm") * 0.5))) * 0.56
+		"if_hatched":
+			return _effect_value(effect.effects, visible) * (0.35 + minf(0.4, _chrysalis_cards(visible.deck, "swarm") * 0.08))
+		"if_stolen":
+			return _effect_value(effect.effects, visible) * minf(0.7, 0.1 + _chrysalis_cards(visible.deck, "dream") * 0.12)
+		"if_intent":
+			return _effect_value(effect.effects, visible) * 0.6
+		"net":
+			return minf(float(amount), 12.0) * 0.45 + 1.0
+		"dream":
+			return 3.0
+		"mod":
+			var swarm := _chrysalis_cards(visible.deck, "swarm")
+			var sleep := _chrysalis_cards(visible.deck, "sleep")
+			var dream := _chrysalis_cards(visible.deck, "dream")
+			match effect.mod:
+				"restless": return 1.5 + amount * 0.8 + minf(3.0, swarm * 0.4)
+				"swarm": return amount * (0.8 + minf(1.2, swarm * 0.25))
+				"deep_sleep": return amount * (1.2 + minf(1.2, sleep * 0.25))
+				"ghost_keep": return 1.0 + minf(2.0, sleep * 0.3)
+				"feast": return 1.0 + minf(4.0, dream * 0.7)
+				"long_night": return 1.5 + minf(5.0, sleep * 0.6)
+				"puppeteer": return 2.5 + minf(4.0, dream * 0.6)
+				"silkmother": return 4.0 + minf(3.0, (swarm + sleep) * 0.25)
+				"eater": return 0.5 + minf(5.0, dream * 0.8)
+			return 1.0
+	return 0.0
+
+# Which of the Chrysalis themes a card serves: Swarm hatches often, Deep Sleep waits, Dream Thief Nets.
+func _chrysalis_plans(card: Dictionary) -> Array:
+	if not card.get("chrysalis", false):
+		return []
+	var found := []
+	for effect in card.effects:
+		if effect.kind != "chrysalis":
+			continue
+		var plan := ""
+		match effect.op:
+			"wrap_self", "hatch_oldest", "attack_hatched", "if_hatched", "silk":
+				plan = "swarm"
+			"age", "block_wrapped", "attack_wrapped", "hatch_all", "head_start":
+				plan = "sleep"
+			"net", "if_intent", "if_stolen", "dream":
+				plan = "dream"
+			"mod":
+				plan = {"restless": "swarm", "swarm": "swarm", "silkmother": "swarm", "deep_sleep": "sleep", "ghost_keep": "sleep",
+					"long_night": "sleep"}.get(effect.mod, "dream")
+		if not plan.is_empty() and plan not in found:
+			found.append(plan)
+	return found

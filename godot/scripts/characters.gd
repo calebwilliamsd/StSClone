@@ -70,6 +70,20 @@ const TOUGH_ENEMIES_VERSION := 132
 const TOUGH_ENEMIES_HP := {MOTHBINDER: -10, STARREADER: 12}
 const ACT_CURVE_VERSION := 133
 const ACT_CURVE_HP := {MOTHBINDER: -4}
+# The Bellkeeper's Bell: exhausted cards add Peals, and three Peals ring for damage, Block or draws.
+# The older Bellkeeper cards leave new runs at this version.
+const BELL_TOWER_VERSION := 134
+# The Glasswright's Crucible: Fuse two cards in hand once per fight, tint the furnace, and vent at 10 Heat.
+# The older Glasswright cards leave new runs at this version.
+const GLASS_CRUCIBLE_VERSION := 135
+# The Starreader's Orrery: the top three cards of the draw pile are face up and can be played or reordered,
+# matching costs Eclipse, and each fight shows three Constellations. The older Starreader cards leave new runs.
+const STAR_ORRERY_VERSION := 136
+# The Mothbinder's Chrysalis: wrap cards for a few turns and they hatch Quick, Heavy or Ghost.
+# The older Mothbinder cards leave new runs at this version.
+const MOTH_CHRYSALIS_VERSION := 137
+# The newest content version: new runs, the combat lab and the Library use it.
+const LATEST_VERSION := MOTH_CHRYSALIS_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.
@@ -80,23 +94,23 @@ const QUENCH_BLOCK_PER_HEAT := 2
 const PROFILES := {
 	BELLKEEPER: {
 		"name": "The Bellkeeper", "label": "Bellkeeper", "max_hp": 64, "relics": [],
-		"starter_basics": ["bellHammer", "closeShutters"],
-		"description": "Break enemy guards and turn exhausted cards into momentum."
+		"starter_basics": ["bellHammer", "closeShutters", "clapperStrike", "tollGuard"],
+		"description": "Exhaust cards to fill the Bell. Three Peals ring for damage, Block or cards."
 	},
 	GLASSWRIGHT: {
 		"name": "The Glasswright", "label": "Glasswright", "max_hp": 60, "relics": ["bankedCrucible"],
-		"starter_basics": ["glassScore", "glassApron"],
-		"description": "Build up to 6 Heat. Temper cards spend Heat for stronger effects."
+		"starter_basics": ["glassScore", "glassApron", "blowpipe", "glaze"],
+		"description": "Fuse two cards into one each fight to tint the furnace. At 10 Heat the Crucible vents."
 	},
 	MOTHBINDER: {
 		"name": "The Mothbinder", "label": "Mothbinder", "max_hp": 62, "relics": ["spindleCharm"],
-		"starter_basics": ["mothNick", "mothGuard"], "introduced_in": MOTHBINDER_VERSION,
-		"description": "Sequence attacks and skills. Follow effects reward the immediately preceding card this turn."
+		"starter_basics": ["mothNick", "mothGuard", "wingJab", "silkGuard"], "introduced_in": MOTHBINDER_VERSION,
+		"description": "Wrap cards in the Chrysalis. The longer they wait, the stronger they hatch."
 	},
 	STARREADER: {
 		"name": "The Starreader", "label": "Starreader", "max_hp": 61, "relics": ["dawnCompass"],
-		"starter_basics": ["starStrike", "starWard"], "introduced_in": STARREADER_VERSION,
-		"description": "Set Omens for the next turn, then Unseal them early when the fight changes."
+		"starter_basics": ["starStrike", "starWard", "orrStarshot", "orrVeil"], "introduced_in": STARREADER_VERSION,
+		"description": "Read the Orrery: the top three cards are face up. Match their costs to Eclipse, and trace Constellations."
 	}
 }
 

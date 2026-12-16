@@ -84,6 +84,8 @@ static func keyword_tags(definition: Dictionary) -> Array[String]:
 	for keyword in ["unplayable", "ethereal", "retain", "exhaust"]:
 		if definition.get(keyword, false):
 			tags.append(keyword.capitalize())
+	if not str(definition.get("form", "")).is_empty():
+		tags.append(str(definition.form).capitalize())
 	return tags
 
 func _build_face(tags: Array[String]) -> void:

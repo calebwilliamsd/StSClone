@@ -20,7 +20,7 @@ const RINGFALL_STARTER_VERSION := 13
 const BELFRY_DUET_VERSION := 15
 const TIDEWORKS_BOSS_POOL_VERSION := Campaign.TIDEWORKS_BOSS_POOL_VERSION
 const KILNWARD_BOSS_POOL_VERSION := Campaign.KILNWARD_BOSS_POOL_VERSION
-const VERSION := Characters.ACT_CURVE_VERSION
+const VERSION := Characters.LATEST_VERSION
 # From version 132 every enemy has more HP and hits harder, tuned so the synergy test bot wins about 10% of Final measure runs.
 const ENEMY_HP_PERCENT := 130
 const ENEMY_ATTACK_EXTRA := 1
@@ -88,7 +88,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	var belt := []
 	belt.resize(_oath_rules.potion_slots)
 	initial_deck = (Content.starting_deck(character, version >= TIDEWORKS_STARTER_VERSION,
-		version >= RINGFALL_STARTER_VERSION) \
+		version >= RINGFALL_STARTER_VERSION, version) \
 		if deck.is_empty() else deck).duplicate(true)
 	state = {
 		"version": version, "seed": seed, "rng": (seed ^ 0x6a09e667) & UINT32_MASK,
@@ -261,7 +261,7 @@ func _draftable_cards(owner: String) -> Array:
 	for id in _cards:
 		var card: Dictionary = _cards[id]
 		if ["attack", "skill", "power"].has(card["type"]) and id != "copperSplinter" and not card.get("combat_only", false) \
-				and card.get("introduced_in", 0) <= state.version \
+				and card.get("introduced_in", 0) <= state.version and state.version < card.get("retired_in", 1 << 30) \
 				and card.get("character", Characters.BELLKEEPER) == owner:
 			if state.version >= ECONOMY_VERSION and id in basics:
 				continue

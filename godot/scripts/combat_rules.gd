@@ -28,7 +28,7 @@ const DURATION_STATUSES := ["weak", "vulnerable"]
 const ATTACK_MOVES := ["attack", "charged_attack", "return_stroke", "backpressure", "aftertone", "sounding", "verdict", "undertow", "gatefall", "hot_rivet", "slag_cast", "echo", "requiem", "leech", "detonate", "pack"]
 const VERDICT_EVIDENCE := {"attack": 1, "skill": 2}
 const FULL_VERDICT_EVIDENCE := 3
-const CARD_EFFECTS := ["attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
+const CARD_EFFECTS := ["bell", "crucible", "orrery", "chrysalis", "attack", "attack_guard", "attack_poison", "attack_own_block", "area", "block", "block_exhaust", "strip_block",
 	"draw", "energy", "selfLoss", "heal", "status", "create", "heat", "temper", "quench", "follow", "omen", "unseal", "rechart",
 	"retain_guard", "area_energy", "area_status", "return_discard", "exhaust_guard", "attack_empty_draw", "block_deep_draw",
 	"breach_bonus", "exhaust_basic", "exhaust_strength", "block_heat", "opening_heat", "copy_poison", "follow_guard",
@@ -271,6 +271,14 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not _natural(effect.get("amount")):
 		return false
 	match effect.kind:
+		"bell":
+			return _valid_bell_effect(effect, status_names, allow_conditional)
+		"crucible":
+			return _valid_crucible_effect(effect, status_names, allow_conditional)
+		"orrery":
+			return _valid_orrery_effect(effect, status_names, allow_conditional)
+		"chrysalis":
+			return _valid_chrysalis_effect(effect, status_names, allow_conditional)
 		"status":
 			return effect.get("status") in status_names and effect.get("target") in ["self", "enemy"]
 		"area_status":
@@ -552,6 +560,8 @@ func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> i
 	return (base * weak * vulnerable) / 8
 
 func _card_of(instance: Dictionary) -> Dictionary:
+	if instance.has("form") or instance.has("dream"):
+		return _hatched_card(instance)
 	var base: Dictionary = definitions[instance["card"]]
 	if instance.get("free", false):
 		var free_card: Dictionary = _card_of(instance.merged({"free": false}, true))
@@ -562,6 +572,8 @@ func _card_of(instance: Dictionary) -> Dictionary:
 		var cut_card: Dictionary = _card_of(instance.merged({"cut": 0}, true)).duplicate(true)
 		cut_card["cost"] = maxi(0, int(cut_card.cost) - int(instance.cut))
 		return cut_card
+	if instance.has("fused"):
+		return _crucible_fused_card(instance)
 	if not instance["upgraded"]:
 		return base
 	var card: Dictionary = base.duplicate(true)
@@ -588,7 +600,14 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 		if effect.kind in ["attack", "attack_guard", "attack_poison", "attack_own_block", "attack_empty_draw", "attack_heat", "attack_thread", "attack_thread_hits", "burst_poison", "attack_omens", "attack_exhaust", "attack_heavy", "attack_scorch", "attack_drain", "attack_fulfilled", "attack_held", "attack_shatter", "attack_motes", "attack_shards", "attack_burnt", "attack_vuln", "attack_fault", "double_vulnerable",
 				"attack_plays", "attack_patterns", "attack_emerged", "attack_rot",
 				"strip_block", "breach_bonus", "copy_poison", "intent_hit", "turncoat", "invert_block", "swap_block", "fate"] \
-				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS):
+				or effect.get("target") == "enemy" or (effect.kind == "bend" and effect.effect.kind in BEND_TARGET_KINDS) \
+				or (effect.kind == "bell" and effect.op == "attack_peals") or (effect.kind == "orrery" and _orrery_targets(effect, previous_type)):
+			return true
+		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
+			return true
+		if effect.kind == "crucible" and _crucible_needs_target(effect, previous_type):
+			return true
+		if effect.kind == "chrysalis" and _chrysalis_needs_target(effect, previous_type):
 			return true
 		var conditional: bool = effect.kind in ["temper", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"] or (effect.kind == "follow" and follow_ready(effect.after, previous_type))
 		if conditional and _needs_target(effect.effects, previous_type):
@@ -784,6 +803,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 					_damage(state, other, int(defender.maxHp) / 5, index, false, state.player.name)
 
 func _settle(state: Dictionary) -> void:
+	if state.has("bell") and not state.bell.ringing and state.result == null:
+		_toll_bell(state)
 	if state["player"]["hp"] == 0:
 		state["result"] = "defeat"
 		return
@@ -1100,6 +1121,12 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.alchemy.lastPlay = {}
 		state.alchemy.playBlock = 0
 	_keep_set_block(state)
+	if state.has("bell"):
+		_bell_turn_start(state)
+	if state.has("crucible"):
+		_crucible_turn_start(state)
+	if state.has("orrery"):
+		_orrery_turn_reset(state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -1173,7 +1200,11 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			draw_count -= lulled
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
+	if state.has("orrery"):
+		_orrery_dawn(state)
 	_emerge_cocoons(state)
+	if state.has("chrysalis"):
+		_chrysalis_turn_start(state)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
 		state.bead = {"type": "", "draws": 0}
@@ -1316,6 +1347,8 @@ func _apply_opening_powers(state: Dictionary, retained_count: int) -> void:
 
 # Heat Cap powers raise the limit on held Heat for the rest of the fight.
 func heat_limit(state: Dictionary) -> int:
+	if state.has("crucible"):
+		return CRUCIBLE_HEAT_LIMIT
 	var raised := 0
 	for power in _power_effects(state, "heat_cap"):
 		raised += power.amount
@@ -1325,6 +1358,8 @@ func _gain_heat(state: Dictionary, amount: int, power_name := "") -> void:
 	var player: Dictionary = state.player
 	if not player.has("heat"):
 		return
+	if state.has("crucible"):
+		return _crucible_gain_heat(state, amount, power_name)
 	var gained := mini(amount, heat_limit(state) - int(player.heat))
 	var core := _rule_relic(state, "overheat_core")
 	var vented := _heaviest_enemy(state) if amount > maxi(0, gained) and not core.is_empty() and player.hp > 0 else -1
@@ -1560,7 +1595,17 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 		if bonus > 0:
 			amount += bonus
 			_log(state, "draw_bonus", {"actor": player.name, "amount": bonus, "remaining": remaining, "effect": effect.kind})
+	if state.has("crucible"):
+		amount += crucible_tint_bonus(state.crucible, effect.kind)
 	match effect["kind"]:
+		"bell":
+			_bell_effect(state, effect, enemy_index)
+		"crucible":
+			_crucible_effect(state, effect, enemy_index)
+		"orrery":
+			_orrery_effect(state, effect, enemy_index)
+		"chrysalis":
+			_chrysalis_effect(state, effect, enemy_index)
 		"attack", "attack_empty_draw":
 			_strike(state, player, [enemy_index], amount, effect.get("hits", 1))
 		"attack_guard":
@@ -1975,6 +2020,7 @@ func _recast(state: Dictionary, amount: int) -> void:
 		if found < 0:
 			return
 		var instance: Dictionary = state.piles.exhaust.pop_at(found)
+		instance.erase("pealed")
 		instance["free"] = true
 		if not _rule_relic(state, "echo_clapper").is_empty() and definitions[instance.card].has("upgrade"):
 			# Echo Clapper: a Recast card comes back upgraded for the rest of the fight.
@@ -2269,7 +2315,8 @@ func _metamorph(state: Dictionary, amount: int, rarity: String) -> void:
 		var card: Dictionary = definitions[id]
 		var mine: bool = card.get("character", "") == owner if not owner.is_empty() else not card.has("character")
 		if mine and card.get("rarity", "") == rarity and card.type in ["attack", "skill", "power"] \
-				and not card.get("combat_only", false) and not uses_kinds(card, ["metamorph"]):
+				and not card.get("combat_only", false) and not uses_kinds(card, ["metamorph"]) \
+				and card.get("chrysalis", false) == state.has("chrysalis"):
 			pool.append(id)
 	pool.sort()
 	if pool.is_empty():
@@ -2718,7 +2765,7 @@ func _count_vocation(state: Dictionary, played: Array, broke: bool) -> void:
 		_count_tally(state, "break")
 	var spent := 0
 	for event in played:
-		spent += int(event.amount) if event.kind in ["temper", "quench", "vent"] else 0
+		spent += int(event.amount) if event.kind in ["temper", "quench", "vent", "crucible_spend"] else 0
 	_count_tally(state, "heat_spent", spent)
 	_count_tally(state, "follow", int(played.any(func(event): return event.kind == "follow")))
 	var resolved := played.filter(func(event): return event.kind == "omen_resolve").size()
@@ -2804,7 +2851,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
-	if twinned and state.player.hp > 0 and state.result == null:
+	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card)):
+		if state.player.hp <= 0 or state.result != null:
+			break
 		_log(state, "twinned", {"card": card.name})
 		var aim := enemy_index
 		if _needs_target(card.effects, "") and (aim < 0 or state.enemies[aim].hp <= 0):
@@ -2825,8 +2874,14 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var weakened := _play_weakened_enemy(state, first_effect)
 	var cracked := _play_weakened_enemy(state, first_effect, "vulnerable")
 	var destination := "powers" if card["type"] == "power" else ("exhaust" if card.get("exhaust", false) or instance.get("vanish", false) else "discard")
-	state["piles"][destination].append(instance)
+	destination = _chrysalis_destination(state, instance, card, destination)
+	if destination != "chrysalis":
+		state["piles"][destination].append(instance)
 	_log(state, "move", {"uid": instance["uid"], "to": destination})
+	if state.has("crucible") and instance.has("fused"):
+		_crucible_after_play(state, instance, destination)
+	if state.has("orrery"):
+		_orrery_after_play(state, card, instance, destination)
 	if state.has("alchemy"):
 		state.alchemy.played.append(instance.uid)
 		state.alchemy.lastPlay = {"card": instance.card, "upgraded": instance.upgraded, "target": enemy_index}
@@ -3452,6 +3507,21 @@ func start(options: Dictionary) -> Dictionary:
 			state["patternsFight"] = 0
 			state["cocoons"] = []
 			state["emerged"] = 0
+	if character == Characters.BELLKEEPER and (options.get("bell", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
+		state["bell"] = new_bell()
+	if character == Characters.GLASSWRIGHT and (options.get("crucible", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("crucible", false))):
+		state["crucible"] = new_crucible()
+	if character == Characters.STARREADER and (options.get("orrery", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("orrery", false))):
+		state["orrery"] = new_orrery(seed)
+	if character == Characters.MOTHBINDER and (options.get("chrysalis", false) \
+			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("chrysalis", false))):
+		state["chrysalis"] = new_chrysalis()
+		# Follow belongs to the older Mothbinder cards, so a Chrysalis fight does not track it.
+		state.erase("lastCardType")
+		state.erase("follows")
 	_shuffle(state["piles"]["draw"], state["rng"])
 	if options.get("openingRustFlake", false):
 		state.piles.draw.append(_add_card(state, "rustFlake"))
@@ -3505,6 +3575,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		return "Combat is over."
 	if command.get("type") == "end":
 		return null
+	if command.get("type") == "fuse":
+		return _fuse_rejection(state, command)
 	if command.get("type") == "potion":
 		var slot: Variant = command.get("slot")
 		if not _natural(slot) or slot >= state["potions"].size() or state["potions"][slot] == null:
@@ -3514,6 +3586,10 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 		if _potion_needs_target(state.potions[slot]) and not _is_living_target(state, command.get("target")):
 			return "Select a living enemy."
 		return null
+	if command.get("type") in ORRERY_COMMANDS:
+		return _orrery_rejection(state, command)
+	if command.get("type") in ["wrap", "hatch"]:
+		return _chrysalis_rejection(state, command)
 	if command.get("type") != "play":
 		return "Unknown action."
 	var instance: Dictionary = {}
@@ -3547,6 +3623,12 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			accepted = {"type": "potion", "slot": command["slot"]}
 			if _potion_needs_target(state.potions[command.slot]):
 				accepted["target"] = command.target
+		"fuse":
+			accepted = {"type": "fuse", "uids": [command.uids[0], command.uids[1]]}
+		"orrery", "reorder", "eclipse":
+			accepted = orrery_accepted(command)
+		"wrap", "hatch":
+			accepted = {"type": command.type, "uid": command.uid} if command.type == "wrap" else {"type": "hatch", "slot": command.slot}
 		_:
 			accepted = {"type": "play", "uid": command["uid"],
 				"target": command.get("target") if _natural(command.get("target")) else null}
@@ -3556,6 +3638,12 @@ func dispatch(state: Dictionary, command: Dictionary) -> Dictionary:
 			_end_turn(state)
 		"potion":
 			_use_potion(state, accepted)
+		"fuse":
+			_fuse(state, accepted.uids)
+		"orrery", "reorder", "eclipse":
+			_orrery_command(state, accepted)
+		"wrap", "hatch":
+			_chrysalis_command(state, accepted)
 		_:
 			_play(state, accepted)
 	# Damage outside the queue, such as a Tower Clock striking at Midnight, resolves before the command returns.
@@ -3883,6 +3971,15 @@ func view(state: Dictionary) -> Dictionary:
 			ready_guard += maxi(0, power.amount + state.player.status.dexterity)
 		if ready_guard > 0:
 			visible["follow_guard"] = ready_guard
+	if state.has("orrery"):
+		visible["orrery"] = orrery_view(state)
+	if state.has("chrysalis"):
+		visible["chrysalis"] = chrysalis_view(state)
+	if state.has("bell"):
+		visible["bell"] = state.bell.duplicate(true)
+		visible["bell"].erase("ringing")
+	if state.has("crucible"):
+		visible["crucible"] = crucible_view(state)
 	if state.has("omens"):
 		visible["omens"] = state.omens.duplicate(true)
 		visible["omens_kept"] = state.omensKept
@@ -3918,3 +4015,1291 @@ func view(state: Dictionary) -> Dictionary:
 	if state.has("turnPlays"):
 		visible["turn_plays"] = state.turnPlays
 	return visible
+
+# --- The Bellkeeper's Bell (version 134) ---------------------------------------------------------
+# Every card that reaches the exhaust pile adds a Peal: an Attack adds brass, a Skill silver and a
+# Power gold. Statuses and curses add nothing. At three Peals the Bell rings with the oldest three.
+const BELL_TONES := ["brass", "silver", "gold"]
+const BELL_RING_SIZE := 3
+const BELL_BRASS_DAMAGE := 6
+const BELL_SILVER_BLOCK := 6
+const BELL_GOLD_DRAW := 1
+const BELL_MODS := ["brass", "echo", "sanctuary", "silent", "vesper", "crescendo", "hymn", "consecrate", "double"]
+const BELL_OPS := ["peal", "missing", "ring", "tune", "mod", "if_tone", "if_tones", "attack_peals", "block_peals",
+	"draw_tones", "exhaust_top", "exhaust_hand"]
+
+static func new_bell() -> Dictionary:
+	var bell := {"peals": [], "rings": 0, "chords": 0, "ringing": false}
+	for mod in BELL_MODS:
+		bell[mod] = 0
+	return bell
+
+static func peal_tone(card_type: String) -> String:
+	match card_type:
+		"attack":
+			return "brass"
+		"skill":
+			return "silver"
+		"power":
+			return "gold"
+	return ""
+
+# The tone the Bell lacks, in the order gold, brass, silver. Gold comes first because only
+# Powers make it naturally, and silver last because most Composer cards are Skills that exhaust.
+static func missing_tone(peals: Array) -> String:
+	for tone in ["gold", "brass", "silver"]:
+		if not peals.has(tone):
+			return tone
+	return "gold"
+
+func _valid_bell_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in BELL_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 30:
+		return false
+	match op:
+		"peal":
+			return effect.get("tones") is Array and effect.tones.size() == effect.amount and effect.amount > 0 \
+				and effect.tones.all(func(tone): return tone in BELL_TONES)
+		"missing", "tune", "draw_tones", "exhaust_top":
+			return effect.amount > 0 and effect.amount <= 3
+		"ring":
+			return effect.amount > 0 and effect.amount <= BELL_RING_SIZE
+		"mod":
+			return effect.get("mod") in BELL_MODS and effect.amount > 0
+		"if_tone", "if_tones":
+			if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+				return false
+			if op == "if_tone" and not effect.get("tone") in BELL_TONES:
+				return false
+			if op == "if_tones" and (effect.amount < 1 or effect.amount > 3):
+				return false
+			return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"attack_peals", "block_peals":
+			return _natural(effect.get("bonus"))
+		"exhaust_hand":
+			return true
+	return false
+
+func _bell_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var player: Dictionary = state.player
+	var amount: int = effect.amount
+	if not state.has("bell") and not effect.op in ["attack_peals", "block_peals", "exhaust_top", "exhaust_hand"]:
+		# Only the Bellkeeper has a Bell. Elsewhere Peals, rings and Bell checks do nothing.
+		return
+	match effect.op:
+		"peal":
+			_toll_bell(state)
+			for tone in effect.tones:
+				_add_peal(state, str(tone), "card")
+			_ring_while_full(state)
+		"missing":
+			_toll_bell(state)
+			for _step in range(amount):
+				_add_peal(state, missing_tone(state.bell.peals), "card")
+			_ring_while_full(state)
+		"ring":
+			_toll_bell(state)
+			if state.bell.peals.size() >= amount:
+				_ring_bell(state, true)
+		"tune":
+			_toll_bell(state)
+			_tune_bell(state)
+		"mod":
+			state.bell[effect.mod] = int(state.bell[effect.mod]) + amount
+			_log(state, "bell_mod", {"actor": player.name, "mod": effect.mod, "amount": state.bell[effect.mod]})
+		"if_tone":
+			_toll_bell(state)
+			if state.bell.peals.has(effect.tone):
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+		"if_tones":
+			_toll_bell(state)
+			if bell_tones(state).size() >= amount:
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+		"attack_peals":
+			_toll_bell(state)
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * state.get("bell", {"peals": []}).peals.size())
+		"block_peals":
+			_toll_bell(state)
+			_gain_block(state, player, maxi(0, amount + int(effect.bonus) * state.get("bell", {"peals": []}).peals.size() \
+				+ int(player.status.dexterity)))
+		"draw_tones":
+			_toll_bell(state)
+			_draw(state, amount * bell_tones(state).size())
+		"exhaust_top":
+			for _step in range(amount):
+				if state.piles.draw.is_empty():
+					break
+				_exhaust_from(state, "draw", state.piles.draw.size() - 1)
+				_feed_kiln(state)
+		"exhaust_hand":
+			var struck := 0
+			while not state.piles.hand.is_empty():
+				if _card_of(state.piles.hand[-1]).type == "attack":
+					struck += 1
+				_exhaust_from(state, "hand", state.piles.hand.size() - 1)
+				_feed_kiln(state)
+			for _hit in range(struck):
+				_hit_all(state, amount)
+
+static func bell_tones(state: Dictionary) -> Array:
+	var tones := []
+	if state.has("bell"):
+		for tone in state.bell.peals:
+			if not tones.has(tone):
+				tones.append(tone)
+	return tones
+
+func _add_peal(state: Dictionary, tone: String, source: String) -> void:
+	state.bell.peals.append(tone)
+	_log(state, "bell_peal", {"actor": state.player.name, "tone": tone, "source": source, "peals": state.bell.peals.duplicate()})
+
+# Counts every card in the exhaust pile that has not pealed yet, then rings while the Bell is full.
+func _toll_bell(state: Dictionary) -> void:
+	if not state.has("bell") or state.bell.ringing:
+		return
+	for instance in state.piles.exhaust:
+		if instance.get("pealed", false):
+			continue
+		instance["pealed"] = true
+		var tone := peal_tone(_card_of(instance).type)
+		if not tone.is_empty():
+			_add_peal(state, tone, _card_of(instance).name)
+	_ring_while_full(state)
+
+func _ring_while_full(state: Dictionary) -> void:
+	while state.bell.peals.size() >= BELL_RING_SIZE and state.result == null and state.player.hp > 0 \
+			and state.enemies.any(func(enemy): return enemy.hp > 0):
+		_ring_bell(state)
+
+# The Bell's payout for these Peals, before anything is applied. The policy reads it too.
+static func bell_payout(bell: Dictionary, tones: Array) -> Dictionary:
+	var counts := {"brass": 0, "silver": 0, "gold": 0}
+	for tone in tones:
+		counts[tone] += 1
+	var chord: bool = tones.size() == BELL_RING_SIZE and counts.brass == 1 and counts.silver == 1 and counts.gold == 1
+	var scale := 1.0
+	if chord:
+		scale = 2.0 * pow(1.5, int(bell.chords) * int(bell.crescendo))
+	return {
+		"chord": chord,
+		"damage": roundi(counts.brass * (BELL_BRASS_DAMAGE + int(bell.brass)) * scale),
+		"echo": roundi(counts.silver * int(bell.echo) * scale),
+		"block": roundi(counts.silver * BELL_SILVER_BLOCK * scale),
+		"draw": roundi(counts.gold * BELL_GOLD_DRAW * scale),
+		"heal": counts.silver * int(bell.vesper),
+		"energy": int(bell.hymn) if chord else 0,
+	}
+
+func _ring_bell(state: Dictionary, early := false) -> void:
+	var bell: Dictionary = state.bell
+	var tones: Array = bell.peals.slice(0, BELL_RING_SIZE)
+	bell.peals = bell.peals.slice(tones.size())
+	var repeats := 2 if int(bell.double) > 0 else 1
+	if repeats > 1:
+		bell.double -= 1
+	bell.ringing = true
+	for _ring in range(repeats):
+		if state.result != null or state.player.hp <= 0:
+			break
+		var pay := bell_payout(bell, tones)
+		bell.rings += 1
+		_log(state, "bell_ring", {"actor": state.player.name, "tones": tones, "chord": pay.chord, "early": early,
+			"damage": pay.damage + pay.echo, "block": pay.block, "draw": pay.draw})
+		if pay.chord:
+			bell.chords += 1
+		if pay.damage + pay.echo > 0:
+			_hit_all(state, pay.damage + pay.echo)
+		if pay.block > 0:
+			_gain_block(state, state.player, pay.block)
+			if int(bell.sanctuary) > 0:
+				state["setBlock"] = int(state.get("setBlock", 0)) + pay.block
+			if int(bell.consecrate) > 0:
+				_hit_all(state, pay.block * int(bell.consecrate) / 2)
+		if pay.heal > 0:
+			var restored := mini(pay.heal, int(state.player.maxHp) - int(state.player.hp))
+			if restored > 0:
+				state.player.hp += restored
+				_log(state, "heal", {"actor": state.player.name, "amount": restored})
+		if pay.energy > 0:
+			state.energy += pay.energy
+		if pay.draw > 0:
+			_draw(state, pay.draw)
+	bell.echo = 0
+	bell.ringing = false
+	_settle(state)
+
+# Turns the newest repeated Peal into a tone the Bell lacks.
+func _tune_bell(state: Dictionary) -> void:
+	var peals: Array = state.bell.peals
+	for index in range(peals.size() - 1, -1, -1):
+		if peals.count(peals[index]) > 1:
+			var tone := missing_tone(peals)
+			_log(state, "bell_tune", {"actor": state.player.name, "from": peals[index], "to": tone})
+			peals[index] = tone
+			return
+
+func _bell_turn_start(state: Dictionary) -> void:
+	if int(state.bell.silent) > 0 and state.bell.peals.has("silver"):
+		_gain_block(state, state.player, int(state.bell.silent))
+
+# --- The Glasswright's Crucible (version 135) ----------------------------------------------------
+# Once per fight the Glasswright may pay 1 Energy to Fuse two Attacks or Skills in hand into one card.
+# It costs the sum, does both, and lasts the fight. The Fuse tints the furnace: two Attacks red (Attack
+# effects deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each
+# turn). Heat comes only from cards that say so. At 10 it vents: 8 damage to every enemy, 3 to you.
+const CRUCIBLE_HEAT_LIMIT := 10
+const CRUCIBLE_VENT_DAMAGE := 8
+const CRUCIBLE_VENT_SELF := 3
+const CRUCIBLE_GLOW_BLOCK := 6
+const FUSE_COST := 1
+const CRUCIBLE_TEMPER_STRENGTH := 2
+const FUSE_PIECE_LIMIT := 8
+const TINTS := ["red", "blue", "gold"]
+const TINT_DAMAGE := 2
+const TINT_BLOCK := 2
+const TINT_DRAW := 1
+const CRUCIBLE_MODS := ["tempered", "deep", "oculus", "magnum", "annealed", "heart", "glow", "coals"]
+const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "cool", "fuse_free", "fuse_more", "mod",
+	"attack_fuses", "attack_tints", "area_seen", "turn_tint", "block_heat", "attack_heat", "fuse_hand"]
+const CRUCIBLE_TARGET_OPS := ["attack", "attack_fuses", "attack_tints", "attack_heat"]
+const CRUCIBLE_BONUS_OPS := ["if_fused", "if_tint", "cool"]
+
+static func new_crucible() -> Dictionary:
+	var crucible := {"fuses": 1, "fused": 0, "free": 0, "tint": "", "seen": [], "vents": 0, "returned": false}
+	for mod in CRUCIBLE_MODS:
+		crucible[mod] = 0
+	return crucible
+
+# The furnace keeps every tint it takes until the fight ends; "tint" is only the latest one.
+static func crucible_has_tint(crucible: Dictionary, tint: String) -> bool:
+	return int(crucible.get("oculus", 0)) > 0 or crucible.get("seen", []).has(tint)
+
+# How many tints the furnace holds (Oculus holds all three).
+static func crucible_tints(crucible: Dictionary) -> int:
+	return 3 if int(crucible.get("oculus", 0)) > 0 else crucible.get("seen", []).size()
+
+# The furnace's bonus to an ordinary card effect of this kind.
+static func crucible_tint_bonus(crucible: Dictionary, kind: String) -> int:
+	var scale := 1 + int(crucible.get("deep", 0))
+	if kind in ["attack", "area"] and crucible_has_tint(crucible, "red"):
+		return TINT_DAMAGE * scale
+	if kind == "block" and crucible_has_tint(crucible, "blue"):
+		return TINT_BLOCK * scale
+	return 0
+
+static func crucible_draw_bonus(crucible: Dictionary) -> int:
+	return TINT_DRAW * (1 + int(crucible.get("deep", 0))) if crucible_has_tint(crucible, "gold") else 0
+
+static func fuse_cost(crucible: Dictionary) -> int:
+	return 0 if int(crucible.get("free", 0)) > 0 else FUSE_COST
+
+static func can_fuse(card: Dictionary) -> bool:
+	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false)
+
+# The tint a Fuse of these pieces gives: every piece an Attack is red, every piece a Skill blue, else gold.
+static func fuse_tint(kinds: Array) -> String:
+	if kinds.all(func(kind): return kind == "attack"):
+		return "red"
+	if kinds.all(func(kind): return kind == "skill"):
+		return "blue"
+	return "gold"
+
+func crucible_view(state: Dictionary) -> Dictionary:
+	var shown: Dictionary = state.crucible.duplicate(true)
+	shown["fuse_cost"] = fuse_cost(state.crucible)
+	shown["tints"] = crucible_tints(state.crucible)
+	return shown
+
+func _valid_crucible_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in CRUCIBLE_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 40:
+		return false
+	if effect.has("fused") and (not _natural(effect.fused) or str(effect.get("fused_text", "")).is_empty()):
+		return false
+	if effect.has("tint") and not effect.tint in TINTS:
+		return false
+	match op:
+		"attack", "block":
+			return not effect.has("tint") or _natural(effect.get("bonus"))
+		"if_fused", "if_tint", "cool":
+			if not allow_conditional or not effect.get("effects") is Array or effect.effects.is_empty():
+				return false
+			if op == "if_tint" and not effect.has("tint"):
+				return false
+			return effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"mod":
+			return effect.get("mod") in CRUCIBLE_MODS and effect.amount > 0
+		"attack_fuses", "attack_tints", "area_seen", "attack_heat":
+			return _natural(effect.get("bonus"))
+		"heat", "fuse_free", "fuse_more", "turn_tint", "fuse_hand":
+			return effect.amount > 0
+		"block_heat":
+			return not effect.has("bonus") or _natural(effect.bonus)
+	return false
+
+func _crucible_needs_target(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in CRUCIBLE_TARGET_OPS:
+		return true
+	return effect.op in CRUCIBLE_BONUS_OPS and _needs_target(effect.effects, previous_type)
+
+# A fused card: its pieces' names, the sum of their costs, and all their effects in order. A piece's
+# "Fused" wording takes over here, so a fused Glass Hammer hits for its fused damage.
+func _crucible_fused_card(instance: Dictionary) -> Dictionary:
+	var names := []
+	var cost := 0
+	var effects := []
+	var exhaust := false
+	for piece in instance.fused:
+		var upgraded: bool = (bool(piece.get("upgraded", false)) or bool(instance.get("upgraded", false))) \
+			and definitions[piece.card].has("upgrade")
+		var part := _card_of({"card": piece.card, "upgraded": upgraded, "uid": -1})
+		names.append(part.name)
+		cost += int(part.cost)
+		exhaust = exhaust or part.get("exhaust", false)
+		for effect in part.effects:
+			effects.append_array(_fused_effects(effect))
+	var tint := str(instance.get("tint", "gold"))
+	var card := {"name": " + ".join(names), "type": "skill" if tint == "blue" else "attack", "rarity": "special",
+		"cost": maxi(0, cost - int(instance.get("discount", 0))), "effects": effects, "fused": true, "tint": tint,
+		"crucible": true, "character": Characters.GLASSWRIGHT, "introduced_in": Characters.GLASS_CRUCIBLE_VERSION}
+	if exhaust:
+		card["exhaust"] = true
+	return card
+
+static func _fused_effects(effect: Dictionary) -> Array:
+	if effect.kind != "crucible":
+		return [effect.duplicate(true)]
+	if effect.op == "if_fused":
+		return effect.effects.duplicate(true)
+	var copy: Dictionary = effect.duplicate(true)
+	if copy.has("fused"):
+		copy.amount = copy.fused
+		copy.text = copy.fused_text
+		copy.erase("fused")
+		copy.erase("fused_text")
+	return [copy]
+
+func _fuse_pieces(instance: Dictionary) -> Array:
+	if not instance.has("fused"):
+		return [{"card": instance.card, "upgraded": bool(instance.get("upgraded", false))}]
+	return instance.fused.map(func(piece): return {"card": piece.card,
+		"upgraded": (bool(piece.get("upgraded", false)) or bool(instance.get("upgraded", false))) and definitions[piece.card].has("upgrade")})
+
+func _piece_kind(instance: Dictionary) -> String:
+	if instance.has("fused"):
+		return {"red": "attack", "blue": "skill"}.get(instance.get("tint", "gold"), "mixed")
+	return str(_card_of(instance).type)
+
+func _hand_index(state: Dictionary, uid: Variant) -> int:
+	for index in range(state.piles.hand.size()):
+		if state.piles.hand[index].uid == uid:
+			return index
+	return -1
+
+func _fuse_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("crucible"):
+		return "Only the Glasswright has a Crucible."
+	var uids: Variant = command.get("uids")
+	if not uids is Array or uids.size() != 2 or not _natural(uids[0]) or not _natural(uids[1]) or uids[0] == uids[1]:
+		return "Choose two different cards to Fuse."
+	if int(state.crucible.fuses) <= 0:
+		return "No Fuse left this fight."
+	if state.energy < fuse_cost(state.crucible):
+		return "Insufficient energy."
+	var pieces := 0
+	for uid in uids:
+		var index := _hand_index(state, uid)
+		if index < 0:
+			return "Card is no longer in hand."
+		if not can_fuse(_card_of(state.piles.hand[index])):
+			return "Only Attacks and Skills can be fused."
+		pieces += _fuse_pieces(state.piles.hand[index]).size()
+	if pieces > FUSE_PIECE_LIMIT:
+		return "That is too many cards for one piece."
+	return null
+
+func _fuse(state: Dictionary, uids: Array) -> void:
+	var crucible: Dictionary = state.crucible
+	state.energy -= fuse_cost(crucible)
+	if int(crucible.free) > 0:
+		crucible.free -= 1
+	crucible.fuses -= 1
+	var hand: Array = state.piles.hand
+	var first_index := _hand_index(state, uids[0])
+	var first: Dictionary = hand[first_index]
+	var second: Dictionary = hand[_hand_index(state, uids[1])]
+	hand[first_index] = _make_fused(state, [first, second], 0)
+	hand.erase(second)
+	_settle(state)
+
+# Melds these instances into one new fused card and tints the furnace.
+func _make_fused(state: Dictionary, instances: Array, discount: int) -> Dictionary:
+	var pieces := []
+	var kinds := []
+	for instance in instances:
+		pieces.append_array(_fuse_pieces(instance))
+		kinds.append(_piece_kind(instance))
+	var item := _add_card(state, pieces[0].card)
+	item["fused"] = pieces
+	item["tint"] = fuse_tint(kinds)
+	item["discount"] = discount
+	state.crucible.fused += 1
+	var made := _card_of(item)
+	_log(state, "fuse", {"actor": state.player.name, "name": made.name, "cost": made.cost, "tint": item.tint,
+		"uids": instances.map(func(instance): return instance.uid), "uid": item.uid})
+	_set_tint(state, item.tint)
+	# Tempered Hand: each Fuse gives Strength.
+	if int(state.crucible.tempered) > 0:
+		_give_status(state, state.player, "strength", CRUCIBLE_TEMPER_STRENGTH * int(state.crucible.tempered))
+	return item
+
+func _set_tint(state: Dictionary, tint: String) -> void:
+	state.crucible.tint = tint
+	if not state.crucible.seen.has(tint):
+		state.crucible.seen.append(tint)
+	_log(state, "tint", {"actor": state.player.name, "tint": tint})
+
+func _crucible_gain_heat(state: Dictionary, amount: int, power_name := "") -> void:
+	var player: Dictionary = state.player
+	var gained := clampi(CRUCIBLE_HEAT_LIMIT - int(player.heat), 0, amount)
+	if gained > 0:
+		player.heat += gained
+		var event := {"actor": player.name, "amount": gained}
+		if not power_name.is_empty():
+			event["source"] = power_name
+		_log(state, "heat" if power_name.is_empty() else "opening_heat", event)
+	var core := _rule_relic(state, "overheat_core")
+	var scalded := _heaviest_enemy(state) if amount > gained and not core.is_empty() and player.hp > 0 else -1
+	if scalded >= 0:
+		# Overheated Core: Heat past the limit scalds the enemy with the most HP.
+		_log(state, "relic", {"id": core})
+		_damage(state, state.enemies[scalded], OVERHEAT_DAMAGE * (amount - gained), scalded, false, player.name)
+	if int(player.heat) >= CRUCIBLE_HEAT_LIMIT:
+		_crucible_vent(state)
+
+# At 10 Heat the Crucible vents into every enemy and scalds the Glasswright.
+func _crucible_vent(state: Dictionary) -> void:
+	var crucible: Dictionary = state.crucible
+	var player: Dictionary = state.player
+	var vented: int = player.heat
+	player.heat = mini(int(crucible.heart), CRUCIBLE_HEAT_LIMIT - 1)
+	crucible.vents += 1
+	var annealed: bool = int(crucible.annealed) > 0
+	var damage: int = CRUCIBLE_VENT_DAMAGE * (2 if annealed else 1)
+	_log(state, "vent", {"actor": player.name, "amount": vented, "bonus": damage, "crucible": true})
+	_hit_all(state, damage)
+	if not annealed and player.hp > 0:
+		_damage(state, player, CRUCIBLE_VENT_SELF, -1)
+	for _glow in range(int(crucible.glow)):
+		if player.hp <= 0:
+			break
+		_gain_block(state, player, CRUCIBLE_GLOW_BLOCK)
+		_draw(state, 1)
+
+func _spend_heat(state: Dictionary, amount: int) -> void:
+	if amount <= 0:
+		return
+	state.player.heat -= amount
+	_log(state, "crucible_spend", {"actor": state.player.name, "amount": amount})
+
+func _crucible_turn_start(state: Dictionary) -> void:
+	var crucible: Dictionary = state.crucible
+	crucible.returned = false
+	if int(crucible.coals) > 0:
+		_gain_heat(state, int(crucible.coals), "Ember Bed")
+	var extra := crucible_draw_bonus(crucible)
+	if extra > 0 and state.player.hp > 0:
+		_log(state, "tint_draw", {"actor": state.player.name, "amount": extra})
+		_draw(state, extra)
+
+# Magnum Opus: the first fused card played each turn comes back to hand.
+func _crucible_after_play(state: Dictionary, instance: Dictionary, destination: String) -> void:
+	var crucible: Dictionary = state.crucible
+	if int(crucible.magnum) <= 0 or crucible.returned or destination != "discard" or state.piles.hand.size() >= HAND_LIMIT:
+		return
+	var index: int = state.piles.discard.find(instance)
+	if index < 0:
+		return
+	crucible.returned = true
+	state.piles.hand.append(state.piles.discard.pop_at(index))
+	_log(state, "fuse_return", {"actor": state.player.name, "name": _card_of(instance).name})
+
+func _crucible_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var player: Dictionary = state.player
+	var crucible: Dictionary = state.get("crucible", new_crucible())
+	var amount: int = effect.amount
+	var red := crucible_tint_bonus(crucible, "attack")
+	var blue := crucible_tint_bonus(crucible, "block")
+	var heat: int = int(player.get("heat", 0))
+	match effect.op:
+		"heat":
+			_gain_heat(state, amount)
+		"attack":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and crucible_has_tint(crucible, effect.tint) else 0
+			_strike(state, player, [enemy_index], amount + bonus + red, effect.get("hits", 1))
+		"block":
+			var bonus: int = int(effect.get("bonus", 0)) if effect.has("tint") and crucible_has_tint(crucible, effect.tint) else 0
+			_gain_block(state, player, maxi(0, amount + bonus + blue + int(player.status.dexterity)))
+		"if_tint":
+			if crucible_has_tint(crucible, effect.tint):
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"cool":
+			if heat >= amount:
+				_spend_heat(state, amount)
+				_apply_card_bonuses(state, effect.effects, enemy_index)
+		"fuse_free":
+			crucible.free += amount
+		"fuse_more":
+			crucible.fuses += amount
+		"mod":
+			crucible[effect.mod] = int(crucible[effect.mod]) + amount
+			_log(state, "crucible_mod", {"actor": player.name, "mod": effect.mod, "amount": crucible[effect.mod]})
+			if effect.mod == "oculus":
+				for tint in TINTS:
+					if not crucible.seen.has(tint):
+						crucible.seen.append(tint)
+		"attack_fuses":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * int(crucible.fused) + red)
+		"attack_tints":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * crucible_tints(crucible) + red)
+		"area_seen":
+			_strike(state, player, range(state.enemies.size()), amount + int(effect.bonus) * crucible_tints(crucible) + red)
+		"turn_tint":
+			if state.has("crucible"):
+				for _step in range(amount):
+					var missing := TINTS.filter(func(tint): return not crucible.seen.has(tint))
+					if not missing.is_empty():
+						_set_tint(state, missing[0])
+		"block_heat":
+			_gain_block(state, player, maxi(0, amount + int(effect.get("bonus", 1)) * heat + blue + int(player.status.dexterity)))
+			_spend_heat(state, heat)
+		"attack_heat":
+			_strike(state, player, [enemy_index], amount + int(effect.bonus) * heat + red)
+			_spend_heat(state, heat)
+		"fuse_hand":
+			if state.has("crucible"):
+				var melted: Array = state.piles.hand.filter(func(instance): return can_fuse(_card_of(instance)))
+				var pieces := 0
+				for instance in melted:
+					pieces += _fuse_pieces(instance).size()
+				if melted.size() >= 2 and pieces <= FUSE_PIECE_LIMIT * 2:
+					for instance in melted:
+						state.piles.hand.erase(instance)
+					state.piles.hand.append(_make_fused(state, melted, amount))
+# --- The Starreader's Orrery (version 136) -------------------------------------------------------
+# The Orrery shows the top three cards of the draw pile, top first. The top one can be played
+# straight from the draw pile for its cost plus 1 Energy. Once per turn, 1 Energy puts the three in
+# any order. When all three share a cost, the Starreader may Eclipse once per fight: all three play
+# at once for free. Each fight shows three Constellations; playing one's card types in order within
+# a turn finishes it, and its boon lasts the rest of the fight.
+const ORRERY_SIZE := 3
+const ORRERY_REACH_EXTRA := 1
+const ORRERY_REORDER_COST := 1
+const ORRERY_ECLIPSES := 1
+const ORRERY_STARS_SHOWN := 3
+const ORRERY_COMMANDS := ["orrery", "reorder", "eclipse"]
+const ORRERY_MODS := ["umbra", "astrolabe", "atlas", "total", "black_sun", "far_sight", "zodiac"]
+const ORRERY_OPS := ["attack", "block", "area", "attack_per", "if", "steady", "return_top", "wild", "align", "sink",
+	"take", "free_reorder", "free_reach", "eclipse_more", "seek", "finish", "mod"]
+const ORRERY_CONDITIONS := ["shown_cost", "matched", "eclipsed", "from_orrery", "starred"]
+const ORRERY_STARS := [
+	{"name": "The Archer", "pattern": ["attack", "attack", "skill"], "boon": "strength", "amount": 2, "text": "+2 Strength"},
+	{"name": "The Tortoise", "pattern": ["skill", "skill", "attack"], "boon": "dexterity", "amount": 2, "text": "+2 Dexterity"},
+	{"name": "The Lantern", "pattern": ["skill", "attack", "skill"], "boon": "dawn_block", "amount": 6, "text": "Turn start: gain 6 Block"},
+	{"name": "The Hound", "pattern": ["attack", "skill", "attack"], "boon": "dawn_area", "amount": 5, "text": "Turn start: deal 5 to all enemies"},
+	{"name": "The Loom", "pattern": ["attack", "skill", "skill"], "boon": "dawn_draw", "amount": 1, "text": "Turn start: draw 1 more card"},
+	{"name": "The Crown", "pattern": ["skill", "attack", "attack"], "boon": "crown", "amount": 1, "text": "First Orrery card each turn costs no extra"},
+]
+
+# The fight's three Constellations come from the seed through their own stream, so the draw order is untouched.
+func new_orrery(seed: int) -> Dictionary:
+	var order := range(ORRERY_STARS.size())
+	_shuffle(order, {"shuffle": (seed ^ 0x2545f491) & UINT32_MASK})
+	var stars := []
+	for index in order.slice(0, ORRERY_STARS_SHOWN):
+		var star: Dictionary = ORRERY_STARS[index].duplicate(true)
+		star["progress"] = 0
+		star["done"] = false
+		stars.append(star)
+	var orrery := {"eclipses": ORRERY_ECLIPSES, "eclipsed": 0, "reordered": false, "free_reorders": 0, "reached": 0,
+		"free_reach_turn": 0, "aligned_turn": 0, "from": false, "stars": stars, "finished": 0}
+	for mod in ORRERY_MODS:
+		orrery[mod] = 0
+	return orrery
+
+static func orrery_has_op(card: Dictionary, op: String) -> bool:
+	return card.get("effects", []).any(func(effect): return effect.get("kind") == "orrery" and effect.get("op") == op)
+
+# The face-up cards, top first.
+static func orrery_shown(state: Dictionary) -> Array:
+	var draw: Array = state.piles.draw
+	var shown := []
+	for index in range(mini(ORRERY_SIZE, draw.size())):
+		shown.append(draw[draw.size() - 1 - index])
+	return shown
+
+func _orrery_playable(instance: Dictionary) -> bool:
+	var card := _card_of(instance)
+	return not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]
+
+# All three face-up cards can be played and share a cost, or Alignment says they do this turn.
+func orrery_matched(state: Dictionary) -> bool:
+	var shown := orrery_shown(state)
+	if shown.size() < ORRERY_SIZE or not shown.all(func(instance): return _orrery_playable(instance)):
+		return false
+	if int(state.orrery.aligned_turn) == int(state.turn):
+		return true
+	var cost := int(_card_of(shown[0]).cost)
+	return shown.all(func(instance): return int(_card_of(instance).cost) == cost)
+
+# How many face-up cards cost the same as the top one, counting the top one.
+func _orrery_match_count(state: Dictionary) -> int:
+	var shown := orrery_shown(state)
+	if shown.is_empty():
+		return 0
+	if state.has("orrery") and int(state.orrery.aligned_turn) == int(state.turn):
+		return shown.size()
+	var cost := int(_card_of(shown[0]).cost)
+	return shown.filter(func(instance): return int(_card_of(instance).cost) == cost).size()
+
+func _orrery_star_scale(state: Dictionary) -> int:
+	return 2 if int(state.orrery.zodiac) > 0 else 1
+
+func _orrery_boon_total(state: Dictionary, boon: String) -> int:
+	var total := 0
+	for star in state.orrery.stars:
+		if star.done and star.boon == boon:
+			total += int(star.amount)
+	return total * _orrery_star_scale(state)
+
+# The Energy a face-up card costs beyond its own cost when played from the Orrery.
+func orrery_extra(state: Dictionary, instance: Dictionary) -> int:
+	if orrery_has_op(_card_of(instance), "steady") or int(state.orrery.free_reach_turn) == int(state.turn):
+		return 0
+	var free: int = int(state.orrery.astrolabe) + _orrery_boon_total(state, "crown")
+	return 0 if int(state.orrery.reached) < free else ORRERY_REACH_EXTRA
+
+func _orrery_reachable(state: Dictionary, instance: Dictionary) -> bool:
+	var shown := orrery_shown(state)
+	var position := shown.find(instance)
+	return position == 0 or (position > 0 and int(state.orrery.far_sight) > 0)
+
+func _orrery_targets(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in ["attack", "attack_per"]:
+		return true
+	return effect.op == "if" and _needs_target(effect.effects, previous_type)
+
+func _valid_orrery_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in ORRERY_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 30:
+		return false
+	match op:
+		"attack", "block", "area":
+			if effect.has("when") and (not effect.when in ORRERY_CONDITIONS or not _natural(effect.get("bonus"))):
+				return false
+			return effect.amount > 0 and (effect.get("when") != "shown_cost" or _natural(effect.get("cost")))
+		"attack_per":
+			return effect.amount > 0 and effect.get("per") in ["match", "stars"] \
+				and (effect.per != "stars" or _natural(effect.get("bonus")))
+		"if":
+			return allow_conditional and effect.get("when") in ORRERY_CONDITIONS and effect.get("effects") is Array \
+				and not effect.effects.is_empty() and effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"mod":
+			return effect.get("mod") in ORRERY_MODS and effect.amount > 0
+	return effect.amount > 0 and effect.amount <= ORRERY_SIZE
+
+func _orrery_holds(state: Dictionary, effect: Dictionary) -> bool:
+	if not state.has("orrery"):
+		return false
+	match effect.get("when", ""):
+		"shown_cost":
+			return orrery_shown(state).any(func(instance): return int(_card_of(instance).cost) == int(effect.cost))
+		"matched":
+			return orrery_matched(state)
+		"eclipsed":
+			return int(state.orrery.eclipsed) > 0
+		"from_orrery":
+			return bool(state.orrery.from)
+		"starred":
+			return int(state.orrery.finished) > 0
+	return false
+
+func _orrery_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var amount: int = effect.amount
+	match effect.op:
+		"attack", "block", "area":
+			var total: int = amount + (int(effect.get("bonus", 0)) if _orrery_holds(state, effect) else 0)
+			var plain := {"kind": effect.op, "amount": total}
+			if effect.has("hits"):
+				plain["hits"] = effect.hits
+			_card_effect(state, plain, enemy_index)
+			return
+		"attack_per":
+			var total := amount * _orrery_match_count(state) if effect.per == "match" \
+				else amount + int(effect.bonus) * int(state.get("orrery", {"finished": 0}).finished)
+			_card_effect(state, {"kind": "attack", "amount": total}, enemy_index)
+			return
+		"if":
+			if _orrery_holds(state, effect):
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+			return
+	if not state.has("orrery"):
+		# Only the Starreader of version 136 has an Orrery. Elsewhere these steps do nothing.
+		return
+	var orrery: Dictionary = state.orrery
+	var draw: Array = state.piles.draw
+	match effect.op:
+		"align":
+			orrery.aligned_turn = state.turn
+			_log(state, "orrery_align", {"actor": state.player.name})
+		"sink":
+			if draw.size() > 1:
+				var sunk: Dictionary = draw.pop_back()
+				draw.push_front(sunk)
+				_log(state, "orrery_sink", {"actor": state.player.name, "card": _card_of(sunk).name})
+		"take":
+			for _step in range(amount):
+				if draw.is_empty() or state.piles.hand.size() >= HAND_LIMIT:
+					break
+				var taken: Dictionary = draw.pop_back()
+				if effect.get("free", false):
+					taken["free"] = true
+				state.piles.hand.append(taken)
+				_log(state, "orrery_take", {"actor": state.player.name, "card": _card_of(taken).name})
+		"free_reorder":
+			orrery.free_reorders += amount
+		"free_reach":
+			orrery.free_reach_turn = state.turn
+		"eclipse_more":
+			orrery.eclipses += amount
+		"seek":
+			var star := _orrery_nearest_star(state)
+			if not star.is_empty():
+				var step: String = star.pattern[star.progress]
+				for index in range(draw.size() - 1, -1, -1):
+					var card := _card_of(draw[index])
+					if card.type == step or orrery_has_op(card, "wild"):
+						draw.append(draw.pop_at(index))
+						_log(state, "orrery_seek", {"actor": state.player.name, "card": card.name, "star": star.name})
+						break
+		"finish":
+			var star := _orrery_nearest_star(state)
+			if not star.is_empty():
+				_orrery_finish(state, star)
+		"mod":
+			var before := int(orrery[effect.mod])
+			orrery[effect.mod] = before + amount
+			if effect.mod == "total":
+				orrery.eclipses += amount
+			if effect.mod == "zodiac" and before == 0:
+				# Boons already granted once are granted again; turn-start boons read the doubling as they come.
+				for star in orrery.stars:
+					if star.done and star.boon in ["strength", "dexterity"]:
+						_give_status(state, state.player, star.boon, int(star.amount))
+			_log(state, "orrery_mod", {"actor": state.player.name, "mod": effect.mod, "amount": orrery[effect.mod]})
+
+# The unfinished Constellation furthest along, the first shown on a tie.
+static func _orrery_nearest_star(state: Dictionary) -> Dictionary:
+	var nearest := {}
+	for star in state.orrery.stars:
+		if not star.done and (nearest.is_empty() or int(star.progress) > int(nearest.progress)):
+			nearest = star
+	return nearest
+
+func _orrery_finish(state: Dictionary, star: Dictionary) -> void:
+	star.done = true
+	star.progress = star.pattern.size()
+	state.orrery.finished += 1
+	_log(state, "orrery_star", {"actor": state.player.name, "name": star.name, "text": star.text})
+	if star.boon in ["strength", "dexterity"]:
+		_give_status(state, state.player, star.boon, int(star.amount) * _orrery_star_scale(state))
+	if int(state.orrery.atlas) > 0:
+		_draw(state, int(state.orrery.atlas))
+
+func _orrery_after_play(state: Dictionary, card: Dictionary, instance: Dictionary, destination: String) -> void:
+	if destination == "discard" and orrery_has_op(card, "return_top") and state.piles.discard.has(instance):
+		state.piles.discard.erase(instance)
+		state.piles.draw.append(instance)
+		_log(state, "orrery_return", {"actor": state.player.name, "card": card.name})
+	var wild := orrery_has_op(card, "wild")
+	for star in state.orrery.stars:
+		if star.done or state.player.hp <= 0:
+			continue
+		if wild or star.pattern[star.progress] == card.type:
+			star.progress += 1
+			if star.progress >= star.pattern.size():
+				_orrery_finish(state, star)
+
+func _orrery_turn_reset(state: Dictionary) -> void:
+	var orrery: Dictionary = state.orrery
+	orrery.reordered = false
+	orrery.free_reorders = 0
+	orrery.reached = 0
+	for star in orrery.stars:
+		if not star.done:
+			star.progress = 0
+
+# Turn-start boons come after the turn's draw, so Umbra reads the Orrery the player sees.
+func _orrery_dawn(state: Dictionary) -> void:
+	var extra_draw := _orrery_boon_total(state, "dawn_draw")
+	if extra_draw > 0:
+		_draw(state, extra_draw)
+	var block := _orrery_boon_total(state, "dawn_block")
+	if int(state.orrery.umbra) > 0 and orrery_matched(state):
+		block += int(state.orrery.umbra)
+	if block > 0:
+		_gain_block(state, state.player, block)
+	var area := _orrery_boon_total(state, "dawn_area")
+	if area > 0:
+		_hit_all(state, area)
+		_settle(state)
+
+func _orrery_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("orrery"):
+		return "There is no Orrery."
+	var shown := orrery_shown(state)
+	match command.get("type"):
+		"orrery":
+			var instance: Dictionary = {}
+			for item in shown:
+				if item.uid == command.get("uid"):
+					instance = item
+			if instance.is_empty() or not _orrery_reachable(state, instance):
+				return "Only the top Orrery card can be played."
+			if not _orrery_playable(instance):
+				return "Unplayable."
+			if state.energy < int(_card_of(instance).cost) + orrery_extra(state, instance):
+				return "Insufficient energy."
+			if _needs_target(_card_of(instance).effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
+				return "Select a living enemy."
+		"reorder":
+			var order: Variant = command.get("order")
+			var uids: Array = shown.map(func(item): return item.uid)
+			if shown.size() < 2 or not order is Array or order.size() != uids.size() \
+					or not uids.all(func(uid): return order.count(uid) == 1):
+				return "Reorder needs every Orrery card once."
+			if int(state.orrery.free_reorders) == 0:
+				if state.orrery.reordered:
+					return "The Orrery was already reordered this turn."
+				if state.energy < ORRERY_REORDER_COST:
+					return "Insufficient energy."
+		"eclipse":
+			if int(state.orrery.eclipses) <= 0:
+				return "No Eclipse left this fight."
+			if not orrery_matched(state):
+				return "The Orrery's cards must share a cost."
+			if shown.any(func(item): return _needs_target(_card_of(item).effects, "")) and not _is_living_target(state, command.get("target")):
+				return "Select a living enemy."
+	return null
+
+static func orrery_accepted(command: Dictionary) -> Dictionary:
+	match command.type:
+		"reorder":
+			return {"type": "reorder", "order": command.order.duplicate()}
+		"orrery":
+			return {"type": "orrery", "uid": command.uid, "target": command.get("target") if command.get("target") is int else null}
+	return {"type": "eclipse", "target": command.get("target") if command.get("target") is int else null}
+
+func _orrery_command(state: Dictionary, command: Dictionary) -> void:
+	var orrery: Dictionary = state.orrery
+	var draw: Array = state.piles.draw
+	match command.type:
+		"reorder":
+			var shown := orrery_shown(state)
+			for index in range(shown.size()):
+				for item in shown:
+					if item.uid == command.order[index]:
+						draw[draw.size() - 1 - index] = item
+			if int(orrery.free_reorders) > 0:
+				orrery.free_reorders -= 1
+			else:
+				orrery.reordered = true
+				state.energy -= ORRERY_REORDER_COST
+			_log(state, "orrery_reorder", {"actor": state.player.name, "cards": orrery_shown(state).map(func(item): return _card_of(item).name)})
+		"orrery":
+			var index := draw.size() - 1
+			while draw[index].uid != command.uid:
+				index -= 1
+			var instance: Dictionary = draw[index]
+			var extra := orrery_extra(state, instance)
+			if not orrery_has_op(_card_of(instance), "steady") and int(orrery.free_reach_turn) != int(state.turn):
+				orrery.reached += 1
+			draw.remove_at(index)
+			state.energy -= extra
+			_log(state, "orrery_play", {"actor": state.player.name, "card": _card_of(instance).name, "extra": extra})
+			_orrery_play(state, instance, command.target)
+		"eclipse":
+			var shown := orrery_shown(state)
+			orrery.eclipses -= 1
+			orrery.eclipsed += 1
+			_log(state, "orrery_eclipse", {"actor": state.player.name, "cards": shown.map(func(item): return _card_of(item).name)})
+			for instance in shown:
+				if state.result != null or state.player.hp <= 0 or not draw.has(instance):
+					continue
+				draw.erase(instance)
+				if int(orrery.total) > 0 and definitions[instance.card].has("upgrade"):
+					instance.upgraded = true
+				instance["free"] = true
+				var aim: Variant = command.target
+				if _needs_target(_card_of(instance).effects, ""):
+					if aim == null or not _is_living_target(state, aim):
+						aim = _first_living(state)
+				else:
+					aim = null
+				_orrery_play(state, instance, aim)
+			if int(orrery.black_sun) > 0 and state.result == null:
+				_hit_all(state, int(orrery.black_sun))
+				_settle(state)
+
+# Plays a card taken from the Orrery as though it were in hand.
+func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> void:
+	state.piles.hand.append(instance)
+	state.orrery.from = true
+	_play(state, {"uid": instance.uid, "target": target})
+	state.orrery.from = false
+
+func orrery_view(state: Dictionary) -> Dictionary:
+	var orrery: Dictionary = state.orrery
+	var cards := []
+	for instance in orrery_shown(state):
+		var card := _played_card(state, instance).duplicate(true)
+		card.merge(instance.duplicate(true), true)
+		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		card["extra"] = orrery_extra(state, instance)
+		card["reachable"] = _orrery_reachable(state, instance) and _orrery_playable(instance)
+		cards.append(card)
+	var seen := orrery.duplicate(true)
+	seen.erase("from")
+	seen["cards"] = cards
+	seen["matched"] = orrery_matched(state)
+	seen["eclipse_ready"] = int(orrery.eclipses) > 0 and seen.matched
+	seen["reorder_cost"] = 0 if int(orrery.free_reorders) > 0 else (-1 if orrery.reordered or cards.size() < 2 else ORRERY_REORDER_COST)
+	return seen
+# --- The Mothbinder's Chrysalis (version 137) ----------------------------------------------------
+# The Chrysalis holds up to 3 wrapped cards. Once per turn the Mothbinder may pay 1 Energy to wrap an
+# Attack or Skill from the hand, and each Silk pays for one more wrap. A wrapped card ages 1 at the
+# start of each turn and may be hatched into the hand at any time in the turn: after 1 turn it is
+# Quick (costs 1 less), after 2 Heavy (50% more damage and Block), after 3 a Ghost (plays twice,
+# then exhausts). A Ghost hatches by itself. Hatched forms last the fight. Nets wrap an enemy's
+# attack instead, so it never happens, and it hatches as a Stolen Dream that deals the stolen damage.
+const CHRYSALIS_SLOTS := 3
+const CHRYSALIS_WRAP_COST := 1
+# The Chrysalis begins each fight holding this much Silk.
+const CHRYSALIS_START_SILK := 1
+const CHRYSALIS_FORMS := ["", "quick", "heavy", "ghost"]
+const STOLEN_DREAM := "stolenDream"
+const CHRYSALIS_MODS := ["restless", "swarm", "deep_sleep", "ghost_keep", "feast", "long_night", "puppeteer", "silkmother", "eater"]
+const CHRYSALIS_OPS := ["silk", "wrap_self", "head_start", "age", "hatch_oldest", "hatch_all", "block_wrapped", "attack_wrapped",
+	"attack_hatched", "if_hatched", "if_intent", "if_stolen", "net", "mod", "dream"]
+# Kinds whose amount a Heavy card raises by half, rounded up.
+const HEAVY_KINDS := ["attack", "area", "block"]
+const HEAVY_OPS := ["block_wrapped", "attack_wrapped", "attack_hatched", "dream"]
+
+static func new_chrysalis() -> Dictionary:
+	var chrysalis := {"slots": [], "silk": CHRYSALIS_START_SILK, "paid": false, "hatched": 0, "hatched_turn": 0, "stolen_turn": false,
+		"head_start": 0, "restless_used": false, "wrapping_self": false}
+	for mod in CHRYSALIS_MODS:
+		chrysalis[mod] = 0
+	return chrysalis
+
+# The form a card hatches into after waiting this many turns.
+static func hatch_form(age: int) -> String:
+	return CHRYSALIS_FORMS[clampi(age, 1, CHRYSALIS_FORMS.size() - 1)]
+
+static func heavy_amount(amount: int) -> int:
+	return (amount * 3 + 1) / 2
+
+static func _heavier(effects: Array) -> Array:
+	var raised := []
+	for effect in effects:
+		var copy: Dictionary = effect.duplicate(true)
+		if copy.kind in HEAVY_KINDS or (copy.kind == "chrysalis" and copy.op in HEAVY_OPS):
+			copy.amount = heavy_amount(int(copy.amount))
+			if copy.has("bonus"):
+				copy.bonus = heavy_amount(int(copy.bonus))
+		if copy.get("effects") is Array:
+			copy.effects = _heavier(copy.effects)
+		raised.append(copy)
+	return raised
+
+# A card with a hatched form or a stolen dream inside it. The form changes the card for the fight.
+func _hatched_card(instance: Dictionary) -> Dictionary:
+	var plain := instance.duplicate()
+	plain.erase("form")
+	plain.erase("dream")
+	var card: Dictionary = _card_of(plain).duplicate(true)
+	if instance.has("dream"):
+		card.effects[0].amount = int(instance.dream)
+		card.effects[0].text = "Deal %d damage" % int(instance.dream)
+	match instance.get("form", ""):
+		"quick":
+			card.cost = maxi(0, int(card.cost) - 1)
+		"heavy":
+			card.effects = _heavier(card.effects)
+			if card.has("effects") and instance.has("dream"):
+				card.effects[0].text = "Deal %d damage" % int(card.effects[0].amount)
+		"ghost":
+			card.exhaust = true
+	return card
+
+func _valid_chrysalis_effect(effect: Dictionary, status_names: Array, allow_conditional: bool) -> bool:
+	var op: Variant = effect.get("op")
+	if not op in CHRYSALIS_OPS or str(effect.get("text", "")).is_empty() or effect.amount > 40:
+		return false
+	match op:
+		"silk", "wrap_self", "head_start", "age", "hatch_oldest", "hatch_all", "dream":
+			return effect.amount > 0 and effect.amount <= 3 or (op == "dream" and effect.amount > 0)
+		"net":
+			return effect.amount > 0
+		"mod":
+			return effect.get("mod") in CHRYSALIS_MODS and effect.amount > 0
+		"block_wrapped", "attack_wrapped", "attack_hatched":
+			return _natural(effect.get("bonus"))
+		"if_hatched", "if_intent", "if_stolen":
+			return allow_conditional and effect.get("effects") is Array and not effect.effects.is_empty() \
+				and effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+	return false
+
+func _chrysalis_needs_target(effect: Dictionary, previous_type: String) -> bool:
+	if effect.op in ["attack_wrapped", "attack_hatched", "net", "if_intent", "dream"]:
+		return true
+	return effect.op in ["if_hatched", "if_stolen"] and _needs_target(effect.effects, previous_type)
+
+func _chrysalis_effect(state: Dictionary, effect: Dictionary, enemy_index: int) -> void:
+	var amount: int = effect.amount
+	var chrysalis: Dictionary = state.get("chrysalis", new_chrysalis())
+	match effect.op:
+		"dream":
+			# Dream Eater doubles a Stolen Dream; more copies do not stack.
+			var doubled: int = amount * (2 if int(chrysalis.eater) > 0 else 1)
+			_card_effect(state, {"kind": "attack", "amount": doubled}, enemy_index)
+		"block_wrapped":
+			_card_effect(state, {"kind": "block", "amount": amount + int(effect.bonus) * chrysalis.slots.size()}, enemy_index)
+		"attack_wrapped":
+			_card_effect(state, {"kind": "attack", "amount": amount + int(effect.bonus) * chrysalis.slots.size()}, enemy_index)
+		"attack_hatched":
+			_card_effect(state, {"kind": "attack", "amount": amount + int(effect.bonus) * int(chrysalis.hatched)}, enemy_index)
+		"if_hatched", "if_stolen", "if_intent":
+			var ready := false
+			match effect.op:
+				"if_hatched":
+					ready = int(chrysalis.hatched_turn) > 0
+				"if_stolen":
+					ready = chrysalis.stolen_turn
+				"if_intent":
+					ready = enemy_index >= 0 and _intends_attack(state, enemy_index)
+			if ready:
+				for bonus in effect.effects:
+					_card_effect(state, bonus, enemy_index)
+	if not state.has("chrysalis"):
+		# Only the Mothbinder has a Chrysalis. Elsewhere wraps, Silk and hatches do nothing.
+		return
+	match effect.op:
+		"silk":
+			chrysalis.silk += amount
+			_log(state, "chrysalis_silk", {"actor": state.player.name, "amount": amount, "silk": chrysalis.silk})
+		"wrap_self":
+			chrysalis.wrapping_self = true
+		"head_start":
+			chrysalis.head_start += amount
+		"age":
+			for slot in chrysalis.slots:
+				slot.age += amount
+			if not chrysalis.slots.is_empty():
+				_log(state, "chrysalis_age", {"actor": state.player.name, "amount": amount})
+		"hatch_oldest":
+			if not chrysalis.slots.is_empty():
+				_hatch(state, 0, "")
+		"hatch_all":
+			while not chrysalis.slots.is_empty() and state.result == null:
+				_hatch(state, 0, "ghost")
+		"net":
+			_net(state, enemy_index, amount)
+		"mod":
+			var stacked: int = int(chrysalis[effect.mod]) + amount
+			# Flags do not stack: two copies of these rares are no stronger than one.
+			if effect.mod in ["feast", "long_night", "eater"]:
+				stacked = 1
+			elif effect.mod == "puppeteer":
+				stacked = maxi(int(chrysalis.puppeteer), amount)
+			chrysalis[effect.mod] = stacked
+			_log(state, "chrysalis_mod", {"actor": state.player.name, "mod": effect.mod, "amount": stacked})
+
+func _intends_attack(state: Dictionary, index: int) -> bool:
+	var enemy: Dictionary = state.enemies[index]
+	return enemy.hp > 0 and not enemy.get("slumber", false) and _enemy_move(state, index).kind in ATTACK_MOVES
+
+# The damage an enemy's attack would deal as its intent shows it, or -1 when it is not attacking.
+func net_damage(state: Dictionary, index: int) -> int:
+	if index < 0 or index >= state.enemies.size() or not _intends_attack(state, index):
+		return -1
+	var enemy: Dictionary = state.enemies[index]
+	var player: Dictionary = state.player.duplicate(true)
+	_tick_duration(player)
+	var move := _enemy_move(state, index)
+	return _attack_value(int(move.get("amount", 0)), enemy, player) * int(move.get("hits", 1))
+
+func _net(state: Dictionary, index: int, cap: int) -> bool:
+	var chrysalis: Dictionary = state.chrysalis
+	var damage := net_damage(state, index)
+	if damage < 0 or damage > cap or chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+		return false
+	var enemy: Dictionary = state.enemies[index]
+	enemy["slumber"] = true
+	enemy["slumber_by"] = STOLEN_DREAM
+	var dream := _add_card(state, STOLEN_DREAM)
+	dream["dream"] = maxi(1, damage)
+	_wrap_instance(state, dream)
+	_log(state, "chrysalis_net", {"actor": state.player.name, "target": index, "enemy": enemy.name, "amount": damage})
+	return true
+
+func _wrap_instance(state: Dictionary, instance: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	var age: int = chrysalis.head_start
+	chrysalis.head_start = 0
+	chrysalis.slots.append({"instance": instance, "age": age})
+	_log(state, "chrysalis_wrap", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "age": age})
+
+func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	var slot: Dictionary = chrysalis.slots.pop_at(slot_index)
+	var instance: Dictionary = slot.instance
+	var form := forced if not forced.is_empty() else hatch_form(int(slot.age))
+	var stolen: bool = instance.card == STOLEN_DREAM
+	if stolen and int(chrysalis.feast) > 0:
+		form = "ghost"
+	# A card hatched again never loses the better form it already had.
+	if CHRYSALIS_FORMS.find(str(instance.get("form", ""))) > CHRYSALIS_FORMS.find(form):
+		form = instance.form
+	instance["form"] = form
+	var pile: Array = state.piles.hand if state.piles.hand.size() < HAND_LIMIT else state.piles.discard
+	pile.append(instance)
+	chrysalis.hatched += 1
+	chrysalis.hatched_turn += 1
+	if stolen:
+		chrysalis.stolen_turn = true
+	_log(state, "chrysalis_hatch", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "form": form})
+	if int(chrysalis.restless) > 0 and not chrysalis.restless_used:
+		chrysalis.restless_used = true
+		_draw(state, int(chrysalis.restless))
+	if int(chrysalis.swarm) > 0:
+		_hit_all(state, int(chrysalis.swarm))
+	_settle(state)
+
+# Whether a card in hand may be wrapped now, or why not.
+func _chrysalis_rejection(state: Dictionary, command: Dictionary) -> Variant:
+	if not state.has("chrysalis"):
+		return "Only the Mothbinder has a Chrysalis."
+	var chrysalis: Dictionary = state.chrysalis
+	if command.type == "hatch":
+		var slot: Variant = command.get("slot")
+		if not _natural(slot) or slot >= chrysalis.slots.size():
+			return "Choose a wrapped card."
+		if int(chrysalis.slots[slot].age) < 1:
+			return "A card wrapped this turn cannot hatch yet."
+		return null
+	var instance: Dictionary = {}
+	for item in state.piles.hand:
+		if item.uid == command.get("uid"):
+			instance = item
+	if instance.is_empty():
+		return "Card is no longer in hand."
+	var card := _card_of(instance)
+	if not card.type in ["attack", "skill"] or card.get("unplayable", false):
+		return "Only Attacks and Skills can be wrapped."
+	if chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+		return "The Chrysalis is full."
+	if int(chrysalis.silk) <= 0 and (chrysalis.paid or int(state.energy) < CHRYSALIS_WRAP_COST):
+		return "You already wrapped a card this turn." if chrysalis.paid else "Insufficient energy."
+	return null
+
+func _chrysalis_command(state: Dictionary, command: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	if command.type == "hatch":
+		_hatch(state, int(command.slot), "")
+		return
+	var hand: Array = state.piles.hand
+	var index := -1
+	for cursor in range(hand.size()):
+		if hand[cursor].uid == command.uid:
+			index = cursor
+	var instance: Dictionary = hand.pop_at(index)
+	instance.erase("free")
+	instance.erase("cut")
+	instance.erase("eager")
+	instance.erase("held")
+	if int(chrysalis.silk) > 0:
+		chrysalis.silk -= 1
+	else:
+		chrysalis.paid = true
+		state.energy -= CHRYSALIS_WRAP_COST
+	_wrap_instance(state, instance)
+	_settle(state)
+
+# A card that wraps itself goes to the Chrysalis instead of the discard pile when there is room.
+# A Ghost after Ghost Silk goes to the discard pile instead of exhausting.
+func _chrysalis_destination(state: Dictionary, instance: Dictionary, card: Dictionary, destination: String) -> String:
+	if not state.has("chrysalis"):
+		return destination
+	var chrysalis: Dictionary = state.chrysalis
+	var wrapping: bool = chrysalis.wrapping_self
+	chrysalis.wrapping_self = false
+	if destination == "exhaust" and instance.get("form", "") == "ghost" and int(chrysalis.ghost_keep) > 0 \
+			and not definitions[instance.card].get("exhaust", false):
+		chrysalis.ghost_keep -= 1
+		destination = "discard"
+	if wrapping and destination == "discard" and chrysalis.slots.size() < CHRYSALIS_SLOTS and state.result == null:
+		_wrap_instance(state, instance)
+		return "chrysalis"
+	return destination
+
+# How many more times a Ghost resolves after its first play.
+func _ghost_repeats(state: Dictionary, instance: Dictionary, card: Dictionary) -> int:
+	if instance.get("form", "") != "ghost" or card.type == "power":
+		return 0
+	return 2 if state.has("chrysalis") and int(state.chrysalis.long_night) > 0 else 1
+
+func _chrysalis_turn_start(state: Dictionary) -> void:
+	var chrysalis: Dictionary = state.chrysalis
+	chrysalis.paid = false
+	chrysalis.hatched_turn = 0
+	chrysalis.stolen_turn = false
+	chrysalis.restless_used = false
+	if int(chrysalis.silkmother) > 0:
+		chrysalis.silk += int(chrysalis.silkmother)
+	for slot in chrysalis.slots:
+		slot.age += 1
+	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty():
+		_gain_block(state, state.player, maxi(0, int(chrysalis.deep_sleep) * chrysalis.slots.size()))
+	# A Ghost hatches by itself.
+	var index := 0
+	while index < chrysalis.slots.size() and state.result == null:
+		if int(chrysalis.slots[index].age) >= CHRYSALIS_FORMS.size() - 1:
+			_hatch(state, index, "")
+		else:
+			index += 1
+	if int(chrysalis.puppeteer) > 0 and state.result == null:
+		var smallest := -1
+		for foe in range(state.enemies.size()):
+			var damage := net_damage(state, foe)
+			if damage >= 0 and damage <= int(chrysalis.puppeteer) and (smallest < 0 or damage < net_damage(state, smallest)):
+				smallest = foe
+		if smallest >= 0:
+			_net(state, smallest, int(chrysalis.puppeteer))
+
+func chrysalis_view(state: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = state.chrysalis
+	var shown := chrysalis.duplicate(true)
+	shown.erase("wrapping_self")
+	shown.slots = []
+	for slot in chrysalis.slots:
+		var card := _card_of(slot.instance)
+		shown.slots.append({"card": slot.instance.card, "name": card.name, "uid": slot.instance.uid, "age": slot.age,
+			"type": card.type, "cost": card.cost, "form": hatch_form(int(slot.age)) if int(slot.age) > 0 else "",
+			"dream": int(slot.instance.get("dream", 0)), "upgraded": slot.instance.upgraded})
+	shown["can_wrap"] = chrysalis.slots.size() < CHRYSALIS_SLOTS and (int(chrysalis.silk) > 0 \
+		or (not chrysalis.paid and int(state.energy) >= CHRYSALIS_WRAP_COST))
+	return shown

@@ -639,10 +639,10 @@ func _initialize() -> void:
 		and potion_shop.state.potions[0] == stocked_potion)
 	var removal_shop := Run.new(42)
 	_check("removal shop reachable", _reach_kind(removal_shop, "shop"))
-	var remove_index: int = removal_shop.state.deck.find("markTheSeam")
+	var remove_index: int = removal_shop.state.deck.find("hallowedWard")
 	var remove_size: int = removal_shop.state["deck"].size()
 	_check("shop removal accepts a unique card", removal_shop.shop_action("remove", remove_index).ok
-		and removal_shop.state.deck.size() == remove_size - 1 and not removal_shop.state.deck.has("markTheSeam"))
+		and removal_shop.state.deck.size() == remove_size - 1 and not removal_shop.state.deck.has("hallowedWard"))
 	var after_removal: Dictionary = removal_shop.state.duplicate(true)
 	_check("removal is once per visit and does not charge a second time",
 		not removal_shop.shop_action("remove", 0).ok and removal_shop.state == after_removal)

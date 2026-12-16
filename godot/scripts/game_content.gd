@@ -3,9 +3,13 @@ extends RefCounted
 
 const CardRevisions = preload("res://scripts/card_revisions.gd")
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
+const BellTowerCards = preload("res://scripts/bell_tower_cards.gd")
+const ChrysalisCards = preload("res://scripts/chrysalis_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
+const CrucibleCards = preload("res://scripts/crucible_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
+const OrreryCards = preload("res://scripts/orrery_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
 const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
 const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
@@ -116,18 +120,39 @@ static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 				_status("self", "strength", 3)]}}
 	}
 	starter.merge(BellkeeperCards.cards())
+	# The Bell (version 134) replaces every earlier Bellkeeper card in new runs. Old saves keep theirs.
+	for id in starter:
+		var owned: Dictionary = starter[id]
+		if not owned.has("character") and owned.type in ["attack", "skill", "power"] and not owned.get("combat_only", false):
+			owned["retired_in"] = Characters.BELL_TOWER_VERSION
+	starter.merge(BellTowerCards.cards())
 	var glasswright := GlasswrightCards.cards()
 	for id in glasswright:
 		glasswright[id]["character"] = Characters.GLASSWRIGHT
+		# The Crucible (version 135) replaces every earlier Glasswright card in new runs. Old saves keep theirs.
+		if glasswright[id].type in ["attack", "skill", "power"] and not glasswright[id].get("combat_only", false):
+			glasswright[id]["retired_in"] = Characters.GLASS_CRUCIBLE_VERSION
 	starter.merge(glasswright)
+	starter.merge(CrucibleCards.cards())
 	var mothbinder := MothbinderCards.cards()
 	for id in mothbinder:
 		mothbinder[id]["character"] = Characters.MOTHBINDER
+		# The Chrysalis (version 137) replaces every earlier Mothbinder card in new runs. Old saves keep theirs.
+		if mothbinder[id].type in ["attack", "skill", "power"] and not mothbinder[id].get("combat_only", false):
+			mothbinder[id]["retired_in"] = Characters.MOTH_CHRYSALIS_VERSION
 	starter.merge(mothbinder)
+	starter.merge(ChrysalisCards.cards())
 	var starreader := StarreaderCards.cards()
 	for id in starreader:
 		starreader[id]["character"] = Characters.STARREADER
+		# The Orrery (version 136) replaces every earlier Starreader card in new runs. Old saves keep theirs.
+		if starreader[id].type in ["attack", "skill", "power"] and not starreader[id].get("combat_only", false):
+			starreader[id]["retired_in"] = Characters.STAR_ORRERY_VERSION
 	starter.merge(starreader)
+	var orrery := OrreryCards.cards()
+	for id in orrery:
+		orrery[id]["character"] = Characters.STARREADER
+	starter.merge(orrery)
 	starter.merge(NeutralCards.cards())
 	return CardRevisions.apply(starter, version)
 
@@ -199,13 +224,17 @@ static func encounters() -> Dictionary:
 	return roster
 
 static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter := true,
-		ringfall_starter := true) -> Array:
+		ringfall_starter := true, version := 0) -> Array:
 	if character == Characters.GLASSWRIGHT:
-		return GlasswrightCards.starting_deck()
+		return CrucibleCards.starting_deck() if version >= Characters.GLASS_CRUCIBLE_VERSION else GlasswrightCards.starting_deck()
 	if character == Characters.MOTHBINDER:
+		if version >= Characters.MOTH_CHRYSALIS_VERSION:
+			return ChrysalisCards.starting_deck()
 		return MothbinderCards.starting_deck(tideworks_starter)
 	if character == Characters.STARREADER:
-		return StarreaderCards.starting_deck(ringfall_starter)
+		return OrreryCards.starting_deck() if version >= Characters.STAR_ORRERY_VERSION else StarreaderCards.starting_deck(ringfall_starter)
+	if version >= Characters.BELL_TOWER_VERSION:
+		return BellTowerCards.starting_deck()
 	return [
 		"bellHammer", "bellHammer", "bellHammer", "closeShutters", "closeShutters",
 		"hookAndBrace", "hushCloth", "markTheSeam", "tearTheClapper", "woundUp"
