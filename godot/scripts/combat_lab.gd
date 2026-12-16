@@ -1784,7 +1784,9 @@ func _render_hand(current: Dictionary) -> void:
 		old.queue_free()
 	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
-		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		# Blood Price (a boss relic) lets a card short of Energy be played for HP.
+		var playable: bool = not card.get("unplayable", false) and (card.cost <= current.energy or card.has("blood_price")) \
+			and current.result == null
 		if wrapping:
 			playable = rules.rejection(combat, {"type": "wrap", "uid": card.uid}) == null
 		var button := CombatCard.new()
@@ -1946,6 +1948,8 @@ func _render_hand(current: Dictionary) -> void:
 				button.tooltip_text = "%s ready\n" % ready + button.tooltip_text
 			if card.get("unplayable", false):
 				button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
+			elif card.has("blood_price"):
+				button.tooltip_text = "Blood Price: costs %d HP for the Energy you lack.\n" % card.blood_price + button.tooltip_text
 			elif card.cost > current.energy:
 				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))

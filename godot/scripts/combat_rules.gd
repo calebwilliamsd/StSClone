@@ -1039,6 +1039,11 @@ func _strip_block(state: Dictionary, index: int, amount: int) -> void:
 		_resolve_guard_break(state, index, enemy)
 
 func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
+	if state.has("bossRelics") and amount > 0 and not is_same(target, state.player):
+		# Shackle Mark (boss engine group): the hero takes Block an enemy would gain.
+		amount = BossRelics.EngineGroup.enemy_gain(self, state, "block", amount)
+		if amount <= 0:
+			return
 	target["block"] += amount
 	_log(state, "block", {"actor": target["name"], "amount": amount})
 	if amount >= 2 and not is_same(target, state.player) and state.player.hp > 0:
@@ -1052,6 +1057,11 @@ const REFLUX_KEYS := ["weak", "vulnerable", "poison", "scorch"]
 func _give_status(state: Dictionary, target: Dictionary, key: String, amount: int) -> void:
 	if target["hp"] == 0:
 		return
+	if state.has("bossRelics") and key == "strength" and amount > 0 and not is_same(target, state.player):
+		# Shackle Mark (boss engine group): the hero takes Strength an enemy would gain.
+		amount = BossRelics.EngineGroup.enemy_gain(self, state, "strength", amount)
+		if amount <= 0:
+			return
 	if key == "vulnerable" and amount > 0 and not is_same(target, state.player) and state.has("rules") and state.rules.has("tolling_hammer"):
 		# Tolling Hammer: Vulnerable you apply lasts a turn longer.
 		amount += 1
@@ -1585,6 +1595,9 @@ func _keep_set_block(state: Dictionary) -> void:
 	if not keel.is_empty() and int(state.player.block) >= 3:
 		_log(state, "relic", {"id": keel})
 		held_over += int(state.player.block) / 3
+	if state.has("bossRelics"):
+		# Second Skin (boss engine group) keeps all Block.
+		held_over += BossRelics.EngineGroup.kept_block(state)
 	var kept := mini(int(state.player.block), held_over)
 	state.player.block = kept
 	state.erase("setBlock")
@@ -3752,7 +3765,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 	var card := _card_of(instance)
 	if card.get("unplayable", false):
 		return "Unplayable."
-	if state["energy"] < card["cost"]:
+	if state["energy"] < card["cost"] and (not state.has("bossRelics") or BossRelics.EngineGroup.blood_cost(state, int(card.cost)) <= 0):
+		# Blood Price (boss engine group) pays missing Energy in HP.
 		return "Insufficient energy."
 	if _needs_target(card.effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
 		return "Select a living enemy."
@@ -3843,6 +3857,11 @@ func view(state: Dictionary) -> Dictionary:
 		var card := _played_card(state, instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		if state.has("bossRelics") and int(card.cost) > int(state.energy):
+			# Blood Price (boss engine group): the HP this card takes for the Energy missing.
+			var price := BossRelics.EngineGroup.blood_cost(state, int(card.cost))
+			if price > 0:
+				card["blood_price"] = price
 		for effect in card.effects:
 			if effect.kind == "return_discard":
 				var index := _last_discard_index(state.piles.discard, effect.card_type)

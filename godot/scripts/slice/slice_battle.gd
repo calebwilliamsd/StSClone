@@ -533,7 +533,8 @@ func _refresh_cards() -> void:
 		var item := _hand_card(uid)
 		if item.is_empty():
 			continue
-		var affordable: bool = int(item.cost) <= int(view.energy)
+		# Blood Price (a boss relic) pays the Energy a card lacks in HP.
+		var affordable: bool = int(item.cost) <= int(view.energy) or item.has("blood_price")
 		var legal := phase == "player" and _playable(item)
 		cards[uid].refresh(Text.describe(item, view.player, enemy, definitions), legal, affordable)
 
