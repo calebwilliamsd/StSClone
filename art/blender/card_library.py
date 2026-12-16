@@ -338,7 +338,7 @@ STARREADER = {
     "starMorningEdge": r("a", k(sun, half=True), k(knife, mat="gold", angle=1.1, at=(-.6, -.8, 1.2))),
     "starKeptPromise": r("s", sky, k(rings, n=1, at=(-.3, 0, 1.2), first=.55, mat="gold_glow"), k(rings, n=1, at=(.3, -.1, 1.2), first=.55, mat="blue_glow")),
     "starHush": r("s", k(smoke, color="#4c4860", n=20, spread=1.2), k(shield, mat="coal", size=.85, at=(0, -.5, 1.2)), k(motes, mat="ember", n=16)),
-    "starReckoning": r("a", sky, k(star, points=12, mat="hot", inner=.5), k(slash, size=1.5), k(slash, size=1.5, angle=2.4)),
+    "starReckoning": r("a", sky, k(orrery, n=3), k(slash, size=1.6, at=(.2, -.7, 1.2)), k(slash, size=1.1, angle=-.5, mat="gold_glow")),
     "starDawnkeeper": r("p", k(sun, half=True), k(lantern, at=(0, -.5, .9), size=.8)),
     "starAnsweredCall": r("s", sky, seal, k(star, at=(0, -.5, 2.0), r=.3)),
     "starConjunction": r("p", campfire, k(star, at=(0, .2, 2.0), r=.4, mat="gold_glow"), sky),

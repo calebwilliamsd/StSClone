@@ -204,10 +204,25 @@ def flames(s, at=(0, 0, .1), n=9, height=1.0, spread=.5, mat=None):
 
 
 def smoke(s, at=(0, .2, 1.4), n=14, color="#6a6270", spread=.8, size=.3):
-    s.m["smoke" + color] = lib.material("Smoke" + color, color, 1.0)
-    for _ in range(n):
-        where = (at[0] + s.u(-spread, spread), at[1] + s.u(-.3, .3), at[2] + s.u(-spread, spread) * .6)
-        lib.displace(ball(s, size * s.u(.5, 1.1), "smoke" + color, where, segments=16), .12, .3)
+    """Soft puffs that thin out towards their edges and overlap into one cloud."""
+    name = "smoke" + color
+    if name not in s.m:
+        mat = s.m[name] = lib.material("Smoke" + color, color, 1.0)
+        tree = mat.node_tree
+        shader = tree.nodes["Principled BSDF"]
+        facing, ramp = tree.nodes.new("ShaderNodeLayerWeight"), tree.nodes.new("ShaderNodeValToRGB")
+        facing.inputs["Blend"].default_value = .5
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = .12, .78
+        ramp.color_ramp.elements[0].color = (.42, .42, .42, 1)
+        ramp.color_ramp.elements[1].color = (0, 0, 0, 1)
+        tree.links.new(facing.outputs["Facing"], ramp.inputs[0])
+        tree.links.new(ramp.outputs[0], shader.inputs["Alpha"])
+        shader.inputs["Specular IOR Level"].default_value = 0
+        shader.inputs["Emission Color"].default_value = (*lib.srgb(color), 1)
+        shader.inputs["Emission Strength"].default_value = .25
+    for _ in range(n * 3):
+        where = (at[0] + s.u(-spread, spread) * 1.1, at[1] + s.u(-.4, .4), at[2] + s.u(-spread, spread) * .65)
+        ball(s, size * s.u(.8, 2.0), name, where, (1.2, 1, .85), (0, s.u(-.4, .4), 0), 24)
 
 
 def bolts(s, n=3, mat="spark"):
@@ -526,11 +541,40 @@ def stitches(s, n=7, mat="glow"):
         tube(s, [(x - .13, -.02, z - .15), (x, -.1, z), (x + .13, -.02, z + .17)], [.02, .03, .02], mat, 6)
 
 
+def cloth(s, size, mat, at, folds=3.0, deep=.12, hang=.0, pinned=False):
+    """A sheet with soft running folds. A pinned sheet stays flat at its left edge, like a flag."""
+    across, down = 48, 24
+    phase = s.u(0, 6)
+    points, faces = [], []
+    for row in range(down + 1):
+        v = row / down
+        for col in range(across + 1):
+            h = col / across
+            loose = min(1.0, h * 2.5) if pinned else 1.0
+            wave = math.sin(h * folds * math.tau + phase + v * 1.6) + .35 * math.sin(h * folds * 2.3 * math.tau + v * 3)
+            x = (h - .5) * size[0]
+            z = (.5 - v) * size[1] - hang * math.sin(h * math.pi) * (.4 + v) + .03 * wave * loose
+            points.append((x, wave * deep * loose * (.35 + .65 * v), z))
+    for row in range(down):
+        for col in range(across):
+            a = row * (across + 1) + col
+            faces.append((a, a + 1, a + across + 2, a + across + 1))
+    mesh = bpy.data.meshes.new(s.name("Cloth"))
+    mesh.from_pydata(points, [], faces)
+    for face in mesh.polygons:
+        face.use_smooth = True
+    mesh.materials.append(s.m[mat])
+    o = bpy.data.objects.new(mesh.name, mesh)
+    o.location = at
+    bpy.context.collection.objects.link(o)
+    lib.solidify(o, .02)
+    return o
+
+
 def silk(s, n=3, mat="silk"):
     for i in range(n):
-        o = box(s, (3.4, .03, 1.9), mat if i % 2 == 0 else "violet", (s.u(-.2, .2), .6 - i * .35, 1.35 - i * .22), (0, s.u(-.1, .1), 0), 0)
-        lib.subdivide(o, 4)
-        lib.displace(o, .5, .7)
+        o = cloth(s, (4.4, 1.3), mat if i % 2 == 0 else "violet", (s.u(-.2, .2), .7 - i * .45, 1.85 - i * .5), 2.4 + i * .5, .16, .25)
+        o.rotation_euler = (0, s.u(-.12, .12), 0)
 
 
 def web(s, at=(0, .1, 1.2), r=1.3, mat="silk", n=10):
@@ -828,10 +872,8 @@ def waystone(s):
 def banner(s, mat="red"):
     tube(s, [(-.7, 0, 0), (-.7, 0, 2.8)], [.06, .05], "wood", 10)
     ball(s, .12, "gold", (-.7, 0, 2.6))
-    o = box(s, (1.8, .03, 1.2), mat, (.25, 0, 1.75), bevel=0)
-    lib.subdivide(o, 4)
-    lib.displace(o, .4, .8)
-    star(s, (.25, -.28, 1.75), .36, 8, "gold", .04)
+    cloth(s, (1.8, 1.2), mat, (.22, 0, 1.75), 1.4, .12, pinned=True)
+    star(s, (.2, -.2, 1.75), .36, 8, "gold", .04)
 
 
 def road(s):

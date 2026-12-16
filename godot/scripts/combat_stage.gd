@@ -197,6 +197,7 @@ var reduced_motion := false
 var elapsed := 0.0
 var presentation_revision := 0
 var cinematic := false
+var behind_interface := false
 var atmosphere_added := false
 var slice_models := SliceModels.available()
 var camera_home: Transform3D
@@ -2354,6 +2355,28 @@ func use_cinematic_frame() -> void:
 	vault_environment.tonemap_exposure = 1.08
 	_add_atmosphere()
 
+## Frames the fight behind a full-screen interface: feet stay above the hand
+## and the tallest head stays below the top bar with room for its planned move.
+func use_battle_frame() -> void:
+	use_cinematic_frame()
+	behind_interface = true
+
+const FEET_AT := 0.625
+const HEAD_AT := 0.262
+
+func _fit_battle_frame() -> Transform3D:
+	var tallest := 2.5
+	var widest := 3.2
+	for actor in home:
+		if is_instance_valid(actor):
+			tallest = maxf(tallest, float(home[actor].height))
+			widest = maxf(widest, absf(home[actor].position.x) + 0.8)
+	var foot := camera_home.affine_inverse() * Vector3(0.0, 0.0, 0.2)
+	var aspect := size.x / maxf(size.y, 1.0)
+	var tall := maxf(tallest / (FEET_AT - HEAD_AT), widest * 2.0 / maxf(aspect, 0.5))
+	camera.fov = clampf(rad_to_deg(2.0 * atan(tall * 0.5 / -foot.z)), 20.0, 60.0)
+	return camera_home.translated_local(Vector3(0.0, foot.y + (FEET_AT - 0.5) * tall, 0.0))
+
 func _add_atmosphere() -> void:
 	if atmosphere_added:
 		return
@@ -2454,7 +2477,8 @@ func _update_cinematic_camera(delta: float) -> void:
 		drift = Vector3.ZERO
 	if not cinematic:
 		camera.fov = _fitted_fov()
-	var transform := camera_home.translated_local(Vector3(0.0, dolly * 0.9, dolly * 4.2) + wobble + drift)
+	var frame := _fit_battle_frame() if behind_interface else camera_home
+	var transform := frame.translated_local(Vector3(0.0, dolly * 0.9, dolly * 4.2) + wobble + drift)
 	camera.transform = transform.rotated_local(Vector3.FORWARD, tilt)
 
 # Moves in on small foes but always keeps every fighter and the tallest head in view.

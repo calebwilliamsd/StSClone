@@ -37,8 +37,13 @@ static var _art_cache := {}
 static func art_for(card_id: String) -> Texture2D:
 	if _art_cache.has(card_id):
 		return _art_cache[card_id]
-	var path := ART_DIRECTORY + card_id + ".png"
-	var texture: Texture2D = load(path) if ResourceLoader.exists(path) else _fallback_art(card_id)
+	var texture: Texture2D
+	for extension in [".png", ".jpg"]:
+		if ResourceLoader.exists(ART_DIRECTORY + card_id + extension):
+			texture = load(ART_DIRECTORY + card_id + extension)
+			break
+	if texture == null:
+		texture = _fallback_art(card_id)
 	_art_cache[card_id] = texture
 	return texture
 

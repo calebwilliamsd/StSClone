@@ -28,6 +28,8 @@ class Symbol extends Control:
 		draw_arc(at, r, 0, TAU, 40, tint.lightened(0.1), 1.5, true)
 		RouteNode.draw_symbol(self, kind, at, r * 0.58, Color("#fff3da"), tint.darkened(0.6))
 
+## Leaves out the line about keys when the panel is short of space.
+var brief := false
 var legend: GridContainer
 var card: VBoxContainer
 var emblem: Symbol
@@ -97,7 +99,7 @@ func _text(value: String, font_size: int, color: Color) -> Label:
 ## Shows one room, or the legend when `room` is empty.
 func describe(room: Dictionary, rooms: Dictionary, boss_name: String, tile: Control) -> void:
 	legend.visible = room.is_empty()
-	keys.visible = room.is_empty()
+	keys.visible = room.is_empty() and not brief
 	card.visible = not room.is_empty()
 	if room.is_empty():
 		return

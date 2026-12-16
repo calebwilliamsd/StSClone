@@ -30,6 +30,7 @@ func _verify_cards() -> void:
 	var crowded: Array[String] = []
 	var small := 0
 	var total := 0
+	var pictured := 0
 	for id in rules.definitions:
 		for upgraded in [false, true]:
 			if upgraded and not rules.definitions[id].has("upgrade"):
@@ -41,19 +42,18 @@ func _verify_cards() -> void:
 			root.add_child(button)
 			button.size = button.custom_minimum_size
 			await process_frame
-			var box: Control = button.face.get_child(0)
-			var heading: Label = box.get_child(1)
-			var body: Label = box.get_child(2)
-			var last: Control = box.get_child(box.get_child_count() - 1)
-			var trim: float = button.custom_minimum_size.y - 7
+			var heading: Label = button.heading
+			var name_width: float = heading.label_settings.font.get_string_size(heading.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				heading.label_settings.font_size).x
 			total += 1
-			small += int(body.get_theme_font_size("font_size") < 16)
-			if button._wrapped_height(body) > body.size.y + 0.5 or box.position.y + last.position.y + last.size.y > trim \
-					or heading.get_line_count() > 2:
-				crowded.append(card.name)
+			small += int(button.body_font < 15)
+			if button.body.position.y + button.body.get_content_height() > CombatCard.NATIVE.y - 12 or name_width > heading.size.x:
+				crowded.append("%s (%d px, name %d px)" % [card.name, button.body.get_content_height(), name_width])
+			pictured += int(ResourceLoader.exists("res://assets/slice/art/%s.jpg" % id) or ResourceLoader.exists("res://assets/slice/art/%s.png" % id))
 			button.free()
-	_check("every card's text stays above the bottom trim: %s" % ", ".join(crowded), total > 400 and crowded.is_empty())
-	_check("most cards keep the full text size", small * 5 < total)
+	_check("every card's text stays inside its panel: %s" % ", ".join(crowded), total > 400 and crowded.is_empty())
+	_check("most cards keep a large text size", small * 5 < total)
+	_check("every card has its own picture", pictured == total)
 
 func _verify_captions() -> void:
 	var stage := Stage.new()

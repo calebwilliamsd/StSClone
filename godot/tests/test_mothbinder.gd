@@ -1090,11 +1090,14 @@ func _exercise_screen() -> void:
 	screen.character_picker.select(index)
 	screen.character_picker.item_selected.emit(index)
 	screen._show_deck()
-	var deck_text: String = screen.deck_list.get_parsed_text()
+	var shown := {}
+	for holder in screen.browser.grid.get_children():
+		shown[holder.get_child(0).heading.text] = holder
 	_check("deck viewer shows counts, duplicates and Follow rules",
-		"Attacks · 5" in deck_text and "Skills · 5" in deck_text and "Silk Screen ×2" in deck_text
-		and "Pinwheel" in deck_text and "Follow Attack" in deck_text)
-	screen.deck_dialog.hide()
+		"5 Attacks" in screen.browser.note.text and "5 Skills" in screen.browser.note.text and shown.has("Silk Screen")
+		and shown["Silk Screen"].get_child_count() > 1 and shown["Silk Screen"].get_child(1).text == "×2"
+		and shown.has("Pinwheel") and "Follow Attack" in shown["Pinwheel"].get_child(0).tooltip_text)
+	screen.browser.close()
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle

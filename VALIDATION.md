@@ -2,6 +2,18 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 16, 2026 — Production interface and illustrated cards
+
+- No rules, balance, cards or save version changed.
+- Every screen was photographed before and after at 1440×900 with the new `tests/ui_gallery.gd`: title, how to play, library, map, rest, merchant, event, treasure, rewards, boss reward, defeat, deck, card removal, potions, records, settings, pause and a fight. The main screens were also inspected at 900×700, at 1152×720 and at the 150% interface size.
+- New `test_room_layout.gd` lays out seven rooms at 108 window sizes each, 756 in all, and checks that the panel stays inside the window. It was written after the new rest site crashed the game at certain window heights: the scroll bar appeared and disappeared without end. The test crashes on that code and passes on the repair.
+- At the 150% interface size the first versions hid enemy health behind the hand, ran the Settings window off the screen and cut off the map panel. All three were repaired and inspected again.
+- `test_combat_display.gd` checks that every campaign card fits its frame and has its own picture. The deck check in `test_mothbinder.gd` now reads the card view that replaced the text list.
+- All 36 suites pass on the finished code.
+- The exported Windows game opened on the new title screen in a separate test profile. The same packaged files, loaded with the editor build of the engine, resumed a saved fight. The exported game itself was not played through by hand.
+- `tests/showcase_3d.gd`, a recording script outside the test suites, still measures parts of the old fight layout and was not updated or run.
+- No independent review or human playtest of this pass has been done.
+
 ## December 15, 2026 — Visual pass: models, movement, rooms and the route map
 
 - No rules, balance, cards or save version changed.

@@ -56,6 +56,7 @@ func _build() -> void:
 		ui_scale.add_item("%d%%" % roundi(value * 100))
 	ui_scale.item_selected.connect(func(index: int): _change("ui_scale", Settings.UI_SCALES[index]))
 	scale_note = Label.new()
+	scale_note.custom_minimum_size.x = 440
 	scale_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scale_note.add_theme_font_size_override("font_size", 13)
 	scale_note.modulate = Color(1, 1, 1, 0.75)
@@ -70,17 +71,23 @@ func _build() -> void:
 	reduced_motion.toggled.connect(func(value: bool): _change("reduced_motion", value))
 	column.add_child(reduced_motion)
 	for key in Settings.VOLUME_KEYS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		column.add_child(row)
 		var label := Label.new()
-		column.add_child(label)
+		label.custom_minimum_size.x = 210
+		row.add_child(label)
 		volume_labels[key] = label
 		var slider := HSlider.new()
 		slider.min_value = 0
 		slider.max_value = 100
 		slider.step = 5
-		slider.custom_minimum_size = Vector2(380, 24)
+		slider.custom_minimum_size = Vector2(230, 24)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.accessibility_name = tr(VOLUME_NAMES[key])
 		slider.value_changed.connect(func(value: float): _change(key, roundi(value)))
-		column.add_child(slider)
+		row.add_child(slider)
 		volumes[key] = slider
 	_build_controls(column)
 	var restore := Button.new()
@@ -97,9 +104,6 @@ func _build() -> void:
 
 # Keys and controller buttons have their own window, opened from here.
 func _build_controls(column: VBoxContainer) -> void:
-	var heading := Label.new()
-	heading.text = "Controls"
-	column.add_child(heading)
 	var open_controls := Button.new()
 	open_controls.text = "Keys and controller…"
 	open_controls.tooltip_text = "Rebind each action to another key or controller button."
@@ -181,4 +185,5 @@ func _commit(display: bool) -> void:
 func open() -> void:
 	settings = Settings.load_from(settings_path)
 	_show_values()
+	reset_size()
 	popup_centered()

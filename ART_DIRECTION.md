@@ -98,6 +98,19 @@ Moving parts keep the names the stage already used, so fight cues such as seals,
 
 The route map (`route_map.gd`, `route_node.gd`, `route_guide.gd`) draws its own symbols, paths and act backdrops in code.
 
+### Interface, card pictures and relic icons (December 16, 2026)
+
+Campaign cards use the vertical slice's card frame with a rendered picture for every card. Panels and buttons are bronze over dark lacquer, with ember orange kept for the action a screen wants next.
+
+All of it is original and made by scripts in this repository, with no outside pictures, models, icon packs or fonts added:
+
+- `art/blender/card_library.py` and `card_motifs.py` render the card pictures in `godot/assets/slice/art/`.
+- `art/blender/relic_library.py` renders one icon for each of the 298 relics into `godot/assets/ui/relics/`.
+- `art/blender/room_library.py` renders the room pictures, character portraits and title cover in `godot/assets/ui/rooms/`, using the same motifs and the game's own character models.
+- `art/ui/make_ui.py` computes the panel, button, switch and slider textures in `godot/assets/ui/`. `godot/tools/build_theme.gd` turns them into `theme.tres`, which every screen uses.
+
+Potions are drawn in code by `potion_art.gd`. Lettering uses fonts already installed on the player's PC, as in the vertical slice.
+
 ### Vertical slice assets
 
 The slice's Bellkeeper and Drowned Carillon are original models built by `art/blender/characters.py` in Blender 5.3.1 (official build, checksum verified) and exported to `godot/assets/slice/models/`. The 15 card illustrations are original Cycles renders of scenes built in `art/blender/card_art.py`, finished with Blender's Kuwahara filter and saved to `godot/assets/slice/art/`. Rebuild both with `blender -b --factory-startup -P <script> -- <output dir>`. No external models, textures or references were used.

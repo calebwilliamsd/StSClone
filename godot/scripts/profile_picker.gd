@@ -31,7 +31,7 @@ func _init(chosen := 1) -> void:
 		var button := Button.new()
 		button.toggle_mode = true
 		button.button_group = group
-		button.custom_minimum_size = Vector2(184, 84)
+		button.custom_minimum_size = Vector2(146, 80)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.add_theme_font_size_override("font_size", 14)
 		button.pressed.connect(choose.bind(index))
@@ -39,8 +39,9 @@ func _init(chosen := 1) -> void:
 		slot_buttons.append(button)
 	delete_button = Button.new()
 	delete_button.text = tr("PROFILE_DELETE")
+	delete_button.theme_type_variation = "QuietButton"
 	delete_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	delete_button.custom_minimum_size = Vector2(170, 34)
+	delete_button.custom_minimum_size = Vector2(170, 28)
 	delete_button.add_theme_font_size_override("font_size", 14)
 	delete_button.pressed.connect(ask_delete)
 	add_child(delete_button)

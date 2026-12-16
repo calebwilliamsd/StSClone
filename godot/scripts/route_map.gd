@@ -73,6 +73,8 @@ var legal: Array = []
 var hovered := ""
 var clock := 0.0
 var radius := 22.0
+## Width kept clear at the right for the panel that explains the route.
+var side_room := 0.0
 var backdrop: ColorRect
 var paint: ShaderMaterial
 
@@ -157,6 +159,7 @@ func arrange() -> void:
 		return
 	paint.set_shader_parameter("extent", size)
 	var floors: Array = run.state.map
+	var wide := size.x - side_room
 	var crown := 34.0
 	var row := (size.y - 26.0 - crown) / floors.size()
 	radius = clampf(row * 0.31, 17.0, 27.0)
@@ -165,9 +168,9 @@ func arrange() -> void:
 		for room in floors[index]:
 			var seed := hash("%s/%d" % [room.id, run.state.act])
 			var sway := Vector2((seed % 101) / 50.0 - 1.0, ((seed / 101) % 101) / 50.0 - 1.0)
-			var at := Vector2(left + (size.x - left) * (room.lane + 0.42) / 3.0, size.y - 13.0 - row * (index + 0.5))
+			var at := Vector2(left + (wide - left) * (room.lane + 0.42) / 3.0, size.y - 13.0 - row * (index + 0.5))
 			if floors[index].size() > 1:
-				at += sway * Vector2(minf(22.0, size.x * 0.028), row * 0.07)
+				at += sway * Vector2(minf(34.0, wide * 0.028), row * 0.07)
 			var disc := radius
 			if room.kind == "boss":
 				disc = radius * 1.5
@@ -259,7 +262,7 @@ func _draw() -> void:
 		var row := (size.y - 60.0) / floors.size()
 		var y := size.y - 13.0 - row * (index + 0.5)
 		var here: bool = not state.current.is_empty() and str(state.current).begins_with("f%d-" % index)
-		draw_line(Vector2(34, y), Vector2(size.x - 12, y), Color(1, 1, 1, 0.035), 1.0)
+		draw_line(Vector2(34, y), Vector2(size.x - side_room - 12, y), Color(1, 1, 1, 0.035), 1.0)
 		draw_string(font, Vector2(11, y + 5), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
 			LIT if here else Color(1, 1, 1, 0.34))
 	var taken := {}

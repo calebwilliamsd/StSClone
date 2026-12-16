@@ -80,8 +80,51 @@ static func intent(canvas: CanvasItem, kind: String, center: Vector2, size: floa
 			buff(canvas, center, size)
 		"stunned":
 			stunned(canvas, center, size)
+		"debuff":
+			debuff(canvas, center, size)
+		"bomb":
+			bomb(canvas, center, size)
+		"asleep":
+			asleep(canvas, center, size)
 		_:
 			unknown(canvas, center, size)
+
+static func debuff(canvas: CanvasItem, center: Vector2, size: float) -> void:
+	var s := size / 64.0
+	canvas.draw_circle(center, 24.0 * s, LINE)
+	canvas.draw_circle(center, 22.0 * s, Color("#4a2a66"))
+	canvas.draw_arc(center, 19.0 * s, 0, TAU, 40, Color("#8e5cc0"), 2.0 * s, true)
+	var points := PackedVector2Array([Vector2(0, 17), Vector2(14, 0), Vector2(5, 0), Vector2(5, -15),
+		Vector2(-5, -15), Vector2(-5, 0), Vector2(-14, 0)])
+	for i in range(points.size()):
+		points[i] = center + points[i] * s
+	_poly(canvas, points, Style.DEBUFF)
+
+static func bomb(canvas: CanvasItem, center: Vector2, size: float) -> void:
+	var s := size / 64.0
+	canvas.draw_circle(center + Vector2(0, 5) * s, 20.0 * s, LINE)
+	canvas.draw_circle(center + Vector2(0, 5) * s, 18.0 * s, Color("#454a5c"))
+	canvas.draw_circle(center + Vector2(-6, -1) * s, 5.0 * s, Color(1, 1, 1, 0.35))
+	canvas.draw_rect(Rect2(center + Vector2(-5, -19) * s, Vector2(10, 7) * s), Color("#c79a52"))
+	canvas.draw_arc(center + Vector2(9, -19) * s, 9.0 * s, PI, TAU * 0.92, 12, Color("#d8c49a"), 2.5 * s, true)
+	canvas.draw_circle(center + Vector2(18, -22) * s, 6.0 * s, Color("#ff8a3d"))
+	canvas.draw_circle(center + Vector2(18, -22) * s, 3.0 * s, Color("#fff0b0"))
+
+static func asleep(canvas: CanvasItem, center: Vector2, size: float) -> void:
+	var font := Style.font("title")
+	for mark in [[-0.30, 0.30, 0.36], [0.0, 0.08, 0.46], [0.30, -0.18, 0.58]]:
+		var point := center + Vector2(mark[0] - 0.14, mark[1] + 0.10) * size
+		canvas.draw_string_outline(font, point, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(size * mark[2]), 6, LINE)
+		canvas.draw_string(font, point, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(size * mark[2]), Color("#b9c8ff"))
+
+static func flame(canvas: CanvasItem, center: Vector2, size: float, tint := Color("#ff8a3d")) -> void:
+	var s := size / 64.0
+	for layer in [[1.0, tint], [0.56, Color("#ffd98a")]]:
+		var points := PackedVector2Array()
+		for spot in [Vector2(0, -26), Vector2(9, -12), Vector2(17, 2), Vector2(16, 14), Vector2(8, 23), Vector2(0, 25),
+				Vector2(-8, 23), Vector2(-16, 14), Vector2(-15, 1), Vector2(-8, -5), Vector2(-5, -14)]:
+			points.append(center + (spot * layer[0] + Vector2(0, (1.0 - layer[0]) * 20.0)) * s)
+		_poly(canvas, points, layer[1], layer[0] == 1.0, 2.0 * s)
 
 static func heart(canvas: CanvasItem, center: Vector2, size: float) -> void:
 	var points := PackedVector2Array()
@@ -122,6 +165,9 @@ static func status(canvas: CanvasItem, key: String, center: Vector2, size: float
 		"poison":
 			canvas.draw_circle(center, 13.0 * s, Color("#245a2a"))
 			canvas.draw_circle(center + Vector2(0, 2) * s, 7.0 * s, Style.POISON)
+		"scorch":
+			canvas.draw_circle(center, 13.0 * s, Color("#5c2412"))
+			flame(canvas, center, size * 0.8)
 		_:
 			canvas.draw_circle(center, 13.0 * s, Color("#4a4a4a"))
 

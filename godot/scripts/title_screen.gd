@@ -15,7 +15,8 @@ const ProfilePicker = preload("res://scripts/profile_picker.gd")
 const HowToPlay = preload("res://scripts/how_to_play.gd")
 const LibraryScreen = preload("res://scripts/library_screen.gd")
 const ACT_SCENE := "res://scenes/act_screen.tscn"
-const GOLD := Color("#edcf9b")
+const Style = preload("res://scripts/slice/slice_style.gd")
+const COVER = preload("res://assets/ui/rooms/title.jpg")
 const CREDITS := """[center][font_size=26][color=#edcf9b]Bellwrought[/color][/font_size]
 
 A deckbuilding climb through drowned bell towers.
@@ -61,35 +62,40 @@ func _ready() -> void:
 	refresh()
 	Music.request("title")
 
+# The cover fills the window. Its figures stand at the right, so wide and
+# narrow windows both keep that side and crop the left, under the menu.
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#141926"))
-	var middle := size * Vector2(0.5, 0.34)
-	for ring in range(5):
-		draw_arc(middle, 150.0 + ring * 70.0, 0.0, TAU, 96, Color(0.93, 0.81, 0.61, 0.06 - ring * 0.01), 2.0)
+	var art := Vector2(COVER.get_size())
+	var grown := maxf(size.x / art.x, size.y / art.y)
+	var shown := art * grown
+	draw_texture_rect(COVER, Rect2(Vector2(size.x - shown.x, (size.y - shown.y) * 0.4), shown), false)
+	var edge := minf(size.x, 820.0)
+	var dark := Color(0.03, 0.035, 0.06, 0.93)
+	var clear := Color(0.03, 0.035, 0.06, 0.0)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(edge * 0.45, 0), Vector2(edge * 0.45, size.y), Vector2(0, size.y)]),
+		PackedColorArray([dark, Color(dark, 0.84), Color(dark, 0.84), dark]))
+	draw_polygon(PackedVector2Array([Vector2(edge * 0.45, 0), Vector2(edge, 0), Vector2(edge, size.y), Vector2(edge * 0.45, size.y)]),
+		PackedColorArray([Color(dark, 0.84), clear, clear, Color(dark, 0.84)]))
 
 func _build() -> void:
 	resized.connect(queue_redraw)
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	center.offset_left = 34
+	center.offset_right = 494
 	add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 9)
 	column.custom_minimum_size.x = 340
 	center.add_child(column)
-	var name_label := Label.new()
-	name_label.text = "Bellwrought"
+	var name_label := Style.label("Bellwrought", "title", 72, Style.GOLD, 16)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 64)
-	name_label.add_theme_color_override("font_color", GOLD)
 	column.add_child(name_label)
-	var tagline := Label.new()
-	tagline.text = tr("TITLE_TAGLINE")
+	var tagline := Style.label(tr("TITLE_TAGLINE"), "body", 18, Color("#e0d3ba"), 6)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.add_theme_font_size_override("font_size", 17)
-	tagline.add_theme_color_override("font_color", Color("#c9bda5"))
 	column.add_child(tagline)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 22
+	gap.custom_minimum_size.y = 10
 	column.add_child(gap)
 	profile_picker = ProfilePicker.new(Profiles.active)
 	profile_picker.slot_chosen.connect(_choose_profile)
@@ -101,7 +107,9 @@ func _build() -> void:
 			["quit", "TITLE_QUIT", _quit]]:
 		var button := Button.new()
 		button.text = tr(entry[1])
-		button.custom_minimum_size = Vector2(340, 50)
+		button.custom_minimum_size = Vector2(330, 48)
+		if entry[0] in ["continue", "new"]:
+			button.theme_type_variation = "EmberButton"
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		button.add_theme_font_size_override("font_size", 20)
 		button.pressed.connect(entry[2])
@@ -152,6 +160,8 @@ func refresh() -> void:
 	var summary := saved_run_summary(save_path)
 	buttons["continue"].visible = not summary.is_empty()
 	saved_note.visible = buttons["continue"].visible
+	# Only the likeliest choice is lit.
+	buttons["new"].theme_type_variation = "" if buttons["continue"].visible else "EmberButton"
 	saved_note.text = summary
 	(buttons["continue"] if buttons["continue"].visible else buttons["new"]).grab_focus.call_deferred()
 

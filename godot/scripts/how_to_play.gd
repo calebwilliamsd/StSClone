@@ -3,6 +3,9 @@ extends AcceptDialog
 # A short guide in a few pages, opened from the title screen, the pause menu
 # and the first-run hint. Back and Next turn the pages; Close leaves.
 
+const Style = preload("res://scripts/slice/slice_style.gd")
+# The picture above each page, from the room pictures.
+const PICTURES := ["act_break", "reward", "event2", "treasure", "rest0", "event6", "victory"]
 const PAGES := [
 	{"title": "The climb", "text": """Pick a character and climb three acts: the Tideworks, Kilnward and the Mute Belfry.
 
@@ -60,6 +63,7 @@ The Library on the title screen and in the pause menu lists every card, relic, p
 ]
 
 var page := 0
+var picture: TextureRect
 var heading: Label
 var body: RichTextLabel
 var page_label: Label
@@ -70,18 +74,21 @@ func _init() -> void:
 	title = "How to play"
 	ok_button_text = "Close"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	min_size = Vector2i(640, 540)
+	min_size = Vector2i(700, 620)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	add_child(column)
-	heading = Label.new()
-	heading.add_theme_font_size_override("font_size", 24)
-	heading.add_theme_color_override("font_color", Color("#edcf9b"))
+	picture = TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.custom_minimum_size = Vector2(660, 130)
+	column.add_child(picture)
+	heading = Style.label("", "title", 26, Style.GOLD, 6)
 	column.add_child(heading)
 	body = RichTextLabel.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.custom_minimum_size = Vector2(600, 390)
-	body.add_theme_font_size_override("normal_font_size", 16)
+	body.custom_minimum_size = Vector2(660, 330)
+	body.add_theme_font_size_override("normal_font_size", 17)
 	column.add_child(body)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -113,6 +120,7 @@ func page_count() -> int:
 func show_page(index: int) -> void:
 	page = clampi(index, 0, PAGES.size() - 1)
 	heading.text = PAGES[page].title
+	picture.texture = load("res://assets/ui/rooms/%s.jpg" % PICTURES[page])
 	body.text = PAGES[page].text
 	page_label.text = "%d / %d" % [page + 1, PAGES.size()]
 	back_button.disabled = page == 0

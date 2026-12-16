@@ -4,7 +4,16 @@ shader_type canvas_item;
 // in card pixels, so the face stays crisp at any scale.
 
 const float MARGIN = 18.0;
-const vec2 CARD = vec2(220.0, 300.0);
+const float WIDTH = 220.0;
+
+// The campaign card is taller and gives more of itself to rules text.
+uniform float card_height = 300.0;
+uniform float window_middle = 113.0;
+uniform float window_half = 58.0;
+uniform float plaque_middle = 180.0;
+uniform float text_top = 190.0;
+uniform vec4 gem_color : source_color = vec4(0.0);
+uniform float dim = 0.0;
 
 uniform sampler2D art : source_color, filter_linear_mipmap;
 uniform vec4 body_color : source_color = vec4(0.35, 0.12, 0.1, 1.0);
@@ -49,8 +58,8 @@ float round_box(vec2 p, vec2 center, vec2 half_size, float radius) {
 }
 
 float window_distance(vec2 p) {
-	vec2 center = vec2(110.0, 113.0);
-	vec2 half_size = vec2(89.0, 58.0);
+	vec2 center = vec2(110.0, window_middle);
+	vec2 half_size = vec2(89.0, window_half);
 	if (window_shape == 2) {
 		vec2 q = (p - center) / half_size;
 		return (length(q) - 1.0) * min(half_size.x, half_size.y);
@@ -76,6 +85,7 @@ vec3 bronze(vec2 p, float light) {
 }
 
 void fragment() {
+	vec2 CARD = vec2(WIDTH, card_height);
 	vec2 p = UV * (CARD + 2.0 * MARGIN) - MARGIN;
 	vec2 center = CARD * 0.5;
 	float outer = round_box(p, center, center, 15.0);
@@ -120,21 +130,31 @@ void fragment() {
 			color = mix(color, sigil, body_mask);
 		} else {
 			// Description panel.
-			float text_panel = round_box(p, vec2(110.0, 240.0), vec2(96.0, 50.0), 8.0);
+			float text_panel = round_box(p, vec2(110.0, (text_top + card_height - 10.0) * 0.5), vec2(96.0, (card_height - 10.0 - text_top) * 0.5), 8.0);
 			color = mix(color, color * 0.55, fill(text_panel) * 0.8);
 			// Art window, inner shadow and a fine bronze lip.
 			float window = window_distance(p);
-			vec2 art_uv = (p - vec2(21.0, 50.0)) / vec2(178.0, 126.0);
+			// Fills the window and crops top and bottom evenly, keeping the picture's own shape.
+			vec2 art_uv = (p - vec2(21.0, window_middle - 63.0)) / vec2(178.0, 126.0);
 			vec3 picture = texture(art, art_uv).rgb;
 			float inner_shadow = smoothstep(-9.0, 0.0, window);
-			picture *= 1.0 - inner_shadow * 0.55;
+			picture *= 1.12 - inner_shadow * 0.55;
 			color = mix(color, picture, fill(window));
 			float lip = smoothstep(1.6, 0.0, abs(window - 1.2));
 			color = mix(color, bronze(p, 0.95) * 1.15, lip);
 			// Type plaque under the art.
-			float plaque = round_box(p, vec2(110.0, 180.0), vec2(33.0, 9.0), 5.0);
+			float plaque = round_box(p, vec2(110.0, plaque_middle), vec2(33.0, 9.0), 5.0);
 			color = mix(color, bronze(p, 0.25) * 0.8, fill(plaque));
 			color = mix(color, rim_color.rgb, smoothstep(1.2, 0.0, abs(plaque)) * 0.9);
+			// A cut gem in the lower frame shows rarity.
+			if (gem_color.a > 0.0) {
+				vec2 g = p - vec2(110.0, card_height - 10.5);
+				float gem = abs(g.x) * 0.82 + abs(g.y) - 8.5;
+				float facet = 0.55 + 0.45 * step(0.0, -g.y) + 0.35 * step(0.0, -g.x) * step(0.0, -g.y);
+				color = mix(color, vec3(0.05, 0.03, 0.02), fill(gem - 2.5));
+				color = mix(color, bronze(p, 0.95), fill(gem - 1.4));
+				color = mix(color, gem_color.rgb * facet * 1.15, fill(gem));
+			}
 			// Name ribbon with folded tails beyond the frame.
 			float ribbon_y = abs(p.y - 32.0);
 			float notch = abs(p.x - 110.0) - (113.0 - (15.0 - ribbon_y) * 0.5);
@@ -158,8 +178,10 @@ void fragment() {
 		// Edge darkening and a soft highlight sweep.
 		color *= 0.88 + 0.12 * smoothstep(-40.0, -5.0, -abs(outer));
 		color += vec3(0.08, 0.07, 0.05) * highlight * smoothstep(-30.0, 0.0, -abs(p.x - 60.0 - p.y * 0.3));
+		color = mix(color, vec3(dot(color, vec3(0.3, 0.59, 0.11))) * 0.62, dim * 0.62);
 		float edge = smoothstep(0.0, -1.0, outer);
-		result = vec4(color, edge);
+		// The glow carries on under the softened outer edge.
+		result = vec4(mix(glow_color.rgb, color, max(edge, 1.0 - glow)), max(edge, clamp(glow, 0.0, 1.0)));
 	}
 	if (dissolve > 0.0) {
 		float n = fbm(p * 0.035) * 0.75 + hash(floor(p / 3.0)) * 0.25;

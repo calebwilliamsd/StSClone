@@ -10,6 +10,10 @@ const Characters = preload("res://scripts/characters.gd")
 const CardText = preload("res://scripts/card_text.gd")
 const SliceText = preload("res://scripts/slice/slice_text.gd")
 
+const CombatCard = preload("res://scripts/combat_card.gd")
+const RelicIcon = preload("res://scripts/ui/relic_icon.gd")
+const PotionArt = preload("res://scripts/ui/potion_art.gd")
+const BattleUI = preload("res://scripts/combat_lab.gd")
 const GOLD := Color("#edcf9b")
 const ALL := "all"
 const SHARED := "shared"
@@ -78,6 +82,11 @@ var card_owner: OptionButton
 var card_rarity: OptionButton
 var card_search: LineEdit
 var card_list: ItemList
+var card_stand: HBoxContainer
+var relic_stand: Control
+var relic_shown := ""
+var potion_stand: Control
+var potion_shown := ""
 var card_detail: RichTextLabel
 var card_count: Label
 var relic_owner: OptionButton
@@ -95,7 +104,7 @@ func _init() -> void:
 	title = "Library"
 	ok_button_text = "Close"
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	min_size = Vector2i(860, 600)
+	min_size = Vector2i(880, 640)
 
 # The content is read and the tabs are built on first use, so menus open fast.
 func build() -> void:
@@ -105,7 +114,7 @@ func build() -> void:
 	relics = Content.relics()
 	potions = Content.potions()
 	tabs = TabContainer.new()
-	tabs.custom_minimum_size = Vector2(820, 520)
+	tabs.custom_minimum_size = Vector2(840, 560)
 	add_child(tabs)
 	_build_cards()
 	_build_relics()
@@ -253,12 +262,21 @@ func _split(page: VBoxContainer) -> Array:
 	list.custom_minimum_size = Vector2(320, 0)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.add_child(list)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 10)
+	split.add_child(side)
+	# Pictures of the chosen entry stand here, above its words.
+	var stand := HBoxContainer.new()
+	stand.alignment = BoxContainer.ALIGNMENT_CENTER
+	stand.add_theme_constant_override("separation", 20)
+	side.add_child(stand)
 	var detail := RichTextLabel.new()
 	detail.custom_minimum_size = Vector2(440, 0)
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail.add_theme_font_size_override("normal_font_size", 16)
-	split.add_child(detail)
-	return [list, detail]
+	side.add_child(detail)
+	return [list, detail, stand]
 
 func _build_cards() -> void:
 	var page := _page("Cards")
@@ -278,6 +296,8 @@ func _build_cards() -> void:
 	var parts := _split(page)
 	card_list = parts[0]
 	card_detail = parts[1]
+	card_stand = parts[2]
+	card_stand.custom_minimum_size.y = 284
 	card_list.item_selected.connect(func(index): _show_card(shown_cards[index]))
 	card_count = Label.new()
 	card_count.add_theme_color_override("font_color", Color("#b9ad96"))
@@ -291,12 +311,52 @@ func refresh_cards() -> void:
 		card_list.add_item("%s  ·  %d Energy  ·  %s" % [card.name, card.cost, card_rarity_of(id).capitalize()])
 	card_count.text = "%d card%s" % [shown_cards.size(), "" if shown_cards.size() == 1 else "s"]
 	if shown_cards.is_empty():
+		_stand_cards("")
 		card_detail.text = "No card matches."
 	else:
 		card_list.select(0)
 		_show_card(shown_cards[0])
 
+# Shows the card itself, and its upgraded form beside it.
+func _stand_cards(id: String) -> void:
+	for child in card_stand.get_children():
+		card_stand.remove_child(child)
+		child.queue_free()
+	if id.is_empty():
+		return
+	for upgraded in ([false, true] if cards[id].has("upgrade") else [false]):
+		var face: Dictionary = cards[id].duplicate(true)
+		face["card"] = id
+		if upgraded:
+			face.merge(cards[id].upgrade, true)
+			face["name"] = cards[id].name + "+"
+		var card := CombatCard.new()
+		card.configure(face, BattleUI.effect_text(face.effects, cards, true), true, false, true)
+		card.card_scale = 0.86
+		card.focus_mode = Control.FOCUS_NONE
+		card_stand.add_child(card)
+
+func _stand_picture(stand: HBoxContainer, paint: Callable) -> Control:
+	var mark := Control.new()
+	mark.custom_minimum_size = Vector2(170, 170)
+	mark.draw.connect(paint.bind(mark))
+	stand.add_child(mark)
+	return mark
+
+func _show_relic(index: int) -> void:
+	var id: String = shown_relics[index]
+	relic_shown = id
+	relic_stand.queue_redraw()
+	_show_entry(relic_detail, relics[id].name, relic_details(id))
+
+func _show_potion(index: int) -> void:
+	var id: String = shown_potions[index]
+	potion_shown = id
+	potion_stand.queue_redraw()
+	_show_entry(potion_detail, potions[id].name, potion_details(id))
+
 func _show_card(id: String) -> void:
+	_stand_cards(id)
 	card_detail.clear()
 	card_detail.push_font_size(22)
 	card_detail.push_color(GOLD)
@@ -321,19 +381,24 @@ func _build_relics() -> void:
 	var parts := _split(page)
 	relic_list = parts[0]
 	relic_detail = parts[1]
-	relic_list.item_selected.connect(func(index): _show_entry(relic_detail, relics[shown_relics[index]].name,
-		relic_details(shown_relics[index])))
+	relic_stand = _stand_picture(parts[2], func(mark):
+		if not relic_shown.is_empty():
+			RelicIcon.paint(mark, mark.size * 0.5, relic_shown, 150.0))
+	relic_list.fixed_icon_size = Vector2i(34, 34)
+	relic_list.item_selected.connect(_show_relic)
 
 func refresh_relics() -> void:
 	shown_relics = filter_relics(RELIC_OWNERS[relic_owner.selected], relic_search.text)
 	relic_list.clear()
 	for id in shown_relics:
-		relic_list.add_item(relics[id].name)
+		relic_list.add_item(relics[id].name, RelicIcon.picture(id))
 	if shown_relics.is_empty():
+		relic_shown = ""
+		relic_stand.queue_redraw()
 		relic_detail.text = "No relic matches."
 	else:
 		relic_list.select(0)
-		_show_entry(relic_detail, relics[shown_relics[0]].name, relic_details(shown_relics[0]))
+		_show_relic(0)
 
 func _build_potions() -> void:
 	var page := _page("Potions")
@@ -343,11 +408,13 @@ func _build_potions() -> void:
 	shown_potions = potion_ids()
 	for id in shown_potions:
 		potion_list.add_item(potions[id].name)
-	potion_list.item_selected.connect(func(index): _show_entry(potion_detail, potions[shown_potions[index]].name,
-		potion_details(shown_potions[index])))
+	potion_stand = _stand_picture(parts[2], func(mark):
+		if not potion_shown.is_empty():
+			PotionArt.paint(mark, mark.size * 0.5, potion_shown, false, false, 150.0))
+	potion_list.item_selected.connect(_show_potion)
 	if not shown_potions.is_empty():
 		potion_list.select(0)
-		_show_entry(potion_detail, potions[shown_potions[0]].name, potion_details(shown_potions[0]))
+		_show_potion(0)
 
 func _show_entry(detail: RichTextLabel, heading: String, text: String) -> void:
 	detail.clear()

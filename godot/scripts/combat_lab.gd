@@ -15,6 +15,17 @@ const BattleSounds = preload("res://scripts/battle_sounds.gd")
 const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
+const FighterPlate = preload("res://scripts/ui/fighter_plate.gd")
+const FanHand = preload("res://scripts/ui/fan_hand.gd")
+const IconButton = preload("res://scripts/ui/icon_button.gd")
+const CardBrowser = preload("res://scripts/ui/card_browser.gd")
+const PotionArt = preload("res://scripts/ui/potion_art.gd")
+const RelicIcon = preload("res://scripts/ui/relic_icon.gd")
+const Style = preload("res://scripts/slice/slice_style.gd")
+const Icons = preload("res://scripts/slice/slice_icons.gd")
+const OrbShader = preload("res://shaders/slice_orb.gdshader")
+const BAR_HEIGHT := 52.0
+const SIDE_WIDTH := 232.0
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const GUILD_RELIC_FEEDBACK := {
@@ -315,21 +326,39 @@ var seed_input: LineEdit
 var encounter_picker: OptionButton
 var deck_picker: OptionButton
 var reduced_motion: CheckButton
-var hero_label: Label
 var oath_label: Label
 var hero_panel: PanelContainer
-var hero_hp: ProgressBar
+var hero_plate
+var hero_hp: Label
 var hero_name: Label
+var turn_label: Label
+var lab_controls: HBoxContainer
 var heat_label: Label
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
-var potion_row: VBoxContainer
+var relic_row: HFlowContainer
+var potion_row: HBoxContainer
+var empty_slots: HBoxContainer
+var pile_buttons := {}
+var orb: Control
+var orb_shade: ShaderMaterial
+var energy_label: Label
+var overlay: Control
+var browser
+var outcome: Control
+var outcome_label: Label
+var outcome_note: Label
+var dragged_uid := -1
+## The card being played, which leaves the hand by way of the table.
+var leaving_uid := -1
+## Health last drawn for each fighter, so a hit drains its bar.
+var shown_hp := {}
 var pile_label: Label
 var message_label: Label
-var enemy_row: HBoxContainer
-var hand_row: HBoxContainer
-var hand_scroll: ScrollContainer
+var enemy_row: Control
+var hand_row
+var hand_scroll: Control
 var event_label: Label
 var end_button: Button
 var feedback_tween: Tween
@@ -351,6 +380,7 @@ func _ready() -> void:
 	card_definitions = GameContent.cards(card_version)
 	rules = CombatRules.new(card_definitions)
 	_build_interface()
+	resized.connect(_place_hud)
 	_start_fight()
 
 func prepare_encounter(options: Dictionary, restored: Dictionary = {}, version := CardRevisions.CURRENT) -> void:
@@ -358,287 +388,426 @@ func prepare_encounter(options: Dictionary, restored: Dictionary = {}, version :
 	run_encounter = options.duplicate(true)
 	resumed_combat = restored.duplicate(true)
 
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#131722"))
-
 func _build_interface() -> void:
-	var outer := MarginContainer.new()
-	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		outer.add_theme_constant_override("margin_" + side, 22 if side in ["left", "right"] else 14)
-	add_child(outer)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
-	outer.add_child(column)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
-	column.add_child(header)
-	var title := _label("BELLWROUGHT", 29, Color("#edcf9b"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	if run_encounter.is_empty():
-		var run_button := _button("Play campaign", Color("#594931"), Color("#d2af75"))
-		run_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/act_screen.tscn"))
-		header.add_child(run_button)
-	reduced_motion = CheckButton.new()
-	reduced_motion.text = "Reduce motion"
-	header.add_child(reduced_motion)
-	var settings_button := _button("Settings", Color("#4a5167"), Color("#bcaa88"))
-	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	stage = Stage.new()
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+	stage.use_battle_frame()
+	# Soft shade behind the top bar and the hand keeps wording readable over the scene.
+	add_child(_shade(true, 150))
+	add_child(_shade(false, 330))
+	stage_pointer = Control.new()
+	stage_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage_pointer.gui_input.connect(_stage_input)
+	stage_pointer.set_drag_forwarding(Callable(), _can_drop_on_stage, _drop_on_stage)
+	add_child(stage_pointer)
+	hero_plate = FighterPlate.new()
+	hero_plate.focus_mode = Control.FOCUS_NONE
+	hero_plate.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	add_child(hero_plate)
+	enemy_row = _layer()
+	add_child(enemy_row)
+	_build_corners()
+	_build_side_panel()
+	hand_scroll = _layer()
+	add_child(hand_scroll)
+	hand_row = FanHand.new()
+	hand_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hand_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hand_scroll.add_child(hand_row)
+	_build_top_bar()
+	message_label = Style.label("", "title", 18, Color("#f7dfae"), 7)
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(message_label)
+	overlay = _layer()
+	overlay.z_index = 40
+	overlay.draw.connect(_draw_aim)
+	add_child(overlay)
+	_build_outcome()
+	browser = CardBrowser.new()
+	add_child(browser)
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
 	settings_dialog.settings_changed.connect(func(changed: Dictionary):
 		if reduced_motion.button_pressed != changed.reduced_motion:
 			reduced_motion.button_pressed = changed.reduced_motion)
-	settings_button.pressed.connect(settings_dialog.open)
-	header.add_child(settings_button)
-	if not run_encounter.is_empty():
-		var menu_button := _button("Menu", Color("#4a5167"), Color("#bcaa88"))
-		menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
-		menu_button.pressed.connect(func(): menu_requested.emit())
-		header.add_child(menu_button)
-
-	var controls := HBoxContainer.new()
-	controls.add_theme_constant_override("separation", 10)
-	column.add_child(controls)
-	controls.add_child(_label("Seed", 16, Color("#e2d9c8")))
-	seed_input = LineEdit.new()
-	seed_input.text = "42"
-	seed_input.custom_minimum_size = Vector2(105, 42)
-	seed_input.add_theme_font_size_override("font_size", 17)
-	controls.add_child(seed_input)
-	controls.add_child(_label("Encounter", 16, Color("#e2d9c8")))
-	encounter_picker = OptionButton.new()
-	encounter_picker.custom_minimum_size = Vector2(205, 42)
-	for name in ENCOUNTER_NAMES:
-		encounter_picker.add_item(name)
-	encounter_picker.select(3)
-	controls.add_child(encounter_picker)
-	controls.add_child(_label("Deck", 16, Color("#e2d9c8")))
-	deck_picker = OptionButton.new()
-	deck_picker.custom_minimum_size = Vector2(140, 42)
-	for preset in LAB_DECKS:
-		deck_picker.add_item(preset.label)
-	deck_picker.select(2)
-	controls.add_child(deck_picker)
-	var restart := _button("Restart fight", Color("#4a5167"), Color("#bcaa88"))
-	restart.pressed.connect(_start_fight)
-	controls.add_child(restart)
-	if not run_encounter.is_empty():
-		for child in controls.get_children():
-			child.hide()
-		var encounter_name := "Combat"
-		match run_encounter.get("encounter"):
-			Campaign.DUET_ENCOUNTER: encounter_name = Campaign.DUET_NAME
-			Campaign.SLUICEHEART: encounter_name = Campaign.SLUICEHEART_NAME
-			Campaign.KILN_MATRON: encounter_name = Campaign.KILN_MATRON_NAME
-			Campaign.MOURNING_HARP: encounter_name = Campaign.MOURNING_HARP_NAME
-			Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
-			Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
-			Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
-			Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
-			Campaign.CASTING_CREW: encounter_name = Campaign.CASTING_CREW_NAME
-			Campaign.SLAGWRIGHT: encounter_name = Campaign.SLAGWRIGHT_NAME
-			Campaign.KNELL_ECHOES: encounter_name = Campaign.KNELL_ECHOES_NAME
-			Campaign.HUSH_ABBESS: encounter_name = Campaign.HUSH_ABBESS_NAME
-			Campaign.BRINE_LEECHES: encounter_name = Campaign.BRINE_LEECHES_NAME
-			Campaign.KILN_SAPPERS: encounter_name = Campaign.KILN_SAPPERS_NAME
-			Campaign.VESPER_THIEVES: encounter_name = Campaign.VESPER_THIEVES_NAME
-			Campaign.MIMIC_POOL: encounter_name = Campaign.MIMIC_POOL_NAME
-			Campaign.SLAG_HOUNDS: encounter_name = Campaign.SLAG_HOUNDS_NAME
-			Campaign.LANTERN_WAKE: encounter_name = Campaign.LANTERN_WAKE_NAME
-			Campaign.REEF_SHELLBACKS: encounter_name = Campaign.REEF_SHELLBACKS_NAME
-			Campaign.EMBER_HUSKS: encounter_name = Campaign.EMBER_HUSKS_NAME
-			Campaign.DIRGE_MOURNERS: encounter_name = Campaign.DIRGE_MOURNERS_NAME
-			Campaign.WRECK_CREW: encounter_name = Campaign.WRECK_CREW_NAME
-			Campaign.BELLOWS_TWINS: encounter_name = Campaign.BELLOWS_TWINS_NAME
-			Campaign.TOWER_CLOCK: encounter_name = Campaign.TOWER_CLOCK_NAME
-			Campaign.BARNACLE_HULK: encounter_name = Campaign.BARNACLE_HULK_NAME
-			Campaign.REFLUX_SMELTER: encounter_name = Campaign.REFLUX_SMELTER_NAME
-			Campaign.SILENT_VERGER: encounter_name = Campaign.SILENT_VERGER_NAME
-			Campaign.DROWNED_ANCHORITE: encounter_name = Campaign.DROWNED_ANCHORITE_NAME
-			Campaign.KILN_COLOSSUS: encounter_name = Campaign.KILN_COLOSSUS_NAME
-			Campaign.BELFRY_WATCHMAN: encounter_name = Campaign.BELFRY_WATCHMAN_NAME
-		# A campaign fight needs one row of controls, which leaves more height for the stage.
-		title.text = "%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name]
-		title.add_theme_font_size_override("font_size", 23)
-		title.clip_text = true
-		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		controls.hide()
-	var filler := Control.new()
-	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.add_child(filler)
-	end_button = _button("End turn  [Space]", Color("#89503c"), Color("#e6ad78"))
-	end_button.pressed.connect(_end_turn)
-	var actions := controls if run_encounter.is_empty() else header
-	actions.add_child(end_button)
-	leave_battle = _button("Continue", Color("#6d5b37"), Color("#ebc782"))
-	leave_battle.pressed.connect(func(): fight_finished.emit(combat))
-	leave_battle.hide()
-	actions.add_child(leave_battle)
-
-	var arena := HBoxContainer.new()
-	arena.add_theme_constant_override("separation", 18)
-	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(arena)
-	hero_panel = PanelContainer.new()
-	hero_panel.custom_minimum_size = Vector2(239, 220)
-	hero_panel.add_theme_stylebox_override("panel", _panel(Color("#1e2431"), Color("#946e4d"), 1))
-	arena.add_child(hero_panel)
-	var hero_scroll := ScrollContainer.new()
-	hero_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	hero_panel.add_child(hero_scroll)
-	var hero_margin := MarginContainer.new()
-	hero_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side in ["left", "right", "top", "bottom"]:
-		hero_margin.add_theme_constant_override("margin_" + side, 16)
-	hero_scroll.add_child(hero_margin)
-	var hero_stack := VBoxContainer.new()
-	hero_stack.add_theme_constant_override("separation", 10)
-	hero_margin.add_child(hero_stack)
-	hero_name = _label("", 18, Color("#f2cf94"))
-	hero_stack.add_child(hero_name)
-	hero_hp = _health_bar(Color("#c76f5f"))
-	hero_stack.add_child(hero_hp)
-	hero_label = _label("", 24, Color("#f4e7d0"))
-	hero_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hero_stack.add_child(hero_label)
-	oath_label = _label("", 16, Color("#e4bd8d"))
-	oath_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	oath_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hero_stack.add_child(oath_label)
-	heat_label = _label("", 21, Color("#91eadf"))
-	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost.\nSet is how much Block you can keep at the start of your next turn."
-	heat_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hero_stack.add_child(heat_label)
-	follow_label = _label("", 21, Color("#edc68e"))
-	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
-	follow_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hero_stack.add_child(follow_label)
-	omen_label = _label("", 19, Color("#c5b8ff"))
-	omen_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	omen_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hero_stack.add_child(omen_label)
-	potion_row = VBoxContainer.new()
-	potion_row.add_theme_constant_override("separation", 5)
-	hero_stack.add_child(potion_row)
-	relic_label = _label("", 16, Color("#d0b98c"))
-	relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	relic_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hero_stack.add_child(relic_label)
-
-	var battlefield := VBoxContainer.new()
-	battlefield.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	battlefield.add_theme_constant_override("separation", 5)
-	arena.add_child(battlefield)
-	var stage_frame := Control.new()
-	stage_frame.custom_minimum_size = Vector2(480, 320)
-	stage_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	battlefield.add_child(stage_frame)
-	stage = Stage.new()
-	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_frame.add_child(stage)
-	stage_pointer = Control.new()
-	stage_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage_pointer.mouse_default_cursor_shape = Control.CURSOR_CROSS
-	stage_pointer.gui_input.connect(_stage_input)
-	stage_pointer.set_drag_forwarding(Callable(), _can_drop_on_stage, _drop_on_stage)
-	stage_frame.add_child(stage_pointer)
 	reduced_motion.toggled.connect(_motion_changed)
 	reduced_motion.toggled.connect(_save_motion)
 	if Settings.load_from(settings_path).reduced_motion:
 		reduced_motion.button_pressed = true
-	enemy_row = HBoxContainer.new()
-	enemy_row.custom_minimum_size.y = 108
-	enemy_row.add_theme_constant_override("separation", 14)
-	battlefield.add_child(enemy_row)
 
-	var status_panel := PanelContainer.new()
-	status_panel.add_theme_stylebox_override("panel", _panel(Color("#191f30", 0.95), Color("#667084"), 1))
-	column.add_child(status_panel)
-	var status_margin := MarginContainer.new()
-	status_margin.add_theme_constant_override("margin_left", 12)
-	status_margin.add_theme_constant_override("margin_right", 12)
-	status_margin.add_theme_constant_override("margin_top", 3)
-	status_margin.add_theme_constant_override("margin_bottom", 3)
-	status_panel.add_child(status_margin)
-	var status_column := HBoxContainer.new()
-	status_column.add_theme_constant_override("separation", 22)
-	status_margin.add_child(status_column)
-	pile_label = _label("", 15, Color("#c7cad2"))
-	status_column.add_child(pile_label)
-	message_label = _label("", 16, Color("#f0ce91"))
-	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	message_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_column.add_child(message_label)
+func _layer() -> Control:
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return layer
 
-	var hand_well := MarginContainer.new()
-	hand_well.add_theme_constant_override("margin_top", 5)
-	column.add_child(hand_well)
-	hand_scroll = ScrollContainer.new()
-	hand_scroll.custom_minimum_size = Vector2(0, 174)
-	hand_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	hand_well.add_child(hand_scroll)
-	hand_row = HBoxContainer.new()
-	hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_row.add_theme_constant_override("separation", 8)
-	hand_scroll.add_child(hand_row)
+func _shade(at_top: bool, tall: float) -> TextureRect:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.02, 0.03, 0.05, 0.78))
+	gradient.set_color(1, Color(0.02, 0.03, 0.05, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0, 0 if at_top else 1)
+	texture.fill_to = Vector2(0, 1 if at_top else 0)
+	var shade := TextureRect.new()
+	shade.texture = texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if at_top else Control.PRESET_BOTTOM_WIDE)
+	if at_top:
+		shade.offset_bottom = tall
+	else:
+		shade.offset_top = -tall
+	return shade
 
-	event_label = _label("", 14, Color("#abb2bf"))
-	event_label.custom_minimum_size = Vector2(0, 27)
+func _encounter_title() -> String:
+	var encounter_name := "Combat"
+	match run_encounter.get("encounter"):
+		Campaign.DUET_ENCOUNTER: encounter_name = Campaign.DUET_NAME
+		Campaign.SLUICEHEART: encounter_name = Campaign.SLUICEHEART_NAME
+		Campaign.KILN_MATRON: encounter_name = Campaign.KILN_MATRON_NAME
+		Campaign.MOURNING_HARP: encounter_name = Campaign.MOURNING_HARP_NAME
+		Campaign.SALTCOIL: encounter_name = Campaign.SALTCOIL_NAME
+		Campaign.DROSS_SAINT: encounter_name = Campaign.DROSS_SAINT_NAME
+		Campaign.LAST_WITNESS: encounter_name = Campaign.LAST_WITNESS_NAME
+		Campaign.TIDEGLASS_PATROL: encounter_name = Campaign.TIDEGLASS_PATROL_NAME
+		Campaign.CASTING_CREW: encounter_name = Campaign.CASTING_CREW_NAME
+		Campaign.SLAGWRIGHT: encounter_name = Campaign.SLAGWRIGHT_NAME
+		Campaign.KNELL_ECHOES: encounter_name = Campaign.KNELL_ECHOES_NAME
+		Campaign.HUSH_ABBESS: encounter_name = Campaign.HUSH_ABBESS_NAME
+		Campaign.BRINE_LEECHES: encounter_name = Campaign.BRINE_LEECHES_NAME
+		Campaign.KILN_SAPPERS: encounter_name = Campaign.KILN_SAPPERS_NAME
+		Campaign.VESPER_THIEVES: encounter_name = Campaign.VESPER_THIEVES_NAME
+		Campaign.MIMIC_POOL: encounter_name = Campaign.MIMIC_POOL_NAME
+		Campaign.SLAG_HOUNDS: encounter_name = Campaign.SLAG_HOUNDS_NAME
+		Campaign.LANTERN_WAKE: encounter_name = Campaign.LANTERN_WAKE_NAME
+		Campaign.REEF_SHELLBACKS: encounter_name = Campaign.REEF_SHELLBACKS_NAME
+		Campaign.EMBER_HUSKS: encounter_name = Campaign.EMBER_HUSKS_NAME
+		Campaign.DIRGE_MOURNERS: encounter_name = Campaign.DIRGE_MOURNERS_NAME
+		Campaign.WRECK_CREW: encounter_name = Campaign.WRECK_CREW_NAME
+		Campaign.BELLOWS_TWINS: encounter_name = Campaign.BELLOWS_TWINS_NAME
+		Campaign.TOWER_CLOCK: encounter_name = Campaign.TOWER_CLOCK_NAME
+		Campaign.BARNACLE_HULK: encounter_name = Campaign.BARNACLE_HULK_NAME
+		Campaign.REFLUX_SMELTER: encounter_name = Campaign.REFLUX_SMELTER_NAME
+		Campaign.SILENT_VERGER: encounter_name = Campaign.SILENT_VERGER_NAME
+		Campaign.DROWNED_ANCHORITE: encounter_name = Campaign.DROWNED_ANCHORITE_NAME
+		Campaign.KILN_COLOSSUS: encounter_name = Campaign.KILN_COLOSSUS_NAME
+		Campaign.BELFRY_WATCHMAN: encounter_name = Campaign.BELFRY_WATCHMAN_NAME
+	return "%s  ·  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name]
+
+func _build_top_bar() -> void:
+	var lab := run_encounter.is_empty()
+	var bar := PanelContainer.new()
+	bar.theme_type_variation = "BarPanel"
+	bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	bar.custom_minimum_size.y = BAR_HEIGHT
+	add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	bar.add_child(row)
+	hero_name = Style.label("", "title", 20, Style.GOLD, 6)
+	row.add_child(hero_name)
+	var heart := IconButton.make(func(canvas, center): Icons.heart(canvas, center, 27), Vector2(30, 40), "Your health")
+	heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heart.focus_mode = Control.FOCUS_NONE
+	row.add_child(heart)
+	hero_hp = Style.label("", "number", 21, Color("#ff9d90"), 6)
+	row.add_child(hero_hp)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 8
+	row.add_child(gap)
+	potion_row = HBoxContainer.new()
+	potion_row.add_theme_constant_override("separation", 2)
+	row.add_child(potion_row)
+	empty_slots = HBoxContainer.new()
+	empty_slots.add_theme_constant_override("separation", 2)
+	row.add_child(empty_slots)
+	var title := Style.label("Combat practice" if lab else _encounter_title(), "title", 19, Style.INK, 6)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(title)
+	turn_label = Style.label("", "title", 18, Style.INK_DIM, 5)
+	row.add_child(turn_label)
+	if lab:
+		var run_button := _button("Play campaign")
+		run_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/act_screen.tscn"))
+		row.add_child(run_button)
+	reduced_motion = CheckButton.new()
+	reduced_motion.text = "Reduce motion"
+	reduced_motion.visible = lab
+	row.add_child(reduced_motion)
+	var settings_button := _button("Settings")
+	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_button.pressed.connect(func(): settings_dialog.open())
+	row.add_child(settings_button)
+	if not lab:
+		var menu_button := _button("Menu")
+		menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
+		menu_button.pressed.connect(func(): menu_requested.emit())
+		row.add_child(menu_button)
+
+	lab_controls = HBoxContainer.new()
+	lab_controls.add_theme_constant_override("separation", 10)
+	lab_controls.position = Vector2(16, BAR_HEIGHT + 8)
+	lab_controls.visible = lab
+	add_child(lab_controls)
+	lab_controls.add_child(_label("Seed", 16, Color("#e2d9c8")))
+	seed_input = LineEdit.new()
+	seed_input.text = "42"
+	seed_input.custom_minimum_size = Vector2(105, 40)
+	lab_controls.add_child(seed_input)
+	lab_controls.add_child(_label("Encounter", 16, Color("#e2d9c8")))
+	encounter_picker = OptionButton.new()
+	encounter_picker.custom_minimum_size = Vector2(205, 40)
+	for name in ENCOUNTER_NAMES:
+		encounter_picker.add_item(name)
+	encounter_picker.select(3)
+	lab_controls.add_child(encounter_picker)
+	lab_controls.add_child(_label("Deck", 16, Color("#e2d9c8")))
+	deck_picker = OptionButton.new()
+	deck_picker.custom_minimum_size = Vector2(140, 40)
+	for preset in LAB_DECKS:
+		deck_picker.add_item(preset.label)
+	deck_picker.select(2)
+	lab_controls.add_child(deck_picker)
+	var restart := _button("Restart fight")
+	restart.pressed.connect(_start_fight)
+	lab_controls.add_child(restart)
+
+# Relics, then counters that only some characters or oaths use.
+func _build_side_panel() -> void:
+	relic_row = HFlowContainer.new()
+	relic_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	relic_row.add_theme_constant_override("h_separation", 3)
+	relic_row.add_theme_constant_override("v_separation", 3)
+	add_child(relic_row)
+	relic_label = _label("", 16, Color("#d0b98c"))
+	relic_label.hide()
+	add_child(relic_label)
+	hero_panel = PanelContainer.new()
+	hero_panel.theme_type_variation = "PlatePanel"
+	hero_panel.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
+	add_child(hero_panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 7)
+	hero_panel.add_child(stack)
+	heat_label = Style.label("", "title", 19, Color("#91eadf"), 5)
+	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost.\nSet is how much Block you can keep at the start of your next turn."
+	follow_label = Style.label("", "title", 18, Color("#edc68e"), 5)
+	follow_label.tooltip_text = "The last card played this turn. Follow bonuses require the listed type."
+	omen_label = Style.label("", "body", 16, Color("#c5b8ff"), 4)
+	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
+	for counter in [heat_label, follow_label, omen_label, oath_label]:
+		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		counter.mouse_filter = Control.MOUSE_FILTER_PASS
+		stack.add_child(counter)
+	event_label = Style.label("", "body", 15, Color("#c9cedb"), 5)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(event_label)
+	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(event_label)
+
+func _build_corners() -> void:
+	orb = Control.new()
+	orb.size = Vector2(132, 132)
+	orb.mouse_filter = Control.MOUSE_FILTER_PASS
+	orb.tooltip_text = "Energy: spent to play cards. It refills at the start of each turn."
+	var core := ColorRect.new()
+	core.size = orb.size
+	core.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	orb_shade = ShaderMaterial.new()
+	orb_shade.shader = OrbShader
+	core.material = orb_shade
+	orb.add_child(core)
+	energy_label = Style.label("", "number", 40, Style.INK, 10)
+	energy_label.size = orb.size
+	energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	orb.add_child(energy_label)
+	add_child(orb)
+	pile_label = _label("", 15, Color("#c7cad2"))
+	pile_label.hide()
+	add_child(pile_label)
+	for pile in [["draw", "Draw pile", Color("#2d4a55")], ["discard", "Discard pile", Color("#5a3a2a")],
+			["exhaust", "Exhausted cards", Color("#4a3a5e")], ["powers", "Powers in play", Color("#6a5320")]]:
+		var button := IconButton.make(_draw_pile_icon.bind(pile[0], pile[2]), Vector2(84, 84), pile[1])
+		button.pressed.connect(_show_pile.bind(pile[0]))
+		pile_buttons[pile[0]] = button
+		add_child(button)
+	end_button = _button("End turn", "EmberButton")
+	end_button.tooltip_text = "End your turn. Enemies then act as shown above their heads."
+	end_button.custom_minimum_size = Vector2(176, 60)
+	end_button.add_theme_font_size_override("font_size", 23)
+	end_button.pressed.connect(_end_turn)
+	add_child(end_button)
+
+func _draw_pile_icon(canvas: Control, center: Vector2, pile: String, tint: Color) -> void:
+	Icons.deck(canvas, center + Vector2(-4, -4), 66, tint)
+	var amount: int = combat.get("piles", {}).get(pile, []).size()
+	var at := center + Vector2(20, 22)
+	canvas.draw_circle(at, 16, Color("#140d0a"))
+	canvas.draw_circle(at, 14, tint.lightened(0.12))
+	canvas.draw_arc(at, 14, 0, TAU, 28, Color("#c79a52"), 2.0, true)
+	var font := Style.font("number")
+	var wide := font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	canvas.draw_string_outline(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Style.OUTLINE)
+	canvas.draw_string(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.INK)
+
+func _build_outcome() -> void:
+	outcome = _layer()
+	outcome.z_index = 45
+	outcome.hide()
+	add_child(outcome)
+	var band := PanelContainer.new()
+	band.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	band.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	band.grow_vertical = Control.GROW_DIRECTION_BOTH
+	band.custom_minimum_size = Vector2(430, 0)
+	outcome.add_child(band)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 14)
+	band.add_child(stack)
+	outcome_label = Style.label("", "title", 46, Style.GOLD, 10)
+	outcome_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(outcome_label)
+	outcome_note = Style.label("", "body", 18, Style.INK, 4)
+	outcome_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(outcome_note)
+	leave_battle = _button("Continue", "EmberButton")
+	leave_battle.custom_minimum_size = Vector2(200, 54)
+	leave_battle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	leave_battle.pressed.connect(func(): fight_finished.emit(combat))
+	leave_battle.hide()
+	stack.add_child(leave_battle)
 
 func _label(value: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = value
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
+	return Style.label(value, "body", font_size, color, 4)
 
-func _panel(background: Color, border: Color, border_width: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
-	style.set_border_width_all(border_width)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
-	return style
-
-func _button(value: String, background: Color, border: Color) -> Button:
+func _button(value: String, look := "") -> Button:
 	var button := Button.new()
 	button.text = value
-	button.custom_minimum_size = Vector2(0, 44)
-	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", Color("#fff1d9"))
-	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
-	button.add_theme_stylebox_override("normal", _panel(background, border, 1))
-	button.add_theme_stylebox_override("hover", _panel(background.lightened(0.16), border.lightened(0.2), 2))
-	button.add_theme_stylebox_override("pressed", _panel(background.darkened(0.2), border, 2))
-	button.add_theme_stylebox_override("disabled", _panel(Color("#2a2e38"), Color("#50535e"), 1))
+	button.custom_minimum_size = Vector2(0, 40)
+	if not look.is_empty():
+		button.theme_type_variation = look
 	return button
 
-func _health_bar(tint: Color) -> ProgressBar:
-	var meter := ProgressBar.new()
-	meter.show_percentage = false
-	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meter.custom_minimum_size.y = 6
-	var trough := _panel(Color("#141820"), Color("#141820"), 0)
-	var fill := _panel(tint, tint, 0)
-	trough.content_margin_top = 0
-	trough.content_margin_bottom = 0
-	fill.content_margin_top = 0
-	fill.content_margin_bottom = 0
-	meter.add_theme_stylebox_override("background", trough)
-	meter.add_theme_stylebox_override("fill", fill)
-	return meter
+# Everything that follows the window or the moving figures is placed here.
+func _place_hud() -> void:
+	if not is_instance_valid(browser):
+		return
+	var low := size.y
+	var wide := size.x
+	orb.position = Vector2(22, low - 262)
+	pile_buttons.draw.position = Vector2(20, low - 104)
+	pile_buttons.powers.position = Vector2(104, low - 104)
+	pile_buttons.discard.position = Vector2(wide - 104, low - 104)
+	pile_buttons.exhaust.position = Vector2(wide - 188, low - 104)
+	end_button.position = Vector2(wide - 196, low - 196)
+	hand_row.draw_from = pile_buttons.draw.position + Vector2(42, 42)
+	hand_row.discard_to = pile_buttons.discard.position + Vector2(42, 42)
+	var fitted := FanHand.CARD_SCALE * clampf(low / 900.0, 0.70, 1.0)
+	if not is_equal_approx(fitted, hand_row.rest_scale):
+		hand_row.rest_scale = fitted
+		hand_row.arrange(true)
+	var top := BAR_HEIGHT + (58 if lab_controls.visible else 10)
+	relic_row.position = Vector2(16, top)
+	relic_row.size = Vector2(minf(wide * 0.5, 620.0), 0)
+	var relics_tall := relic_row.get_combined_minimum_size().y
+	hero_panel.position = Vector2(16, top + relics_tall + (10 if relics_tall > 0 else 0))
+	hero_panel.size = Vector2(SIDE_WIDTH, 0)
+	event_label.position = Vector2(wide - 336, top)
+	event_label.size = Vector2(320, 0)
+	message_label.size = Vector2(minf(560.0, wide - 620.0), 50)
+	message_label.position = Vector2((wide - message_label.size.x) * 0.5, top)
+	_place_plates()
+
+func _place_plates() -> void:
+	var anchors := []
+	for index in range(mini(enemy_row.get_child_count(), stage.opponents.size())):
+		anchors.append(stage.actor_anchor(index))
+	var room := 236.0
+	for index in range(1, anchors.size()):
+		if not anchors[index].is_empty() and not anchors[index - 1].is_empty():
+			room = minf(room, absf(anchors[index].foot.x - anchors[index - 1].foot.x) - 6.0)
+	for index in range(anchors.size()):
+		if not anchors[index].is_empty():
+			enemy_row.get_child(index).place(anchors[index].foot, anchors[index].head, maxf(132.0, room), BAR_HEIGHT + 4.0)
+	var own: Dictionary = stage.actor_anchor(-1)
+	if not own.is_empty():
+		hero_plate.place(own.foot, own.head, 236.0, BAR_HEIGHT)
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(stage) or combat.is_empty():
+		return
+	_place_plates()
+	overlay.queue_redraw()
+
+# The aiming arrow runs from the chosen card or potion to the pointer, or to
+# the enemy that has focus when keys or a controller choose.
+func _draw_aim() -> void:
+	var start := Vector2.ZERO
+	if selected_uid >= 0 or dragged_uid >= 0:
+		for card in hand_row.cards():
+			if card.get_meta("card_uid", -1) in [selected_uid, dragged_uid]:
+				start = card.position + card.face.position + card.face.pivot_offset - Vector2(0, card.face.scale.y * 150.0)
+	elif selected_potion_slot >= 0:
+		for button in potion_row.get_children():
+			if button.get_meta("slot", -1) == selected_potion_slot:
+				start = button.get_global_rect().get_center() + Vector2(0, 18)
+	if start == Vector2.ZERO:
+		return
+	var finish := get_local_mouse_position()
+	var target: int = stage.pick_enemy(finish)
+	var owner := get_viewport().gui_get_focus_owner()
+	for index in range(enemy_row.get_child_count()):
+		var plate := enemy_row.get_child(index)
+		if (steering and plate == owner) or (not steering and plate.get_rect().has_point(finish)):
+			target = index
+	if steering:
+		if target < 0 or enemy_row.get_child(target) != owner:
+			return
+		var anchor: Dictionary = stage.actor_anchor(target)
+		finish = (anchor.foot + anchor.head) * 0.5
+	var bend := (start + finish) * 0.5 + Vector2(0, -150)
+	var tint := Color("#ff8a5a") if target >= 0 else Color("#f2e6d0")
+	for index in range(15):
+		var along := start.lerp(bend, index / 15.0).lerp(bend.lerp(finish, index / 15.0), index / 15.0)
+		var further := (index + 0.62) / 15.0
+		var ahead := start.lerp(bend, further).lerp(bend.lerp(finish, further), further)
+		if along.distance_squared_to(ahead) < 4.0:
+			continue
+		var side := (ahead - along).normalized().orthogonal() * (5.0 + index * 0.45)
+		overlay.draw_colored_polygon(PackedVector2Array([along + side * 1.35, ahead + side, ahead - side, along - side * 1.35]), Color(0.08, 0.04, 0.03, 0.55))
+		overlay.draw_colored_polygon(PackedVector2Array([along + side, ahead + side * 0.7, ahead - side * 0.7, along - side]), Color(tint, 0.4 + index * 0.04))
+	var forward := (finish - bend.lerp(finish, 0.9)).normalized()
+	if forward == Vector2.ZERO:
+		return
+	var across := forward.orthogonal()
+	for wing in [1.0, -1.0]:
+		overlay.draw_colored_polygon(PackedVector2Array([finish + forward * 18, finish - forward * 11 + across * 18 * wing, finish - forward * 4]), tint)
+
+func _show_pile(pile: String) -> void:
+	if combat.is_empty():
+		return
+	var titles := {"draw": "Draw pile", "discard": "Discard pile", "exhaust": "Exhausted cards", "powers": "Powers in play"}
+	var entries := []
+	for instance in combat.piles[pile]:
+		entries.append(_browser_entry(instance))
+	# The order of the draw pile is hidden information, so it is listed by name.
+	if pile == "draw":
+		entries.sort_custom(func(a, b): return a.definition.name < b.definition.name)
+	browser.reduce_motion = reduced_motion.button_pressed
+	browser.open(titles[pile], ("Listed by name. The order you will draw them in is hidden." if pile == "draw" else "") \
+		if not entries.is_empty() else "No cards here.", entries)
+
+func _browser_entry(instance: Dictionary) -> Dictionary:
+	var card: Dictionary = rules._card_of(instance).duplicate(true)
+	card.merge(instance.duplicate(true), true)
+	return {"definition": card, "text": effect_text(held_effects(card), card_definitions, true), "tooltip": _card_tooltip(card), "key": instance.uid}
 
 func _save_motion(enabled: bool) -> void:
 	var settings := Settings.load_from(settings_path)
@@ -651,7 +820,7 @@ func _motion_changed(enabled: bool) -> void:
 	if enabled:
 		if feedback_tween != null and feedback_tween.is_valid():
 			feedback_tween.kill()
-		hero_panel.modulate = Color.WHITE
+		hero_plate.modulate = Color.WHITE
 	_render()
 
 func _start_fight() -> void:
@@ -667,7 +836,7 @@ func _start_fight() -> void:
 		combat = rules.start(run_encounter) if resumed_combat.is_empty() else resumed_combat
 		stage.set_encounter(combat.encounter, combat.enemies, combat.player.hp > 0,
 			combat.get("character", Characters.BELLKEEPER))
-		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+		message_label.text = "Choose a card to play."
 		_render()
 		return
 	var seed_text := seed_input.text.strip_edges()
@@ -693,8 +862,8 @@ func _start_fight() -> void:
 	combat = rules.start(setup)
 	stage.set_encounter(combat.encounter, combat.enemies, true, character)
 	stage.enter_fight()
-	hero_panel.modulate = Color.WHITE
-	message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+	hero_plate.modulate = Color.WHITE
+	message_label.text = "Choose a card to play."
 	_render()
 
 func _clear(container: Node) -> void:
@@ -706,12 +875,16 @@ func _render() -> void:
 	var current: Dictionary = rules.view(combat)
 	stage.set_targeting(selected_uid >= 0 or selected_potion_slot >= 0)
 	var player: Dictionary = current.player
-	hero_name.text = player.name.to_upper()
-	hero_hp.max_value = player.maxHp
-	hero_hp.value = player.hp
-	hero_label.text = "HP  %d / %d\nBLOCK  %d\nENERGY  %d\nTURN  %d%s" % [
-		player.hp, player.maxHp, player.block, current.energy, current.turn, _status_text(player.status)
-	]
+	hero_name.text = player.name
+	hero_hp.text = "%d/%d" % [player.hp, player.maxHp]
+	turn_label.text = "Turn %d" % current.turn
+	energy_label.text = str(current.energy)
+	orb_shade.set_shader_parameter("charge", clampf(float(current.energy) / 3.0, 0.0, 1.0))
+	orb.accessibility_name = "%d Energy" % current.energy
+	_fill_plate(hero_plate, player, -1)
+	hero_plate.tooltip_text = "%s  ·  %d of %d health, %d Block%s" % [player.name, player.hp, player.maxHp, player.block, _status_help(player.status)]
+	hero_plate.accessibility_name = hero_plate.tooltip_text
+	hero_plate.queue_redraw()
 	var potion_budget: int = current.get("potionsRemaining", -1)
 	var toll_strength: int = current.get("turnFourEnemyStrength", 0)
 	var fourth_card_block: int = current.get("bossFourthCardBlock", 0)
@@ -746,7 +919,7 @@ func _render() -> void:
 		if current.follows > 0:
 			follow_label.text = "FOLLOW %s ×%s" % [previous_type.capitalize(), "9+" if current.follows > 9 else str(current.follows)]
 		# The smaller size keeps a counted label from widening the hero panel.
-		follow_label.add_theme_font_size_override("font_size", 18 if current.follows > 0 else 21)
+		follow_label.label_settings.font_size = 16 if current.follows > 0 else 18
 		follow_label.tooltip_text = "The last card type you played this turn. The number counts cards that Followed this turn."
 		if previous_type == "wild":
 			follow_label.text = follow_label.text.replace("Wild", "Any")
@@ -761,6 +934,7 @@ func _render() -> void:
 				follow_label.text += "\nPUPA  %s (%s)" % [cocoon.name, "next turn" if cocoon.wait <= 1 else "%d turns" % cocoon.wait]
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
+	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -781,33 +955,29 @@ func _render() -> void:
 		if relics.size() > 6 else "\n".join(relic_lines)
 	relic_label.tooltip_text = "\n".join(relic_details)
 	relic_label.accessibility_name = relic_label.text + ". " + relic_label.tooltip_text
+	_clear(relic_row)
+	for index in range(relics.size()):
+		var mark := RelicIcon.new()
+		mark.setup(relics[index], relic_details[index])
+		relic_row.add_child(mark)
 	_clear(potion_row)
 	var potions: Array = current.get("potions", [])
-	var expanded_belt := potions.size() > 3
-	potion_row.add_theme_constant_override("separation", 3 if expanded_belt else 5)
+	_clear(empty_slots)
 	for slot in range(potions.size()):
 		var potion: Variant = potions[slot]
 		if potion == null:
+			var empty := IconButton.make(func(canvas, center): Icons.empty_slot(canvas, center, 42), Vector2(36, 42), "Empty potion slot")
+			empty.focus_mode = Control.FOCUS_NONE
+			empty.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			empty_slots.add_child(empty)
 			continue
-		var potion_button := _button("Use %s" % potion.name, Color("#66553c"), Color("#d5ae69"))
-		potion_button.custom_minimum_size.y = 34
 		var budget_spent := potion_budget == 0
-		if budget_spent:
-			potion_button.text = "Held %s" % potion.name
-		elif slot == selected_potion_slot:
-			potion_button.text = "Select target"
-			potion_button.add_theme_stylebox_override("normal", _panel(Color("#687689"), Color("#ecdbac"), 2))
-		if expanded_belt:
-			potion_button.custom_minimum_size.y = 29
-			potion_button.add_theme_font_size_override("font_size", 14)
-			for style_name in ["normal", "hover", "pressed", "disabled"]:
-				var style := potion_button.get_theme_stylebox(style_name)
-				style.content_margin_top = 3
-				style.content_margin_bottom = 3
+		var potion_button := IconButton.make(PotionArt.paint.bind(potion.id, slot == selected_potion_slot, budget_spent), Vector2(40, 42), "")
+		potion_button.set_meta("slot", slot)
 		potion_button.tooltip_text = potion.name + "\n" + ("No potion uses remain this fight. This potion stays in your belt.\n" \
 			if budget_spent else ("Select a living enemy, or press Escape to cancel.\n" \
 			if potion.get("target", false) else "")) + potion.description
-		potion_button.accessibility_name = potion_button.text + ". " + potion_button.tooltip_text
+		potion_button.accessibility_name = ("Held %s. " if budget_spent else "Use %s. ") % potion.name + potion_button.tooltip_text
 		potion_button.disabled = current.result != null or budget_spent
 		potion_button.pressed.connect(_on_potion_pressed.bind(slot))
 		potion_row.add_child(potion_button)
@@ -815,6 +985,10 @@ func _render() -> void:
 	pile_label.text = "DRAW  %d    DISCARD  %d    EXHAUST  %d    POWERS  %d" % [
 		counts.draw, counts.discard, counts.exhaust, counts.powers
 	]
+	for pile in pile_buttons:
+		pile_buttons[pile].queue_redraw()
+	pile_buttons.exhaust.visible = counts.exhaust > 0
+	pile_buttons.powers.visible = counts.powers > 0
 	_clear(enemy_row)
 	var enemies: Array = current.enemies
 	stage.set_backpressure(enemies[0].intent)
@@ -896,12 +1070,20 @@ func _render() -> void:
 			intent_text += "  ·  Sheds %d Mantle, +%d Scorch to you" % [predicted_shed, predicted_shed]
 			if enemy.intent.kind == "slag_cast" and predicted_damage < enemy.hp:
 				intent_text += "  ·  Slag Cast → %d" % enemy.intent.damage_by_mantle[enemy.mantle - predicted_shed]
-		var enemy_button := _intent_panel(enemy, intent_text)
+		var enemy_button := _intent_panel(enemy, intent_text, index, predicted_damage)
+		enemy_button.set_drag_forwarding(Callable(), _can_drop_on_enemy.bind(index), _drop_on_enemy.bind(index))
 		enemy_button.pressed.connect(_on_enemy_pressed.bind(index))
 		enemy_row.add_child(enemy_button)
 	_render_hand(current)
 	end_button.disabled = current.result != null
 	leave_battle.visible = not run_encounter.is_empty() and current.result != null
+	if outcome.visible != (current.result != null):
+		outcome.visible = current.result != null
+		outcome_label.text = "Victory" if current.result == "victory" else "Defeat"
+		outcome_note.text = "The belfry is quiet." if current.result == "victory" else "The bell has fallen."
+		if not reduced_motion.button_pressed and outcome.visible:
+			outcome.modulate.a = 0.0
+			outcome.create_tween().tween_property(outcome, "modulate:a", 1.0, 0.45).set_delay(0.75)
 	if current.result != null:
 		message_label.text = "VICTORY — the belfry is quiet." if current.result == "victory" else "DEFEAT — the bell has fallen."
 	var lines: Array[String] = []
@@ -1149,7 +1331,8 @@ func _render() -> void:
 				lines.append("Applied %d %s to %s" % [event.amount, str(event.key).capitalize(), event.actor])
 			else:
 				lines.append("%s gained %d %s" % [event.actor, event.amount, str(event.key).capitalize()])
-	event_label.text = "  •  ".join(lines.slice(maxi(0, lines.size() - 4)))
+	event_label.text = "\n".join(lines.slice(maxi(0, lines.size() - 4)))
+	_place_hud()
 
 func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: int) -> String:
 	var pieces: Array[String] = []
@@ -1190,24 +1373,63 @@ func _render_omens(current: Dictionary) -> void:
 	omen_label.accessibility_name = omen_label.tooltip_text
 	stage.set_hero_omens(entries.size())
 
-func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
-	var imminent: bool = enemy.intent != null and enemy.intent.kind in CombatRules.ATTACK_MOVES \
-		and not enemy.intent.get("braced", false) and not enemy.intent.get("answered", false)
-	var accent := Color("#dd9a71") if imminent else Color("#aab9cc")
-	var border := accent.darkened(0.40)
-	var panel := _button("", Color("#232836"), border)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(185, 108)
+# Icon, number and short name for the move drawn above an enemy's head.
+func _intent_mark(enemy: Dictionary) -> Array:
+	if enemy.hp <= 0 or enemy.intent == null:
+		return ["", ""]
+	var intent: Dictionary = enemy.intent
+	if enemy.get("slumber", false):
+		return ["asleep", ""]
+	if intent.kind in CombatRules.ATTACK_MOVES:
+		if intent.get("braced", false) or intent.get("silenced", false):
+			return ["stunned", ""]
+		if intent.get("answered", false):
+			return ["defend", str(intent.guard)]
+		var hits: int = intent.get("hits", 1)
+		var blow := int(intent.amount) * hits
+		return ["heavy" if blow >= 14 else "attack", "%d×%d" % [intent.amount, hits] if hits > 1 else str(intent.amount)]
+	match intent.kind:
+		"block", "brace", "pour_mantle", "ward_ally", "refire", "draft_guard":
+			return ["defend", str(intent.amount)]
+		"pilfer":
+			return ["debuff", str(intent.taken) if intent.taken > 0 else ""]
+		"strength", "muster":
+			return ["buff", str(intent.amount) if intent.kind == "strength" else ""]
+		"fuse":
+			return ["bomb", str(intent.blast)]
+		"recover":
+			return ["stunned", ""]
+		"weak", "vulnerable", "poison", "scorch", "sear", "siphon", "spill", "lull":
+			return ["debuff", str(intent.amount)]
+	return ["unknown", str(intent.get("amount", ""))]
+
+func _fill_plate(plate, fighter: Dictionary, index: int) -> void:
+	plate.title = fighter.name
+	plate.hp = fighter.hp
+	plate.max_hp = fighter.maxHp
+	plate.block = fighter.block
+	plate.statuses = fighter.status
+	plate.still = reduced_motion.button_pressed
+	plate.ghost = float(shown_hp.get(index, fighter.hp))
+	if plate.is_inside_tree():
+		plate.settle()
+	shown_hp[index] = fighter.hp
+
+# Explains each status on a fighter in its tooltip.
+func _status_help(statuses: Dictionary) -> String:
+	var lines := ""
+	var meaning := {"strength": "adds that much damage to every attack hit", "dexterity": "adds that much to each Block gain from cards",
+		"weak": "attacks deal 25% less damage", "vulnerable": "attacks against it deal 50% more damage",
+		"poison": "loses that much HP each turn, then Poison falls by 1", "scorch": "loses that much HP through Block, then Scorch falls by 1"}
+	for key in statuses:
+		if int(statuses[key]) != 0:
+			lines += "\n%s %d%s" % [str(key).capitalize(), statuses[key], ": " + meaning[key] + "." if meaning.has(key) else ""]
+	return lines
+
+func _intent_panel(enemy: Dictionary, intent_text: String, index: int, predicted_damage: int) -> Button:
+	var panel := FighterPlate.new()
 	panel.disabled = enemy.hp <= 0
 	panel.accessibility_name = "%s. %d health. %s" % [enemy.name, enemy.hp, intent_text]
-	var stack := VBoxContainer.new()
-	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stack.offset_left = 14
-	stack.offset_right = -14
-	stack.offset_top = 6
-	stack.offset_bottom = -6
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(stack)
 	var heading_text := "%s   ·   %d/%d HP   ·   %d Block" % [enemy.name, enemy.hp, enemy.maxHp, enemy.block]
 	if enemy.get("mantle", 0) > 0:
 		heading_text += "   ·   %d Mantle" % enemy.mantle
@@ -1261,33 +1483,41 @@ func _intent_panel(enemy: Dictionary, intent_text: String) -> Button:
 		heading_text += "   ·   %d Glaze" % enemy.glaze.layers
 		panel.tooltip_text = ((panel.tooltip_text + " ") if enemy.has("shell") else "") + "Each direct hit uses one Glaze layer, which absorbs up to %d damage. Poison bypasses it." % enemy.glaze.absorb
 		panel.accessibility_name += " " + panel.tooltip_text
-	var heading := _label(heading_text, 17, Color("#f7e4c9"))
-	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(heading)
-	var meter := _health_bar(accent)
-	meter.max_value = enemy.maxHp
-	meter.value = enemy.hp
-	stack.add_child(meter)
 	var statuses := _status_text(enemy.status)
 	if enemy.status.scorch > 0 and not rules._power_effects(combat, "scorch_hold").is_empty():
 		statuses = statuses.replace("Scorch %d" % enemy.status.scorch, "Scorch %d (held)" % enemy.status.scorch)
 	if enemy.status.vulnerable > 0 and not rules._power_effects(combat, "vulnerable_hold").is_empty():
 		statuses = statuses.replace("Vulnerable %d" % enemy.status.vulnerable, "Vulnerable %d (held)" % enemy.status.vulnerable)
-	var intent := _label(intent_text + statuses, 17, accent)
-	intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(intent)
-	var fit_content := func():
-		panel.custom_minimum_size.y = maxf(108.0, stack.get_combined_minimum_size().y + 12.0)
-	stack.minimum_size_changed.connect(fit_content)
-	fit_content.call()
+	_fill_plate(panel, enemy, index)
+	panel.traits.assign(Array(heading_text.split("   ·   ")).slice(3))
+	var mark := _intent_mark(enemy)
+	panel.intent_icon = mark[0]
+	panel.intent_value = mark[1]
+	panel.intent_name = intent_text.get_slice("\n", 0).get_slice("  ·  ", 0).get_slice(":", 0)
+	panel.targeting = selected_uid >= 0 or selected_potion_slot >= 0
+	panel.forecast = mini(predicted_damage, enemy.hp)
+	var extra := intent_text.find("\nYour hit  ·  ")
+	if extra >= 0:
+		panel.forecast_text = intent_text.substr(extra + 1).replace("Your hit  ·  ", "Hit: ").replace("  /  0 Block", "")
+	elif selected_potion_slot >= 0 and enemy.hp > 0:
+		panel.forecast_text = intent_text.get_slice("\n", intent_text.get_slice_count("\n") - 1)
+	panel.tooltip_text = "%s\n%s%s%s" % [enemy.name, intent_text, statuses if statuses.contains("(held)") else _status_help(enemy.status),
+		"\n\n" + panel.tooltip_text if not panel.tooltip_text.is_empty() else ""]
+	panel.accessibility_name += statuses.replace("\n", " ")
 	return panel
 
 func _render_hand(current: Dictionary) -> void:
-	var horizontal_offset := hand_scroll.scroll_horizontal
-	var previous_focus := hand_row.get_viewport().gui_get_focus_owner()
+	var previous_focus: Control = hand_row.get_viewport().gui_get_focus_owner()
 	var focused_uid: int = previous_focus.get_meta("card_uid", -1) if is_instance_valid(previous_focus) else -1
-	_clear(hand_row)
+	var places: Dictionary = hand_row.remember()
+	var staying: Array = current.hand.map(func(card): return card.uid)
+	for old in hand_row.cards():
+		var uid: int = old.get_meta("card_uid", -1)
+		if not uid in staying and current.result == null:
+			hand_row.send_away(old, uid == leaving_uid, combat.piles.exhaust.any(func(item): return item.uid == uid))
+		hand_row.remove_child(old)
+		old.queue_free()
+	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
 		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
 		var button := CombatCard.new()
@@ -1334,7 +1564,12 @@ func _render_hand(current: Dictionary) -> void:
 		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"])
 		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
 			reduced_motion.button_pressed, ready)
+		button.card_scale = hand_row.rest_scale
+		button.moves_itself = false
+		button.glows = true
 		button.set_meta("card_uid", card.uid)
+		if not places.has(card.uid):
+			button.set_meta("arriving", true)
 		if card.uid != selected_uid:
 			button.tooltip_text = _card_tooltip(card)
 			if current.get("scorch_hold", false):
@@ -1447,9 +1682,16 @@ func _render_hand(current: Dictionary) -> void:
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
 		button.set_drag_forwarding(_drag_card.bind(button, card), Callable(), Callable())
 		hand_row.add_child(button)
+		for change in [button.mouse_entered, button.mouse_exited, button.focus_entered, button.focus_exited]:
+			change.connect(_arrange_hand)
 		if card.uid == focused_uid and playable:
 			button.grab_focus()
-	hand_scroll.set_deferred("scroll_horizontal", horizontal_offset)
+	_place_hud()
+	hand_row.arrange(false, places)
+
+func _arrange_hand() -> void:
+	if is_inside_tree() and not is_queued_for_deletion():
+		hand_row.arrange()
 
 func _applies_status(effects: Array, status: String) -> bool:
 	for effect in effects:
@@ -1647,7 +1889,7 @@ Defeat the %s first and it strikes for %d." % [
 func _animate_feedback(events: Array) -> void:
 	if feedback_tween != null and feedback_tween.is_valid():
 		feedback_tween.kill()
-	hero_panel.modulate = Color.WHITE
+	hero_plate.modulate = Color.WHITE
 	if reduced_motion.button_pressed:
 		return
 	var tints := {}
@@ -1655,7 +1897,7 @@ func _animate_feedback(events: Array) -> void:
 		var panel: Control
 		var tint := Color("#ffc0ab")
 		if event.kind == "damage":
-			panel = hero_panel if event.target == -1 else enemy_row.get_child(event.target)
+			panel = hero_plate if event.target == -1 else enemy_row.get_child(event.target)
 			if event.amount == 0:
 				tint = Color("#b3d9f5")
 		elif event.kind == "guard_break":
@@ -1663,34 +1905,34 @@ func _animate_feedback(events: Array) -> void:
 			tint = Color("#ffffff") * 1.25
 			tint.a = 1.0
 		elif event.kind == "siphon" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#d9aeff")
 		elif event.kind == "quench" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#9ce7df")
 		elif event.kind == "quench_draw" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#b9e8f0")
 		elif event.kind == "banked_heat" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#f1bd94")
 		elif event.kind == "opening_heat" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#eab98c")
 		elif event.kind == "temper_guard" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#9ce7df")
 		elif event.kind == "vent":
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#f1bd94")
 		elif event.kind == "follow_guard" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#c6b2e5")
 		elif event.kind in ["queued_guard", "omen_guard", "break_guard", "weak_guard", "omen_ward", "held_guard", "far_guard", "fault_guard"] and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#bfc1ee")
 		elif event.kind == "omen_resolve" and event.get("latest", false):
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#e0c8f0")
 		elif event.kind == "poison_copy" and event.amount > 0:
 			for index in range(mini(enemy_row.get_child_count(), combat.enemies.size())):
@@ -1698,25 +1940,25 @@ func _animate_feedback(events: Array) -> void:
 					tints[enemy_row.get_child(index)] = Color("#b8dda7")
 			continue
 		elif event.kind == "retain_guard" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#ebd894")
 		elif event.kind == "energy_burst" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#aad7f4")
 		elif event.kind == "undertow_strike":
 			panel = enemy_row.get_child(0)
 			tint = Color("#e9c18a") if event.bonus > 0 else Color("#8ddbe7")
 		elif event.kind == "return_discard" or (event.kind == "exhaust_guard" and event.amount > 0):
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#e4c7f4")
 		elif event.kind == "draw_bonus" and event.amount > 0:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#f4d9a2")
 		elif event.kind == "relic" and GUILD_RELIC_FEEDBACK.has(event.id):
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#d6d9a6") if event.id in ["routStandard", "thirdBell"] else Color("#b7d9eb")
 		elif event.kind in ["breach_bonus", "exhaust_basic", "exhaust_strength"]:
-			panel = hero_panel
+			panel = hero_plate
 			tint = Color("#f0c99d")
 		else:
 			continue
@@ -2335,7 +2577,21 @@ func _on_enemy_pressed(index: int) -> void:
 	elif selected_uid >= 0:
 		_commit({"type": "play", "uid": selected_uid, "target": index})
 
+func _cancel_targeting() -> void:
+	selected_uid = -1
+	selected_potion_slot = -1
+	message_label.text = "Choose a card to play."
+	_render()
+
 func _stage_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		# Pointing at a figure explains it, the same as pointing at its plate.
+		var seen: int = stage.pick_enemy(event.position)
+		var known: bool = seen >= 0 and seen < enemy_row.get_child_count()
+		stage_pointer.tooltip_text = enemy_row.get_child(seen).tooltip_text if known else ""
+		stage_pointer.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if known and (selected_uid >= 0 or selected_potion_slot >= 0) else Control.CURSOR_ARROW
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and (selected_uid >= 0 or selected_potion_slot >= 0):
+		_cancel_targeting()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var target: int = stage.pick_enemy(event.position)
 		if target >= 0 and (selected_uid >= 0 or selected_potion_slot >= 0):
@@ -2345,23 +2601,42 @@ func _stage_input(event: InputEvent) -> void:
 func _drag_card(_point: Vector2, button: Button, card: Dictionary) -> Variant:
 	if busy or button.disabled:
 		return null
-	var preview := PanelContainer.new()
+	var preview := Control.new()
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	preview.add_theme_stylebox_override("panel", _panel(Color("#383750"), Color("#efcf90"), 2))
-	preview.add_child(_label(card.name, 16, Color("#fff1d9")))
+	if card.target:
+		dragged_uid = card.uid
+	else:
+		var copy := CombatCard.new()
+		copy.configure(card, button.effect_lines, true, true, true, button.ready_keyword)
+		copy.card_scale = 0.7
+		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		copy.position = -CombatCard.NATIVE * 0.35
+		preview.add_child(copy)
 	button.set_drag_preview(preview)
 	stage.set_targeting(card.target)
 	return {"uid": card.uid, "needs_target": card.target}
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END and is_instance_valid(stage):
+		dragged_uid = -1
 		stage.set_targeting(selected_uid >= 0 or selected_potion_slot >= 0)
 
 func _can_drop_on_stage(point: Vector2, data: Variant) -> bool:
 	if busy or not data is Dictionary or not data.has("uid") or not data.has("needs_target"):
 		return false
+	if not data.needs_target and point.y > size.y - 270.0:
+		# Letting go over the hand puts the card back.
+		return false
 	var target: int = stage.pick_enemy(point)
 	return rules.rejection(combat, {"type": "play", "uid": data.uid, "target": target}) == null
+
+func _can_drop_on_enemy(_point: Vector2, data: Variant, index: int) -> bool:
+	return not busy and data is Dictionary and data.has("uid") \
+		and rules.rejection(combat, {"type": "play", "uid": data.uid, "target": index}) == null
+
+func _drop_on_enemy(point: Vector2, data: Variant, index: int) -> void:
+	if _can_drop_on_enemy(point, data, index):
+		_commit({"type": "play", "uid": data.uid, "target": index})
 
 func _drop_on_stage(point: Vector2, data: Variant) -> void:
 	if _can_drop_on_stage(point, data):
@@ -2395,12 +2670,13 @@ func _commit(command: Dictionary) -> void:
 	busy = true
 	var event_start: int = combat.events.size()
 	var previous_glaze: int = combat.enemies[0].get("glaze", {}).get("layers", 0)
+	leaving_uid = command.get("uid", -1)
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
 	selected_potion_slot = -1
 	busy = false
 	if result.ok:
-		message_label.text = "Choose a card to play. Press Escape to cancel targeting."
+		message_label.text = "Choose a card to play."
 	else:
 		message_label.text = result.reason
 	_render()
@@ -2438,10 +2714,7 @@ func _input(event: InputEvent) -> void:
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0):
-		selected_uid = -1
-		selected_potion_slot = -1
-		message_label.text = "Choose a card to play."
-		_render()
+		_cancel_targeting()
 		_focus_hand()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("end_turn") and not (event is InputEventKey and (event.alt_pressed

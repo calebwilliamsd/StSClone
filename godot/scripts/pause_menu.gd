@@ -8,7 +8,7 @@ signal settings_requested
 signal title_requested
 signal quit_requested
 
-const GOLD := Color("#edcf9b")
+const Style = preload("res://scripts/slice/slice_style.gd")
 const HowToPlay = preload("res://scripts/how_to_play.gd")
 const LibraryScreen = preload("res://scripts/library_screen.gd")
 
@@ -32,23 +32,13 @@ func _init() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#222839")
-	style.border_color = Color("#8a7350")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(26)
-	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	column.custom_minimum_size.x = 300
 	panel.add_child(column)
-	var heading := Label.new()
-	heading.text = tr("PAUSE_HEADING")
+	var heading := Style.label(tr("PAUSE_HEADING"), "title", 36, Style.GOLD, 8)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 30)
-	heading.add_theme_color_override("font_color", GOLD)
 	column.add_child(heading)
 	for entry in [["resume", "PAUSE_RESUME", close], ["restart", "PAUSE_RESTART", _ask_restart],
 			["help", "How to play", func(): how_to_play.open()],
@@ -60,6 +50,8 @@ func _init() -> void:
 		button.text = tr(entry[1])
 		button.custom_minimum_size = Vector2(0, 46)
 		button.add_theme_font_size_override("font_size", 19)
+		if entry[0] == "resume":
+			button.theme_type_variation = "EmberButton"
 		button.pressed.connect(entry[2])
 		column.add_child(button)
 		buttons[entry[0]] = button
