@@ -109,11 +109,12 @@ static func _shared_a() -> Dictionary:
 			"The first time you end a turn with 3 or more cards in hand each fight, deal 2 damage to every enemy for each card in your hand.",
 			"caught_breath"),
 		"tampingRod": _rule("Tamping Rod",
-			"Each Attack that costs 2 or more deals 4 more damage.", "tamping_rod"),
+			"Each Attack that costs 2 or more deals 4 more damage with its first hit.", "tamping_rod"),
 		"riptideCharm": _rule("Riptide Charm",
 			"Your attack hits deal 2 more damage to enemies that intend to attack.", "riptide"),
 		"balanceBeam": _rule("Balance Beam",
-			"After you play a Skill, your next Attack this turn deals 3 more damage. This does not stack.", "balance_beam"),
+			"After you play a Skill, your next Attack this turn deals 3 more damage with its first hit. This does not stack.",
+			"balance_beam"),
 	}
 
 # ---- Shared relics, second half ----

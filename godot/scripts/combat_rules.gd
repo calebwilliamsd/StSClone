@@ -831,6 +831,7 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				var base := amount
 				if index >= 0 and is_same(source, state.player) and state.has("rules"):
 					base += _hero_hit_bonus(state)
+					base += _riptide_bonus(state, index)
 				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
 					base = maxi(0, base + _foe_hit_change(state, source))
 				if index == -1 and not is_same(source, state.player) and _bent_strike(state, source, base):
@@ -892,7 +893,58 @@ func _hero_hit_bonus(state: Dictionary) -> int:
 		bonus += int(state.steep)
 	if state.rules.has("glass_knuckles"):
 		bonus += KNUCKLE_BONUS
+	if int(state.get("firstHit", 0)) > 0:
+		# Tamping Rod and Balance Beam land on the first hit of the Attack being played.
+		bonus += int(state.firstHit)
+		state.firstHit = 0
 	return bonus
+
+const TAMPING_COST := 2
+const TAMPING_BONUS := 4
+const BEAM_BONUS := 3
+const RIPTIDE_BONUS := 2
+const FULL_HAND := 3
+const CAUGHT_BREATH_DAMAGE := 2
+
+# Riptide Charm: each of your hits lands harder on an enemy that means to attack.
+func _riptide_bonus(state: Dictionary, index: int) -> int:
+	var charm := _rule_relic(state, "riptide")
+	if charm.is_empty() or not _intends_attack(state, index):
+		return 0
+	_log(state, "relic", {"id": charm})
+	return RIPTIDE_BONUS
+
+# Tamping Rod adds to an Attack costing 2 or more; Balance Beam spends a Skill's setup on the next Attack.
+func _prime_first_hit(state: Dictionary, card: Dictionary) -> void:
+	var bonus := 0
+	var rod := _rule_relic(state, "tamping_rod")
+	if not rod.is_empty() and int(card.cost) >= TAMPING_COST:
+		_log(state, "relic", {"id": rod})
+		bonus += TAMPING_BONUS
+	if state.get("beam", false):
+		state.beam = false
+		_log(state, "relic", {"id": state.rules.balance_beam})
+		bonus += BEAM_BONUS
+	if bonus > 0:
+		state["firstHit"] = bonus
+
+# Pressed Violet and Caught Breath answer the first turn each fight that ends with 3 or more cards in hand.
+# Returns true when Pressed Violet keeps the hand.
+func _full_hand_relics(state: Dictionary) -> bool:
+	if state.result != null or state.piles.hand.size() < FULL_HAND:
+		return false
+	var breath := _rule_relic(state, "caught_breath")
+	if not breath.is_empty() and not state.relicUsed[breath]:
+		state.relicUsed[breath] = true
+		_log(state, "relic", {"id": breath})
+		_hit_all(state, CAUGHT_BREATH_DAMAGE * state.piles.hand.size())
+		_settle(state)
+	var violet := _rule_relic(state, "pressed_violet")
+	if violet.is_empty() or state.relicUsed[violet]:
+		return false
+	state.relicUsed[violet] = true
+	_log(state, "relic", {"id": violet})
+	return true
 
 # Kindred relics that act when an enemy falls.
 func _on_enemy_fall(state: Dictionary, fallen: Dictionary) -> void:
@@ -1216,6 +1268,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.twin = false
 	if state.has("gong"):
 		state.gong = 0
+	if state.has("beam"):
+		state.beam = false
 	var coin := _rule_relic(state, "morning_coin")
 	if not coin.is_empty() and not state.piles.hand.is_empty() and int(state.turn) % 2 == 1:
 		# Morning Coin: on odd turns the opening hand is cheaper until the first card of the turn is played.
@@ -2835,6 +2889,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		# Steeping Jar: a Retained attack hits harder for every turn it waited.
 		state["steep"] = STEEPING_BONUS * held
 		_log(state, "relic", {"id": state.rules.steeping_jar})
+	if card.type == "attack" and state.has("rules"):
+		_prime_first_hit(state, card)
 	var twinned: bool = int(state.get("twinNext", 0)) > 0 and card.type != "power"
 	if twinned:
 		state.twinNext -= 1
@@ -2870,6 +2926,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				state.actionQueue.append(again)
 			_drain_action_queue(state)
 	state.erase("steep")
+	state.erase("firstHit")
 	state.erase("refracting")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
@@ -2923,6 +2980,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		"powers":
 			_trigger_relics(state, "first_played_power")
 	if card.type == "skill":
+		if state.has("beam"):
+			state.beam = true
 		_trigger_relics(state, "first_played_skill")
 	elif card.type == "attack":
 		_trigger_relics(state, "first_played_attack")
@@ -3213,6 +3272,7 @@ func _end_turn(state: Dictionary) -> void:
 		_log(state, "relic", {"id": state.rules.dinner_gong})
 		_hit_all(state, int(state.gong))
 		_settle(state)
+	var violet_kept := _full_hand_relics(state)
 	var coil := _rule_relic(state, "overcharge_coil")
 	var struck := _heaviest_enemy(state) if not coil.is_empty() and state.energy > 0 and state.result == null else -1
 	if struck >= 0:
@@ -3248,7 +3308,7 @@ func _end_turn(state: Dictionary) -> void:
 		_log(state, "relic", {"id": lung})
 		_gain_block(state, state.player, 2 * hand_size)
 	var retained := []
-	var keep_all: bool = state.has("alchemy") and state.alchemy.keepHand
+	var keep_all: bool = violet_kept or (state.has("alchemy") and state.alchemy.keepHand)
 	if state.has("alchemy"):
 		state.alchemy.keepHand = false
 	for instance in state["piles"]["hand"]:
@@ -3431,6 +3491,8 @@ func start(options: Dictionary) -> Dictionary:
 			state["shadow"] = true
 		if state.rules.has("twinned_soul"):
 			state["twin"] = false
+		if state.rules.has("balance_beam"):
+			state["beam"] = false
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
