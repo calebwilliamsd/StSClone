@@ -2,6 +2,17 @@
 
 **Correction, December 10, 2026:** the relic entries from campaign version 74 to 90 gave combined clears out of the wrong total. They divided each version's clears by the campaigns played on both versions together, so win rates looked half as high as they were. The clear counts, the comparisons and the pass results were right. The totals below are now per version, and the eight most recent were recounted from the report logs.
 
+## December 15, 2026 — Visual pass: models, movement, rooms and the route map
+
+- No rules, balance, cards or save version changed.
+- All 41 lab fights were photographed before and after with `tests/visual_gallery.gd` at 1440×900, and attack frames were checked on 12 fights. The route map was checked at 1440×900 and 900×700.
+- `test_act_screen.gd` now checks the map guide text, that the arrow keys reach every open room without entering one, and that a number key enters the matching room.
+- Campaign fights now use one row of controls and one status row, so the 3D view is 424 pixels high instead of 329 in a 1440×900 window. The fight screen was inspected at 1440×900 and 900×700.
+- All 31 suites pass on the finished code.
+- Frame rate with the limit off on this PC at 1440×900: 253 to 529 frames per second over seven fights with up to 370,000 triangles in a frame. Opening a fight took 31 to 90 ms.
+- The exported Windows game opened on the new map and resumed a saved fight with the new models and layout, run in a separate test profile.
+- Not checked: other graphics cards, an independent visual review and a human playtest.
+
 ## December 15, 2026 — Difficulty rises act by act (version 133)
 
 - Playtest at version 132 (`bench_losses.gd`, 80 seeds per character): 55% to 75% of runs ended at the first act's boss, so most runs never saw acts 2 and 3. The Sluiceheart and the Drowned Carillon alone ended about half of all runs.

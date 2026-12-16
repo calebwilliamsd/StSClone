@@ -90,6 +90,14 @@ The Hush Abbess wears a habit that flares like a bell, a linen scapular and a si
 
 > Create one isolated, full-body original boss sprite for Bellwrought, a hand-painted dark fantasy Windows deckbuilder set inside abandoned belfries. The Drowned Carillon is a squat, asymmetrical walking belfry automaton assembled from weathered copper, heavy slate stone feet and cracked cast bronze. A bell-mouth rib cage lit with amber kiln light is braced by a single broad crescent guard on one shoulder; the opposite arm is a thin hinged clapper. Three-quarter pose facing left, centered with room around silhouette, no cropping. Bold coherent silhouette readable at 180 pixels tall, restrained copper patina and deep slate violet shadows, warm amber edge light, painterly shapes and tactile textures. Transparent alpha background, isolated subject, no floor, no lettering, no symbols, no interface, no reference to any existing IP.
 
+### Campaign models and props (December 15, 2026)
+
+Every campaign enemy, elite and boss, and the Glasswright, Mothbinder and Starreader, now has an original model built by a Blender script and exported to `godot/assets/slice/models/`. The scripts are in `art/blender/`: `heroes.py`, `foes.py`, `folk.py`, `brutes.py`, `bosses.py`, `wardens.py`, `titans.py` and `oddities.py`. `props.py` builds the twelve `prop_*.glb` pieces that furnish the fight rooms. Rebuild any of them with `blender -b --factory-startup -P art/blender/<file>.py -- <models dir> "" [name ...]`. No external models, textures or references were used. The code-built rigs described above remain as a fallback for any model file that is missing.
+
+Moving parts keep the names the stage already used, so fight cues such as seals, vents, strings and fuses drive the new models. `combat_stage.gd` gives each creature a way of moving: walker, flyer, beast, hover, heavy, serpent or scuttler. The slash, guard dome, brick, slag and water surfaces are original shaders.
+
+The route map (`route_map.gd`, `route_node.gd`, `route_guide.gd`) draws its own symbols, paths and act backdrops in code.
+
 ### Vertical slice assets
 
 The slice's Bellkeeper and Drowned Carillon are original models built by `art/blender/characters.py` in Blender 5.3.1 (official build, checksum verified) and exported to `godot/assets/slice/models/`. The 15 card illustrations are original Cycles renders of scenes built in `art/blender/card_art.py`, finished with Blender's Kuwahara filter and saved to `godot/assets/slice/art/`. Rebuild both with `blender -b --factory-startup -P <script> -- <output dir>`. No external models, textures or references were used.

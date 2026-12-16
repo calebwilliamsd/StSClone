@@ -359,7 +359,7 @@ func _build_interface() -> void:
 	var outer := MarginContainer.new()
 	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		outer.add_theme_constant_override("margin_" + side, 22)
+		outer.add_theme_constant_override("margin_" + side, 22 if side in ["left", "right"] else 14)
 	add_child(outer)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 9)
@@ -449,18 +449,23 @@ func _build_interface() -> void:
 			Campaign.DROWNED_ANCHORITE: encounter_name = Campaign.DROWNED_ANCHORITE_NAME
 			Campaign.KILN_COLOSSUS: encounter_name = Campaign.KILN_COLOSSUS_NAME
 			Campaign.BELFRY_WATCHMAN: encounter_name = Campaign.BELFRY_WATCHMAN_NAME
-		controls.add_child(_label("%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name],
-			19, Color("#e2d9c8")))
+		# A campaign fight needs one row of controls, which leaves more height for the stage.
+		title.text = "%s  /  %s" % [run_encounter.get("regionName", "The Tideworks"), encounter_name]
+		title.add_theme_font_size_override("font_size", 23)
+		title.clip_text = true
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		controls.hide()
 	var filler := Control.new()
 	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(filler)
 	end_button = _button("End turn  [Space]", Color("#89503c"), Color("#e6ad78"))
 	end_button.pressed.connect(_end_turn)
-	controls.add_child(end_button)
+	var actions := controls if run_encounter.is_empty() else header
+	actions.add_child(end_button)
 	leave_battle = _button("Continue", Color("#6d5b37"), Color("#ebc782"))
 	leave_battle.pressed.connect(func(): fight_finished.emit(combat))
 	leave_battle.hide()
-	controls.add_child(leave_battle)
+	actions.add_child(leave_battle)
 
 	var arena := HBoxContainer.new()
 	arena.add_theme_constant_override("separation", 18)
@@ -548,12 +553,14 @@ func _build_interface() -> void:
 	status_margin.add_theme_constant_override("margin_top", 3)
 	status_margin.add_theme_constant_override("margin_bottom", 3)
 	status_panel.add_child(status_margin)
-	var status_column := VBoxContainer.new()
+	var status_column := HBoxContainer.new()
+	status_column.add_theme_constant_override("separation", 22)
 	status_margin.add_child(status_column)
 	pile_label = _label("", 15, Color("#c7cad2"))
 	status_column.add_child(pile_label)
 	message_label = _label("", 16, Color("#f0ce91"))
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_column.add_child(message_label)
 
 	var hand_well := MarginContainer.new()
