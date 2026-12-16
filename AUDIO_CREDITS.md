@@ -1,6 +1,6 @@
 # Audio credits
 
-Every sound in Bellwrought is original. Each one is synthesized by the project's own Python code from oscillators, noise, filters, envelopes, bell partials, plucked-string and modal models, and a synthetic reverb. No recordings, samples, sound fonts, downloaded or third-party audio are used. No melody or motif comes from an existing game, film or song.
+Every sound effect in Bellwrought is original. Each one is synthesized by the project's own Python code from oscillators, noise, filters, envelopes, bell partials, plucked-string and modal models, and a synthetic reverb. No recordings, samples, sound fonts, downloaded or third-party audio are used. No melody or motif comes from an existing game, film or song.
 
 The project has no license file. The sounds and the code that makes them are the project owner's own work, under the same terms as the rest of the game.
 
@@ -10,21 +10,17 @@ All generators live in `art/audio/` and build on the shared toolkit `art/audio/a
 
 | Folder | Generator | What it holds |
 | --- | --- | --- |
-| `godot/assets/music/` | `music_explore.py` | Title, route music for each act (`map_1` to `map_3`), shop, rest and event loops, and the victory and defeat stingers |
-| `godot/assets/music/` | `music_combat.py` | Fight, elite and boss loops for each act (`fight_1` to `boss_3`) |
 | `godot/assets/audio/enemies/<enemy>/` | `enemies_act1.py`, `enemies_act2.py`, `enemies_act3.py` | Each enemy's `attack`, `hurt`, `death`, `block` and `cast` sounds, plus `intro` for elites and bosses. The folder name is the enemy's name in lower case, with each run of other characters turned into `_` |
 | `godot/assets/audio/sfx/` | `sfx_game.py` | 40 game sounds: route, rewards, gold, relics, potions, shop, rest, events, menus, tooltips, sliders, turn start, energy, exhaust, discard, status ticks, the low-health heartbeat, each hero's card-play flavor, and generic enemy death, Block and cast sounds |
 | `godot/assets/slice/audio/` | `synth_sounds.py` | The 21 core combat and menu sounds: card play, draw, hover, hits, Block, turn bell, shuffle, buffs, debuffs, heal, victory, defeat, boss intro, buttons and the ambience loop |
 
-Music is Ogg Vorbis. Effects are mono Ogg Vorbis, except the slice set, which is 16-bit mono WAV.
+Effects are mono Ogg Vorbis, except the slice set, which is 16-bit mono WAV.
 
 ## Regenerating
 
 Run each generator from the repository root with the project's Python environment (numpy is the only dependency, and ffmpeg writes the Ogg files):
 
 ```
-python art/audio/music_explore.py godot/assets/music
-python art/audio/music_combat.py godot/assets/music
 python art/audio/enemies_act1.py godot/assets/audio/enemies
 python art/audio/enemies_act2.py godot/assets/audio/enemies
 python art/audio/enemies_act3.py godot/assets/audio/enemies
