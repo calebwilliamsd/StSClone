@@ -335,6 +335,11 @@ var turn_label: Label
 var lab_controls: HBoxContainer
 var heat_label: Label
 var bell_label: Label
+var crucible_label: Label
+var fuse_button: Button
+# The cards picked for a Fuse, while the Fuse button is waiting for a second card.
+var fuse_picks: Array = []
+var fusing := false
 var follow_label: Label
 var omen_label: Label
 var relic_label: Label
@@ -605,10 +610,16 @@ func _build_side_panel() -> void:
 	oath_label = Style.label("", "body", 15, Color("#e4bd8d"), 4)
 	bell_label = Style.label("", "title", 18, Color("#e8c879"), 5)
 	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 6 to all enemies, silver gives 6 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
-	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label]:
+	crucible_label = Style.label("", "title", 18, Color("#f0a36b"), 5)
+	crucible_label.tooltip_text = CRUCIBLE_HELP
+	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label, crucible_label]:
 		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		counter.mouse_filter = Control.MOUSE_FILTER_PASS
 		stack.add_child(counter)
+	fuse_button = _button("Fuse")
+	fuse_button.tooltip_text = CRUCIBLE_HELP
+	fuse_button.pressed.connect(_on_fuse_pressed)
+	stack.add_child(fuse_button)
 	event_label = Style.label("", "body", 15, Color("#c9cedb"), 5)
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -938,8 +949,9 @@ func _render() -> void:
 			follow_label.tooltip_text += "\nThe arrows show your last cards this turn for Patterns. A pupa returns upgraded and free."
 	_render_omens(current)
 	_render_bell(current)
+	_render_crucible(current)
 	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
-		or bell_label.visible
+		or bell_label.visible or crucible_label.visible
 	var relics: Array = current.get("relics", [])
 	var relic_lines: Array[String] = []
 	var relic_details: Array[String] = []
@@ -1285,6 +1297,16 @@ func _render() -> void:
 			lines.append("%s  ·  %s" % ["The Bell plays a chord" if event.chord else "The Bell rings", ", ".join(paid)])
 		elif event.kind == "bell_tune":
 			lines.append("Retuned a %s Peal to %s" % [event.from, event.to])
+		elif event.kind == "fuse":
+			lines.append("Fused %s  ·  costs %d" % [event.name, event.cost])
+		elif event.kind == "tint":
+			lines.append("The furnace takes a %s tint" % event.tint)
+		elif event.kind == "crucible_spend":
+			lines.append("Spent %d Heat" % event.amount)
+		elif event.kind == "tint_draw":
+			lines.append("Gold furnace  ·  draw %d" % event.amount)
+		elif event.kind == "fuse_return":
+			lines.append("Magnum Opus  ·  %s returns to hand" % event.name)
 		elif event.kind == "fester":
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
@@ -1366,6 +1388,57 @@ func _potion_target_hint(potion: Dictionary, enemy: Dictionary, removed_block: i
 	if enemy.intent.kind == "charged_attack" and enemy.block > 0 and removed_block >= enemy.block:
 		pieces.append("Interrupts guard")
 	return "%s → %s" % [potion.name, ", ".join(pieces)]
+
+const CRUCIBLE_HELP := "Fuse: once per fight, pay 1 Energy to merge two Attacks or Skills in hand. The new card costs both, does both and lasts the fight.\nTwo Attacks add a red tint to the furnace (Attacks deal 2 more), two Skills blue (Block effects give 2 more), a mixed pair gold (draw 1 more each turn). Tints last the fight.\nAt 10 Heat the Crucible vents: 8 damage to every enemy and 3 to you."
+
+static func crucible_text(crucible: Dictionary) -> String:
+	var held: Array = CombatRules.TINTS.filter(func(each): return CombatRules.crucible_has_tint(crucible, each))
+	var tint: String = "untinted" if held.is_empty() else " ".join(held.map(func(each): return each.to_upper()))
+	var text := "CRUCIBLE  %s" % tint
+	var extras: Array[String] = []
+	extras.append("%d Fuse%s left" % [crucible.fuses, "" if int(crucible.fuses) == 1 else "s"])
+	if int(crucible.get("free", 0)) > 0:
+		extras.append("next Fuse free")
+	if int(crucible.get("vents", 0)) > 0:
+		extras.append("vented %d" % crucible.vents)
+	return text + "\n" + " · ".join(extras)
+
+func _render_crucible(current: Dictionary) -> void:
+	crucible_label.visible = current.has("crucible")
+	fuse_button.visible = crucible_label.visible
+	if not crucible_label.visible:
+		return
+	var crucible: Dictionary = current.crucible
+	crucible_label.text = crucible_text(crucible)
+	heat_label.tooltip_text = "Heat comes from cards that say so. At 10 the Crucible vents: 8 damage to every enemy and 3 to you."
+	var cost: int = crucible.get("fuse_cost", 1)
+	fuse_button.text = "Cancel Fuse" if fusing else "Fuse (%d Energy)" % cost
+	fuse_button.disabled = current.result != null or (not fusing and (int(crucible.fuses) <= 0 or int(current.energy) < cost))
+
+func _on_fuse_pressed() -> void:
+	if busy or combat.is_empty():
+		return
+	if fusing:
+		_cancel_targeting()
+		return
+	selected_uid = -1
+	selected_potion_slot = -1
+	fusing = true
+	fuse_picks.clear()
+	message_label.text = "Choose two Attacks or Skills to Fuse. Escape cancels."
+	_render()
+
+func _pick_fuse(uid: int) -> void:
+	if uid in fuse_picks:
+		fuse_picks.erase(uid)
+		_render()
+		return
+	fuse_picks.append(uid)
+	if fuse_picks.size() < 2:
+		message_label.text = "Choose a second card to Fuse with it. Escape cancels."
+		_render()
+		return
+	_commit({"type": "fuse", "uids": fuse_picks.duplicate()})
 
 static func bell_text(bell: Dictionary) -> String:
 	var marks := {"brass": "Brass", "silver": "Silver", "gold": "Gold"}
@@ -1604,7 +1677,9 @@ func _render_hand(current: Dictionary) -> void:
 		elif not current.get("omens", []).is_empty() and card.effects.any(func(effect): return effect.kind == "echo_omen"):
 			ready = "Copy"
 		var has_bonus: bool = card.effects.any(func(effect): return effect.kind in ["temper", "follow", "omen", "cold", "alight", "dimmed", "fulfilled", "kept", "cracked", "brim", "fester", "peal", "aligned", "annealed", "pattern"])
-		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid,
+		if fusing:
+			playable = CombatRules.can_fuse(card) and current.result == null
+		button.configure(card, effect_text(held_effects(card), card_definitions, has_bonus), playable, card.uid == selected_uid or card.uid in fuse_picks,
 			reduced_motion.button_pressed, ready)
 		button.card_scale = hand_row.rest_scale
 		button.moves_itself = false
@@ -2330,7 +2405,7 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("First Follow each turn:\nGain %d Block" % amount)
 			"omen_guard":
 				parts.append("First natural Omen each turn\nGain %d Block" % amount)
-			"bend", "bell":
+			"bend", "bell", "crucible":
 				parts.append(str(effect.text))
 			"mirror":
 				parts.append("Next hit on you bounces" if amount == 1 else "Next %d hits on you bounce" % amount)
@@ -2590,6 +2665,9 @@ Its targeted effects require the chosen enemy to survive."
 func _on_card_pressed(uid: int) -> void:
 	if busy or combat.is_empty():
 		return
+	if fusing:
+		_pick_fuse(uid)
+		return
 	selected_potion_slot = -1
 	var current: Dictionary = rules.view(combat)
 	for item in current.hand:
@@ -2622,6 +2700,8 @@ func _on_enemy_pressed(index: int) -> void:
 func _cancel_targeting() -> void:
 	selected_uid = -1
 	selected_potion_slot = -1
+	fusing = false
+	fuse_picks.clear()
 	message_label.text = "Choose a card to play."
 	_render()
 
@@ -2716,6 +2796,8 @@ func _commit(command: Dictionary) -> void:
 	var result: Dictionary = rules.dispatch(combat, command)
 	selected_uid = -1
 	selected_potion_slot = -1
+	fusing = false
+	fuse_picks.clear()
 	busy = false
 	if result.ok:
 		message_label.text = "Choose a card to play."
@@ -2755,7 +2837,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		Settings.set_fullscreen(get_window().mode != Window.MODE_FULLSCREEN, get_window(), settings_path)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0):
+	elif event.is_action_pressed("cancel") and (selected_uid >= 0 or selected_potion_slot >= 0 or fusing):
 		_cancel_targeting()
 		_focus_hand()
 		get_viewport().set_input_as_handled()

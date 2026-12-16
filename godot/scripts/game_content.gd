@@ -5,6 +5,7 @@ const CardRevisions = preload("res://scripts/card_revisions.gd")
 const BellkeeperCards = preload("res://scripts/bellkeeper_cards.gd")
 const BellTowerCards = preload("res://scripts/bell_tower_cards.gd")
 const GlasswrightCards = preload("res://scripts/glasswright_cards.gd")
+const CrucibleCards = preload("res://scripts/crucible_cards.gd")
 const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
@@ -126,7 +127,11 @@ static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 	var glasswright := GlasswrightCards.cards()
 	for id in glasswright:
 		glasswright[id]["character"] = Characters.GLASSWRIGHT
+		# The Crucible (version 135) replaces every earlier Glasswright card in new runs. Old saves keep theirs.
+		if glasswright[id].type in ["attack", "skill", "power"] and not glasswright[id].get("combat_only", false):
+			glasswright[id]["retired_in"] = Characters.GLASS_CRUCIBLE_VERSION
 	starter.merge(glasswright)
+	starter.merge(CrucibleCards.cards())
 	var mothbinder := MothbinderCards.cards()
 	for id in mothbinder:
 		mothbinder[id]["character"] = Characters.MOTHBINDER
@@ -208,7 +213,7 @@ static func encounters() -> Dictionary:
 static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter := true,
 		ringfall_starter := true, version := 0) -> Array:
 	if character == Characters.GLASSWRIGHT:
-		return GlasswrightCards.starting_deck()
+		return CrucibleCards.starting_deck() if version >= Characters.GLASS_CRUCIBLE_VERSION else GlasswrightCards.starting_deck()
 	if character == Characters.MOTHBINDER:
 		return MothbinderCards.starting_deck(tideworks_starter)
 	if character == Characters.STARREADER:

@@ -746,16 +746,25 @@ func _exercise_glasswright(save_path: String) -> bool:
 	await process_frame
 	var battle = screen.battle
 	if battle == null or battle.stage.hero.name != "Glasswright" or not battle.heat_label.visible \
-			or battle.heat_label.text != "HEAT  2 / 6":
+			or battle.heat_label.text != "HEAT  2 / 10":
 		_fail("The selected character should use its 3D rig and display the opening Heat.")
 		return false
 	for card in battle.rules.view(battle.combat).hand:
-		if card.card == "glassScore":
+		if card.card == "blowpipe":
 			battle._on_card_pressed(card.uid)
 			battle._on_enemy_pressed(0)
 			break
-	if battle.heat_label.text != "HEAT  3 / 6":
+	if battle.heat_label.text != "HEAT  3 / 10":
 		_fail("An accepted Glasswright attack should refresh the Heat HUD.")
+		return false
+	# The Fuse button merges two picked cards into one.
+	var hand_size: int = battle.combat.piles.hand.size()
+	battle._on_fuse_pressed()
+	for card in battle.rules.view(battle.combat).hand.slice(0, 2):
+		battle._on_card_pressed(card.uid)
+	if battle.combat.crucible.fused != 1 or battle.combat.piles.hand.size() != hand_size - 1 \
+			or not battle.fuse_button.disabled:
+		_fail("The Fuse button should fuse two picked cards once per fight.")
 		return false
 	var expected: Dictionary = battle.combat.duplicate(true)
 	screen.queue_free()
@@ -767,7 +776,7 @@ func _exercise_glasswright(save_path: String) -> bool:
 	await process_frame
 	battle = screen.battle
 	if battle == null or battle.combat != expected or battle.stage.hero.name != "Glasswright" \
-			or battle.heat_label.text != "HEAT  3 / 6" or screen.character_picker.selected != character_index:
+			or battle.heat_label.text != "HEAT  3 / 10" or screen.character_picker.selected != character_index:
 		_fail("Resume should recover the Glasswright's current Heat, 3D rig and selected profile.")
 		return false
 	for _turn in range(18):
