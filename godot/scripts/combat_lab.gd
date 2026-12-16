@@ -348,6 +348,8 @@ var orrery_eclipse: Button
 ## "orrery" or "eclipse" while the player picks a target for an Orrery play.
 var orrery_pick := ""
 var chrysalis_label: Label
+## The painted Bell, Crucible, Orrery and Chrysalis above their text, by state key.
+var board_pieces := {}
 var chrysalis_row: HFlowContainer
 var wrapping := false
 var follow_label: Label
@@ -612,6 +614,7 @@ func _build_side_panel() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 7)
 	hero_panel.add_child(stack)
+	_build_board_pieces(stack)
 	heat_label = Style.label("", "title", 19, Color("#91eadf"), 5)
 	heat_label.tooltip_text = "Heat carries between turns. Temper spends Heat when you can pay its full cost.\nSet is how much Block you can keep at the start of your next turn."
 	follow_label = Style.label("", "title", 18, Color("#edc68e"), 5)
@@ -631,13 +634,11 @@ func _build_side_panel() -> void:
 	fuse_button.pressed.connect(_on_fuse_pressed)
 	stack.add_child(fuse_button)
 	_build_orrery(stack)
-	bell_label.tooltip_text = "Every exhausted card adds a Peal: Attack brass, Skill silver, Power gold.\nAt 3 Peals the Bell rings. Brass deals 4 to all enemies, silver gives 4 Block, gold draws 1.\nOne of each tone is a chord, which pays double."
 	chrysalis_label = Style.label("", "title", 18, Color("#d9c6f2"), 5)
 	chrysalis_label.tooltip_text = CHRYSALIS_HELP
-	for counter in [heat_label, follow_label, omen_label, oath_label, bell_label, chrysalis_label]:
-		counter.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		counter.mouse_filter = Control.MOUSE_FILTER_PASS
-		stack.add_child(counter)
+	chrysalis_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chrysalis_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	stack.add_child(chrysalis_label)
 	chrysalis_row = HFlowContainer.new()
 	chrysalis_row.add_theme_constant_override("h_separation", 4)
 	chrysalis_row.add_theme_constant_override("v_separation", 4)
@@ -974,6 +975,7 @@ func _render() -> void:
 	_render_crucible(current)
 	_render_orrery(current)
 	_render_chrysalis(current)
+	_render_board_pieces(current)
 	hero_panel.visible = heat_label.visible or follow_label.visible or omen_label.visible or oath_label.visible \
 		or bell_label.visible or crucible_label.visible or orrery_label.visible or chrysalis_label.visible
 	var relics: Array = current.get("relics", [])
@@ -2926,6 +2928,7 @@ func _commit(command: Dictionary) -> void:
 	if result.ok:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
+		_animate_board_pieces(recent)
 		_play_sounds(command, recent)
 		stage.present(command, recent, previous_glaze)
 		command_accepted.emit(combat.commands)
@@ -3157,3 +3160,32 @@ static func orrery_event_text(event: Dictionary) -> String:
 		"orrery_align":
 			return "The Orrery aligns"
 	return ""
+
+## Each character's piece script is res://scripts/board_<state key>.gd and extends BoardPiece.
+const BOARD_PIECE_KEYS := ["bell", "crucible", "orrery", "chrysalis"]
+
+func _build_board_pieces(stack: Container) -> void:
+	for key in BOARD_PIECE_KEYS:
+		var path := "res://scripts/board_%s.gd" % key
+		if not ResourceLoader.exists(path):
+			continue
+		var piece: BoardPiece = load(path).new()
+		piece.name = "Board" + key.capitalize()
+		piece.hide()
+		stack.add_child(piece)
+		board_pieces[key] = piece
+
+func _render_board_pieces(current: Dictionary) -> void:
+	for key in board_pieces:
+		var piece: BoardPiece = board_pieces[key]
+		piece.visible = current.has(key)
+		piece.still = reduced_motion.button_pressed
+		if piece.visible:
+			piece.show_state(current)
+
+func _animate_board_pieces(events: Array) -> void:
+	var current: Dictionary = rules.view(combat)
+	for key in board_pieces:
+		var piece: BoardPiece = board_pieces[key]
+		if piece.visible:
+			piece.play_events(events, current)
