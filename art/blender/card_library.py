@@ -6,7 +6,8 @@ Usage:
 Each card names a few motifs from card_motifs.py with their settings. The
 character chooses the palette and the card type chooses the light, so cards
 read as one set while each picture stays its own. Output is <card id>.jpg.
-The fifteen cards drawn by card_art.py are not listed here.
+The fifteen cards drawn by card_art.py are not listed here. The four sets at the
+end draw the cards of the Bell, Crucible, Orrery and Chrysalis rebuild.
 """
 import os
 import sys
@@ -368,7 +369,154 @@ STARREADER = {
     "starSkyUnbound": r("s", sky, k(burst, mat="indigo", n=18, spread=1.7), k(star, points=8, mat="gold_glow", inner=.3), k(rays, n=26)),
 }
 
-CARDS = {**BELLKEEPER, **NEUTRAL, **GLASSWRIGHT, **MOTHBINDER, **STARREADER}
+# Bellkeeper cards built around the Bell.
+BELLKEEPER_BELL = {
+    "clapperStrike": b("a", k(bell, at=(.35, .4, .4), r=.8, h=1.3, tilt=-.3), k(hammer, head=(-.55, -.5, 1.0), d=(-1, -.1, -.3), big=.7, mat="bronze"), k(sparks, at=(-.2, -.4, 1.0), n=20)),
+    "tollGuard": b("s", k(shield, mat="bronze", trim="brass", boss=False), k(bell, at=(0, -.5, .85), r=.3, h=.5, mat="brass"), k(motes, n=10, mat="teal_glow")),
+    "hammerOn": b("a", k(bell, at=(.2, .7, 0), r=1.0, h=1.5, mat="copper"), k(hammer, head=(.1, -.4, 1.5), d=(-1, -.1, -.8), big=1.5, mat="steel"), k(sparks, at=(.2, -.3, 1.0), n=40, spread=1.5)),
+    "ringOut": b("a", k(bell, at=(0, .5, .6), r=.7, h=1.1, mat="brass"), k(rings, n=5, at=(0, .3, 1.15), first=1.1, step=.25, mat="hot"), k(slash, angle=-.3, size=1.4, width=.1, mat="gold_glow")),
+    "shatteredToll": b("a", k(bell, crack=True, tilt=-.5, at=(-.3, .3, .3), mat="iron"), k(burst, mat="iron", n=18, at=(.5, -.2, 1.1), spread=1.4, size=.2), k(slash, angle=1.0, at=(.3, -.7, 1.3), size=1.2, mat="red_glow")),
+    "pealSweep": b("a", k(bells, n=4, swing=.7, mat="copper"), k(gusts, n=5, mat="hot")),
+    "trebleCall": b("a", k(bell, at=(.5, .2, 1.4), r=.4, h=.65, tilt=.4, mat="silver"), k(rings, n=3, at=(.5, .1, 1.7), first=.3, step=.18, mat="blue_glow"), k(slash, at=(-.4, -.6, 1.0), size=1.0, angle=-.8, mat="glow", width=.08)),
+    "hallowedWard": b("s", k(shield, mat="silver", trim="gold", size=1.15), k(rays, at=(0, .6, 1.3), n=18, length=2.0, mat="gold_glow", inner=.9), k(motes, n=16, mat="gold_glow")),
+    "bellRope": b("s", k(ropes, n=3), k(shield, mat="wood", trim="leather", size=.6, at=(.6, -.6, .9), boss=False), k(motes, n=12)),
+    "vigilWard": b("s", k(lantern, at=(-.8, 0, .5), size=.8, mat="blue_glow", case="brass"), k(shield, mat="steel", trim="silver", size=.75, at=(.55, -.3, 1.1), turn=-.2), k(sky, n=30)),
+    "graceNote": b("s", k(bell, at=(0, .3, .5), r=.6, h=1.0, mat="silver"), k(star, at=(.9, -.3, 1.9), r=.3, mat="gold_glow", points=4), k(motes, n=20, mat="teal_glow")),
+    "overtone": b("s", k(rings, n=6, first=.4, step=.22, mat="teal_glow", at=(0, .2, 1.3)), k(bell, at=(0, .6, .9), r=.35, h=.6, mat="brass"), k(motes, n=14, mat="spark", size=.015)),
+    "bronzeBell": b("a", k(bell, r=1.0, h=1.6, at=(.2, .4, .2)), k(shield, mat="silver", size=.5, at=(-.95, -.5, 1.0), boss=False), k(slash, at=(.5, -.7, 1.3), size=1.0, angle=.9, mat="hot")),
+    "brazenPeal": b("p", k(bells, n=3, mat="brass", swing=.2), k(rays, at=(0, .9, 1.4), n=16, mat="hot"), k(sparks, at=(0, -.2, 1.3), n=24, mat="gold_glow")),
+    "carillonRush": b("a", k(bells, n=7, swing=.8, mat="gold"), k(slash, at=(-.6, -.7, .9), size=.8, angle=.6), k(slash, at=(0, -.7, 1.15), size=.8, angle=.6), k(slash, at=(.6, -.7, 1.4), size=.8, angle=.6)),
+    "brazenWake": b("a", k(tiles, n=1, mat="paper"), k(flames, at=(0, -.2, .55), n=8, height=1.1, spread=.4), k(hammer, head=(.8, -.5, 1.6), d=(1, -.1, .4), big=.9, mat="brass")),
+    "ringingBlow": b("a", k(bell, at=(.6, .5, .3), r=.9, h=1.4, mat="brass", waves=True), k(hammer, head=(-.2, -.3, 1.3), d=(-1, -.1, .5), big=1.2, mat="bronze"), k(burst, mat="spark", n=10, at=(.1, -.3, 1.2), size=.1)),
+    "knell": b("a", k(bell, at=(0, .5, .8), r=.75, h=1.2, mat="iron"), k(smoke, color="#3a3040", n=10, at=(0, .6, .5), spread=1.3), k(motes, n=18, mat="red_glow")),
+    "echoShield": b("s", k(shield, mat="silver", trim="teal_glow"), k(rings, n=5, first=1.1, step=.2, mat="teal_glow", at=(0, .3, 1.2)), k(motes, n=12, mat="spark", size=.015)),
+    "sanctuaryToll": b("p", k(bell, at=(0, .5, .9), r=.6, h=1.0, mat="silver"), k(candle, at=(-1.0, -.3, 0), h=.8), k(candle, at=(1.0, -.3, 0), h=.6), k(rays, at=(0, .9, 1.4), n=16, mat="gold_glow")),
+    "silentHours": b("p", k(clock, at=(0, .4, 1.3), r=.9, hour=-1.2), k(moon, at=(1.0, .9, 2.2), r=.4), k(shield, mat="silver", size=.45, at=(-.95, -.5, .7), boss=False)),
+    "votive": b("s", k(candle, at=(0, 0, 0), h=.9, mat="bone"), k(candle, at=(-.6, .3, 0), h=.6), k(candle, at=(.6, .3, 0), h=.75), k(bell, at=(0, .9, 1.6), r=.35, h=.55, mat="gold")),
+    "tuningFork": b("s", k(knife, mat="silver", angle=.12, at=(-.2, -.3, .8), grip="steel", length=1.6), k(knife, mat="silver", angle=-.12, at=(.2, -.3, .8), grip="steel", length=1.6), k(rings, n=4, at=(0, -.2, 2.0), first=.25, step=.15, mat="blue_glow")),
+    "hymn": b("p", k(book, mat="red"), k(rays, at=(0, .6, 1.6), n=14, mat="gold_glow"), k(motes, n=16, mat="gold_glow", low=1.0)),
+    "counterpoint": b("s", k(bell, at=(-.7, .3, .5), r=.55, h=.9, tilt=.35, mat="brass"), k(bell, at=(.7, .3, .5), r=.55, h=.9, tilt=-.35, mat="gold"), k(rings, n=3, at=(0, .1, 1.3), first=.3, step=.2, mat="hot")),
+    "changeRinging": b("s", k(bells, n=5, swing=.5, mat="copper"), k(arrow, a=(-1.6, -.4, .5), b=(1.4, -.4, .6), mat="teal_glow"), k(arrow, a=(1.6, -.5, .3), b=(-1.4, -.5, .25), mat="hot")),
+    "clangor": b("a", k(tiles, n=5, mat="paper"), k(flames, at=(0, -.2, .1), n=12, height=1.4, spread=1.2), k(sparks, at=(0, -.4, 1.4), n=30, mat="ember")),
+    "vesper": b("p", k(sun, at=(0, 1.2, .6), r=.5, half=True), k(bell, at=(0, .2, 1.3), r=.45, h=.75, mat="silver"), k(motes, n=18, mat="teal_glow")),
+    "crescendo": b("p", k(bell, at=(-1.1, .3, .9), r=.3, h=.5, mat="brass"), k(bell, at=(-.35, .3, .7), r=.45, h=.75, mat="brass"), k(bell, at=(.7, .4, .35), r=.7, h=1.15, mat="gold"), k(rays, at=(.7, .9, 1.0), n=12, mat="hot")),
+    "bourdonStrike": b("a", k(bell, r=1.5, h=2.4, at=(0, .9, -.1), mat="brass"), k(hammer, head=(.7, -.6, 1.0), d=(1, -.1, -.5), big=1.5, mat="bronze"), k(rings, n=4, at=(0, 0, .15), tilt=0, first=.6, step=.35, mat="ember")),
+    "consecrate": b("p", k(shield, mat="gold", trim="silver", size=.9, boss=False), k(flames, at=(0, .4, .05), n=10, height=1.3, spread=1.3, mat="gold_glow"), k(star, at=(0, -.35, 1.3), r=.35, points=8, mat="spark", inner=.5)),
+    "grandCarillon": b("s", k(bells, n=8, swing=.4, mat="gold"), k(rings, n=2, at=(-.7, .1, 1.6), first=.5, mat="gold_glow"), k(rings, n=2, at=(.7, .1, 1.6), first=.5, mat="gold_glow")),
+}
+
+# Glasswright cards built around the Crucible.
+GLASSWRIGHT_CRUCIBLE = {
+    "blowpipe": g("a", k(punty, r=.32, at=(1.0, -.3, 1.55)), k(gusts, n=3, mat="ember"), k(burst, n=7, mat="amber", at=(1.3, -.4, 1.7), spread=.6, size=.12)),
+    "glaze": g("s", k(shield, mat="amber", trim="copper", size=.9), k(droplet, mat="glass", at=(.6, -.7, 1.85), r=.18), k(motes, mat="ember", n=12)),
+    "gatherBatch": g("s", k(crucible, pour=False), k(punty, r=.3, at=(-.3, -.3, 1.75)), k(motes, mat="gold_glow", n=18)),
+    "roughCast": g("a", k(slab, size=(1.8, .6, 1.1), mat="amber", turn=.7, at=(0, 0, .8)), k(burst, n=18, mat="amber", spread=1.5, size=.22, at=(0, -.2, 1.3)), k(slash, angle=-.4, size=1.4)),
+    "culletWall": g("s", k(wall, kind="brick", gap=False), k(burst, n=26, mat="glass", at=(0, -.6, .45), spread=1.4, size=.2), k(burst, n=10, mat="rose", at=(.4, -.7, .4), spread=1.0, size=.16)),
+    "pontilTap": g("a", k(punty, r=.42, at=(0, -.1, 1.2), hot=False, mat="glass"), k(hammer, head=(.6, -.4, 1.9), big=.6), k(sparks, at=(.3, -.4, 1.55), n=18)),
+    "redPane": g("a", k(pane, mat="rose", turn=-.3), k(slash, mat="red_glow", angle=-.5, size=1.4), k(motes, mat="red_glow", n=14)),
+    "bluePane": g("s", k(pane, mat="indigo", lead=True, turn=.4), k(rings, mat="blue_glow", n=3, at=(0, .4, 1.2), first=1.1, step=.2)),
+    "giltPane": g("s", k(pane, mat="amber", size=(1.5, 1.9), turn=-.15), k(rays, mat="gold_glow", at=(0, .6, 1.2), n=12), k(motes, mat="gold_glow", n=20)),
+    "bellows": g("s", k(gusts, n=5, mat="ember"), k(coals, n=30, glow=.8, at=(.7, .1, .2), spread=.7), k(flames, at=(.7, .2, .3), height=.8, spread=.45)),
+    "flux": g("s", k(basin, mat="teal_glow", steam=False), k(motes, mat="silk", n=60, low=1.1, high=2.6), k(shield, mat="glass", trim="steel", size=.45, at=(1.2, -.6, 1.6))),
+    "kilnSpark": g("a", furnace, k(sparks, at=(0, -.6, 1.3), n=70, spread=2.0, mat="ember")),
+    "emberGlass": g("a", k(droplet, mat="amber", r=.4, at=(0, -.3, 1.25)), k(flames, at=(0, .4, .1), n=8, spread=1.0, height=.8), k(slash, mat="ember", angle=.9, size=1.2)),
+    "glassHammer": g("a", anvil, k(hammer, head=(0, -.2, 1.6), d=(-1, 0, .4), big=1.3, mat="glass"), k(burst, n=14, at=(0, -.3, 1.1), spread=1.3, mat="glass")),
+    "secondFiring": g("s", k(furnace, mat="gold_glow"), k(rings, n=2, at=(0, -.15, 1.35), first=.4, step=.16, mat="ember"), k(motes, mat="ember", n=16)),
+    "makersMark": g("a", k(seal, mat="amber"), k(chisel, tip=(.35, -.35, 1.35)), k(sparks, at=(.3, -.4, 1.3), mat="gold_glow", n=20)),
+    "temperedHand": g("p", k(hero, at=(0, .1, 0), size=.95, turn=-.25), k(rings, n=3, mat="ember", at=(0, .5, 1.3), first=.9), k(motes, mat="ember", n=24)),
+    "leadline": g("s", k(pane, n=3, lead=True, mat="rose", size=(1.2, 1.6)), k(rays, mat="glow", at=(0, 1.2, 1.2), n=10)),
+    "prismCut": g("a", k(prism, at=(-.3, 0, 1.2)), k(knife, mat="glass", angle=-.6, at=(.4, -.6, 1.4)), k(burst, n=6, mat="indigo", at=(.7, -.4, 1.5), spread=.7, size=.12)),
+    "deepStain": g("p", k(flask, mat="indigo", at=(-.55, 0, .35)), k(flask, mat="rose", at=(.6, .2, .35)), k(rays, mat="hot", at=(0, .9, 1.3), n=18)),
+    "slackTub": g("s", basin, k(ingot, mat="ember", at=(.2, -.1, 1.2)), k(smoke, color="#c8d4dc", n=6, at=(-.3, .5, 2.1), spread=.7, size=.16)),
+    "thermalShock": g("a", k(pane, crack=True, mat="indigo", turn=-.2), k(flames, at=(-.8, 0, .1), height=1.2, spread=.4), k(motes, mat="blue_glow", n=24)),
+    "emberBed": g("p", k(coals, n=50, glow=.9, spread=1.5, at=(0, 0, .2)), k(flames, n=10, spread=1.4, height=.6, mat="ember"), k(rays, mat="ember", at=(0, .9, 1.5), n=16)),
+    "lingeringGlow": g("p", k(crucible, pour=False, mat="gold_glow"), k(smoke, color="#4a3a40", n=10, at=(-.4, .3, 2.0)), k(shield, mat="amber", trim="brass", size=.5, at=(1.0, -.6, 1.3))),
+    "coolingBath": g("s", k(basin, mat="blue_glow", steam=False), k(droplet, mat="glass", at=(0, -.1, 1.55), r=.28), k(rings, mat="blue_glow", n=3, at=(0, 0, 1.0), tilt=0, first=.3, step=.2)),
+    "firebrick": g("s", k(wall, kind="brick", gap=True), k(flames, at=(0, .2, .1), n=14, spread=1.3, height=1.5), k(shield, mat="copper", trim="iron", size=.65, at=(0, -.7, 1.1))),
+    "magnumOpus": g("p", k(goblet, mat="amber"), k(rays, mat="gold_glow", at=(0, .9, 1.2), n=22, length=2.2), k(motes, mat="gold_glow", n=30)),
+    "millefiori": g("s", k(flower, mat="rose", petals=12), k(rings, n=5, first=.25, step=.15, mat="teal_glow", at=(0, -.1, 1.25)), k(burst, n=10, mat="verdant", spread=1.5, size=.12)),
+    "oculus": g("p", k(lens, r=.9, beam=False), k(droplet, mat="rose", r=.2, at=(-.55, -.5, .95)), k(droplet, mat="indigo", r=.2, at=(0, -.5, .95)), k(droplet, mat="amber", r=.2, at=(.55, -.5, .95))),
+    "kaleidoscope": g("a", k(burst, n=26, mat="rose", spread=1.7, size=.15), k(burst, n=20, mat="indigo", spread=1.4, size=.15), k(burst, n=16, mat="amber", spread=1.1, size=.15), k(rays, mat="hot", n=16)),
+    "annealedSkin": g("p", k(hero, at=(-.6, .3, 0), size=.85, turn=.3), k(slab, size=(.9, .1, 1.7), mat="amber", at=(.85, -.6, 1.05), turn=-.3), k(motes, mat="ember", n=20)),
+    "furnaceHeart": g("p", k(furnace, mat="red_glow"), k(heart, mat="copper"), k(sparks, at=(0, -.4, 1.4), n=30, mat="ember")),
+}
+
+# Starreader cards built around the Orrery.
+STARREADER_ORRERY = {
+    "orrStarshot": r("a", sky, k(comet, head=(.7, -.4, 1.7), d=(-1, .2, -.55), n=12, r=.15), k(star, points=4, inner=.25, r=.32, at=(.75, -.45, 1.72), mat="spark")),
+    "orrVeil": r("s", k(moon, r=.55, at=(0, 1.2, 2.0)), k(cloth, size=(2.6, 1.3), mat="night", at=(0, .2, 1.0), folds=2.5, deep=.14, hang=.2), k(motes, mat="blue_glow", n=16)),
+    "orrTwinComet": r("a", sky, k(comet, head=(.8, -.2, 1.6), d=(-1, .3, .35), r=.2), k(comet, head=(.3, -.35, .8), d=(-1, .3, .35), r=.18, mat="gold_glow")),
+    "orrLevelHorizon": r("s", k(sun, half=True, r=.45, at=(0, 1.1, .8)), k(needle, a=(-1.7, -.5, 1.35), b=(1.7, -.5, 1.35), thread=False, mat="silver"), k(motes, mat="blue_glow", n=14, low=1.5, high=2.6)),
+    "orrCorona": r("a", k(sun, r=.6, at=(0, 1.0, 1.4)), k(rays, n=30, length=2.4, mat="hot", at=(0, .6, 1.4), inner=.8), k(sparks, n=40, spread=1.8, mat="gold_glow", at=(0, -.2, 1.3))),
+    "orrMoonstep": r("s", k(moon, r=.45, at=(-.9, .9, 2.0)), k(tiles, n=5, mat="paper"), k(arrow, a=(1.3, -.5, 2.2), b=(1.3, -.5, .4), mat="blue_glow")),
+    "orrSextant": r("s", sextant, k(chart, at=(0, .9, 1.4), r=1.5, links=6), k(motes, mat="gold_glow", n=12)),
+    "orrFallingStar": r("a", sky, k(star, r=.5, at=(.3, -.4, .95), mat="gold_glow", turn=.3), k(rays, at=(.3, -.3, .95), n=12, length=1.3, mat="hot", inner=.55), k(burst, mat="stone", n=12, at=(.3, -.4, .4), spread=.9)),
+    "orrCometTail": r("a", sky, k(comet, head=(-.9, -.3, 1.8), d=(1, .2, -.2), n=22, r=.2, mat="gold_glow"), k(slash, angle=-.3, mat="blue_glow", size=1.4)),
+    "orrStarCompass": r("s", k(star, points=4, inner=.2, r=1.0, mat="silver"), k(rings, n=2, at=(0, .1, 1.25), first=1.05, step=.15, mat="gold_glow"), k(needle, a=(0, -.4, .6), b=(0, -.4, 1.95), thread=False, mat="red")),
+    "orrStarMap": r("s", k(chart, links=9), k(star, r=.22, at=(-1.3, -.3, 2.1), mat="red_glow"), k(star, r=.22, at=(1.3, -.3, 2.1), mat="blue_glow"), k(star, r=.22, at=(1.3, -.3, .5), mat="teal_glow")),
+    "orrGuidedShot": r("a", k(chart, links=5, r=1.2, at=(0, .6, 1.4)), k(arrow, a=(-1.5, -.4, .7), b=(1.0, -.5, 1.9), mat="gold_glow"), k(star, r=.25, at=(1.3, -.5, 2.05), mat="spark")),
+    "orrNightWatch": r("s", sky, k(moon, r=.4, at=(1.0, 1.0, 2.2)), k(shield, mat="night", trim="gold", size=.85, at=(-.3, -.1, 1.1)), k(lantern, at=(1.0, -.3, .3), size=.6, mat="gold_glow")),
+    "orrMeteorRain": r("a", sky, k(comet, head=(-.6, -.2, 1.4), d=(-.6, .2, 1), r=.15, n=9), k(comet, head=(.5, -.3, .9), d=(-.6, .2, 1), r=.17, n=9, mat="ember"), k(burst, mat="stone", n=14, at=(0, -.3, .4), spread=1.3)),
+    "orrAlignment": r("s", k(needle, a=(-1.6, -.1, 1.25), b=(1.6, -.1, 1.25), thread=False, mat="gold"), k(star, r=.3, at=(-1.0, -.2, 1.25), mat="silver"), k(star, r=.4, at=(0, -.2, 1.25), mat="gold_glow"), k(star, r=.3, at=(1.0, -.2, 1.25), mat="blue_glow")),
+    "orrSyzygy": r("a", k(sun, r=.4, at=(-1.0, 1.0, 1.5)), k(moon, r=.45, at=(.3, .6, 1.3)), k(slash, angle=0.05, mat="hot", size=1.5, at=(0, -.6, 1.3))),
+    "orrTotality": r("s", k(moon, eclipse=True, r=.9, at=(0, .8, 1.4)), k(motes, mat="spark", n=22)),
+    "orrUmbra": r("p", k(moon, eclipse=True, r=.5, at=(0, 1.0, 1.95)), k(shield, mat="night", trim="silver", size=.75, at=(0, -.4, 1.0)), k(smoke, color="#2a2048", n=10, spread=1.6, at=(0, 1.4, .8))),
+    "orrChartedCourse": r("s", road, k(chart, links=6, r=.7, at=(0, .8, 2.0)), k(arrow, a=(-1.2, -.6, .5), b=(.7, -.3, 1.1), mat="gold_glow")),
+    "orrAstrolabe": r("p", k(clock, r=.9, hour=2.0), k(rings, n=3, tilt=.8, at=(0, .1, 1.25), first=1.05, step=.18, mat="gold_glow"), k(star, points=6, r=.3, mat="gold_glow", at=(0, -.25, 1.25))),
+    "orrMoonpull": r("s", k(moon, r=.7, at=(.6, 1.1, 1.9)), k(tiles, n=1, mat="paper"), k(rings, n=3, at=(0, -.2, 1.35), first=.8, step=.25, mat="blue_glow")),
+    "orrNightCourier": r("s", k(pack, at=(-.5, 0, 0)), k(moon, r=.35, at=(1.0, 1.0, 2.2)), k(gusts, n=3, mat="silk"), sky),
+    "orrRetrograde": r("a", k(rings, n=2, tilt=1.2, first=.9, at=(.2, 0, 1.2), mat="gold_glow"), k(comet, head=(-.8, -.2, 1.4), d=(1, .2, .3), r=.2, mat="red_glow"), k(slash, angle=-.8, mat="hot")),
+    "orrAugury": r("a", k(chart, links=10, r=1.0, at=(0, .4, 1.5)), k(candle, at=(-1.3, -.5, 0), h=.8), k(candle, at=(1.3, -.5, 0), h=.6), k(slash, size=1.2, at=(0, -.7, 1.3), angle=.9)),
+    "orrHoroscope": r("s", k(chart, links=6, r=1.0, at=(0, .5, 1.75)), k(tiles, n=1, mat="paper"), k(star, r=.22, at=(0, -.3, 1.35), mat="gold_glow")),
+    "orrSkyAtlas": r("p", k(book, mat="night"), k(chart, links=8, r=.7, at=(0, .6, 2.0)), k(motes, mat="spark", n=18)),
+    "orrConjunction": r("a", k(star, r=.5, at=(-.4, 0, 1.3), mat="gold_glow"), k(star, r=.5, at=(.4, -.05, 1.3), mat="blue_glow", turn=.6), k(burst, mat="indigo", n=14, spread=1.7), k(rays, n=18, at=(0, .3, 1.3), mat="hot")),
+    "orrTotalEclipse": r("p", k(moon, eclipse=True, r=1.0, at=(0, .8, 1.4)), k(rings, n=3, first=1.3, step=.2, mat="gold_glow", at=(0, .6, 1.4)), sky),
+    "orrBlackSun": r("p", k(sun, r=.75, at=(0, 1.0, 1.3)), k(ball, radius=.6, mat="coal", at=(0, .5, 1.3)), k(burst, mat="red_glow", n=16, spread=1.8, at=(0, -.2, 1.2))),
+    "orrFarSight": r("p", k(lens, mat="glass", at=(-.5, 0, 1.3)), sky, k(star, r=.3, at=(1.4, .6, 2.1), mat="spark", points=6)),
+    "orrDoubleStar": r("s", k(star, r=.55, at=(-.5, 0, 1.5), mat="gold_glow"), k(star, r=.4, at=(.55, -.2, 1.0), mat="blue_glow", turn=.3), k(rings, n=1, first=1.0, tilt=1.1, mat="soft", at=(0, 0, 1.25)), sky),
+    "orrZodiac": r("p", k(star, points=12, r=1.2, inner=.8, mat="gold", at=(0, .25, 1.3)), k(chart, r=.8, links=6, at=(0, .1, 1.3)), k(rays, n=24, mat="soft", at=(0, .45, 1.3), length=2.2, inner=1.2)),
+    "orrGrandDesign": r("s", k(chart, links=16, r=1.3), k(rings, n=3, first=1.4, step=.12, mat="gold_glow", at=(0, .35, 1.25)), k(star, points=8, r=.3, at=(0, -.1, 1.25), mat="spark"), sky),
+}
+
+# Mothbinder cards built around the Chrysalis.
+MOTHBINDER_CHRYSALIS = {
+    "wingJab": t("a", k(moth, size=.8, turn=.6, at=(-.5, 0, 1.3)), k(slash, at=(.6, -.6, 1.3), size=.9, angle=-.4)),
+    "silkGuard": t("s", k(shield, mat="silk", trim="silver", size=.9), k(gusts, n=5)),
+    "spin": t("s", k(spool, at=(0, 0, .9)), k(rings, n=3, first=.75, tilt=1.2, mat="soft", at=(0, 0, .9)), k(motes, n=14)),
+    "flutter": t("a", k(moth, size=.7, fold=.5, at=(-.4, -.1, 1.5)), k(cocoon, size=.5, at=(.9, 0, 1.0)), k(slash, width=.06, size=1.1, angle=1.2)),
+    "wingclap": t("a", k(moth, fold=.5, size=1.1, mat="red"), k(burst, mat="rose", n=12, spread=1.5), k(sparks, n=20)),
+    "wingScales": t("a", k(moth, size=1.2, mat="bone", trim="hot", at=(0, .4, 1.4)), k(burst, mat="amber", n=22, spread=1.8, size=.12)),
+    "cocoonShell": t("s", k(cocoon, size=1.0, mat="bone"), k(rings, n=3, first=.9, mat="glow")),
+    "lullaby": t("s", k(moon, r=.6, at=(.8, 1.0, 1.8)), k(cocoon, size=.55, at=(-.5, -.1, 1.1), mat="soft"), k(motes, n=30, mat="silk")),
+    "hibernate": t("s", k(cocoon, size=1.2, mat="night", glow=False), k(spores, n=40, mat="blue_glow", at=(0, 0, 1.6))),
+    "silkThread": t("s", k(needle, a=(-1.6, -.5, 1.8), b=(1.2, -.4, .7)), k(spool, at=(1.0, .2, .9), loose=False), k(motes, n=20)),
+    "nightmareNet": t("s", k(web, r=1.5, mat="violet"), k(smoke, color="#3a2a44", n=10, at=(0, .4, 1.3)), k(small_moths, n=3, mat="ink")),
+    "badDream": t("a", k(moon, r=.7, at=(0, 1.0, 1.4)), k(smoke, color="#5a2a4a", n=14, spread=1.2, at=(0, .3, .9)), k(slash, size=1.2, angle=.3)),
+    "slumberDart": t("a", k(arrow, a=(-1.7, -.3, .8), b=(1.0, -.4, 1.7), mat="teal_glow"), k(shield, mat="silk", size=.5, at=(1.1, .1, 1.0), turn=-.4), k(motes, n=16)),
+    "mothCloud": t("a", k(small_moths, n=22, mat="bone"), k(burst, mat="rose", n=10, spread=1.4), k(rays, n=12, mat="hot", at=(0, 1.0, 1.3))),
+    "restlessWings": t("p", k(tiles, n=5), k(moth, size=.6, turn=-.4, at=(-.8, -.6, 1.7)), k(gusts, n=3, mat="glow")),
+    "earlyMolt": t("s", k(cocoon, split=True, size=.9, at=(-.5, 0, 1.2), mat="paper"), k(clock, r=.55, at=(.9, .3, 1.6), hour=2.0)),
+    "paleSwarm": t("p", k(small_moths, n=12, mat="bone"), k(rings, n=3, first=.9, mat="hot", at=(0, .4, 1.3)), k(cocoon, split=True, size=.55, at=(0, 0, 1.0))),
+    "deepSleep": t("p", k(moon, r=.9, at=(0, 1.1, 1.5)), k(shield, mat="night", trim="silver", size=.6, at=(0, -.3, 1.0)), k(motes, n=30, mat="blue_glow")),
+    "ghostSilk": t("s", k(mantle, mat="glass", sway=.2), k(moth, mat="glass", trim="teal_glow", size=.7, at=(0, -.4, 1.7)), k(motes, n=24, mat="teal_glow")),
+    "weightOfSleep": t("a", k(hammer, head=(.2, -.4, 1.4), big=1.4, mat="night"), k(cocoon, size=.5, at=(-.9, .1, 1.2), mat="soft"), k(burst, mat="indigo", n=10)),
+    "torpor": t("s", k(candle, lit=False, h=1.0, at=(-.6, -.3, 0)), k(cocoon, size=.85, at=(.6, 0, 1.2), mat="leather", glow=False), k(spores, n=30, mat="soft")),
+    "nightTerror": t("a", k(moon, eclipse=True, r=.7, at=(0, 1.0, 1.5)), k(slash, mat="red_glow", size=1.5, angle=1.0), k(small_moths, n=6, mat="ink")),
+    "dreamFeast": t("p", k(cup, mat="gold"), k(small_moths, n=7, mat="glass"), k(motes, n=30, mat="soft")),
+    "dreamcatcher": t("s", k(rings, n=1, first=1.25, mat="gold", at=(0, .1, 1.2)), k(web, r=1.2, n=8), k(small_moths, n=3, mat="glass")),
+    "broodSwell": t("s", k(cocoon, size=.45, at=(-.9, 0, 1.5)), k(cocoon, size=.45, at=(.9, 0, 1.6), mat="bone"), k(spool, at=(0, -.2, .7), loose=False), k(motes, n=18)),
+    "moonmoth": t("a", k(moon, r=.8, at=(0, 1.2, 1.6)), k(moth, size=1.0, mat="verdant", trim="teal_glow", at=(0, -.2, 1.2)), k(slash, size=1.2, angle=-.3, mat="teal_glow", width=.08)),
+    "longNight": t("p", sky, k(moon, r=.5, at=(1.0, 1.2, 2.0)), k(hourglass, mat="soft")),
+    "puppeteer": t("p", k(hero, at=(0, .3, 0), size=.95), k(web, at=(0, 0, 2.2), r=.9, mat="glow"), k(small_moths, n=4)),
+    "metamorphosis": t("s", k(cocoon, split=True, size=.7, at=(-.8, 0, 1.0), mat="leather"), k(moth, size=1.0, mat="glass", trim="teal_glow", at=(.4, -.1, 1.4), turn=.3), k(rays, n=18, at=(.4, .9, 1.4))),
+    "silkmother": t("p", k(moth, size=1.2, mat="silk", trim="gold_glow", at=(-.2, .3, 1.5)), k(spool, at=(1.2, -.5, .5)), k(motes, n=20, mat="gold_glow")),
+    "atlasWing": t("a", k(moth, size=1.5, mat="copper", trim="ember", at=(0, .2, 1.2)), k(slash, size=1.6, angle=.9, mat="gold_glow")),
+    "dreamEater": t("p", k(moth, size=1.1, mat="ink", trim="hot"), k(burst, mat="indigo", n=16, spread=1.8), k(motes, n=24)),
+    "stolenDream": t("a", k(key, mat="gold"), k(smoke, color="#7a5a8a", n=6, at=(.6, .5, 1.8), spread=.6), k(slash, size=1.0, width=.08)),
+}
+
+CARDS = {**BELLKEEPER, **NEUTRAL, **GLASSWRIGHT, **MOTHBINDER, **STARREADER,
+         **BELLKEEPER_BELL, **GLASSWRIGHT_CRUCIBLE, **STARREADER_ORRERY, **MOTHBINDER_CHRYSALIS}
 
 
 def bloom():
