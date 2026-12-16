@@ -1499,7 +1499,7 @@ static func chrysalis_text(chrysalis: Dictionary) -> String:
 		var waited := "wrapped" if int(slot.age) == 0 else str(slot.form).capitalize()
 		var label := "Dream %d" % slot.dream if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)
 		parts.append("%s (%s)" % [label, waited])
-	while parts.size() < CombatRules.CHRYSALIS_SLOTS:
+	while parts.size() < int(chrysalis.get("size", CombatRules.CHRYSALIS_SLOTS)):
 		parts.append("·")
 	var text := "CHRYSALIS  %s" % "  ".join(parts)
 	var extras: Array[String] = []

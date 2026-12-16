@@ -5038,6 +5038,12 @@ const CHRYSALIS_OPS := ["silk", "wrap_self", "head_start", "age", "hatch_oldest"
 # Kinds whose amount a Heavy card raises by half, rounded up.
 const HEAVY_KINDS := ["attack", "area", "block"]
 const HEAVY_OPS := ["block_wrapped", "attack_wrapped", "attack_hatched", "dream"]
+# Mothbinder relics from version 138: Moth Spindle pays for the first wrap of a fight, Cocoon Pin guards each hatch,
+# Broad Loom adds a fourth slot, and Night Bloom pays a full Chrysalis at the start of the turn.
+const MOTH_SPINDLE_ENERGY := 1
+const COCOON_PIN_GUARD := 3
+const BROAD_LOOM_SLOTS := 1
+const NIGHT_BLOOM_ENERGY := 1
 
 static func new_chrysalis() -> Dictionary:
 	var chrysalis := {"slots": [], "silk": CHRYSALIS_START_SILK, "paid": false, "hatched": 0, "hatched_turn": 0, "stolen_turn": false,
@@ -5183,10 +5189,14 @@ func net_damage(state: Dictionary, index: int) -> int:
 	var move := _enemy_move(state, index)
 	return _attack_value(int(move.get("amount", 0)), enemy, player) * int(move.get("hits", 1))
 
+# How many cards the Chrysalis holds in this fight: 3, or 4 with Broad Loom.
+func chrysalis_size(state: Dictionary) -> int:
+	return CHRYSALIS_SLOTS + (BROAD_LOOM_SLOTS if not _rule_relic(state, "broad_loom").is_empty() else 0)
+
 func _net(state: Dictionary, index: int, cap: int) -> bool:
 	var chrysalis: Dictionary = state.chrysalis
 	var damage := net_damage(state, index)
-	if damage < 0 or damage > cap or chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+	if damage < 0 or damage > cap or chrysalis.slots.size() >= chrysalis_size(state):
 		return false
 	var enemy: Dictionary = state.enemies[index]
 	enemy["slumber"] = true
@@ -5203,6 +5213,13 @@ func _wrap_instance(state: Dictionary, instance: Dictionary) -> void:
 	chrysalis.head_start = 0
 	chrysalis.slots.append({"instance": instance, "age": age})
 	_log(state, "chrysalis_wrap", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "age": age})
+	# Moth Spindle: the first wrap of the fight, from the hand, a card wrapping itself or a Net, gives back 1 Energy.
+	var spindle := _rule_relic(state, "moth_spindle")
+	if not spindle.is_empty() and not state.relicUsed.get(spindle, true) and state.player.hp > 0:
+		state.relicUsed[spindle] = true
+		_log(state, "relic", {"id": spindle})
+		state.energy += MOTH_SPINDLE_ENERGY
+		_log(state, "energy", {"source": spindle, "amount": MOTH_SPINDLE_ENERGY})
 
 func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
 	var chrysalis: Dictionary = state.chrysalis
@@ -5223,6 +5240,11 @@ func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
 	if stolen:
 		chrysalis.stolen_turn = true
 	_log(state, "chrysalis_hatch", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "form": form})
+	var pin := _rule_relic(state, "cocoon_pin")
+	if not pin.is_empty() and state.player.hp > 0:
+		# Cocoon Pin: every hatch leaves 3 Block behind.
+		_log(state, "relic", {"id": pin})
+		_gain_block(state, state.player, COCOON_PIN_GUARD)
 	if int(chrysalis.restless) > 0 and not chrysalis.restless_used:
 		chrysalis.restless_used = true
 		_draw(state, int(chrysalis.restless))
@@ -5251,7 +5273,7 @@ func _chrysalis_rejection(state: Dictionary, command: Dictionary) -> Variant:
 	var card := _card_of(instance)
 	if not card.type in ["attack", "skill"] or card.get("unplayable", false):
 		return "Only Attacks and Skills can be wrapped."
-	if chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+	if chrysalis.slots.size() >= chrysalis_size(state):
 		return "The Chrysalis is full."
 	if int(chrysalis.silk) <= 0 and (chrysalis.paid or int(state.energy) < CHRYSALIS_WRAP_COST):
 		return "You already wrapped a card this turn." if chrysalis.paid else "Insufficient energy."
@@ -5292,7 +5314,7 @@ func _chrysalis_destination(state: Dictionary, instance: Dictionary, card: Dicti
 			and not definitions[instance.card].get("exhaust", false):
 		chrysalis.ghost_keep -= 1
 		destination = "discard"
-	if wrapping and destination == "discard" and chrysalis.slots.size() < CHRYSALIS_SLOTS and state.result == null:
+	if wrapping and destination == "discard" and chrysalis.slots.size() < chrysalis_size(state) and state.result == null:
 		_wrap_instance(state, instance)
 		return "chrysalis"
 	return destination
@@ -5309,6 +5331,12 @@ func _chrysalis_turn_start(state: Dictionary) -> void:
 	chrysalis.hatched_turn = 0
 	chrysalis.stolen_turn = false
 	chrysalis.restless_used = false
+	# Night Bloom reads the Chrysalis as the turn begins, before anything ages or hatches.
+	var bloom := _rule_relic(state, "night_bloom")
+	if not bloom.is_empty() and chrysalis.slots.size() >= chrysalis_size(state) and state.player.hp > 0:
+		_log(state, "relic", {"id": bloom})
+		state.energy += NIGHT_BLOOM_ENERGY
+		_log(state, "energy", {"source": bloom, "amount": NIGHT_BLOOM_ENERGY})
 	if int(chrysalis.silkmother) > 0:
 		chrysalis.silk += int(chrysalis.silkmother)
 	for slot in chrysalis.slots:
@@ -5341,6 +5369,7 @@ func chrysalis_view(state: Dictionary) -> Dictionary:
 		shown.slots.append({"card": slot.instance.card, "name": card.name, "uid": slot.instance.uid, "age": slot.age,
 			"type": card.type, "cost": card.cost, "form": hatch_form(int(slot.age)) if int(slot.age) > 0 else "",
 			"dream": int(slot.instance.get("dream", 0)), "upgraded": slot.instance.upgraded})
-	shown["can_wrap"] = chrysalis.slots.size() < CHRYSALIS_SLOTS and (int(chrysalis.silk) > 0 \
+	shown["size"] = chrysalis_size(state)
+	shown["can_wrap"] = chrysalis.slots.size() < shown.size and (int(chrysalis.silk) > 0 \
 		or (not chrysalis.paid and int(state.energy) >= CHRYSALIS_WRAP_COST))
 	return shown
