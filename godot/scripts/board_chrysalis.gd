@@ -3,7 +3,8 @@ extends BoardPiece
 ## card hangs from a thread as a cocoon whose colour follows the form it would hatch into
 ## now (fresh, Quick, Heavy, Ghost), and a stolen dream hangs as a dark cocoon veined with
 ## stolen light. A spool in the corner counts Silk, and the next free thread glows while a
-## wrap is ready.
+## wrap is ready. With Broad Loom a fourth thread is spun from the tip of the branch, and its
+## cocoon hangs a little lower, tucked behind the third.
 ##
 ## Effects: a cocoon spins in and is wound in silk on a wrap (from the enemy's side for a
 ## Net), cocoons swell when they age at the start of a turn (and cross-fade to their new
@@ -15,6 +16,9 @@ const STOLEN_DREAM := "stolenDream"
 const SLOTS := 3
 ## Where each thread ends, in panel pixels: the cocoons hang from these points.
 const SPOTS := [Vector2(50, 50), Vector2(116, 50), Vector2(182, 50)]
+## Broad Loom's fourth thread: spun from the tip of the branch, ending lower than the painted three.
+const EXTRA_ROOT := Vector2(212, 25)
+const EXTRA_SPOT := Vector2(211, 60)
 ## A cocoon picture is drawn in this box, its top centre on the thread's end.
 const BOX := Vector2(64, 96)
 ## How far above the thread's end the box starts, so the picture's own thread overlaps the knot.
@@ -44,6 +48,9 @@ var spots := {}
 var gone := {}
 ## uids whose form changed since the last command, so the turn-start swell can mark them.
 var changed := {}
+## How many threads the Chrysalis has in this fight (3, or 4 with Broad Loom).
+var slot_count := SLOTS
+var extra_thread: Line2D
 var silk_icon: TextureRect
 var silk_label: Label
 var ready_glow: TextureRect
@@ -54,6 +61,13 @@ var _built := false
 
 func _build() -> void:
 	art.texture = texture("chrysalis_branch.png")
+	extra_thread = Line2D.new()
+	extra_thread.points = PackedVector2Array([EXTRA_ROOT, EXTRA_ROOT.lerp(EXTRA_SPOT, 0.5) + Vector2(-1.5, 0), EXTRA_SPOT])
+	extra_thread.width = 2.0
+	extra_thread.default_color = Color(SILK_COLOR, 0.9)
+	extra_thread.antialiased = true
+	extra_thread.visible = false
+	overlay.add_child(extra_thread)
 	ready_glow = TextureRect.new()
 	ready_glow.texture = BoardPiece._radial_texture()
 	ready_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,8 +93,10 @@ func _build() -> void:
 func show_state(current: Dictionary) -> void:
 	var chrysalis: Dictionary = current.get("chrysalis", {})
 	var slots: Array = chrysalis.get("slots", [])
+	slot_count = clampi(int(chrysalis.get("size", SLOTS)), SLOTS, SLOTS + 1)
+	extra_thread.visible = slot_count > SLOTS
 	var seen := {}
-	for index in range(mini(slots.size(), SLOTS)):
+	for index in range(mini(slots.size(), slot_count)):
 		var slot: Dictionary = slots[index]
 		var uid: int = int(slot.uid)
 		seen[uid] = true
@@ -108,7 +124,7 @@ func show_state(current: Dictionary) -> void:
 	silk_label.text = "%d" % silk
 	silk_icon.modulate = Color(1, 1, 1, 1.0 if silk > 0 else 0.45)
 	silk_label.modulate = Color(1, 1, 1, 1.0 if silk > 0 else 0.55)
-	var waiting: bool = chrysalis.get("can_wrap", false) and current.get("result") == null and slots.size() < SLOTS
+	var waiting: bool = chrysalis.get("can_wrap", false) and current.get("result") == null and slots.size() < slot_count
 	_show_ready(slots.size() if waiting else -1)
 	_built = true
 
@@ -121,8 +137,12 @@ static func cocoon_key(slot: Dictionary) -> String:
 		return "fresh"
 	return str(slot.get("form", "quick"))
 
+## Where a thread ends: one of the three painted threads, or Broad Loom's fourth.
+static func spot_of(index: int) -> Vector2:
+	return SPOTS[index] if index < SPOTS.size() else EXTRA_SPOT
+
 static func top_of(index: int) -> Vector2:
-	return SPOTS[index] - Vector2(BOX.x * 0.5, LIFT)
+	return spot_of(index) - Vector2(BOX.x * 0.5, LIFT)
 
 ## The centre of a cocoon's body at a spot, for effects.
 static func centre_of(index: int) -> Vector2:
@@ -155,10 +175,16 @@ func _hang(uid: int, key: String, index: int) -> void:
 	body.pivot_offset = Vector2(BOX.x * 0.5, 0)
 	holder.add_child(body)
 	overlay.add_child(holder)
+	_tuck(holder, index)
 	cocoons[uid] = holder
 	keys[uid] = key
 	spots[uid] = index
 	_sway(holder, index)
+
+## The fourth cocoon hangs behind the third, where their edges meet.
+func _tuck(holder: Control, index: int) -> void:
+	if index >= SPOTS.size():
+		overlay.move_child(holder, extra_thread.get_index() + 1)
 
 ## A slow sway from the thread, each spot a little out of step.
 func _sway(holder: Control, index: int) -> void:
@@ -173,6 +199,7 @@ func _sway(holder: Control, index: int) -> void:
 func _slide(uid: int, index: int) -> void:
 	var holder: Control = cocoons[uid]
 	spots[uid] = index
+	_tuck(holder, index)
 	if still or not _built:
 		holder.position = top_of(index)
 		return
@@ -232,7 +259,7 @@ func _show_ready(spot: int) -> void:
 	if spot < 0:
 		ready_glow.modulate.a = 0.0
 		return
-	ready_glow.position = SPOTS[spot] - ready_glow.size * 0.5 + Vector2(0, 1)
+	ready_glow.position = spot_of(spot) - ready_glow.size * 0.5 + Vector2(0, 1)
 	if still:
 		ready_glow.modulate.a = 0.4
 		return

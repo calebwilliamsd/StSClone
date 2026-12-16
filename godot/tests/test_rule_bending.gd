@@ -306,7 +306,8 @@ func _initialize() -> void:
 		Characters.starting_max_hp(Characters.BELLKEEPER, Characters.TOUGH_ENEMIES_VERSION) == 64
 		and Characters.starting_max_hp(Characters.MOTHBINDER, Characters.TOUGH_ENEMIES_VERSION) == Characters.starting_max_hp(Characters.MOTHBINDER, Characters.BELL_BENDING_VERSION) - 10
 		and Characters.starting_max_hp(Characters.STARREADER, Run.VERSION) == Characters.starting_max_hp(Characters.STARREADER, Characters.BELL_BENDING_VERSION) + 12)
-	var curve_run := Run.new(42, [], 3, 0, Run.VERSION, Characters.GLASSWRIGHT)
+	# Version 140 retunes the curve again (see test_enemy_traits), so this pins the version 133 numbers.
+	var curve_run := Run.new(42, [], 3, 0, Characters.ACT_HEAL_VERSION, Characters.GLASSWRIGHT)
 	curve_run.enter(curve_run.legal_rooms()[0])
 	var by_act := []
 	for act in [0, 1, 2]:

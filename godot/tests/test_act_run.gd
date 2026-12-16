@@ -718,6 +718,14 @@ func _initialize() -> void:
 		and passage.state == passage_before)
 	_check("campaign boss clears current region", _finish_fast(passage)
 		and passage.state.phase == "boss_reward")
+	_check("beating an act's boss heals to full from version 139",
+		passage.state.version >= Characters.ACT_HEAL_VERSION
+		and passage.state.hp == passage.state.maxHp and passage.state.offers.heal == 0)
+	var old_passage := Run.new(42, [], 3, 0, Characters.RELIC_REFIT_VERSION)
+	_check("older runs reach their first boss", _reach_kind(old_passage, "boss") and _finish_fast(old_passage)
+		and old_passage.state.phase == "boss_reward")
+	_check("older runs keep the capped passage heal", old_passage.state.offers.heal
+		== mini(24, old_passage.state.maxHp - old_passage.state.hp))
 	var previous_deck: Array = passage.state.deck.duplicate(true)
 	var previous_gold: int = passage.state.gold
 	_check("act transition preserves deck and gold", passage.choose_boss_reward("cache").ok
@@ -728,7 +736,7 @@ func _initialize() -> void:
 	var oath := Run.new(42, [], 3, 3)
 	_check("preset difficulty lowers starting gold", oath.state.gold == 75)
 	oath.enter(oath.legal_rooms()[0])
-	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.ACT_ENEMY_ATTACK_EXTRA[0])
+	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.TRAIT_ENEMY_ATTACK_EXTRA[0])
 	var bad_snapshot := Snapshot.take(oath)
 	bad_snapshot["combat"] = [{"type": "play", "uid": -1}]
 	_check("malformed or illegal combat commands cannot resume", not Snapshot.restore(bad_snapshot).ok)
@@ -4344,7 +4352,7 @@ func _verify_tideglass_rotation() -> void:
 	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
 	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
 	# Version 123 keeps the 150 older relics for saved runs and adds 34 clockwork relics.
-	_check("the relic list reaches the 150 target", Content.relics().size() == 298)
+	_check("the relic list reaches the 150 target", Content.relics().size() == 319)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)

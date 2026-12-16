@@ -239,6 +239,10 @@ GLOW = lambda metal, gem, fabric, glow: glow
 
 # The first matching line wins, so specific words come before general ones.
 SUBJECTS = [
+    # Version 138 refit relics whose names would otherwise reach the wrong subject.
+    ("night bloom|pressed violet", M(cm.flower, mat=FABRIC)), ("belfry rope", M(cm.ropes, n=3)),
+    ("astrolabe", M(cm.sextant)), ("gimbal", band), ("smoked glass", mirror),
+    ("tamping rod", M(cm.chisel, mat=METAL)), ("balance beam", M(cm.plumb)), ("balm", M(cm.flask, mat=GEM)),
     ("bellrope|toll rope|rope ladder|surveyor", M(cm.ropes, n=3)), ("bellows", M(cm.furnace, mat=GLOW)),
     ("mirror kiln|slow kiln|kiln mouth|overheated core", M(cm.furnace, mat=GLOW)), ("crucible|ladle", M(cm.crucible, mat=GLOW)),
     ("bell|chime|clapper|gong", M(cm.bell, mat=METAL)), ("tongue", M(cm.bell, mat=METAL, crack=True)),

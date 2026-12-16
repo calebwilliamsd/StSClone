@@ -30,6 +30,9 @@ static func choose(visible: Dictionary) -> Dictionary:
 	var hatch := _hatch_choice(visible)
 	if not hatch.is_empty():
 		return hatch
+	var spindle := _spindle_wrap(visible)
+	if not spindle.is_empty():
+		return spindle
 
 	var best := -1000000.0
 	var action := {}
@@ -2357,10 +2360,12 @@ static func _orrery_choice(visible: Dictionary, living: Array[int], best: float)
 		return {}
 	var choice := {}
 	var top_score := best
+	# Dawn Astrolabe (version 138) refunds 1 Energy for the fight's first Orrery play, Eclipse included.
+	var astrolabe := 2.8 if _relic_ready(visible, "dawnAstrolabe") else 0.0
 	if orrery.eclipse_ready:
 		var aimed: bool = orrery.cards.any(func(card): return card.target)
 		for target in (living if aimed else [-1]):
-			var total := 2.0
+			var total := 2.0 + astrolabe
 			for card in orrery.cards:
 				var free: Dictionary = card.duplicate(true)
 				free.cost = 0
@@ -2379,7 +2384,7 @@ static func _orrery_choice(visible: Dictionary, living: Array[int], best: float)
 		var aim := -1
 		if not card.get("unplayable", false) and card.type in ["attack", "skill", "power"]:
 			for target in (living if card.target else [-1]):
-				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3
+				var score := _card_score(reached, target, visible) + _star_order(reached, visible.hand, visible) - 0.3 + astrolabe
 				if score > card_best:
 					card_best = score
 					aim = target
@@ -2439,7 +2444,7 @@ static func _chrysalis_step(effect: Dictionary, target: int, chrysalis: Dictiona
 				_insert_effects(steps, cursor, effect.effects, target)
 	if chrysalis.is_empty():
 		return 0.0
-	var free: int = Rules.CHRYSALIS_SLOTS - slots.size()
+	var free: int = int(chrysalis.get("size", Rules.CHRYSALIS_SLOTS)) - slots.size()
 	var alive: int = enemies.filter(func(enemy): return enemy.hp > 0).size()
 	var on_hatch: float = float(chrysalis.get("swarm", 0)) * alive * 0.9 \
 		+ (2.0 if int(chrysalis.get("restless", 0)) > 0 and not chrysalis.get("restless_used", false) else 0.0)
@@ -2490,7 +2495,7 @@ static func _hatch_choice(visible: Dictionary) -> Dictionary:
 	var spare: int = int(visible.energy) - visible.hand.filter(func(card): return not card.get("unplayable", false)) \
 		.reduce(func(total, card): return total + int(card.cost), 0)
 	var eager: bool = int(chrysalis.swarm) > 0 or (int(chrysalis.restless) > 0 and not chrysalis.restless_used) \
-		or spare > 0 or (slots.size() >= Rules.CHRYSALIS_SLOTS and int(chrysalis.silk) > 0)
+		or spare > 0 or (slots.size() >= int(chrysalis.get("size", Rules.CHRYSALIS_SLOTS)) and int(chrysalis.silk) > 0)
 	for index in range(slots.size()):
 		var slot: Dictionary = slots[index]
 		if int(slot.age) < 1:
@@ -2504,6 +2509,14 @@ static func _hatch_choice(visible: Dictionary) -> Dictionary:
 		if slot.form == "heavy" or slot.card == Rules.STOLEN_DREAM or eager or int(slot.cost) >= 2:
 			return {"type": "hatch", "slot": index}
 	return {}
+
+# Moth Spindle gives back 1 Energy for the first wrap of a fight, so while it is ready and Silk pays for the wrap,
+# wrap before playing: the Energy it returns is spent this turn instead of after the last card.
+static func _spindle_wrap(visible: Dictionary) -> Dictionary:
+	var chrysalis: Dictionary = visible.get("chrysalis", {})
+	if chrysalis.is_empty() or int(chrysalis.get("silk", 0)) <= 0 or not _relic_ready(visible, "mothSpindle"):
+		return {}
+	return _wrap_choice(visible)
 
 # Before ending the turn, wrap the strongest card left in hand while a wrap is ready.
 static func _wrap_choice(visible: Dictionary) -> Dictionary:

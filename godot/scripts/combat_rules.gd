@@ -16,6 +16,8 @@ extends RefCounted
 # No arbitrary action cap is imposed on separate player-controlled commands.
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
+const RefitRelics = preload("res://scripts/refit_relics.gd")
+const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
 const MAX_SIPHON := 2
@@ -100,7 +102,8 @@ const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shephe
 	"steeping_jar", "spinning_top", "dinner_gong", "second_shadow", "cracked_loupe", "numbing_net", "ember_heart",
 	"glass_knuckles", "steady_drip", "sappers_ring", "pinfeather", "overcharge_coil", "stoic_mask", "spite_lens",
 	"echo_clapper", "splinter_quiver", "tolling_hammer", "shard_lens", "overheat_core", "mirror_kiln", "silk_loom", "rot_bloom",
-	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"]
+	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"] \
+	+ RefitRelics.RULES
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3
@@ -740,6 +743,8 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if moored > 0:
 		hit["moored"] = moored
 	_log(state, "damage", hit)
+	if target_index >= 0 and defender.has("traits") and source == state.player.name:
+		EnemyTraits.enemy_hit(self, state, defender, loss, absorbed, burning)
 	if shadowed:
 		_log(state, "relic", {"id": state.rules.second_shadow})
 		_gain_block(state, defender, SHADOW_GUARD)
@@ -813,10 +818,22 @@ func _settle(state: Dictionary) -> void:
 			return
 	state["result"] = "victory"
 
+# Refit shared relics: Ash Pollen's cap, Numbing Balm's cut, Drip Clock's cap and Jeweler's Loupe's bonus.
+const ASH_POLLEN_LIMIT := 4
+const BALM_CUT := 3
+const DRIP_CLOCK_LIMIT := 6
+const LOUPE_BONUS := 4
+
 func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amount: int, hits: int = 1) -> void:
 	if state.get("refracting", false) and is_same(source, state.player) and target_indices.size() == 1 and int(target_indices[0]) >= 0:
 		# Refract: the attack being played splits across every enemy.
 		target_indices = range(state.enemies.size())
+	var loupe := 0
+	if state.get("loupe", false) and is_same(source, state.player):
+		# Jeweler's Loupe: the first hit of the turn's first Attack lands on every enemy it strikes 4 harder.
+		state.loupe = false
+		loupe = LOUPE_BONUS
+		_log(state, "relic", {"id": state.rules.jewelers_loupe})
 	for _hit in range(hits):
 		if source["hp"] == 0:
 			break
@@ -828,12 +845,15 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 			if target["hp"] > 0:
 				var base := amount
 				if index >= 0 and is_same(source, state.player) and state.has("rules"):
-					base += _hero_hit_bonus(state)
+					base += _hero_hit_bonus(state) + (loupe if _hit == 0 else 0)
+					base += _riptide_bonus(state, index)
 				elif index == -1 and not is_same(source, state.player) and state.has("rules"):
 					base = maxi(0, base + _foe_hit_change(state, source))
 				if index == -1 and not is_same(source, state.player) and _bent_strike(state, source, base):
 					continue
 				var dealt := _attack_value(base, source, target)
+				if index == -1 and not is_same(source, state.player) and state.has("rules"):
+					dealt = _numbing_balm(state, dealt)
 				if index >= 0 and is_same(source, state.player) and int(target.block) > 0 \
 						and not _rule_relic(state, "sappers_ring").is_empty():
 					# Sapper's Ring: your hits count double against Block.
@@ -852,6 +872,15 @@ func _strike(state: Dictionary, source: Dictionary, target_indices: Array, amoun
 				_hit_with_block(state, target, dealt, index, source["name"])
 				if dealt > 0 and index >= 0 and is_same(source, state.player) and target.hp > 0 and target.get("mantle", 0) > 0:
 					_shed_mantle(state, target, index)
+
+# Numbing Balm: the first enemy attack hit on you each turn deals 3 less damage, after Strength, Weak and Vulnerable.
+func _numbing_balm(state: Dictionary, dealt: int) -> int:
+	var balm := _rule_relic(state, "numbing_balm")
+	if balm.is_empty() or int(state.get("balmTurn", -1)) == int(state.turn):
+		return dealt
+	state["balmTurn"] = int(state.turn)
+	_log(state, "relic", {"id": balm})
+	return maxi(0, dealt - BALM_CUT)
 
 # Mirror sends a hit back at its attacker; a Turncoat enemy's hits land on another enemy instead.
 func _bent_strike(state: Dictionary, source: Dictionary, base: int) -> bool:
@@ -890,7 +919,58 @@ func _hero_hit_bonus(state: Dictionary) -> int:
 		bonus += int(state.steep)
 	if state.rules.has("glass_knuckles"):
 		bonus += KNUCKLE_BONUS
+	if int(state.get("firstHit", 0)) > 0:
+		# Tamping Rod and Balance Beam land on the first hit of the Attack being played.
+		bonus += int(state.firstHit)
+		state.firstHit = 0
 	return bonus
+
+const TAMPING_COST := 2
+const TAMPING_BONUS := 4
+const BEAM_BONUS := 3
+const RIPTIDE_BONUS := 2
+const FULL_HAND := 3
+const CAUGHT_BREATH_DAMAGE := 2
+
+# Riptide Charm: each of your hits lands harder on an enemy that means to attack.
+func _riptide_bonus(state: Dictionary, index: int) -> int:
+	var charm := _rule_relic(state, "riptide")
+	if charm.is_empty() or not _intends_attack(state, index):
+		return 0
+	_log(state, "relic", {"id": charm})
+	return RIPTIDE_BONUS
+
+# Tamping Rod adds to an Attack costing 2 or more; Balance Beam spends a Skill's setup on the next Attack.
+func _prime_first_hit(state: Dictionary, card: Dictionary) -> void:
+	var bonus := 0
+	var rod := _rule_relic(state, "tamping_rod")
+	if not rod.is_empty() and int(card.cost) >= TAMPING_COST:
+		_log(state, "relic", {"id": rod})
+		bonus += TAMPING_BONUS
+	if state.get("beam", false):
+		state.beam = false
+		_log(state, "relic", {"id": state.rules.balance_beam})
+		bonus += BEAM_BONUS
+	if bonus > 0:
+		state["firstHit"] = bonus
+
+# Pressed Violet and Caught Breath answer the first turn each fight that ends with 3 or more cards in hand.
+# Returns true when Pressed Violet keeps the hand.
+func _full_hand_relics(state: Dictionary) -> bool:
+	if state.result != null or state.piles.hand.size() < FULL_HAND:
+		return false
+	var breath := _rule_relic(state, "caught_breath")
+	if not breath.is_empty() and not state.relicUsed[breath]:
+		state.relicUsed[breath] = true
+		_log(state, "relic", {"id": breath})
+		_hit_all(state, CAUGHT_BREATH_DAMAGE * state.piles.hand.size())
+		_settle(state)
+	var violet := _rule_relic(state, "pressed_violet")
+	if violet.is_empty() or state.relicUsed[violet]:
+		return false
+	state.relicUsed[violet] = true
+	_log(state, "relic", {"id": violet})
+	return true
 
 # Kindred relics that act when an enemy falls.
 func _on_enemy_fall(state: Dictionary, fallen: Dictionary) -> void:
@@ -1121,7 +1201,9 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.alchemy.lastPlay = {}
 		state.alchemy.playBlock = 0
 	_keep_set_block(state)
-	if state.has("bell"):
+	if state.has("traitPlays"):
+		EnemyTraits.turn_start(self, state)
+	if state.has("bell") and not state.get("muffled", false):
 		_bell_turn_start(state)
 	if state.has("crucible"):
 		_crucible_turn_start(state)
@@ -1200,7 +1282,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			draw_count -= lulled
 			_log(state, "lulled", {"amount": lulled})
 	_draw(state, draw_count)
-	if state.has("orrery"):
+	if state.has("orrery") and not state.get("muffled", false):
 		_orrery_dawn(state)
 	_emerge_cocoons(state)
 	if state.has("chrysalis"):
@@ -1214,6 +1296,8 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		state.twin = false
 	if state.has("gong"):
 		state.gong = 0
+	if state.has("beam"):
+		state.beam = false
 	var coin := _rule_relic(state, "morning_coin")
 	if not coin.is_empty() and not state.piles.hand.is_empty() and int(state.turn) % 2 == 1:
 		# Morning Coin: on odd turns the opening hand is cheaper until the first card of the turn is played.
@@ -1222,6 +1306,11 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 			instance["cut"] = int(instance.get("cut", 0)) + 1
 			instance["eager"] = true
 	_flush_relic_triggers(state)
+	var clock := _rule_relic(state, "drip_clock")
+	if not clock.is_empty():
+		# Drip Clock: Block equal to the turn number, up to 6.
+		_log(state, "relic", {"id": clock})
+		_gain_block(state, state.player, mini(DRIP_CLOCK_LIMIT, int(state.turn)))
 	for id in state.relics:
 		if relic_definitions[id].trigger == "each_turn":
 			if relic_definitions[id].effects.all(func(effect): return _pays_nothing(state, effect)):
@@ -2816,6 +2905,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
+	EnemyTraits.card_played(self, state, card)
 	if state.has("turnPlays"):
 		state.turnPlays += 1
 	if state.has("verdictEvidence"):
@@ -2828,11 +2918,18 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				var intent := _enemy_move(state, foe_index)
 				if intent.kind == "backpressure" and state.turnAttacks <= intent.limit:
 					_log(state, "pressure_rise", {"actor": enemy.name, "charges": intent.charges, "limit": intent.limit})
+	if card.type == "attack" and state.has("rules") and state.rules.has("jewelers_loupe") \
+			and int(state.get("loupeTurn", -1)) != int(state.turn):
+		# Jeweler's Loupe arms on the turn's first Attack; its first hit spends it.
+		state["loupeTurn"] = int(state.turn)
+		state["loupe"] = true
 	var first_effect: int = state.events.size()
 	if held > 0 and card.type == "attack" and state.has("rules") and state.rules.has("steeping_jar"):
 		# Steeping Jar: a Retained attack hits harder for every turn it waited.
 		state["steep"] = STEEPING_BONUS * held
 		_log(state, "relic", {"id": state.rules.steeping_jar})
+	if card.type == "attack" and state.has("rules"):
+		_prime_first_hit(state, card)
 	var twinned: bool = int(state.get("twinNext", 0)) > 0 and card.type != "power"
 	if twinned:
 		state.twinNext -= 1
@@ -2868,7 +2965,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				state.actionQueue.append(again)
 			_drain_action_queue(state)
 	state.erase("steep")
+	state.erase("firstHit")
 	state.erase("refracting")
+	state.erase("loupe")
 	var played: Array = state.events.slice(first_effect)
 	var broke := _play_removed_last_enemy_block(state, first_effect)
 	var weakened := _play_weakened_enemy(state, first_effect)
@@ -2921,6 +3020,8 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 		"powers":
 			_trigger_relics(state, "first_played_power")
 	if card.type == "skill":
+		if state.has("beam"):
+			state.beam = true
 		_trigger_relics(state, "first_played_skill")
 	elif card.type == "attack":
 		_trigger_relics(state, "first_played_attack")
@@ -3175,6 +3276,8 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 	if state["result"] != null or enemy["hp"] == 0:
 		return
+	if enemy.has("traits"):
+		EnemyTraits.enemy_turn(self, state, index)
 	if enemy.has("stoke") and not enemy.struck and enemy.hp < enemy.maxHp:
 		var healed := mini(int(enemy.stoke), int(enemy.maxHp - enemy.hp))
 		enemy.hp += healed
@@ -3202,6 +3305,9 @@ func _enemy_turn(state: Dictionary, index: int, hand_size: int) -> void:
 	_settle(state)
 
 func _end_turn(state: Dictionary) -> void:
+	if state.has("traitPlays"):
+		EnemyTraits.turn_end(self, state)
+		_settle(state)
 	var borrowed := _rule_relic(state, "borrowed_hour")
 	if not borrowed.is_empty() and state.energy > 0:
 		_log(state, "relic", {"id": borrowed})
@@ -3210,6 +3316,13 @@ func _end_turn(state: Dictionary) -> void:
 		# Dinner Gong: one damage to every enemy for each card played this turn.
 		_log(state, "relic", {"id": state.rules.dinner_gong})
 		_hit_all(state, int(state.gong))
+		_settle(state)
+	var violet_kept := _full_hand_relics(state)
+	var pollen := _rule_relic(state, "ash_pollen")
+	if not pollen.is_empty() and not state.piles.exhaust.is_empty() and state.result == null:
+		# Ash Pollen: one damage to every enemy for each exhausted card, up to 4.
+		_log(state, "relic", {"id": pollen})
+		_hit_all(state, mini(ASH_POLLEN_LIMIT, state.piles.exhaust.size()))
 		_settle(state)
 	var coil := _rule_relic(state, "overcharge_coil")
 	var struck := _heaviest_enemy(state) if not coil.is_empty() and state.energy > 0 and state.result == null else -1
@@ -3246,7 +3359,7 @@ func _end_turn(state: Dictionary) -> void:
 		_log(state, "relic", {"id": lung})
 		_gain_block(state, state.player, 2 * hand_size)
 	var retained := []
-	var keep_all: bool = state.has("alchemy") and state.alchemy.keepHand
+	var keep_all: bool = violet_kept or (state.has("alchemy") and state.alchemy.keepHand)
 	if state.has("alchemy"):
 		state.alchemy.keepHand = false
 	for instance in state["piles"]["hand"]:
@@ -3429,6 +3542,8 @@ func start(options: Dictionary) -> Dictionary:
 			state["shadow"] = true
 		if state.rules.has("twinned_soul"):
 			state["twin"] = false
+		if state.rules.has("balance_beam"):
+			state["beam"] = false
 	for id in owned_relics:
 		state["relicUsed"][id] = false
 		if relic_definitions[id].trigger == "fourth_card_turn":
@@ -3477,6 +3592,12 @@ func start(options: Dictionary) -> Dictionary:
 			actor["gate_seals"] = enemy.gate_seals.duplicate()
 		if enemy.moves.any(func(move): return move.kind == "pour_mantle"):
 			actor["mantle"] = 0
+		if options.get("enemyTraits", false):
+			var traits := EnemyTraits.for_enemy(encounter, state["enemies"].size())
+			if not traits.is_empty():
+				# Enemy traits (version 140) are passive rules read by enemy_traits.gd.
+				actor["traits"] = traits
+				state["traitPlays"] = 0
 		state["enemies"].append(actor)
 		if opening_block > 0:
 			_gain_block(state, actor, opening_block)
@@ -3510,6 +3631,7 @@ func start(options: Dictionary) -> Dictionary:
 	if character == Characters.BELLKEEPER and (options.get("bell", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
 		state["bell"] = new_bell()
+		_belfry_rope(state)
 	if character == Characters.GLASSWRIGHT and (options.get("crucible", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("crucible", false))):
 		state["crucible"] = new_crucible()
@@ -3834,6 +3956,8 @@ func view(state: Dictionary) -> Dictionary:
 			"name": enemy["name"], "hp": enemy["hp"], "maxHp": enemy["maxHp"],
 			"block": enemy["block"], "status": state.enemies[index].status.duplicate(true), "intent": intent
 		}
+		if enemy.has("traits"):
+			shown["traits"] = enemy.traits.duplicate()
 		if enemy.has("glaze"):
 			shown["glaze"] = enemy.glaze.duplicate()
 		if enemy.has("shell"):
@@ -4200,10 +4324,11 @@ func _ring_bell(state: Dictionary, early := false) -> void:
 	if repeats > 1:
 		bell.double -= 1
 	bell.ringing = true
+	var paid_tones := _chord_clapper(state, tones)
 	for _ring in range(repeats):
 		if state.result != null or state.player.hp <= 0:
 			break
-		var pay := bell_payout(bell, tones)
+		var pay := bell_payout(bell, paid_tones)
 		bell.rings += 1
 		_log(state, "bell_ring", {"actor": state.player.name, "tones": tones, "chord": pay.chord, "early": early,
 			"damage": pay.damage + pay.echo, "block": pay.block, "draw": pay.draw})
@@ -4229,6 +4354,26 @@ func _ring_bell(state: Dictionary, early := false) -> void:
 	bell.echo = 0
 	bell.ringing = false
 	_settle(state)
+
+# Chord Clapper (version 138): the Bell's first ring each fight pays as a chord, whatever Peals it holds, and
+# counts as a chord for Hymn and Crescendo. A ring doubled by Grand Carillon is one ring, so both halves pay so.
+func _chord_clapper(state: Dictionary, tones: Array) -> Array:
+	var clapper := _rule_relic(state, "chord_clapper")
+	if clapper.is_empty() or state.relicUsed[clapper]:
+		return tones
+	state.relicUsed[clapper] = true
+	if bell_payout(state.bell, tones).chord:
+		return tones
+	_log(state, "relic", {"id": clapper})
+	return BELL_TONES.duplicate()
+
+# Belfry Rope (version 138): each fight opens with a silver Peal already in the Bell.
+func _belfry_rope(state: Dictionary) -> void:
+	var rope := _rule_relic(state, "belfry_rope")
+	if rope.is_empty():
+		return
+	_log(state, "relic", {"id": rope})
+	_add_peal(state, "silver", relic_definitions[rope].name)
 
 # Turns the newest repeated Peal into a tone the Bell lacks.
 func _tune_bell(state: Dictionary) -> void:
@@ -4260,6 +4405,8 @@ const TINTS := ["red", "blue", "gold"]
 const TINT_DAMAGE := 2
 const TINT_BLOCK := 2
 const TINT_DRAW := 1
+const ANNEALING_TONGS_DISCOUNT := 1
+const PRISM_FLUE_DAMAGE := 3
 const CRUCIBLE_MODS := ["tempered", "deep", "oculus", "magnum", "annealed", "heart", "glow", "coals"]
 const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "cool", "fuse_free", "fuse_more", "mod",
 	"attack_fuses", "attack_tints", "area_seen", "turn_tint", "block_heat", "attack_heat", "fuse_hand"]
@@ -4444,6 +4591,16 @@ func _make_fused(state: Dictionary, instances: Array, discount: int) -> Dictiona
 	var item := _add_card(state, pieces[0].card)
 	item["fused"] = pieces
 	item["tint"] = fuse_tint(kinds)
+	# Annealing Tongs: the first fused card each fight costs 1 less, and keeps it if fused again.
+	var tongs := _rule_relic(state, "annealing_tongs")
+	if instances.any(func(instance): return instance.get("tongs", false)):
+		item["tongs"] = true
+		discount += ANNEALING_TONGS_DISCOUNT
+	elif not tongs.is_empty() and not state.relicUsed.get(tongs, true):
+		state.relicUsed[tongs] = true
+		item["tongs"] = true
+		discount += ANNEALING_TONGS_DISCOUNT
+		_log(state, "relic", {"id": tongs})
 	item["discount"] = discount
 	state.crucible.fused += 1
 	var made := _card_of(item)
@@ -4488,6 +4645,11 @@ func _crucible_vent(state: Dictionary) -> void:
 	crucible.vents += 1
 	var annealed: bool = int(crucible.annealed) > 0
 	var damage: int = CRUCIBLE_VENT_DAMAGE * (2 if annealed else 1)
+	# Prism Flue: each tint the furnace holds adds to the vent.
+	var flue := _rule_relic(state, "prism_flue")
+	if not flue.is_empty() and crucible_tints(crucible) > 0:
+		_log(state, "relic", {"id": flue})
+		damage += PRISM_FLUE_DAMAGE * crucible_tints(crucible)
 	_log(state, "vent", {"actor": player.name, "amount": vented, "bonus": damage, "crucible": true})
 	_hit_all(state, damage)
 	if not annealed and player.hp > 0:
@@ -4507,6 +4669,8 @@ func _spend_heat(state: Dictionary, amount: int) -> void:
 func _crucible_turn_start(state: Dictionary) -> void:
 	var crucible: Dictionary = state.crucible
 	crucible.returned = false
+	if state.get("muffled", false):
+		return
 	if int(crucible.coals) > 0:
 		_gain_heat(state, int(crucible.coals), "Ember Bed")
 	var extra := crucible_draw_bonus(crucible)
@@ -4814,6 +4978,10 @@ func _orrery_finish(state: Dictionary, star: Dictionary) -> void:
 	star.progress = star.pattern.size()
 	state.orrery.finished += 1
 	_log(state, "orrery_star", {"actor": state.player.name, "name": star.name, "text": star.text})
+	var lamp := _rule_relic(state, "lodestar_lamp")
+	if not lamp.is_empty() and state.player.hp > 0:
+		_log(state, "relic", {"id": lamp})
+		_gain_block(state, state.player, 6)
 	if star.boon in ["strength", "dexterity"]:
 		_give_status(state, state.player, star.boon, int(star.amount) * _orrery_star_scale(state))
 	if int(state.orrery.atlas) > 0:
@@ -4919,6 +5087,7 @@ func _orrery_command(state: Dictionary, command: Dictionary) -> void:
 				orrery.reordered = true
 				state.energy -= ORRERY_REORDER_COST
 			_log(state, "orrery_reorder", {"actor": state.player.name, "cards": orrery_shown(state).map(func(item): return _card_of(item).name)})
+			_star_relic_draw(state, "brass_gimbal", 1)
 		"orrery":
 			var index := draw.size() - 1
 			while draw[index].uid != command.uid:
@@ -4953,6 +5122,7 @@ func _orrery_command(state: Dictionary, command: Dictionary) -> void:
 			if int(orrery.black_sun) > 0 and state.result == null:
 				_hit_all(state, int(orrery.black_sun))
 				_settle(state)
+			_star_relic_draw(state, "smoked_glass", 2)
 
 # Plays a card taken from the Orrery as though it were in hand.
 func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> void:
@@ -4960,6 +5130,23 @@ func _orrery_play(state: Dictionary, instance: Dictionary, target: Variant) -> v
 	state.orrery.from = true
 	_play(state, {"uid": instance.uid, "target": target})
 	state.orrery.from = false
+	# Dawn Astrolabe (version 138): the first card played from the Orrery each fight, Eclipse included, refunds 1 Energy.
+	var astrolabe := _rule_relic(state, "dawn_astrolabe")
+	if not astrolabe.is_empty() and not state.relicUsed[astrolabe] and state.result == null and state.player.hp > 0:
+		state.relicUsed[astrolabe] = true
+		state.energy += 1
+		_log(state, "relic", {"id": astrolabe})
+		_log(state, "energy", {"source": astrolabe, "amount": 1})
+
+# Smoked Glass and Brass Gimbal (version 138) draw after an Eclipse or a reorder, every time.
+func _star_relic_draw(state: Dictionary, rule: String, amount: int) -> void:
+	var id := _rule_relic(state, rule)
+	if id.is_empty() or state.result != null or state.player.hp <= 0:
+		return
+	_log(state, "relic", {"id": id})
+	var before: int = state.piles.hand.size()
+	_draw(state, amount)
+	_log(state, "draw", {"source": id, "amount": state.piles.hand.size() - before})
 
 func orrery_view(state: Dictionary) -> Dictionary:
 	var orrery: Dictionary = state.orrery
@@ -4997,6 +5184,12 @@ const CHRYSALIS_OPS := ["silk", "wrap_self", "head_start", "age", "hatch_oldest"
 # Kinds whose amount a Heavy card raises by half, rounded up.
 const HEAVY_KINDS := ["attack", "area", "block"]
 const HEAVY_OPS := ["block_wrapped", "attack_wrapped", "attack_hatched", "dream"]
+# Mothbinder relics from version 138: Moth Spindle pays for the first wrap of a fight, Cocoon Pin guards each hatch,
+# Broad Loom adds a fourth slot, and Night Bloom pays a full Chrysalis at the start of the turn.
+const MOTH_SPINDLE_ENERGY := 1
+const COCOON_PIN_GUARD := 3
+const BROAD_LOOM_SLOTS := 1
+const NIGHT_BLOOM_ENERGY := 1
 
 static func new_chrysalis() -> Dictionary:
 	var chrysalis := {"slots": [], "silk": CHRYSALIS_START_SILK, "paid": false, "hatched": 0, "hatched_turn": 0, "stolen_turn": false,
@@ -5142,10 +5335,14 @@ func net_damage(state: Dictionary, index: int) -> int:
 	var move := _enemy_move(state, index)
 	return _attack_value(int(move.get("amount", 0)), enemy, player) * int(move.get("hits", 1))
 
+# How many cards the Chrysalis holds in this fight: 3, or 4 with Broad Loom.
+func chrysalis_size(state: Dictionary) -> int:
+	return CHRYSALIS_SLOTS + (BROAD_LOOM_SLOTS if not _rule_relic(state, "broad_loom").is_empty() else 0)
+
 func _net(state: Dictionary, index: int, cap: int) -> bool:
 	var chrysalis: Dictionary = state.chrysalis
 	var damage := net_damage(state, index)
-	if damage < 0 or damage > cap or chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+	if damage < 0 or damage > cap or chrysalis.slots.size() >= chrysalis_size(state):
 		return false
 	var enemy: Dictionary = state.enemies[index]
 	enemy["slumber"] = true
@@ -5162,6 +5359,13 @@ func _wrap_instance(state: Dictionary, instance: Dictionary) -> void:
 	chrysalis.head_start = 0
 	chrysalis.slots.append({"instance": instance, "age": age})
 	_log(state, "chrysalis_wrap", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "age": age})
+	# Moth Spindle: the first wrap of the fight, from the hand, a card wrapping itself or a Net, gives back 1 Energy.
+	var spindle := _rule_relic(state, "moth_spindle")
+	if not spindle.is_empty() and not state.relicUsed.get(spindle, true) and state.player.hp > 0:
+		state.relicUsed[spindle] = true
+		_log(state, "relic", {"id": spindle})
+		state.energy += MOTH_SPINDLE_ENERGY
+		_log(state, "energy", {"source": spindle, "amount": MOTH_SPINDLE_ENERGY})
 
 func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
 	var chrysalis: Dictionary = state.chrysalis
@@ -5182,6 +5386,11 @@ func _hatch(state: Dictionary, slot_index: int, forced: String) -> void:
 	if stolen:
 		chrysalis.stolen_turn = true
 	_log(state, "chrysalis_hatch", {"actor": state.player.name, "card": _card_of(instance).name, "uid": instance.uid, "form": form})
+	var pin := _rule_relic(state, "cocoon_pin")
+	if not pin.is_empty() and state.player.hp > 0:
+		# Cocoon Pin: every hatch leaves 3 Block behind.
+		_log(state, "relic", {"id": pin})
+		_gain_block(state, state.player, COCOON_PIN_GUARD)
 	if int(chrysalis.restless) > 0 and not chrysalis.restless_used:
 		chrysalis.restless_used = true
 		_draw(state, int(chrysalis.restless))
@@ -5210,7 +5419,7 @@ func _chrysalis_rejection(state: Dictionary, command: Dictionary) -> Variant:
 	var card := _card_of(instance)
 	if not card.type in ["attack", "skill"] or card.get("unplayable", false):
 		return "Only Attacks and Skills can be wrapped."
-	if chrysalis.slots.size() >= CHRYSALIS_SLOTS:
+	if chrysalis.slots.size() >= chrysalis_size(state):
 		return "The Chrysalis is full."
 	if int(chrysalis.silk) <= 0 and (chrysalis.paid or int(state.energy) < CHRYSALIS_WRAP_COST):
 		return "You already wrapped a card this turn." if chrysalis.paid else "Insufficient energy."
@@ -5251,7 +5460,7 @@ func _chrysalis_destination(state: Dictionary, instance: Dictionary, card: Dicti
 			and not definitions[instance.card].get("exhaust", false):
 		chrysalis.ghost_keep -= 1
 		destination = "discard"
-	if wrapping and destination == "discard" and chrysalis.slots.size() < CHRYSALIS_SLOTS and state.result == null:
+	if wrapping and destination == "discard" and chrysalis.slots.size() < chrysalis_size(state) and state.result == null:
 		_wrap_instance(state, instance)
 		return "chrysalis"
 	return destination
@@ -5268,11 +5477,18 @@ func _chrysalis_turn_start(state: Dictionary) -> void:
 	chrysalis.hatched_turn = 0
 	chrysalis.stolen_turn = false
 	chrysalis.restless_used = false
-	if int(chrysalis.silkmother) > 0:
+	# Night Bloom reads the Chrysalis as the turn begins, before anything ages or hatches.
+	var muffled: bool = state.get("muffled", false)
+	var bloom := _rule_relic(state, "night_bloom")
+	if not muffled and not bloom.is_empty() and chrysalis.slots.size() >= chrysalis_size(state) and state.player.hp > 0:
+		_log(state, "relic", {"id": bloom})
+		state.energy += NIGHT_BLOOM_ENERGY
+		_log(state, "energy", {"source": bloom, "amount": NIGHT_BLOOM_ENERGY})
+	if int(chrysalis.silkmother) > 0 and not muffled:
 		chrysalis.silk += int(chrysalis.silkmother)
 	for slot in chrysalis.slots:
 		slot.age += 1
-	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty():
+	if int(chrysalis.deep_sleep) > 0 and not chrysalis.slots.is_empty() and not muffled:
 		_gain_block(state, state.player, maxi(0, int(chrysalis.deep_sleep) * chrysalis.slots.size()))
 	# A Ghost hatches by itself.
 	var index := 0
@@ -5281,7 +5497,7 @@ func _chrysalis_turn_start(state: Dictionary) -> void:
 			_hatch(state, index, "")
 		else:
 			index += 1
-	if int(chrysalis.puppeteer) > 0 and state.result == null:
+	if int(chrysalis.puppeteer) > 0 and state.result == null and not muffled:
 		var smallest := -1
 		for foe in range(state.enemies.size()):
 			var damage := net_damage(state, foe)
@@ -5300,6 +5516,7 @@ func chrysalis_view(state: Dictionary) -> Dictionary:
 		shown.slots.append({"card": slot.instance.card, "name": card.name, "uid": slot.instance.uid, "age": slot.age,
 			"type": card.type, "cost": card.cost, "form": hatch_form(int(slot.age)) if int(slot.age) > 0 else "",
 			"dream": int(slot.instance.get("dream", 0)), "upgraded": slot.instance.upgraded})
-	shown["can_wrap"] = chrysalis.slots.size() < CHRYSALIS_SLOTS and (int(chrysalis.silk) > 0 \
+	shown["size"] = chrysalis_size(state)
+	shown["can_wrap"] = chrysalis.slots.size() < shown.size and (int(chrysalis.silk) > 0 \
 		or (not chrysalis.paid and int(state.energy) >= CHRYSALIS_WRAP_COST))
 	return shown

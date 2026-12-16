@@ -7,6 +7,7 @@ signal menu_requested
 # This screen is a native input and rendering adapter. CombatRules owns every
 # gameplay transition; rebuilding these controls cannot consume gameplay RNG.
 const CardRevisions = preload("res://scripts/card_revisions.gd")
+const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const Controls = preload("res://scripts/controls.gd")
 const Music = preload("res://scripts/music_player.gd")
@@ -16,6 +17,7 @@ const Audio = preload("res://scripts/slice/slice_audio.gd")
 const Stage = preload("res://scripts/combat_stage.gd")
 const CombatCard = preload("res://scripts/combat_card.gd")
 const FighterPlate = preload("res://scripts/ui/fighter_plate.gd")
+const StatusBadges = preload("res://scripts/ui/status_badges.gd")
 const FanHand = preload("res://scripts/ui/fan_hand.gd")
 const IconButton = preload("res://scripts/ui/icon_button.gd")
 const CardBrowser = preload("res://scripts/ui/card_browser.gd")
@@ -264,49 +266,49 @@ const LAB_DECKS := [
 	{"key": "annealing", "label": "Glasswright · Annealing", "character": Characters.GLASSWRIGHT,
 		"relics": ["bankedCrucible"]},
 	{"key": "starter", "label": "Mothbinder · Starter", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "silksteel", "label": "Mothbinder · Silksteel", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "nightspore", "label": "Mothbinder · Nightspore", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "sporeweave", "label": "Mothbinder · Sporeweave", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Silken Rhythm", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "longthread", "label": "Mothbinder · Long Thread", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "duskveil", "label": "Mothbinder · Duskveil", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "dustwing", "label": "Mothbinder · Dustwing", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "rotsilk", "label": "Mothbinder · Rotsilk", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "eclosion", "label": "Mothbinder · Eclosion", "character": Characters.MOTHBINDER,
-		"relics": ["spindleCharm"]},
+		"relics": ["mothSpindle"]},
 	{"key": "silkenrhythm", "label": "Mothbinder · Own Relics", "character": Characters.MOTHBINDER,
 		"relics": ["silkBobbin", "wingDust", "twinSpool"]},
 	{"key": "starter", "label": "Starreader · Starter", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "daybreak", "label": "Starreader · Daybreak", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "stillwater", "label": "Starreader · Stillwater", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "meridian", "label": "Starreader · Meridian", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "skyturn", "label": "Starreader · Skyturn", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "astralvigil", "label": "Starreader · Astral Vigil", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "opensky", "label": "Starreader · Open Sky", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "longnight", "label": "Starreader · Long Night", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "keptstars", "label": "Starreader · Kept Stars", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "alignment", "label": "Starreader · Alignment", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "lodestar", "label": "Starreader · Lodestar", "character": Characters.STARREADER,
-		"relics": ["dawnCompass"]},
+		"relics": ["dawnAstrolabe"]},
 	{"key": "astralvigil", "label": "Starreader · Own Relics", "character": Characters.STARREADER,
 		"relics": ["starChart", "foldedAlmanac", "secondSight"]}
 ]
@@ -921,6 +923,9 @@ func _render() -> void:
 	_fill_plate(hero_plate, player, -1)
 	hero_plate.tooltip_text = "%s  ·  %d of %d health, %d Block%s" % [player.name, player.hp, player.maxHp, player.block, _status_help(player.status)]
 	hero_plate.accessibility_name = hero_plate.tooltip_text
+	hero_plate.badges = _status_badges(player.status)
+	hero_plate.tip_heading = player.name
+	hero_plate.tip_lines = "%d of %d health, %d Block" % [player.hp, player.maxHp, player.block]
 	hero_plate.queue_redraw()
 	var potion_budget: int = current.get("potionsRemaining", -1)
 	var toll_strength: int = current.get("turnFourEnemyStrength", 0)
@@ -1210,6 +1215,8 @@ func _render() -> void:
 			lines.append("Stoke  ·  The %s heals %d" % [event.actor, event.amount])
 		elif event.kind == "grief":
 			lines.append("Grief  ·  The %s gains %d Strength" % [event.actor, event.amount])
+		elif event.kind == "trait":
+			lines.append(EnemyTraits.event_line(event))
 		elif event.kind == "burst":
 			lines.append("Burst  ·  The %s bursts for %d" % [event.actor, event.amount])
 		elif event.kind == "lulled":
@@ -1499,7 +1506,7 @@ static func chrysalis_text(chrysalis: Dictionary) -> String:
 		var waited := "wrapped" if int(slot.age) == 0 else str(slot.form).capitalize()
 		var label := "Dream %d" % slot.dream if slot.card == CombatRules.STOLEN_DREAM else str(slot.name)
 		parts.append("%s (%s)" % [label, waited])
-	while parts.size() < CombatRules.CHRYSALIS_SLOTS:
+	while parts.size() < int(chrysalis.get("size", CombatRules.CHRYSALIS_SLOTS)):
 		parts.append("·")
 	var text := "CHRYSALIS  %s" % "  ".join(parts)
 	var extras: Array[String] = []
@@ -1645,70 +1652,109 @@ func _status_help(statuses: Dictionary) -> String:
 			lines += "\n%s %d%s" % [str(key).capitalize(), statuses[key], ": " + meaning[key] + "." if meaning.has(key) else ""]
 	return lines
 
+const STATUS_NAMES := {"strength": "Strength", "dexterity": "Dexterity", "weak": "Weak", "vulnerable": "Vulnerable",
+	"poison": "Poison", "scorch": "Scorch"}
+
+# One badge per active status, in a steady order, with a rule that uses its amount.
+func _status_badges(statuses: Dictionary, held := {}) -> Array:
+	var marks := []
+	var order := ["strength", "dexterity", "vulnerable", "weak", "poison", "scorch"]
+	for key in statuses:
+		if not key in order:
+			order.append(key)
+	for key in order:
+		var amount := int(statuses.get(key, 0))
+		if amount == 0:
+			continue
+		var rule := ""
+		var turns := "%d turn%s" % [amount, "" if amount == 1 else "s"]
+		match key:
+			"strength":
+				rule = "Attack hits deal %d %s damage." % [absi(amount), "more" if amount > 0 else "less"]
+			"dexterity":
+				rule = "Block gained from cards is %d %s." % [absi(amount), "higher" if amount > 0 else "lower"]
+			"weak":
+				rule = "Attacks deal 25% less damage. Lasts " + turns + "."
+			"vulnerable":
+				rule = "Attacks against it deal 50% more damage. Lasts " + turns + "."
+			"poison":
+				rule = "Loses %d HP at the start of its turn, then Poison falls by 1." % amount
+			"scorch":
+				rule = "Loses %d HP through Block each turn, then Scorch falls by 1." % amount
+		if held.has(key):
+			rule += " Held in place by one of your powers."
+		marks.append({"key": key, "tone": StatusBadges.tone_for(key, amount), "name": STATUS_NAMES.get(key, str(key).capitalize()),
+			"amount": str(amount), "text": rule})
+	return marks
+
 func _intent_panel(enemy: Dictionary, intent_text: String, index: int, predicted_damage: int) -> Button:
 	var panel := FighterPlate.new()
 	panel.disabled = enemy.hp <= 0
 	panel.accessibility_name = "%s. %d health. %s" % [enemy.name, enemy.hp, intent_text]
-	var heading_text := "%s   ·   %d/%d HP   ·   %d Block" % [enemy.name, enemy.hp, enemy.maxHp, enemy.block]
+	var notes: Array[String] = []
+	var labels: Array[String] = []
+	var marks: Array = []
+	var add := func(key: String, label: String, amount: String, rule: String) -> void:
+		labels.append(label)
+		notes.append(rule)
+		marks.append({"key": key, "tone": "trait", "name": label.get_slice(" ", 0) if key != "pecking" else "Pecking Order",
+			"amount": amount, "text": rule})
 	if enemy.get("mantle", 0) > 0:
-		heading_text += "   ·   %d Mantle" % enemy.mantle
-		panel.tooltip_text = "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left."
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("mantle", "%d Mantle" % enemy.mantle, str(enemy.mantle), "Each attack hit that leaves the Slagwright standing sheds one Mantle and gives you 1 Scorch. Slag Cast hits harder for each Mantle left.")
+		marks[-1].name = "Mantle"
 	if enemy.has("vigil"):
-		heading_text += "   ·   Vigil %d" % enemy.vigil
-		panel.tooltip_text = "When you end your turn, it gains %d Strength for each Energy you left unspent." % enemy.vigil
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("vigil", "Vigil %d" % enemy.vigil, str(enemy.vigil), "When you end your turn, it gains %d Strength for each Energy you left unspent." % enemy.vigil)
 	if enemy.has("molten"):
-		heading_text += "   ·   Molten core %s" % ("spent" if enemy.molten_spent else "%d/%d" % [enemy.molten, enemy.molten_strength])
-		panel.tooltip_text = "When first brought to half HP or less, it gains %d Block and %d Strength." % [enemy.molten, enemy.molten_strength]
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("molten", "Molten core %s" % ("spent" if enemy.molten_spent else "%d/%d" % [enemy.molten, enemy.molten_strength]), "",
+			("Spent. " if enemy.molten_spent else "") + "When first brought to half HP or less, it gains %d Block and %d Strength." % [enemy.molten, enemy.molten_strength])
+		marks[-1].name = "Molten Core"
 	if enemy.has("moorings"):
-		heading_text += "   ·   Moorings %d (%d left)" % [enemy.moorings, maxi(0, enemy.moorings - enemy.moored_taken)]
-		panel.tooltip_text = "It loses at most %d HP between the start of one of your turns and the next." % enemy.moorings
-		panel.accessibility_name += " " + panel.tooltip_text
+		var left := maxi(0, enemy.moorings - enemy.moored_taken)
+		add.call("moorings", "Moorings %d (%d left)" % [enemy.moorings, left], str(left), "It loses at most %d HP between the start of one of your turns and the next. %d of that is left this round." % [enemy.moorings, left])
 	if enemy.has("censer"):
-		heading_text += "   ·   Censer %d" % enemy.censer
-		panel.tooltip_text = "Whenever you play a Skill, it gains %d Block." % enemy.censer
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("censer", "Censer %d" % enemy.censer, str(enemy.censer), "Whenever you play a Skill, it gains %d Block." % enemy.censer)
 	if enemy.has("reflux"):
-		heading_text += "   ·   Reflux %d" % enemy.reflux
-		panel.tooltip_text = "Whenever it gains Weak, Vulnerable, Poison or Scorch, you gain up to %d of the same." % enemy.reflux
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("reflux", "Reflux %d" % enemy.reflux, str(enemy.reflux), "Whenever it gains Weak, Vulnerable, Poison or Scorch, you gain up to %d of the same." % enemy.reflux)
 	if enemy.has("accrete"):
-		heading_text += "   ·   Accrete %d" % enemy.accrete
-		panel.tooltip_text = "Each hit of yours under %d damage that it survives leaves it %d more Block, even one its Block absorbs." % [enemy.accrete_under, enemy.accrete]
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("accrete", "Accrete %d" % enemy.accrete, str(enemy.accrete), "Each hit of yours under %d damage that it survives leaves it %d more Block, even one its Block absorbs." % [enemy.accrete_under, enemy.accrete])
 	if enemy.has("clock"):
-		heading_text += "   ·   Hour %d/%d" % [enemy.hour, enemy.clock]
-		panel.tooltip_text = "Each card you play advances the hour. At %d it strikes Midnight for %d damage at once, then starts over." % [enemy.clock, enemy.midnight]
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("clock", "Hour %d/%d" % [enemy.hour, enemy.clock], "%d/%d" % [enemy.hour, enemy.clock], "Each card you play advances the hour. At %d it strikes Midnight for %d damage at once, then starts over." % [enemy.clock, enemy.midnight])
+		marks[-1].name = "Midnight Clock"
 	if enemy.has("stoke"):
-		heading_text += "   ·   Stoke %d%s" % [enemy.stoke, " (struck)" if enemy.struck else ""]
-		panel.tooltip_text = "If you deal it no damage this turn, it heals %d at the start of its turn. Damage into Block counts." % enemy.stoke
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("stoke", "Stoke %d%s" % [enemy.stoke, " (struck)" if enemy.struck else ""], str(enemy.stoke),
+			"If you deal it no damage this turn, it heals %d at the start of its turn. Damage into Block counts.%s" % [enemy.stoke, " You struck it this turn." if enemy.struck else ""])
+	if enemy.has("traits"):
+		for key in enemy.traits:
+			var amount := int(enemy.traits[key])
+			add.call(key, EnemyTraits.label(key, amount), "" if key == "muffle" else str(amount), EnemyTraits.describe(key, amount))
+			marks[-1].name = EnemyTraits.NAMES.get(key, str(key).capitalize())
 	if enemy.has("grief"):
-		heading_text += "   ·   Grief %d" % enemy.grief
-		panel.tooltip_text = "Whenever another enemy dies, it gains %d Strength." % enemy.grief
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("grief", "Grief %d" % enemy.grief, str(enemy.grief), "Whenever another enemy dies, it gains %d Strength." % enemy.grief)
 	if enemy.has("burst"):
-		heading_text += "   ·   Bursts %d" % enemy.burst
-		panel.tooltip_text = "When it dies it bursts for %d damage against you. Block absorbs the burst; Vulnerable does not increase it." % enemy.burst
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("burst", "Bursts %d" % enemy.burst, str(enemy.burst), "When it dies it bursts for %d damage against you. Block absorbs the burst; Vulnerable does not increase it." % enemy.burst)
+		marks[-1].name = "Burst"
 	if enemy.has("shell"):
-		heading_text += "   ·   Shell %d" % enemy.shell
-		panel.tooltip_text = "Each direct hit deals at most %d damage to it. Poison and Scorch bypass the Shell." % enemy.shell
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("shell", "Shell %d" % enemy.shell, str(enemy.shell), "Each direct hit deals at most %d damage to it. Poison and Scorch bypass the Shell." % enemy.shell)
 	if enemy.get("glaze", {}).get("layers", 0) > 0:
-		heading_text += "   ·   %d Glaze" % enemy.glaze.layers
-		panel.tooltip_text = ((panel.tooltip_text + " ") if enemy.has("shell") else "") + "Each direct hit uses one Glaze layer, which absorbs up to %d damage. Poison bypasses it." % enemy.glaze.absorb
-		panel.accessibility_name += " " + panel.tooltip_text
+		add.call("glaze", "%d Glaze" % enemy.glaze.layers, str(enemy.glaze.layers), "Each direct hit uses one Glaze layer, which absorbs up to %d damage. Poison bypasses it." % enemy.glaze.absorb)
+		marks[-1].name = "Glaze"
+	panel.tooltip_text = "\n".join(notes)
+	panel.accessibility_name += " " + " ".join(notes)
 	var statuses := _status_text(enemy.status)
 	if enemy.status.scorch > 0 and not rules._power_effects(combat, "scorch_hold").is_empty():
 		statuses = statuses.replace("Scorch %d" % enemy.status.scorch, "Scorch %d (held)" % enemy.status.scorch)
 	if enemy.status.vulnerable > 0 and not rules._power_effects(combat, "vulnerable_hold").is_empty():
 		statuses = statuses.replace("Vulnerable %d" % enemy.status.vulnerable, "Vulnerable %d (held)" % enemy.status.vulnerable)
 	_fill_plate(panel, enemy, index)
-	panel.traits.assign(Array(heading_text.split("   ·   ")).slice(3))
+	panel.traits.assign(labels)
+	var held := {}
+	if statuses.contains("Scorch %d (held)" % enemy.status.scorch):
+		held["scorch"] = true
+	if statuses.contains("Vulnerable %d (held)" % enemy.status.vulnerable):
+		held["vulnerable"] = true
+	panel.badges = _status_badges(enemy.status, held) + marks
+	panel.tip_heading = enemy.name
+	panel.tip_lines = intent_text
 	var mark := _intent_mark(enemy)
 	panel.intent_icon = mark[0]
 	panel.intent_value = mark[1]

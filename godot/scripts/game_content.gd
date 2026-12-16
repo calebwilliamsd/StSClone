@@ -17,6 +17,7 @@ const BallastRelics = preload("res://scripts/ballast_relics.gd")
 const LanternRelics = preload("res://scripts/lantern_relics.gd")
 const WaysideRelics = preload("res://scripts/wayside_relics.gd")
 const KindredRelics = preload("res://scripts/kindred_relics.gd")
+const RefitRelics = preload("res://scripts/refit_relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const CampaignEncounters = preload("res://scripts/campaign_encounters.gd")
 const Campaign = preload("res://scripts/campaign.gd")
@@ -276,6 +277,9 @@ static func relics() -> Dictionary:
 				and relic.get("introduced_in", 0) <= KindredRelics.RETIRED_THROUGH:
 			relic["retired_in"] = KindredRelics.KINDRED_VERSION
 	result.merge(KindredRelics.relics())
+	for id in RefitRelics.REPLACES:
+		result[id]["retired_in"] = RefitRelics.REFIT_VERSION
+	result.merge(RefitRelics.relics())
 	return result
 
 static func _legacy_relics() -> Dictionary:

@@ -27,6 +27,9 @@ const ENEMY_ATTACK_EXTRA := 1
 # From version 133 toughness rises act by act, so the first boss is no longer a wall and the last act is the hardest.
 const ACT_ENEMY_HP_PERCENT := [100, 130, 200]
 const ACT_ENEMY_ATTACK_EXTRA := [0, 1, 4]
+# Version 140 enemies, which also carry traits, are tougher again in every act.
+const TRAIT_ENEMY_HP_PERCENT := [135, 190, 255]
+const TRAIT_ENEMY_ATTACK_EXTRA := [2, 3, 6]
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
 const REMOVE_COST := 45
@@ -95,7 +98,7 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 		"act": 0, "actCount": act_count, "difficulty": difficulty,
 		"hp": Characters.starting_max_hp(character, version), "maxHp": Characters.starting_max_hp(character, version),
 		"deck": initial_deck.duplicate(true), "gold": START_GOLD - _oath_rules.gold_penalty,
-		"relics": profile.relics.duplicate(), "potions": belt, "offers": {},
+		"relics": Characters.starting_relics(character, version), "potions": belt, "offers": {},
 		"result": null, "roomsCleared": 0
 	}
 	if version >= ECONOMY_VERSION:
@@ -739,6 +742,11 @@ func combat_options() -> Dictionary:
 			var act_index: int = clampi(int(state.act), 0, ACT_ENEMY_HP_PERCENT.size() - 1)
 			hp_percent = ACT_ENEMY_HP_PERCENT[act_index]
 			attack_extra = ACT_ENEMY_ATTACK_EXTRA[act_index]
+		if state.version >= Characters.ENEMY_TRAITS_VERSION:
+			var trait_index: int = clampi(int(state.act), 0, TRAIT_ENEMY_HP_PERCENT.size() - 1)
+			hp_percent = TRAIT_ENEMY_HP_PERCENT[trait_index]
+			attack_extra = TRAIT_ENEMY_ATTACK_EXTRA[trait_index]
+			options["enemyTraits"] = true
 		options["enemyHpPercent"] = hp_percent
 		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
@@ -806,6 +814,9 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 				_win_campaign()
 		else:
 			state.gold += 35
+			if state.version >= Characters.ACT_HEAL_VERSION:
+				# From version 139 the hero walks into each new act at full HP, so the passage's heal has nothing left to give.
+				state.hp = state.maxHp
 			var recovery: int = 24 - _oath_rules.passage_heal_penalty
 			state["offers"] = {"relic": _relic_offer(), "heal": mini(recovery, state.maxHp - state.hp)}
 			var bargain: Variant = _bargain_offer()
