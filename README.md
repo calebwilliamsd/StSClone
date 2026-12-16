@@ -14,9 +14,17 @@ Open `dist/Bellwrought-Belfry-Windows/Bellwrought.exe` on this machine or extrac
 
 The game opens on a title screen. **Continue** picks up the saved run and shows its character, act and HP; **New run** starts over (after a warning if a run is saved); **Settings**, **Credits** and **Quit** are there too. During a run, press Escape or choose **Menu** on the route map or combat screen to pause. The pause menu offers **Resume**, **Restart run** (the same character, seed and oath from the first room, not recorded in Records), **Settings**, **Quit to title** and **Quit game**. Every room and combat move is autosaved, so quitting never loses a run.
 
+#### Profiles
+
+The title screen has three profiles. Each one keeps its own saved run and its own run history: Records, oath unlocks and achievements. Each profile button shows its run (character, act and HP), or **Empty**, and its wins. **Continue** and **New run** use the chosen profile, and the game reopens on the last profile used. **Delete profile** clears the chosen profile's run and history after a confirmation; settings are shared by all profiles and are kept. Profile 1 uses the save files from before profiles existed (`bellwrought-run.dat` and `bellwrought-ledger.dat`), so an earlier run and its records appear there; Profiles 2 and 3 use `bellwrought-run-profile2.dat`, `bellwrought-ledger-profile2.dat` and so on in the Godot user folder.
+
 ### Settings
 
 Choose **Settings** on the route map or the combat screen to set full screen or a window size, interface size (85% to 150%), animation speed (0.5× to 2×), reduced motion, and separate master, music and sound effect volumes. Changes apply at once and are saved to `settings.json` in the Godot user folder, apart from run saves. F11 switches full screen on every screen. A window too small for the chosen interface size shows it smaller, so the layout still fits.
+
+#### Language
+
+**Language** in Settings lists the languages in `godot/translations/ui.csv`, which `project.godot` registers as the interface translation. Only English is there for now. The title screen, pause menu, Settings window and the route map's buttons and labels read their text from that table; card, relic, event and combat text is English only for now. To add a language, add a column named for its locale code (for example `fr`) with a translation of every row, then reopen the project so Godot imports it. The choice is saved in `settings.json` and applied when the game starts; the title screen switches at once, and other screens switch the next time they open.
 
 Campaign fights play the vertical slice's synthesized sounds: card plays, light and heavy hits, blocked hits, Block, buffs and debuffs, healing, relics, the enemy turn, the new turn bell, victory and defeat, over the slice's ambience. Route map buttons click. Each command plays at most 14 sounds, so long chains stay readable. Sound never changes a fight: it only reads the events the rules already produced.
 

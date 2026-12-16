@@ -1,0 +1,71 @@
+keys,en
+TITLE_TAGLINE,Climb the drowned towers. Bend the rules.
+TITLE_CONTINUE,Continue
+TITLE_NEW_RUN,New run
+TITLE_SETTINGS,Settings
+TITLE_CREDITS,Credits
+TITLE_QUIT,Quit
+TITLE_NEW_CONFIRM_TITLE,New run
+TITLE_NEW_CONFIRM_TEXT,Starting a new run ends your saved run.\nIt will not count in your records.
+TITLE_NEW_CONFIRM_OK,Start new run
+TITLE_CREDITS_TITLE,Credits
+TITLE_ENGINE_LICENSE,Engine license
+TITLE_LICENSE_TITLE,Godot Engine license
+RUN_SUMMARY,%s · Act %d · %d/%d HP
+PROFILE_HEADING,Profile
+PROFILE_NAME,Profile %d
+PROFILE_EMPTY,Empty
+PROFILE_NO_RUN,No run in progress
+PROFILE_RUN_LINE,Act %d · %d/%d HP
+PROFILE_WINS,Wins: %d
+PROFILE_DELETE,Delete profile
+PROFILE_DELETE_TITLE,Delete profile
+PROFILE_DELETE_TEXT,"Delete everything in Profile %d?\nIts saved run, records, oath unlocks and achievements are removed for good. Settings are kept."
+PROFILE_DELETE_OK,Delete
+PAUSE_HEADING,Paused
+PAUSE_RESUME,Resume
+PAUSE_RESTART,Restart run
+PAUSE_SETTINGS,Settings
+PAUSE_TO_TITLE,Quit to title
+PAUSE_QUIT,Quit game
+PAUSE_NOTE,Your run is saved after every move.
+PAUSE_RESTART_TITLE,Restart run
+PAUSE_RESTART_TEXT,"Start this run over from the first room?\nThe same character, seed and oath are kept, and this attempt is not recorded."
+PAUSE_RESTART_OK,Restart
+SETTINGS_TITLE,Settings
+SETTINGS_CLOSE,Close
+SETTINGS_FULLSCREEN,Full screen (F11)
+SETTINGS_FULLSCREEN_NAME,Full screen
+SETTINGS_WINDOW_SIZE,Window size
+SETTINGS_INTERFACE_SIZE,Interface size
+SETTINGS_ANIMATION_SPEED,Animation speed
+SETTINGS_REDUCE_MOTION,Reduce motion
+SETTINGS_REDUCE_MOTION_TIP,"Stops camera sway, idle bobbing and screen shake in combat."
+SETTINGS_MASTER_VOLUME,Master volume
+SETTINGS_MUSIC_VOLUME,Music and ambience
+SETTINGS_SFX_VOLUME,Sound effects
+SETTINGS_VOLUME_LINE,%s: %d%%
+SETTINGS_RESTORE,Restore defaults
+SETTINGS_SCALE_NOTE,"This window is too small for %d%%, so the interface shows at %d%%. A larger window size lifts the limit."
+SETTINGS_LANGUAGE,Language
+SETTINGS_LANGUAGE_NOTE,"Card, relic and event text is in English only for now."
+ACT_NEW_RUN,New run
+ACT_SLICE,Vertical slice
+ACT_SLICE_TIP,Play the polished one-fight vertical slice against the Drowned Carillon.
+ACT_LAB,3D combat demo
+ACT_SETTINGS,Settings
+ACT_SETTINGS_TIP,"Window, interface size, animation speed, motion and volume. F11 switches full screen."
+ACT_MENU,Menu
+ACT_MENU_TIP,"Pause, restart the run, or quit. Esc opens it too."
+ACT_SEED,Seed
+ACT_OATH_NAME,Campaign oath for the next run
+ACT_CHARACTER_NAME,Playable character
+ACT_POTIONS,Potions
+ACT_VIEW_DECK,View deck
+ACT_RECORDS,Records
+ACT_DECK_TITLE,Deck
+ACT_RECORDS_TITLE,Records
+ACT_POTIONS_TITLE,Potions
+ACT_DONE,Done
+ACT_REMOVE_SELECTED,Remove selected card
+ACT_CANCEL,Cancel

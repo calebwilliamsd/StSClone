@@ -41,32 +41,32 @@ func _init() -> void:
 	column.custom_minimum_size.x = 300
 	panel.add_child(column)
 	var heading := Label.new()
-	heading.text = "Paused"
+	heading.text = tr("PAUSE_HEADING")
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 30)
 	heading.add_theme_color_override("font_color", GOLD)
 	column.add_child(heading)
-	for entry in [["resume", "Resume", close], ["restart", "Restart run", _ask_restart],
-			["settings", "Settings", func(): settings_requested.emit()],
-			["title", "Quit to title", func(): title_requested.emit()],
-			["quit", "Quit game", func(): quit_requested.emit()]]:
+	for entry in [["resume", "PAUSE_RESUME", close], ["restart", "PAUSE_RESTART", _ask_restart],
+			["settings", "PAUSE_SETTINGS", func(): settings_requested.emit()],
+			["title", "PAUSE_TO_TITLE", func(): title_requested.emit()],
+			["quit", "PAUSE_QUIT", func(): quit_requested.emit()]]:
 		var button := Button.new()
-		button.text = entry[1]
+		button.text = tr(entry[1])
 		button.custom_minimum_size = Vector2(0, 46)
 		button.add_theme_font_size_override("font_size", 19)
 		button.pressed.connect(entry[2])
 		column.add_child(button)
 		buttons[entry[0]] = button
 	var note := Label.new()
-	note.text = "Your run is saved after every move."
+	note.text = tr("PAUSE_NOTE")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 14)
 	note.add_theme_color_override("font_color", Color("#b9ad96"))
 	column.add_child(note)
 	restart_confirm = ConfirmationDialog.new()
-	restart_confirm.title = "Restart run"
-	restart_confirm.dialog_text = "Start this run over from the first room?\nThe same character, seed and oath are kept, and this attempt is not recorded."
-	restart_confirm.ok_button_text = "Restart"
+	restart_confirm.title = tr("PAUSE_RESTART_TITLE")
+	restart_confirm.dialog_text = tr("PAUSE_RESTART_TEXT")
+	restart_confirm.ok_button_text = tr("PAUSE_RESTART_OK")
 	restart_confirm.process_mode = Node.PROCESS_MODE_ALWAYS
 	restart_confirm.confirmed.connect(func(): restart_requested.emit())
 	add_child(restart_confirm)

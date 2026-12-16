@@ -15,6 +15,7 @@ const Achievements = preload("res://scripts/achievements.gd")
 const RouteMap = preload("res://scripts/route_map.gd")
 const RouteGuide = preload("res://scripts/route_guide.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
+const Profiles = preload("res://scripts/profiles.gd")
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
 const ROOM_LABELS := {
 	"fight": "Fight", "elite": "Elite", "rest": "Rest", "shop": "Merchant",
@@ -36,8 +37,10 @@ var seed_input: LineEdit
 var title: Label
 var oath_picker: OptionButton
 var character_picker: OptionButton
-var save_path: String = Save.DEFAULT_PATH
-var ledger_path: String = Ledger.DEFAULT_PATH
+# The profile slot the title screen chose decides both files. Tests may still
+# set either path directly.
+var save_path: String = Profiles.run_path(Profiles.active)
+var ledger_path: String = Profiles.ledger_path(Profiles.active)
 var ledger: Dictionary
 var run_recovered := false
 var ledger_recovered := false
@@ -121,7 +124,7 @@ func _build_screen() -> void:
 	title = _label("The Tideworks", 32, GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	header.add_child(_label("Seed", 16))
+	header.add_child(_label(tr("ACT_SEED"), 16))
 	seed_input = LineEdit.new()
 	seed_input.text = "42"
 	seed_input.custom_minimum_size = Vector2(112, 40)
@@ -130,29 +133,29 @@ func _build_screen() -> void:
 	oath_picker.custom_minimum_size = Vector2(178, 40)
 	oath_picker.fit_to_longest_item = false
 	oath_picker.clip_text = true
-	oath_picker.accessibility_name = "Campaign oath for the next run"
+	oath_picker.accessibility_name = tr("ACT_OATH_NAME")
 	for oath in Campaign.OATHS:
 		oath_picker.add_item(oath.name)
 	_refresh_oaths()
 	oath_picker.item_selected.connect(_oath_selected)
 	oath_picker.tooltip_text = Campaign.oath_description(0)
 	header.add_child(oath_picker)
-	new_run_button = _button("New run")
+	new_run_button = _button(tr("ACT_NEW_RUN"))
 	new_run_button.custom_minimum_size.x = 96
 	new_run_button.pressed.connect(_new_run)
 	header.add_child(new_run_button)
-	var slice_button := _button("Vertical slice")
+	var slice_button := _button(tr("ACT_SLICE"))
 	slice_button.custom_minimum_size.x = 140
-	slice_button.tooltip_text = "Play the polished one-fight vertical slice against the Drowned Carillon."
+	slice_button.tooltip_text = tr("ACT_SLICE_TIP")
 	slice_button.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/vertical_slice.tscn"))
 	header.add_child(slice_button)
-	lab_button = _button("3D combat demo")
+	lab_button = _button(tr("ACT_LAB"))
 	lab_button.custom_minimum_size.x = 154
 	lab_button.pressed.connect(func(): get_tree().change_scene_to_packed(BattleScene))
 	header.add_child(lab_button)
-	var settings_button := _button("Settings")
+	var settings_button := _button(tr("ACT_SETTINGS"))
 	settings_button.custom_minimum_size.x = 104
-	settings_button.tooltip_text = "Window, interface size, animation speed, motion and volume. F11 switches full screen."
+	settings_button.tooltip_text = tr("ACT_SETTINGS_TIP")
 	settings_dialog = SettingsDialog.new(settings_path)
 	add_child(settings_dialog)
 	settings_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -163,9 +166,9 @@ func _build_screen() -> void:
 			if run != null:
 				_render_route())
 	header.add_child(settings_button)
-	var menu_button := _button("Menu")
+	var menu_button := _button(tr("ACT_MENU"))
 	menu_button.custom_minimum_size.x = 86
-	menu_button.tooltip_text = "Pause, restart the run, or quit. Esc opens it too."
+	menu_button.tooltip_text = tr("ACT_MENU_TIP")
 	header.add_child(menu_button)
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
@@ -189,20 +192,20 @@ func _build_screen() -> void:
 	status_copy.add_child(oath_note)
 	character_picker = OptionButton.new()
 	character_picker.custom_minimum_size = Vector2(158, 40)
-	character_picker.accessibility_name = "Playable character"
+	character_picker.accessibility_name = tr("ACT_CHARACTER_NAME")
 	for id in Characters.IDS:
 		character_picker.add_item(Characters.profile(id).label)
 	character_picker.item_selected.connect(_character_selected)
 	status.add_child(character_picker)
-	potion_button = _button("Potions")
+	potion_button = _button(tr("ACT_POTIONS"))
 	potion_button.custom_minimum_size.x = 112
 	potion_button.pressed.connect(_show_potions)
 	status.add_child(potion_button)
-	var deck_button := _button("View deck")
+	var deck_button := _button(tr("ACT_VIEW_DECK"))
 	deck_button.custom_minimum_size.x = 111
 	deck_button.pressed.connect(_show_deck)
 	status.add_child(deck_button)
-	var history_button := _button("Records")
+	var history_button := _button(tr("ACT_RECORDS"))
 	history_button.custom_minimum_size.x = 116
 	history_button.pressed.connect(_show_history)
 	status.add_child(history_button)
@@ -252,29 +255,29 @@ func _build_screen() -> void:
 	room_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_panel.add_child(room_message)
 	deck_dialog = AcceptDialog.new()
-	deck_dialog.title = "Deck"
+	deck_dialog.title = tr("ACT_DECK_TITLE")
 	deck_list = RichTextLabel.new()
 	deck_list.custom_minimum_size = Vector2(460, 490)
 	deck_dialog.add_child(deck_list)
 	add_child(deck_dialog)
 	history_dialog = AcceptDialog.new()
-	history_dialog.title = "Records"
+	history_dialog.title = tr("ACT_RECORDS_TITLE")
 	history_list = RichTextLabel.new()
 	history_list.custom_minimum_size = Vector2(600, 520)
 	history_list.bbcode_enabled = true
 	history_dialog.add_child(history_list)
 	add_child(history_dialog)
 	potion_dialog = AcceptDialog.new()
-	potion_dialog.title = "Potions"
-	potion_dialog.ok_button_text = "Done"
+	potion_dialog.title = tr("ACT_POTIONS_TITLE")
+	potion_dialog.ok_button_text = tr("ACT_DONE")
 	potion_slots = VBoxContainer.new()
 	potion_slots.custom_minimum_size.x = 410
 	potion_slots.add_theme_constant_override("separation", 10)
 	potion_dialog.add_child(potion_slots)
 	add_child(potion_dialog)
 	removal_dialog = AcceptDialog.new()
-	removal_dialog.ok_button_text = "Remove selected card"
-	removal_dialog.add_cancel_button("Cancel")
+	removal_dialog.ok_button_text = tr("ACT_REMOVE_SELECTED")
+	removal_dialog.add_cancel_button(tr("ACT_CANCEL"))
 	removal_dialog.confirmed.connect(_confirm_removal)
 	removal_dialog.canceled.connect(_cancel_selection)
 	var picker_body := VBoxContainer.new()

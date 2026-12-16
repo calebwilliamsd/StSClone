@@ -9,6 +9,8 @@ const Characters = preload("res://scripts/characters.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const ActScreen = preload("res://scripts/act_screen.gd")
+const Profiles = preload("res://scripts/profiles.gd")
+const ProfilePicker = preload("res://scripts/profile_picker.gd")
 const ACT_SCENE := "res://scenes/act_screen.tscn"
 const GOLD := Color("#edcf9b")
 const CREDITS := """[center][font_size=26][color=#edcf9b]Bellwrought[/color][/font_size]
@@ -25,8 +27,12 @@ Made for this game
 Godot Engine, used under the MIT license.
 Press Engine license below for the full notice.[/center]"""
 
-var save_path: String = Save.DEFAULT_PATH
+# Empty until _ready fills it from the remembered profile slot. A test may set
+# it first to point the screen at another file.
+var save_path := ""
 var settings_path: String = Settings.DEFAULT_PATH
+var profile_picker
+var shown_language := ""
 var buttons := {}
 var saved_note: Label
 var new_confirm: ConfirmationDialog
@@ -41,7 +47,11 @@ func _ready() -> void:
 	if "--vertical-slice" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred("res://scenes/vertical_slice.tscn")
 		return
-	Settings.apply_saved(get_window(), settings_path)
+	var settings := Settings.apply_saved(get_window(), settings_path)
+	Profiles.active = Settings.profile_slot_of(settings)
+	shown_language = Settings.language_of(settings)
+	if save_path.is_empty():
+		save_path = Profiles.run_path(Profiles.active)
 	_build()
 	refresh()
 
@@ -67,7 +77,7 @@ func _build() -> void:
 	name_label.add_theme_color_override("font_color", GOLD)
 	column.add_child(name_label)
 	var tagline := Label.new()
-	tagline.text = "Climb the drowned towers. Bend the rules."
+	tagline.text = tr("TITLE_TAGLINE")
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tagline.add_theme_font_size_override("font_size", 17)
 	tagline.add_theme_color_override("font_color", Color("#c9bda5"))
@@ -75,12 +85,17 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 22
 	column.add_child(gap)
-	for entry in [["continue", "Continue", _continue], ["new", "New run", _ask_new_run],
-			["settings", "Settings", _open_settings], ["credits", "Credits", _show_credits],
-			["quit", "Quit", _quit]]:
+	profile_picker = ProfilePicker.new(Profiles.active)
+	profile_picker.slot_chosen.connect(_choose_profile)
+	profile_picker.slot_deleted.connect(func(_slot: int): refresh())
+	column.add_child(profile_picker)
+	for entry in [["continue", "TITLE_CONTINUE", _continue], ["new", "TITLE_NEW_RUN", _ask_new_run],
+			["settings", "TITLE_SETTINGS", _open_settings], ["credits", "TITLE_CREDITS", _show_credits],
+			["quit", "TITLE_QUIT", _quit]]:
 		var button := Button.new()
-		button.text = entry[1]
-		button.custom_minimum_size = Vector2(0, 50)
+		button.text = tr(entry[1])
+		button.custom_minimum_size = Vector2(340, 50)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		button.add_theme_font_size_override("font_size", 20)
 		button.pressed.connect(entry[2])
 		column.add_child(button)
@@ -92,32 +107,33 @@ func _build() -> void:
 			saved_note.add_theme_color_override("font_color", Color("#b9ad96"))
 			column.add_child(saved_note)
 	new_confirm = ConfirmationDialog.new()
-	new_confirm.title = "New run"
-	new_confirm.dialog_text = "Starting a new run ends your saved run.\nIt will not count in your records."
-	new_confirm.ok_button_text = "Start new run"
+	new_confirm.title = tr("TITLE_NEW_CONFIRM_TITLE")
+	new_confirm.dialog_text = tr("TITLE_NEW_CONFIRM_TEXT")
+	new_confirm.ok_button_text = tr("TITLE_NEW_CONFIRM_OK")
 	new_confirm.confirmed.connect(_new_run)
 	add_child(new_confirm)
 	credits_dialog = AcceptDialog.new()
-	credits_dialog.title = "Credits"
+	credits_dialog.title = tr("TITLE_CREDITS_TITLE")
 	var credits := RichTextLabel.new()
 	credits.bbcode_enabled = true
 	credits.fit_content = true
 	credits.custom_minimum_size = Vector2(460, 0)
 	credits.text = CREDITS
 	credits_dialog.add_child(credits)
-	credits_dialog.add_button("Engine license", true, "license")
+	credits_dialog.add_button(tr("TITLE_ENGINE_LICENSE"), true, "license")
 	credits_dialog.custom_action.connect(func(action):
 		if action == "license":
 			license_dialog.popup_centered(Vector2i(640, 520)))
 	add_child(credits_dialog)
 	license_dialog = AcceptDialog.new()
-	license_dialog.title = "Godot Engine license"
+	license_dialog.title = tr("TITLE_LICENSE_TITLE")
 	var license := RichTextLabel.new()
 	license.custom_minimum_size = Vector2(600, 420)
 	license.text = Engine.get_license_text()
 	license_dialog.add_child(license)
 	add_child(license_dialog)
 	settings_dialog = SettingsDialog.new(settings_path)
+	settings_dialog.settings_changed.connect(_settings_changed)
 	add_child(settings_dialog)
 
 # Shows Continue only when a saved run can be read, and says whose run it is.
@@ -129,16 +145,21 @@ func refresh() -> void:
 	(buttons["continue"] if buttons["continue"].visible else buttons["new"]).grab_focus.call_deferred()
 
 static func saved_run_summary(path: String) -> String:
-	if path.is_empty() or not Save.exists(path):
-		return ""
-	var restored := Save.read(path, Snapshot.restore)
-	if not restored.ok:
-		return ""
-	var state: Dictionary = restored.run.state
-	if state.result != null:
-		return ""
-	return "%s · Act %d · %d/%d HP" % [Characters.profile(restored.run.character_id()).label,
-		state.act + 1, state.hp, state.maxHp]
+	return Profiles.run_summary(path)
+
+# Picking a profile points Continue and New run at that slot's files and
+# remembers the slot for the next launch.
+func _choose_profile(slot: int) -> void:
+	Profiles.active = slot
+	Profiles.remember(slot, settings_path)
+	save_path = Profiles.run_path(slot)
+	refresh()
+
+# A new language takes effect by rebuilding the screen.
+func _settings_changed(changed: Dictionary) -> void:
+	if Settings.language_of(changed) != shown_language and is_inside_tree() \
+			and get_tree().current_scene == self:
+		get_tree().reload_current_scene.call_deferred()
 
 func _continue() -> void:
 	ActScreen.launch = "continue"

@@ -1,7 +1,8 @@
 class_name GameSettings
 extends RefCounted
 
-# Player settings: window, interface size, animation speed, motion and volume.
+# Player settings: window, interface size, animation speed, motion, volume,
+# language and the last profile slot used.
 # They are kept apart from runs, as plain JSON, so a damaged settings file
 # never touches a save and never decodes anything but plain values.
 const DEFAULT_PATH := "user://settings.json"
@@ -12,6 +13,8 @@ const RESOLUTIONS: Array[Vector2i] = [
 const UI_SCALES: Array[float] = [0.85, 1.0, 1.15, 1.3, 1.5]
 const ANIMATION_SPEEDS: Array[float] = [0.5, 1.0, 1.5, 2.0]
 const VOLUME_KEYS := ["master_volume", "music_volume", "sfx_volume"]
+const Localization = preload("res://scripts/localization.gd")
+const PROFILE_SLOTS := 3
 const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
 # The smallest layout every screen is built for. A larger interface size only
@@ -33,6 +36,12 @@ static func defaults() -> Dictionary:
 		"music_volume": 70,
 		"sfx_volume": 80,
 	}
+
+static func language_of(settings: Dictionary) -> String:
+	return settings.get("language", Localization.DEFAULT_LOCALE)
+
+static func profile_slot_of(settings: Dictionary) -> int:
+	return settings.get("profile_slot", 1)
 
 static func _nearest(value: float, choices: Array[float]) -> float:
 	for choice in choices:
@@ -64,6 +73,14 @@ static func sanitize(raw: Variant) -> Dictionary:
 		var value: Variant = raw.get(key)
 		if typeof(value) in [TYPE_INT, TYPE_FLOAT] and not is_nan(float(value)):
 			clean[key] = clampi(roundi(float(value)), 0, 100)
+	# Language and profile slot are kept only once chosen; language_of and
+	# profile_slot_of give their defaults.
+	if typeof(raw.get("language")) == TYPE_STRING and Localization.is_available(raw.language):
+		clean.language = raw.language
+	var slot: Variant = raw.get("profile_slot")
+	if typeof(slot) in [TYPE_INT, TYPE_FLOAT] and float(slot) == roundf(float(slot)) \
+			and int(slot) >= 1 and int(slot) <= PROFILE_SLOTS:
+		clean.profile_slot = int(slot)
 	return clean
 
 static func resolution_text(resolution: Vector2i) -> String:
@@ -155,6 +172,7 @@ static func apply_display(settings: Dictionary, window: Window) -> void:
 # Everything but the window itself, which apply_display handles.
 static func apply(settings: Dictionary, window: Window) -> void:
 	Engine.time_scale = settings.animation_speed
+	Localization.apply(language_of(settings))
 	apply_audio(settings)
 	apply_scale(settings, window)
 
