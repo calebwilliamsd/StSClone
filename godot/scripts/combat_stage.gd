@@ -36,6 +36,8 @@ const RefluxSmelterModels = preload("res://scripts/reflux_smelter_models.gd")
 const SilentVergerModels = preload("res://scripts/silent_verger_models.gd")
 const DrownedAnchoriteModels = preload("res://scripts/drowned_anchorite_models.gd")
 const KilnColossusModels = preload("res://scripts/kiln_colossus_models.gd")
+const SlashShader = preload("res://shaders/slash.gdshader")
+const WardShader = preload("res://shaders/ward.gdshader")
 const BelfryWatchmanModels = preload("res://scripts/belfry_watchman_models.gd")
 const SlagwrightModel = preload("res://scripts/slagwright_model.gd")
 const Characters = preload("res://scripts/characters.gd")
@@ -153,6 +155,8 @@ var echo_light: OmniLight3D
 var echo_copying := false
 var hush_abbess: Node3D
 var abbess_halo: Node3D
+var auras: Array[CPUParticles3D] = []
+var smoke_mesh: QuadMesh
 var abbess_light: OmniLight3D
 var requiem_progress := -1.0
 var brine_leech: Node3D
@@ -1491,6 +1495,7 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 	echo_copying = false
 	hush_abbess = null
 	abbess_halo = null
+	auras.clear()
 	abbess_light = null
 	requiem_progress = -1.0
 	brine_leech = null
@@ -2151,6 +2156,10 @@ func set_verdict(enemy: Dictionary) -> void:
 
 func set_reduced_motion(enabled: bool) -> void:
 	reduced_motion = enabled
+	for cloud in auras:
+		if is_instance_valid(cloud):
+			cloud.emitting = not enabled
+			cloud.visible = not enabled
 	if not enabled:
 		return
 	presentation_revision += 1
@@ -2211,6 +2220,8 @@ func _campaign_model(enemy_name: String) -> Node3D:
 func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -> void:
 	actor.position = point
 	actor.rotation.y = facing
+	# Twins are renamed when they join the scene, so the rig is read first.
+	var rig := String(actor.name)
 	world.add_child(actor)
 	_ground_shadow(actor, height)
 	var torso := actor.get_node("Body") as Node3D
@@ -2223,7 +2234,9 @@ func _setup_actor(actor: Node3D, point: Vector3, facing: float, height: float) -
 		"head": head.rotation if head != null else Vector3.ZERO,
 		"mantle": torso.get_node_or_null("Mantle"),
 		"astrolabe": torso.get_node_or_null("Astrolabe"),
-		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false, "idle": 1.0}
+		"flywheel": torso.get_node_or_null("Flywheel"), "dead": false, "defeated": false, "idle": 1.0,
+		"gait": GAITS.get(rig, "walker")}
+	_add_aura(actor, rig, height)
 
 # A soft dark pool under the feet settles each figure on the floor.
 func _ground_shadow(actor: Node3D, height: float) -> void:
@@ -2890,6 +2903,142 @@ func _actor_named(actor_name: String) -> Node3D:
 			return actor
 	return null
 
+# How each figure carries itself. Everything not listed here walks on two legs.
+const GAITS := {
+	"GutterChime": "flyer", "LeadTalon": "flyer", "SlagHound": "beast",
+	"HollowCrown": "hover", "Veilwright": "hover", "LullLantern": "hover", "EchoShade": "hover",
+	"FurnaceCantor": "heavy", "KilnColossus": "heavy", "BarnacleHulk": "heavy", "ClapperBrute": "heavy",
+	"KilnTender": "heavy", "PallBearer": "heavy", "RopeToller": "heavy"
+}
+
+# A low ring of dust where something heavy comes down.
+func _dust(at: Vector3, size: float) -> void:
+	if reduced_motion:
+		return
+	var puff := CPUParticles3D.new()
+	puff.position = at + Vector3(0, 0.08, 0.1)
+	puff.one_shot = true
+	puff.explosiveness = 0.95
+	puff.amount = 22
+	puff.lifetime = 0.75
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puff.emission_sphere_radius = 0.25 * size
+	puff.direction = Vector3(0, 0.25, 0)
+	puff.spread = 180.0
+	puff.flatness = 0.85
+	puff.gravity = Vector3(0, 0.35, 0)
+	puff.initial_velocity_min = 0.8 * size
+	puff.initial_velocity_max = 2.0 * size
+	puff.damping_min = 2.0
+	puff.damping_max = 3.4
+	puff.scale_amount_min = 0.7 * size
+	puff.scale_amount_max = 1.5 * size
+	puff.mesh = _smoke_quad()
+	puff.color_ramp = _smoke_ramp(Color(0.62, 0.55, 0.56, 0.30))
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	effects.add_child(puff)
+	puff.emitting = true
+	puff.finished.connect(puff.queue_free)
+
+func _smoke_ramp(tint: Color) -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	ramp.colors = PackedColorArray([Color(tint, 0.0), tint, Color(tint, 0.0)])
+	return ramp
+
+func _smoke_quad() -> QuadMesh:
+	if smoke_mesh == null:
+		var falloff := Gradient.new()
+		falloff.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+		falloff.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		var puff := GradientTexture2D.new()
+		puff.gradient = falloff
+		puff.fill = GradientTexture2D.FILL_RADIAL
+		puff.fill_from = Vector2(0.5, 0.5)
+		puff.fill_to = Vector2(1.0, 0.5)
+		var haze := StandardMaterial3D.new()
+		haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		haze.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		haze.vertex_color_use_as_albedo = true
+		haze.albedo_texture = puff
+		smoke_mesh = QuadMesh.new()
+		smoke_mesh.size = Vector2.ONE * 0.34
+		smoke_mesh.material = haze
+	return smoke_mesh
+
+# Smoke, embers, drips and motes that belong to a figure while it stands.
+func _add_aura(actor: Node3D, rig: String, height: float) -> void:
+	match rig:
+		"FurnaceCantor":
+			for x in [-0.60, -0.30, 0.02, 0.33, 0.61]:
+				_emit_aura(actor, Vector3(x, 3.55 - absf(x) * 0.8, -0.2), Color(0.66, 0.56, 0.58, 0.42), "smoke")
+			_emit_aura(actor, Vector3(0, 3.3, -0.2), EMBER, "embers", 0.55)
+		"KilnColossus":
+			_emit_aura(actor, Vector3(0, 2.45, 0), Color(0.66, 0.56, 0.56, 0.42), "smoke")
+			_emit_aura(actor, Vector3(0, 1.3, 0.5), EMBER, "embers", 0.45)
+		"KilnWorker":
+			_emit_aura(actor, Vector3(0.05, 2.05, -0.05), Color(0.66, 0.58, 0.58, 0.36), "smoke")
+		"EmberHusk", "CinderHusk", "SlagHound":
+			_emit_aura(actor, Vector3(0, height * 0.5, 0), EMBER, "embers", 0.25)
+		"DrownedAnchorite", "WreckCaptain", "DrownedDeckhand", "DrownedBosun", "KelpLurker", "BarnacleHulk":
+			_emit_aura(actor, Vector3(0, 1.0, 0.1), Color("#9fe6dc"), "drips", 0.34)
+		"HollowCrown", "Veilwright", "LullLantern", "EchoShade":
+			_emit_aura(actor, Vector3(0, 0.7, 0), Color("#a9c8ff"), "motes", 0.5)
+
+func _wake_aura(actor: Node3D) -> void:
+	for cloud in actor.find_children("Aura*", "CPUParticles3D", false, false):
+		(cloud as CPUParticles3D).emitting = not reduced_motion
+
+func _emit_aura(actor: Node3D, at: Vector3, tint: Color, kind: String, spread := 0.05) -> void:
+	var cloud := CPUParticles3D.new()
+	cloud.name = "Aura"
+	cloud.position = at
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = spread
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.direction = Vector3.UP
+	cloud.spread = 18.0
+	if kind == "smoke":
+		cloud.amount = 9
+		cloud.lifetime = 2.2
+		cloud.gravity = Vector3(0.10, 0.22, 0)
+		cloud.initial_velocity_min = 0.22
+		cloud.initial_velocity_max = 0.42
+		var swell := Curve.new()
+		swell.add_point(Vector2(0, 0.35))
+		swell.add_point(Vector2(1, 1.0))
+		cloud.scale_amount_curve = swell
+		cloud.scale_amount_min = 0.9
+		cloud.scale_amount_max = 1.7
+		cloud.mesh = _smoke_quad()
+		cloud.color_ramp = _smoke_ramp(tint)
+	else:
+		var mote := SphereMesh.new()
+		mote.radius = 0.014
+		mote.height = 0.044 if kind == "drips" else 0.028
+		mote.radial_segments = 6
+		mote.rings = 3
+		var glow := _material(tint, 0.0, 2.2 if kind != "drips" else 0.5)
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mote.material = glow
+		cloud.mesh = mote
+		var shrink := Curve.new()
+		shrink.add_point(Vector2(0, 0.0))
+		shrink.add_point(Vector2(0.15, 1.0))
+		shrink.add_point(Vector2(1, 0.0 if kind != "drips" else 0.8))
+		cloud.scale_amount_curve = shrink
+		cloud.amount = 7 if kind == "drips" else 12
+		cloud.lifetime = 0.45 if kind == "drips" else (1.5 if kind == "embers" else 2.8)
+		cloud.gravity = Vector3(0, -9.0, 0) if kind == "drips" else Vector3(0.05, 0.5 if kind == "embers" else 0.12, 0)
+		cloud.initial_velocity_min = 0.0 if kind == "drips" else 0.10
+		cloud.initial_velocity_max = 0.02 if kind == "drips" else 0.35
+	cloud.preprocess = cloud.lifetime
+	cloud.emitting = not reduced_motion
+	cloud.visible = not reduced_motion
+	actor.add_child(cloud)
+	auras.append(cloud)
+
 func _play_pose(actor: Node3D, action: String) -> void:
 	var rest: Dictionary = home[actor]
 	if rest.dead:
@@ -2912,6 +3061,8 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	var driver := actor == casting_driver
 	var skimmer := actor == casting_skimmer
 	var wright := actor == slagwright
+	var gait: String = rest.gait
+	var leap := 0.0
 	var body_pose: Vector3 = rest.body_rotation
 	var left_pose: Vector3 = rest.left
 	var right_pose: Vector3 = rest.right
@@ -2945,6 +3096,37 @@ func _play_pose(actor: Node3D, action: String) -> void:
 				right_pose.z += toward * 0.65
 				left_pose.x -= 0.50
 				position_delta.x *= 0.52
+			elif gait == "flyer":
+				# Spring up, beat the wings back and come down beak first.
+				leap = 0.55
+				body_pose.x += 0.42
+				left_pose = rest.left + Vector3(0.0, -0.35, 0.95)
+				right_pose = rest.right + Vector3(0.0, 0.35, -0.95)
+				head_pose.x += 0.30
+				position_delta.x *= 1.45
+			elif gait == "beast":
+				# A pounce, with both forelegs reaching.
+				leap = 0.46
+				body_pose = rest.body_rotation + Vector3(-0.30, 0.0, 0.0)
+				left_pose = rest.left + Vector3(-1.05, 0.0, 0.10)
+				right_pose = rest.right + Vector3(-0.85, 0.0, -0.10)
+				head_pose.x -= 0.22
+				position_delta.x *= 1.55
+			elif gait == "hover":
+				leap = 0.16
+				body_pose.z *= 0.45
+				body_pose.x += 0.30
+				left_pose = rest.left + Vector3(-1.25, 0.0, 0.20)
+				right_pose = rest.right + Vector3(-1.35, 0.0, -0.20)
+				position_delta.x *= 1.15
+			elif gait == "heavy":
+				# Both fists come down together.
+				body_pose.z *= 0.75
+				body_pose.x += 0.34
+				left_pose = rest.left + Vector3(-1.05, 0.0, -0.12)
+				right_pose = rest.right + Vector3(-1.25, 0.0, 0.12)
+				head_pose.x += 0.12
+				duration = MOTION * 1.12
 			elif saltcoil:
 				body_pose.z = 0.36
 				body_pose.y -= 0.34
@@ -3144,6 +3326,8 @@ func _play_pose(actor: Node3D, action: String) -> void:
 			duration = 0.62
 		"death":
 			rest.dead = true
+			for cloud in actor.find_children("Aura*", "CPUParticles3D", false, false):
+				(cloud as CPUParticles3D).emitting = false
 			body_pose.z = toward * 1.49
 			body_pose.y -= toward * 0.12
 			right_pose.z += toward * 0.75
@@ -3207,6 +3391,12 @@ func _play_pose(actor: Node3D, action: String) -> void:
 		tween.parallel().tween_property(actor, "position", rest.position + Vector3(-toward * (0.24 if action == "heavy_attack" else 0.15), -0.05, 0.0), 0.085)
 		tween.parallel().tween_property(torso, "rotation",
 			rest.body_rotation + Vector3(0.0, -toward * 0.13, toward * 0.10), 0.085)
+		if gait == "heavy":
+			tween.parallel().tween_property(right, "rotation", rest.right + Vector3(-2.35, 0.0, 0.10), 0.085)
+			tween.parallel().tween_property(left, "rotation", rest.left + Vector3(-2.10, 0.0, -0.10), 0.085)
+		elif gait == "flyer":
+			tween.parallel().tween_property(left, "rotation", rest.left + Vector3(0.0, 0.0, -0.55), 0.085)
+			tween.parallel().tween_property(right, "rotation", rest.right + Vector3(0.0, 0.0, 0.55), 0.085)
 	elif action == "death":
 		_sparks(rest.position + Vector3(0, float(rest.height) * 0.5, 0.2), EMBER, 46, 2.2, 2.4, 1.5)
 		tween.tween_property(torso, "rotation",
@@ -3217,6 +3407,9 @@ func _play_pose(actor: Node3D, action: String) -> void:
 	tween.parallel().tween_property(left, "rotation", left_pose, out_time)
 	tween.parallel().tween_property(right, "rotation", right_pose, out_time)
 	tween.parallel().tween_property(actor, "position", rest.position + position_delta, out_time)
+	tween.parallel().tween_property(torso, "position", rest.body + Vector3.UP * leap, out_time)
+	if gait == "heavy" and action in ["attack", "heavy_attack", "death"]:
+		tween.parallel().tween_callback(_dust.bind(rest.position + position_delta, 1.3)).set_delay(out_time)
 	if head != null:
 		tween.parallel().tween_property(head, "rotation", head_pose, out_time)
 	if action == "death":
@@ -3236,6 +3429,7 @@ func _play_pose(actor: Node3D, action: String) -> void:
 		tween.parallel().tween_property(left, "rotation", rest.left, duration - out_time)
 		tween.parallel().tween_property(right, "rotation", rest.right, duration - out_time)
 		tween.parallel().tween_property(actor, "position", rest.position, duration - out_time)
+		tween.parallel().tween_property(torso, "position", rest.body, duration - out_time)
 		if head != null:
 			tween.parallel().tween_property(head, "rotation", rest.head, duration - out_time)
 
@@ -3252,21 +3446,37 @@ func _swing(source: Node3D, target: Node3D) -> void:
 		color = SILK_LIGHT
 	elif source == hero and hero_character == Characters.STARREADER:
 		color = OMEN_LIGHT
-	var glow := _material(color, 0.05, 1.25)
-	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var direction := 1.0 if source == hero else -1.0
-	var slash := _resonance_arc(pulse, glow, direction)
-	slash.scale = Vector3.ONE * 0.40
-	var echo := _resonance_arc(pulse, glow, direction)
-	echo.position.x = -direction * 0.38
-	echo.scale = Vector3.ONE * 0.26
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 2.1
+	var cuts: Array[ShaderMaterial] = []
+	for index in range(2):
+		var cut := ShaderMaterial.new()
+		cut.shader = SlashShader
+		cut.set_shader_parameter("tint", color)
+		cut.set_shader_parameter("sweep", 0.0)
+		cut.set_shader_parameter("seed", float(index) * 3.7)
+		var arc := _place(pulse, quad, cut, Vector3(-direction * 0.20 * index, 0.0, 0.5 - 0.05 * index))
+		arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The second cut is smaller and crosses the first.
+		arc.scale = Vector3(direction, 1.0 if index == 0 else -1.0, 1.0) * (1.0 - 0.28 * index)
+		arc.rotation.z = direction * (-0.35 if index == 0 else 0.5)
+		cuts.append(cut)
+	pulse.scale = Vector3.ONE * 0.55
+	var sweep := func(value: float) -> void:
+		for index in range(cuts.size()):
+			cuts[index].set_shader_parameter("sweep", maxf(0.0, value - 0.22 * index))
+	var dim := func(value: float) -> void:
+		for cut in cuts:
+			cut.set_shader_parameter("fade", value)
 	var tween := pulse.create_tween()
 	tween.tween_interval(0.072)
-	tween.tween_property(pulse, "position", finish, 0.135)
-	tween.parallel().tween_property(slash, "scale", Vector3.ONE * 1.09, 0.14)
-	tween.parallel().tween_property(echo, "scale", Vector3.ONE * 0.64, 0.14)
-	tween.tween_property(slash, "scale", Vector3.ONE * 1.24, 0.08)
-	tween.parallel().tween_property(glow, "emission_energy_multiplier", 0.01, 0.08)
+	tween.tween_property(pulse, "position", finish, 0.135).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_method(sweep, 0.1, 0.8, 0.135)
+	tween.parallel().tween_property(pulse, "scale", Vector3.ONE * 1.0, 0.135)
+	tween.tween_method(sweep, 0.8, 1.5, 0.11)
+	tween.parallel().tween_property(pulse, "scale", Vector3.ONE * 1.16, 0.20)
+	tween.parallel().tween_method(dim, 1.0, 0.0, 0.17).set_delay(0.03)
 	tween.tween_callback(pulse.queue_free)
 
 func _show_verdict_guard(actor: Node3D) -> void:
@@ -3394,21 +3604,29 @@ func _resonance_arc(pulse: Node3D, glow: Material, direction: float) -> MeshInst
 func _ward(actor: Node3D) -> void:
 	var ward := Node3D.new()
 	effects.add_child(ward)
-	ward.position = actor.position + Vector3(0, 1.0, 0.53)
-	var glow := _material(Color("#80cddd"), 0.0, 1.0)
-	var halo := _ring(ward, 0.83, 0.036, Vector3.ZERO, glow, PI * 0.5)
-	var inner := _ring(ward, 0.65, 0.013, Vector3.BACK * 0.05, glow, PI * 0.5)
-	for index in range(6):
-		var angle := index * TAU / 6.0
-		_box(ward, Vector3(0.19, 0.024, 0.024), Vector3(cos(angle), sin(angle), 0.055) * 0.75,
-			glow, Vector3(0, 0, angle))
-	ward.scale = Vector3.ONE * 0.64
-	halo.scale = Vector3.ONE * 0.55
+	var height: float = home[actor].height
+	var glow := ShaderMaterial.new()
+	glow.shader = WardShader
+	glow.set_shader_parameter("tint", Color("#74cdec"))
+	glow.set_shader_parameter("rise", 0.0)
+	var dome := SphereMesh.new()
+	dome.radius = 0.5
+	dome.height = 1.0
+	dome.radial_segments = 40
+	dome.rings = 20
+	var shell := _place(ward, dome, glow, Vector3(0, height * 0.46, 0))
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.scale = Vector3(height * 0.74, height * 1.14, height * 0.74)
+	ward.position = actor.position
+	ward.scale = Vector3.ONE * 0.86
+	var follow := func(value: float) -> void:
+		glow.set_shader_parameter("rise", value)
+		if is_instance_valid(actor):
+			ward.position = actor.position
 	var tween := ward.create_tween().set_parallel()
-	tween.tween_property(halo, "scale", Vector3.ONE * 1.13, 0.31)
-	tween.tween_property(inner, "scale", Vector3.ONE * 1.05, 0.31)
-	tween.tween_property(ward, "scale", Vector3.ONE * 1.07, 0.29)
-	tween.tween_property(glow, "emission_energy_multiplier", 0.0, 0.30)
+	tween.tween_property(ward, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_method(follow, 0.0, 1.35, 0.46)
+	tween.tween_method(func(value: float): glow.set_shader_parameter("fade", value), 1.0, 0.0, 0.24).set_delay(0.28)
 	tween.chain().tween_callback(ward.queue_free)
 
 # Lights the whole figure for a moment when a blow lands.
@@ -4051,6 +4269,7 @@ func _stand_up(crewman: Node3D) -> void:
 		head.rotation = baseline.head
 	crewman.position = baseline.position
 	baseline.dead = false
+	_wake_aura(crewman)
 
 func _show_muster(caller: Node3D, crewman: Node3D) -> void:
 	if not is_instance_valid(crewman) or home[caller].dead:
@@ -4067,6 +4286,7 @@ func _show_muster(caller: Node3D, crewman: Node3D) -> void:
 	if head != null:
 		head.rotation = baseline.head
 	baseline.dead = false
+	_wake_aura(crewman)
 	_play_pose(caller, "defend")
 	if reduced_motion:
 		crewman.position = baseline.position
@@ -4503,6 +4723,9 @@ func _float_caption(effect: Node3D, tween: Tween, value: String, color: Color, p
 	tween.tween_property(caption, "modulate:a", 0.0, 0.51).set_delay(0.11)
 	tween.tween_property(caption, "outline_modulate:a", 0.0, 0.51).set_delay(0.11)
 
+func _glance(step: float) -> float:
+	return fposmod(sin(step * 12.9898) * 43758.5453, 1.0) * 2.0 - 1.0
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(impact_light):
 		return
@@ -4534,12 +4757,27 @@ func _process(delta: float) -> void:
 		var torso := actor.get_node("Body") as Node3D
 		var sway: float = 0.0 if reduced_motion else sin(elapsed * 2.1 + baseline.position.x) * baseline.idle
 		var shift: float = 0.0 if reduced_motion else sin(elapsed * 0.83 + baseline.position.x * 2.3) * baseline.idle
-		var drift := sway * (0.11 if actor in [patrol_lantern, casting_skimmer, echo_shade] else 0.026)
+		var gait: String = baseline.gait
+		var drift := sway * (0.11 if gait == "hover" or actor in [patrol_lantern, casting_skimmer, echo_shade] else 0.026)
 		torso.position = baseline.body + Vector3(shift * 0.018, drift, 0.0)
 		# Breathing, a slow shift of weight and arms that lag behind the chest.
 		torso.rotation = baseline.body_rotation + Vector3(sway * 0.010, shift * 0.030, shift * 0.014)
 		(torso.get_node("LeftArm") as Node3D).rotation = baseline.left + Vector3(sway * 0.034, 0.0, shift * 0.020)
 		(torso.get_node("RightArm") as Node3D).rotation = baseline.right + Vector3(sway * -0.030, 0.0, shift * 0.020)
+		if gait == "flyer" and not reduced_motion:
+			# Restless wings: a slow settle with a quick flutter every few seconds.
+			var beat := fmod(elapsed + baseline.position.x * 1.7, 4.3)
+			var flutter: float = sin(beat * 26.0) * 0.30 * maxf(0.0, 1.0 - beat / 0.65) * baseline.idle
+			var lift: float = 0.06 * sway + flutter
+			(torso.get_node("LeftArm") as Node3D).rotation = baseline.left + Vector3(0.0, 0.0, lift)
+			(torso.get_node("RightArm") as Node3D).rotation = baseline.right - Vector3(0.0, 0.0, lift)
+		elif gait == "beast" and not reduced_motion:
+			# Forelegs stay planted while the chest heaves.
+			var pant: float = sin(elapsed * 6.4 + baseline.position.x * 3.0) * baseline.idle
+			torso.position = baseline.body + Vector3(0.0, pant * 0.010, 0.0)
+			torso.rotation = baseline.body_rotation + Vector3(pant * 0.008, shift * 0.02, 0.0)
+			(torso.get_node("LeftArm") as Node3D).rotation = baseline.left - Vector3(pant * 0.008, 0.0, 0.0)
+			(torso.get_node("RightArm") as Node3D).rotation = baseline.right - Vector3(pant * 0.008, 0.0, 0.0)
 		if actor.get_meta("combat_name", "") == Campaign.TIDEGLASS_CRAWLER_NAME:
 			var left := torso.get_node("LeftArm") as Node3D
 			var right := torso.get_node("RightArm") as Node3D
@@ -4557,6 +4795,13 @@ func _process(delta: float) -> void:
 		var head := torso.get_node_or_null("Head") as Node3D
 		if head != null:
 			head.rotation = baseline.head + Vector3(sway * 0.023, sway * 0.027, 0.0)
+			if gait == "flyer" and not reduced_motion:
+				# Birds look about in quick, held turns.
+				var glance := floorf(elapsed * 0.9 + baseline.position.x)
+				var turn := lerpf(_glance(glance - 1.0), _glance(glance), smoothstep(0.0, 0.16, fposmod(elapsed * 0.9 + baseline.position.x, 1.0)))
+				head.rotation += Vector3(0.0, turn * 0.42, turn * 0.12) * baseline.idle
+			elif gait == "beast" and not reduced_motion:
+				head.rotation += Vector3(sin(elapsed * 6.4 + baseline.position.x * 3.0) * 0.030, shift * 0.10, 0.0)
 		var mantle: Node3D = baseline.mantle
 		if mantle != null:
 			mantle.rotation.z = sway * 0.042
