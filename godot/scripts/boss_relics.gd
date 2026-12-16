@@ -131,3 +131,14 @@ static func offer(relic_data: Dictionary, _character: String, owned: Array, roll
 			break
 		picks.append(pool.pop_at(int(roll.call()) % pool.size()))
 	return picks
+
+# ---- Time group (boss_time.gd) ----
+
+# Time group: Stolen Hour. Called by the end of the hero's turn once the hand is put away, before enemies act.
+# True means the enemies are skipped and the hero takes another turn at once.
+static func steals_turn(rules, state: Dictionary) -> bool:
+	return active(state) and TimeGroup.steals_turn(rules, state)
+
+# Time group: Merging Forge. How many more times a played card resolves.
+static func extra_repeats(rules, state: Dictionary, instance: Dictionary, card: Dictionary) -> int:
+	return TimeGroup.extra_repeats(rules, state, instance, card) if active(state) else 0

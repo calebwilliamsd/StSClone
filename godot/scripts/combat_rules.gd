@@ -2957,7 +2957,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
-	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card)):
+	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card) + BossRelics.extra_repeats(self, state, instance, card)):
 		if state.player.hp <= 0 or state.result != null:
 			break
 		_log(state, "twinned", {"card": card.name})
@@ -3393,6 +3393,10 @@ func _end_turn(state: Dictionary) -> void:
 			state["piles"]["discard"].append(instance)
 	state["piles"]["hand"] = retained
 	var retained_count := retained.size()
+	if state.result == null and BossRelics.steals_turn(self, state):
+		# Time boss relics (Stolen Hour): the enemies are skipped and the hero takes another turn at once.
+		_start_player(state, TURN_DRAW, retained_count)
+		return
 	if state.has("echoHits"):
 		state.echoPhase = true
 		state.echoHits = state.enemies.map(func(_enemy): return -1)
