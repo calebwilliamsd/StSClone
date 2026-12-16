@@ -3512,6 +3512,7 @@ func start(options: Dictionary) -> Dictionary:
 	if character == Characters.BELLKEEPER and (options.get("bell", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("bell", false))):
 		state["bell"] = new_bell()
+		_belfry_rope(state)
 	if character == Characters.GLASSWRIGHT and (options.get("crucible", false) \
 			or deck.any(func(entry): return definitions[entry if entry is String else entry.card].get("crucible", false))):
 		state["crucible"] = new_crucible()
@@ -4202,10 +4203,11 @@ func _ring_bell(state: Dictionary, early := false) -> void:
 	if repeats > 1:
 		bell.double -= 1
 	bell.ringing = true
+	var paid_tones := _chord_clapper(state, tones)
 	for _ring in range(repeats):
 		if state.result != null or state.player.hp <= 0:
 			break
-		var pay := bell_payout(bell, tones)
+		var pay := bell_payout(bell, paid_tones)
 		bell.rings += 1
 		_log(state, "bell_ring", {"actor": state.player.name, "tones": tones, "chord": pay.chord, "early": early,
 			"damage": pay.damage + pay.echo, "block": pay.block, "draw": pay.draw})
@@ -4231,6 +4233,26 @@ func _ring_bell(state: Dictionary, early := false) -> void:
 	bell.echo = 0
 	bell.ringing = false
 	_settle(state)
+
+# Chord Clapper (version 138): the Bell's first ring each fight pays as a chord, whatever Peals it holds, and
+# counts as a chord for Hymn and Crescendo. A ring doubled by Grand Carillon is one ring, so both halves pay so.
+func _chord_clapper(state: Dictionary, tones: Array) -> Array:
+	var clapper := _rule_relic(state, "chord_clapper")
+	if clapper.is_empty() or state.relicUsed[clapper]:
+		return tones
+	state.relicUsed[clapper] = true
+	if bell_payout(state.bell, tones).chord:
+		return tones
+	_log(state, "relic", {"id": clapper})
+	return BELL_TONES.duplicate()
+
+# Belfry Rope (version 138): each fight opens with a silver Peal already in the Bell.
+func _belfry_rope(state: Dictionary) -> void:
+	var rope := _rule_relic(state, "belfry_rope")
+	if rope.is_empty():
+		return
+	_log(state, "relic", {"id": rope})
+	_add_peal(state, "silver", relic_definitions[rope].name)
 
 # Turns the newest repeated Peal into a tone the Bell lacks.
 func _tune_bell(state: Dictionary) -> void:
