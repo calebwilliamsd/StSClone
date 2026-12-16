@@ -3857,6 +3857,9 @@ func view(state: Dictionary) -> Dictionary:
 			relics[-1]["progress"] = "%d/4" % mini(4, state.turnCards)
 		elif definition["trigger"] == "tally" and definition.every > 1:
 			relics[-1]["progress"] = "%d/%d" % [state.tallies[id] % int(definition.every), definition.every]
+		elif definition.get("boss", false):
+			# A boss relic shows how far it has grown this run.
+			relics[-1]["progress"] = str(int(state.get("bossGrowth", {}).get(id, 0)))
 	var potions := []
 	for id in state["potions"]:
 		if id == null:

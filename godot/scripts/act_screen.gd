@@ -623,7 +623,14 @@ func _render() -> void:
 	_clear(relic_row)
 	for id in state.relics:
 		var relic_mark := RelicIcon.new()
-		relic_mark.setup({"id": id}, "%s\n%s" % [relics[id].name, relics[id].description])
+		var shown := {"id": id}
+		var hint := "%s\n%s" % [relics[id].name, relics[id].description]
+		if relics[id].get("boss", false):
+			# A boss relic shows its run-long growth on its icon and in its tooltip.
+			var grown := int(state.get("bossGrowth", {}).get(id, 0))
+			shown["progress"] = str(grown)
+			hint += "\nGrown %d this run." % grown
+		relic_mark.setup(shown, hint)
 		relic_row.add_child(relic_mark)
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[character_picker.selected]).description
