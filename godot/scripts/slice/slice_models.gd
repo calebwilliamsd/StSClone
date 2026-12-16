@@ -1,7 +1,7 @@
 extends RefCounted
 ## Loads the Blender-built characters and gives them the character shader. The
 ## glTF files come from characters.py, heroes.py, foes.py, folk.py,
-## brutes.py, bosses.py, wardens.py and titans.py in art/blender.
+## brutes.py, bosses.py, wardens.py, titans.py and oddities.py in art/blender.
 
 const CharacterShader = preload("res://shaders/slice_character.gdshader")
 const MODEL_DIRECTORY := "res://assets/slice/models/"

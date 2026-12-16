@@ -145,7 +145,7 @@ var lockwarden_light: OmniLight3D
 var casting_driver: Node3D
 var casting_skimmer: Node3D
 var draft_rotor: Node3D
-var draft_intake: Marker3D
+var draft_intake: Node3D
 var draft_light: OmniLight3D
 var draft_spent := 0
 var echo_toller: Node3D
@@ -1600,7 +1600,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = KilnMatronModel.kiln_matron()
 		elif is_harp:
-			unit = MourningHarpModel.mourning_harp()
+			unit = _sculpted("harp", "MourningHarp")
+			if unit == null:
+				unit = MourningHarpModel.mourning_harp()
 		elif is_witness:
 			unit = _sculpted("witness", "LastWitness")
 			if unit == null:
@@ -1610,23 +1612,35 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = DrossSaintModel.dross_saint()
 		elif is_saltcoil:
-			unit = SaltcoilModels.saltcoil()
+			unit = _sculpted("saltcoil", "Saltcoil")
+			if unit == null:
+				unit = SaltcoilModels.saltcoil()
 		elif is_anchor:
-			unit = SaltcoilModels.tide_anchor()
+			unit = _sculpted("anchor", "TideAnchor")
+			if unit == null:
+				unit = SaltcoilModels.tide_anchor()
 		elif is_crawler:
-			unit = TideglassPatrolModels.crawler()
+			unit = _sculpted("crawler", "TideglassCrawler")
+			if unit == null:
+				unit = TideglassPatrolModels.crawler()
 		elif is_lantern:
-			unit = TideglassPatrolModels.lantern()
+			unit = _sculpted("siltlamp", "SiltLantern")
+			if unit == null:
+				unit = TideglassPatrolModels.lantern()
 		elif is_lockwarden:
 			unit = _sculpted("lockwarden", "Lockwarden")
 			if unit == null:
 				unit = LockwardenModel.lockwarden()
 			lockwarden = unit
 		elif is_driver:
-			unit = CastingCrewModels.driver()
+			unit = _sculpted("driver", "SlagDriver")
+			if unit == null:
+				unit = CastingCrewModels.driver()
 			casting_driver = unit
 		elif is_skimmer:
-			unit = CastingCrewModels.skimmer()
+			unit = _sculpted("skimmer", "DraftSkimmer")
+			if unit == null:
+				unit = CastingCrewModels.skimmer()
 			casting_skimmer = unit
 		elif is_mourner:
 			unit = _sculpted("mourner%d" % (index % 3), ["HollowMourner", "VeiledMourner", "AshenMourner"][index % 3])
@@ -1649,7 +1663,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = SilentVergerModels.verger()
 		elif is_smelter:
-			unit = RefluxSmelterModels.smelter()
+			unit = _sculpted("smelter", "RefluxSmelter")
+			if unit == null:
+				unit = RefluxSmelterModels.smelter()
 		elif is_hulk:
 			unit = _sculpted("hulk", "BarnacleHulk")
 			if unit == null:
@@ -1702,7 +1718,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = SlagHoundsModels.hound(index)
 		elif is_mimic:
-			unit = MimicPoolModels.mimic()
+			unit = _sculpted("mimic", "BrineMimic")
+			if unit == null:
+				unit = MimicPoolModels.mimic()
 			brine_mimic = unit
 		elif is_lurker:
 			unit = _sculpted("lurker", "KelpLurker")
@@ -1722,7 +1740,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 			if unit == null:
 				unit = KilnSappersModels.sapper()
 		elif is_bomb:
-			unit = KilnSappersModels.bomb()
+			unit = _sculpted("bomb", "SlagBomb")
+			if unit == null:
+				unit = KilnSappersModels.bomb()
 			slag_bomb = unit
 		elif is_leech:
 			unit = _sculpted("leech", "BrineLeech")
@@ -1744,7 +1764,9 @@ func set_encounter(encounter: String, enemies: Array, hero_alive := true,
 				unit = KnellEchoesModels.toller()
 			echo_toller = unit
 		elif is_shade:
-			unit = KnellEchoesModels.shade()
+			unit = _sculpted("shade", "EchoShade")
+			if unit == null:
+				unit = KnellEchoesModels.shade()
 			echo_shade = unit
 		elif is_slagwright:
 			unit = _sculpted("slagwright", "Slagwright")
@@ -2933,6 +2955,7 @@ const GAITS := {
 	"HollowCrown": "hover", "Veilwright": "hover", "LullLantern": "hover", "EchoShade": "hover",
 	"FurnaceCantor": "heavy", "KilnColossus": "heavy", "BarnacleHulk": "heavy", "ClapperBrute": "heavy",
 	"Shellback": "heavy", "WrackDrudge": "heavy", "BelfryClock": "heavy", "EmberBellows": "beast", "AshBellows": "beast", "KilnMatron": "hover",
+	"MourningHarp": "hover", "RefluxSmelter": "heavy",
 	"Sluiceheart": "heavy", "StillEngine": "heavy", "DrossSaint": "heavy",
 	"KilnTender": "heavy", "PallBearer": "heavy", "RopeToller": "heavy"
 }
@@ -3013,8 +3036,13 @@ func _add_aura(actor: Node3D, rig: String, height: float) -> void:
 			_emit_aura(actor, Vector3(0, 0.90, 0.45), Color("#9fe6dc"), "drips", 0.45)
 		"StillEngine":
 			_emit_aura(actor, Vector3(0, 1.5, 0.45), Color("#63f0b4"), "motes", 0.6)
-		"LastWitness":
+		"LastWitness", "MourningHarp":
 			_emit_aura(actor, Vector3(0, 0.7, 0), Color("#a9c8ff"), "motes", 0.5)
+		"RefluxSmelter":
+			_emit_aura(actor, Vector3(0, 1.75, 0), Color(0.66, 0.56, 0.56, 0.40), "smoke", 0.25)
+			_emit_aura(actor, Vector3(0, 1.7, 0), EMBER, "embers", 0.45)
+		"SlagBomb":
+			_emit_aura(actor, Vector3(0.26, 1.66, 0.17), EMBER, "embers", 0.03)
 		"KilnMatron":
 			_emit_aura(actor, Vector3(0, 1.7, 0.35), EMBER, "embers", 0.35)
 		"KilnWorker":
@@ -4526,7 +4554,7 @@ func _show_requiem_silenced(actor_name: String) -> void:
 func _show_echo(source: Node3D, target: Node3D, copied: bool) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var core := source.get_node("Body/Resonator/Core") as Marker3D
+	var core := source.get_node("Body/Resonator/Core") as Node3D
 	var from := core.global_position
 	var to := target.position + Vector3(0.12, 1.2, 0.24)
 	var axis := (to - from).normalized()
@@ -4559,7 +4587,7 @@ func _show_echo(source: Node3D, target: Node3D, copied: bool) -> void:
 func _show_hot_rivet(source: Node3D, target: Node3D) -> void:
 	var effect := Node3D.new()
 	effects.add_child(effect)
-	var face := source.get_node("Body/RightArm/RivetFace") as Marker3D
+	var face := source.get_node("Body/RightArm/RivetFace") as Node3D
 	var from := face.global_position
 	var to := target.position + Vector3(0.16, 1.15, 0.26)
 	var axis := (to - from).normalized()

@@ -511,10 +511,10 @@ def mimic(out_dir):
 
 def harp(out_dir):
     """The Mourning Harp: a veiled figure bent into the frame it plays."""
-    slate = lib.material("Plum", "#4b4460", 0.85)
+    slate = lib.material("Plum", "#352e4c", 0.85)
     slate_dark = lib.material("Midnight", "#262338", 0.92)
-    bone = lib.material("Ceramic", "#b7a995", 0.6)
-    pewter = lib.material("Iron", "#6b6a7c", 0.45, 0.75)
+    bone = lib.material("Ceramic", "#8f8170", 0.6)
+    pewter = lib.material("Iron", "#4d4c5e", 0.45, 0.75)
     gold = lib.material("Brass", "#b99562", 0.38, 0.8)
     void = lib.material("DarkLeather", "#12101a", 0.95)
     lilac = lib.material("StringGlow", "#b483d8", 0.2, 0.0, "#6a2fa0", 3.0)
