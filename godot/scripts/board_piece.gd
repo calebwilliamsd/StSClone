@@ -80,7 +80,7 @@ func _fit() -> void:
 	for node in [art, overlay, fx]:
 		node.position = Vector2.ZERO
 		node.size = size
-	halo.size = size * 1.5
+	halo.size = size * 1.1
 	halo.position = (size - halo.size) * 0.5
 	pivot_offset = size * 0.5
 	art.pivot_offset = art.size * 0.5
