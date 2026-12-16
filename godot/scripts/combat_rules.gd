@@ -4262,6 +4262,8 @@ const TINTS := ["red", "blue", "gold"]
 const TINT_DAMAGE := 2
 const TINT_BLOCK := 2
 const TINT_DRAW := 1
+const ANNEALING_TONGS_DISCOUNT := 1
+const PRISM_FLUE_DAMAGE := 3
 const CRUCIBLE_MODS := ["tempered", "deep", "oculus", "magnum", "annealed", "heart", "glow", "coals"]
 const CRUCIBLE_OPS := ["heat", "attack", "block", "if_fused", "if_tint", "cool", "fuse_free", "fuse_more", "mod",
 	"attack_fuses", "attack_tints", "area_seen", "turn_tint", "block_heat", "attack_heat", "fuse_hand"]
@@ -4446,6 +4448,16 @@ func _make_fused(state: Dictionary, instances: Array, discount: int) -> Dictiona
 	var item := _add_card(state, pieces[0].card)
 	item["fused"] = pieces
 	item["tint"] = fuse_tint(kinds)
+	# Annealing Tongs: the first fused card each fight costs 1 less, and keeps it if fused again.
+	var tongs := _rule_relic(state, "annealing_tongs")
+	if instances.any(func(instance): return instance.get("tongs", false)):
+		item["tongs"] = true
+		discount += ANNEALING_TONGS_DISCOUNT
+	elif not tongs.is_empty() and not state.relicUsed.get(tongs, true):
+		state.relicUsed[tongs] = true
+		item["tongs"] = true
+		discount += ANNEALING_TONGS_DISCOUNT
+		_log(state, "relic", {"id": tongs})
 	item["discount"] = discount
 	state.crucible.fused += 1
 	var made := _card_of(item)
@@ -4490,6 +4502,11 @@ func _crucible_vent(state: Dictionary) -> void:
 	crucible.vents += 1
 	var annealed: bool = int(crucible.annealed) > 0
 	var damage: int = CRUCIBLE_VENT_DAMAGE * (2 if annealed else 1)
+	# Prism Flue: each tint the furnace holds adds to the vent.
+	var flue := _rule_relic(state, "prism_flue")
+	if not flue.is_empty() and crucible_tints(crucible) > 0:
+		_log(state, "relic", {"id": flue})
+		damage += PRISM_FLUE_DAMAGE * crucible_tints(crucible)
 	_log(state, "vent", {"actor": player.name, "amount": vented, "bonus": damage, "crucible": true})
 	_hit_all(state, damage)
 	if not annealed and player.hp > 0:
