@@ -9,6 +9,7 @@ const Characters = preload("res://scripts/characters.gd")
 const Settings = preload("res://scripts/game_settings.gd")
 const SettingsDialog = preload("res://scripts/settings_dialog.gd")
 const Music = preload("res://scripts/music_player.gd")
+const Sounds = preload("res://scripts/slice/slice_audio.gd")
 const ActScreen = preload("res://scripts/act_screen.gd")
 const Profiles = preload("res://scripts/profiles.gd")
 const ProfilePicker = preload("res://scripts/profile_picker.gd")
@@ -112,6 +113,7 @@ func _build() -> void:
 			button.theme_type_variation = "EmberButton"
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		button.add_theme_font_size_override("font_size", 20)
+		button.pressed.connect(func(): Sounds.ui("button"))
 		button.pressed.connect(entry[2])
 		column.add_child(button)
 		buttons[entry[0]] = button

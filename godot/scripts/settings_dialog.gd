@@ -5,6 +5,9 @@ extends AcceptDialog
 const Settings = preload("res://scripts/game_settings.gd")
 const Localization = preload("res://scripts/localization.gd")
 const ControlsDialog = preload("res://scripts/controls_dialog.gd")
+const Sounds = preload("res://scripts/slice/slice_audio.gd")
+# Dragging a slider ticks at most this often, in milliseconds.
+const TICK_GAP := 70
 
 signal settings_changed(settings: Dictionary)
 
@@ -22,6 +25,7 @@ var volume_labels := {}
 var scale_note: Label
 var updating := false
 var controls_dialog
+var last_tick := -TICK_GAP
 
 const VOLUME_NAMES := {
 	"master_volume": "SETTINGS_MASTER_VOLUME",
@@ -37,6 +41,9 @@ func _init(path: String = Settings.DEFAULT_PATH) -> void:
 	settings = Settings.load_from(settings_path)
 	_build()
 	_show_values()
+	visibility_changed.connect(func():
+		if not visible and is_inside_tree():
+			Sounds.ui("menu_close"))
 
 func _build() -> void:
 	var column := VBoxContainer.new()
@@ -157,6 +164,10 @@ func _change(key: String, value: Variant, display := false) -> void:
 		return
 	settings[key] = value
 	_commit(display)
+	if key in Settings.VOLUME_KEYS and Time.get_ticks_msec() - last_tick >= TICK_GAP:
+		# Played after the change, so the effects slider is heard at its new level.
+		last_tick = Time.get_ticks_msec()
+		Sounds.ui("slider_tick")
 
 func restore_defaults() -> void:
 	var was_fullscreen: bool = settings.fullscreen
@@ -186,4 +197,6 @@ func open() -> void:
 	settings = Settings.load_from(settings_path)
 	_show_values()
 	reset_size()
+	if not visible:
+		Sounds.ui("menu_open")
 	popup_centered()

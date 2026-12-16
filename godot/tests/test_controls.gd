@@ -206,10 +206,10 @@ func _music() -> void:
 	screen.seed_input.text = "42"
 	screen.new_run_button.pressed.emit()
 	await process_frame
-	_check(player.context == "map", "The route must ask for route music.")
+	_check(player.context == Music.map_context(0) and player.context == "map_1", "The route must ask for the first act's route music.")
 	screen._enter_room(screen.run.legal_rooms()[0])
 	await process_frame
-	_check(player.context == Music.context_for_room(screen.run.state.roomKind) and player.context != "map",
+	_check(player.context == Music.context_for_room(screen.run.state.roomKind, screen.run.state.act) and player.context.ends_with("_1"),
 		"A fight must ask for fight music.")
 	screen.run.state.result = "defeat"
 	_check(screen.music_context() == "defeat", "A lost run must ask for defeat music.")
@@ -221,13 +221,16 @@ func _music() -> void:
 	Save.remove(save_path)
 
 	for context in Music.TRACKS:
-		_check(player.resolve(context) == Music.FALLBACK, "With no %s track, the ambience loop must stand in." % context)
+		var listed: Array = Music.TRACKS[context].filter(func(path): return ResourceLoader.exists(path))
+		_check(player.resolve(context) == (listed[0] if not listed.is_empty() else Music.FALLBACK),
+			"The %s context must play its first track that exists, else the ambience loop." % context)
 	var real := "res://assets/slice/audio/victory.wav"
 	player.tracks["fight"] = ["res://assets/music/missing-%d.ogg" % Time.get_ticks_usec(), real]
 	_check(player.resolve("fight") == real, "A missing track must be skipped for the next one listed.")
 	player.play("fight")
 	_check(player.context == "fight" and player.current_path == real, "Playing a context must pick its track.")
-	player.play("boss")
+	player.tracks["probe"] = ["res://assets/music/missing-%d.ogg" % Time.get_ticks_usec()]
+	player.play("probe")
 	_check(player.current_path == Music.FALLBACK, "A context without a track must fall back to the ambience.")
 	player.tracks = Music.TRACKS.duplicate(true)
 

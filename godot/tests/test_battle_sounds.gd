@@ -45,7 +45,9 @@ func _exercise() -> void:
 	_check("ending the turn starts with the enemy turn sound", cues[0].sound == "enemy_turn")
 	_check("enemy Block is silent, a debuff on the hero sounds as one",
 		not _sounds(cues).has("block_gain") and _sounds(cues).has("debuff"))
-	_check("the new turn bell comes last", cues[-1].sound == "turn_bell")
+	var bell: Array = cues.filter(func(cue): return cue.sound == "turn_bell")
+	_check("the new turn bell rings after every enemy action", bell.size() == 1 and cues.all(func(cue):
+		return cue.sound not in ["enemy_turn", "hit_light", "debuff"] or cue.at < bell[0].at))
 
 	var chain: Array = [{"kind": "play", "card": "Flurry"}]
 	for i in range(40):
@@ -78,7 +80,8 @@ func _exercise() -> void:
 				rules.dispatch(combat, command)
 			for cue in BattleSounds.cues(command, combat.events.slice(start), combat.player.name):
 				total += 1
-				if not Audio.VOLUMES.has(cue.sound):
+				if not Audio.VOLUMES.has(cue.sound) and not Audio.SFX_VOLUMES.has(cue.sound) \
+						and not cue.sound.begins_with("enemy:"):
 					unknown[cue.sound] = true
 	_check("real fights produce sounds", total > 200)
 	_check("every sound real fights ask for exists", unknown.is_empty())

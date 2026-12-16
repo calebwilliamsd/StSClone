@@ -6,6 +6,7 @@ const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
 const Badges = preload("res://scripts/ui/status_badges.gd")
 const RichTooltip = preload("res://scripts/ui/rich_tooltip.gd")
+const Sounds = preload("res://scripts/slice/slice_audio.gd")
 const BADGE := 34.0
 const BADGE_STEP := 38.0
 const BAR_HEIGHT := 17.0
@@ -164,7 +165,14 @@ func _get_tooltip(at_position: Vector2) -> String:
 		return "%s %s\n%s" % [entry.name, entry.get("amount", ""), entry.text]
 	return tooltip_text
 
+# The rich tooltip pops with a soft tick when the pointer rests on a fighter.
 func _make_custom_tooltip(for_text: String) -> Object:
+	var tip: Object = _tooltip_for(for_text)
+	if tip != null:
+		Sounds.ui("tooltip")
+	return tip
+
+func _tooltip_for(for_text: String) -> Object:
 	if for_text != tooltip_text:
 		for entry in badges:
 			if for_text.begins_with(entry.name + " " + str(entry.get("amount", ""))) and for_text.ends_with(entry.text):

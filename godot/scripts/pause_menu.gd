@@ -11,6 +11,7 @@ signal quit_requested
 const Style = preload("res://scripts/slice/slice_style.gd")
 const HowToPlay = preload("res://scripts/how_to_play.gd")
 const LibraryScreen = preload("res://scripts/library_screen.gd")
+const Sounds = preload("res://scripts/slice/slice_audio.gd")
 
 var panel: PanelContainer
 var buttons := {}
@@ -79,12 +80,14 @@ func open() -> void:
 	was_paused = get_tree().paused
 	get_tree().paused = true
 	visible = true
+	Sounds.ui("menu_open")
 	buttons.resume.grab_focus.call_deferred()
 
 func close() -> void:
 	if not visible:
 		return
 	visible = false
+	Sounds.ui("menu_close")
 	restart_confirm.hide()
 	how_to_play.hide()
 	library.hide()

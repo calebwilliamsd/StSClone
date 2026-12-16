@@ -7,6 +7,7 @@ signal closed
 
 const CombatCard = preload("res://scripts/combat_card.gd")
 const Style = preload("res://scripts/slice/slice_style.gd")
+const Sounds = preload("res://scripts/slice/slice_audio.gd")
 
 var heading: Label
 var note: Label
@@ -90,6 +91,8 @@ func open(title: String, detail: String, cards: Array, pick := false) -> void:
 		if pick:
 			card.pressed.connect(func(): picked.emit(entry.key))
 		grid.add_child(holder)
+	if not visible:
+		Sounds.ui("deck_open")
 	show()
 	if grid.get_child_count() > 0 and pick:
 		grid.get_child(0).get_child(0).grab_focus.call_deferred()
@@ -100,6 +103,7 @@ func close() -> void:
 	if not visible:
 		return
 	hide()
+	Sounds.ui("deck_close")
 	closed.emit()
 
 func _input(event: InputEvent) -> void:
