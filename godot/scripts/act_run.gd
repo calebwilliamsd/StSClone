@@ -34,12 +34,12 @@ const TRAIT_ENEMY_ATTACK_EXTRA := [2, 3, 6]
 # Version 141 boss relics make the second and third acts far easier, so those acts are tougher again. The relics
 # differ in strength from hero to hero, so each hero's later acts are tuned to about the same Pilgrim win rate.
 const BOSS_RELIC_ENEMY_HP_PERCENT := {
-	"bellkeeper": [135, 300, 480], "glasswright": [135, 330, 500],
-	"mothbinder": [135, 200, 280], "starreader": [135, 380, 600],
+	"bellkeeper": [135, 290, 480], "glasswright": [135, 350, 600],
+	"mothbinder": [135, 250, 450], "starreader": [135, 380, 600],
 }
 const BOSS_RELIC_ENEMY_ATTACK_EXTRA := {
-	"bellkeeper": [2, 3, 6], "glasswright": [2, 3, 6],
-	"mothbinder": [2, 3, 6], "starreader": [2, 6, 9],
+	"bellkeeper": [2, 3, 6], "glasswright": [2, 3, 10],
+	"mothbinder": [2, 4, 9], "starreader": [2, 6, 9],
 }
 const UINT32_MASK := 0xffffffff
 const START_GOLD := 99
