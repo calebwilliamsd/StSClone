@@ -180,8 +180,8 @@ func _price_relics(run: RefCounted) -> Array:
 	return [pickup, bargain]
 
 func _verify_versions() -> void:
-	var tide_ids: Array = Events.TIDEWORKS.map(func(event): return event.id)
-	var kiln_ids: Array = Events.KILNWARD.map(func(event): return event.id)
+	var tide_ids: Array = Events.TIDEWORKS.filter(func(event): return event.since < Characters.LONG_CLIMB_VERSION).map(func(event): return event.id)
+	var kiln_ids: Array = Events.KILNWARD.filter(func(event): return event.since < Characters.LONG_CLIMB_VERSION).map(func(event): return event.id)
 	_check("each of the two regions has seventeen events at version 116", tide_ids.size() == 17 and kiln_ids.size() == 17
 		and TIDE_IDS.all(func(id): return id in tide_ids) and KILN_IDS.all(func(id): return id in kiln_ids))
 	_check("the new events start at version 111", Events.TIDEWORKS.filter(func(event): return event.since == Campaign.REGIONAL_EVENTS_VERSION).size() == 5
@@ -506,7 +506,7 @@ func _verify_last() -> void:
 	var pools := [Events.TIDEWORKS, Events.KILNWARD, Events.BELFRY]
 	_check("the regions gain four, four and three events at version 116", range(3).all(func(act): return pools[act].filter(
 		func(event): return event.since == Campaign.LAST_EVENTS_VERSION).map(func(event): return event.id) == LAST_IDS[act]))
-	_check("the game has all 50 events", pools.reduce(func(sum, pool): return sum + pool.size(), 0) == 50)
+	_check("the game has all 53 events", pools.reduce(func(sum, pool): return sum + pool.size(), 0) == 53)
 	var older_only := true
 	var reached := {}
 	for seed in range(80):

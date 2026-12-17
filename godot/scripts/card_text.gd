@@ -12,7 +12,7 @@ static func describe(cards: Dictionary, id: String, upgraded := false) -> String
 	for keyword in ["exhaust", "retain", "ethereal"]:
 		if card.get(keyword, false):
 			tags.append(keyword.capitalize())
-	var details := "%d Energy · %s%s\n%s" % [version.get("cost", card.cost), card.type.capitalize(),
+	var details := "%s Energy · %s%s\n%s" % [BattleUI.CombatCard.cost_text(card.merged(version, true)), card.type.capitalize(),
 		" · Neutral" if card.get("character") == Characters.NEUTRAL else "", BattleUI.effect_text(version.effects, cards)]
 	if not tags.is_empty():
 		details += "\n" + " · ".join(tags)

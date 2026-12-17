@@ -517,6 +517,7 @@ func _new_run() -> void:
 	var character: String = Characters.IDS[character_picker.selected]
 	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty, run_version, character)
 	cards = GameContent.cards(run.state.version)
+	GameContent.note_kept_cards(relics, run.long_climb())
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	gift_room = ""
 	gift_taken = false
@@ -578,6 +579,7 @@ func _resume_run() -> bool:
 		return true
 	run = restored.run
 	cards = GameContent.cards(run.state.version)
+	GameContent.note_kept_cards(relics, run.long_climb())
 	run_recovered = restored.recovered
 	attempt_id = str(restored.snapshot.get("attempt_id", ""))
 	seed_input.text = str(run.state.seed)
@@ -1447,6 +1449,8 @@ func _render_room() -> void:
 						tooltip += "\n" + str(potions[reward.potion].description)
 					if reward.get("card") != null:
 						tooltip += "\n" + _describe_card(str(reward.card), reward.get("upgraded", false))
+					if reward.get("curse") != null:
+						tooltip += "\n%s\n%s" % [cards[reward.curse].name, _describe_card(str(reward.curse))]
 					var selection: String = str(choice.get("selection", ""))
 					var art := Callable()
 					if reward.get("relic") != null:

@@ -712,8 +712,10 @@ func _event_choice_detail(choice: Dictionary) -> String:
 		details.append("Gain %d gold." % reward.gold)
 	if reward.has("card"):
 		var card: Dictionary = _cards[reward.card]
-		var suffix := ", an Unplayable Curse" if card.type == "curse" else ("+" if reward.get("upgraded", false) else "")
+		var suffix := (", an Unplayable Curse" if card.get("unplayable", false) else ", a Curse") if card.type == "curse" else ("+" if reward.get("upgraded", false) else "")
 		details.append("Add %s%s." % [card.name, suffix])
+	if reward.has("curse"):
+		details.append("Add %s, a Curse." % _cards[reward.curse].name)
 	if reward.has("heal") and (reward.heal > 0 or _only_heals(choice)):
 		details.append("Recover %d HP." % reward.heal if reward.heal > 0 else "Health is full.")
 	if reward.has("upgrade_random"):
@@ -892,7 +894,7 @@ func combat_options() -> Dictionary:
 				attack_extra = LongClimb.toughness(LongClimb.ENEMY_ATTACK, character_id(), state.act, height)
 				options["keepLastCards"] = true
 		options["enemyHpPercent"] = hp_percent
-		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
+		options["enemyAttackBonus"] = mini(LongClimb.ATTACK_LIMIT, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
 		options["enemyStartBlock"] = _oath_rules.elite_boss_block
 	if _oath_rules.elite_opening_weak > 0 and state.roomKind == "elite":
@@ -1261,6 +1263,8 @@ func _choose_regional_event(action: String, selection_index: int) -> Dictionary:
 			_event_upgrades(reward.upgrade_random)
 		if reward.has("card"):
 			state.deck.append({"card": reward.card, "upgraded": true} if reward.get("upgraded", false) else reward.card)
+		if reward.has("curse"):
+			state.deck.append(reward.curse)
 		if reward.has("relic"):
 			_gain_relic(reward.relic)
 		if reward.has("potion"):
@@ -1330,6 +1334,9 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 			state.gold -= wares[index].price
 			_gain_relic(wares[index].id)
 			wares[index] = null
+			# A relic may change the deck, so the cards open to removal are counted again unless one was removed.
+			if not state.offers.removable_indices.is_empty():
+				state.offers.removable_indices = _removable_indices()
 		"buy_relic":
 			var offer: Variant = state.offers.get("relic")
 			if offer == null or state.relics.has(offer.id):

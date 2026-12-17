@@ -146,6 +146,9 @@ func _effect_value(effects: Array, visible: Dictionary) -> float:
 				var value: float = {"weak": 2.2, "vulnerable": 1.9, "scorch": 1.5, "poison": 1.9}.get(effect.status, 0.0)
 				score += amount * value
 			"copy_poison": score += minf(amount, 8) * 0.62
+			"x": score += _effect_value(effect.effects, visible) * (2.6 + amount) - 2.6 * 1.9
+			"extra_turn": score += 14.0
+			"cling": score -= 6.0
 			"pattern": score += _effect_value(effect.effects, visible) * clampf(0.3 + 0.05 * _kind_cards(visible.deck, ["pattern"]), 0.3, 0.7)
 			"pupate": score += (2.6 if amount == 1 else 2.1) + minf(2.5, _kind_cards(visible.deck, ["on_emerge", "attack_emerged"]) * 0.8)
 			"attack_plays": score += (amount + effect.bonus * 1.5) * 0.56
@@ -680,6 +683,8 @@ func _event_terms(choice: Dictionary, visible: Dictionary) -> Dictionary:
 		score -= 6.0
 	elif reward.get("card") != null:
 		score += _event_card_value(reward, visible) - 2.0 - maxf(0, visible.deck.size() - 14) * 0.15
+	if reward.has("curse"):
+		score -= 4.0
 	if reward.has("upgrade_random"):
 		var gains: Array = range(visible.deck.size()).filter(func(slot):
 			var entry: Variant = visible.deck[slot]

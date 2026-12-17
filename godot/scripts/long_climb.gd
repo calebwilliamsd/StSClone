@@ -2,6 +2,7 @@ extends RefCounted
 # The long climb (campaign version 142): acts of fifteen rooms and a boss on a branching map, fights that do not
 # repeat within an act, and the tables for its bigger rewards. Older versions keep act_map.gd and their own tables.
 
+const ClimbCards = preload("res://scripts/climb_cards.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 
 const LANES := 5
@@ -56,17 +57,18 @@ const SHOP_RELIC_PRICES := [95, 120, 145]
 
 # Enemy toughness by hero: HP percent at each act's first room, at its last room, and for its boss.
 const ENEMY_HP := {
-	"bellkeeper": [[115, 175, 175], [230, 320, 340], [360, 470, 480]],
-	"glasswright": [[100, 145, 140], [200, 280, 290], [320, 400, 410]],
-	"mothbinder": [[100, 145, 140], [200, 280, 290], [320, 400, 410]],
-	"starreader": [[115, 175, 175], [230, 320, 340], [360, 470, 480]],
+	"bellkeeper": [[115, 170, 165], [240, 340, 370], [350, 460, 480]],
+	"glasswright": [[100, 145, 140], [200, 275, 290], [300, 385, 400]],
+	"mothbinder": [[100, 145, 140], [200, 270, 280], [300, 385, 400]],
+	"starreader": [[115, 175, 175], [230, 315, 335], [340, 450, 470]],
 }
+const ATTACK_LIMIT := 24
 # Extra damage on every enemy hit, in the same order.
 const ENEMY_ATTACK := {
-	"bellkeeper": [[1, 4, 4], [5, 8, 8], [10, 12, 12]],
-	"glasswright": [[0, 2, 2], [3, 6, 6], [8, 11, 11]],
-	"mothbinder": [[0, 2, 2], [3, 6, 6], [8, 11, 11]],
-	"starreader": [[1, 4, 4], [5, 8, 8], [10, 12, 12]],
+	"bellkeeper": [[1, 3, 3], [7, 12, 11], [17, 22, 21]],
+	"glasswright": [[0, 2, 2], [3, 7, 7], [14, 20, 19]],
+	"mothbinder": [[0, 2, 2], [3, 6, 6], [14, 20, 19]],
+	"starreader": [[1, 4, 4], [5, 9, 9], [17, 23, 21]],
 }
 
 static func toughness(table: Dictionary, character: String, act: int, floor_index: int) -> int:
@@ -224,7 +226,8 @@ static func gifts(run, roll: Callable) -> Array:
 		plain.append({"id": "keepsake", "label": "A traveler's keepsake", "relic": relics[roll.call(2) % relics.size()]})
 	var found := [plain.pop_at(roll.call(3) % plain.size()), plain.pop_at(roll.call(4) % plain.size())]
 	var priced := [
-		{"id": "silt_purse", "label": "The dredger's hoard", "gold": 260, "card": "siltKnot"},
+		{"id": "silt_purse", "label": "The dredger's hoard", "gold": 260,
+			"card": ClimbCards.CURSES[roll.call(9) % ClimbCards.CURSES.size()]},
 		{"id": "blood_smith", "label": "Temper yourself", "upgrades": 4, "lose_max_hp": 7},
 	]
 	if rares.size() > 1:
@@ -272,7 +275,7 @@ static func _gift_detail(run, gift: Dictionary) -> String:
 		words.append("Fill your potion belt.")
 	if gift.has("card"):
 		var curse: bool = run._cards[gift.card].type == "curse"
-		words.append("Add %s%s." % [run._cards[gift.card].name, ", an Unplayable Curse" if curse else ("+" if gift.get("upgraded", false) else "")])
+		words.append("Add %s%s." % [run._cards[gift.card].name, ", a Curse" if curse else ("+" if gift.get("upgraded", false) else "")])
 	if gift.has("relic"):
 		words.append("Take %s%s. %s" % ["the boss relic " if run._relics[gift.relic].get("boss", false) else "",
 			run._relics[gift.relic].name, run._relics[gift.relic].description])

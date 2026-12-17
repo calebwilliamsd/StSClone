@@ -1332,6 +1332,37 @@ Campaign version 104 adds eight Bellkeeper cards, for 60 of 75. Version 103 and 
 
 Played-card relics resolve after the card reaches its destination and its existing class and Exhaust triggers finish. An Omen released by playing a card can qualify for Fracture Gauge or Rout Standard. Natural dawn Omens, end-turn Poison and simply keeping a Retain card in hand leave those played-card relics ready. Final measure grants enemy Block after card and relic resolution.
 
+## The long climb (version 142)
+
+New runs use this structure. Runs saved by version 141 or earlier keep their eight-room acts and all their own rules.
+
+- Each act has fifteen rooms and a boss on a five-lane map. Room 1 is a fight, room 9 is treasure and room 15 is a rest. Elites start at room 6. Every act has at least three elites, two merchants and four events.
+- Before the first room the player chooses one of four gifts: two plain, one with a price and one wager for a boss relic.
+- A fight does not repeat within an act until its pool runs out.
+- Elites and strongboxes offer two relics to choose between. A strongbox can pay 45 gold instead. The first two bosses offer three rare cards as well as their relics, and pay 75 gold.
+- Act 2 and 3 reward cards come upgraded 25% and 45% of the time. The chance of a rare card grows with each common one offered. One offer in four is a neutral card.
+- Merchants sell five cards (one at half price), three potions and three relics. Resting heals 30% of maximum HP.
+- Enemy HP and damage rise room by room. The tables are `ENEMY_HP` and `ENEMY_ATTACK` in `long_climb.gd`.
+- Ash Censer and Pyre Clock never burn the last five cards.
+
+### X cards, the extra turn and curses
+
+An X card spends all the Energy left after its own cost and runs its effects once per Energy spent, plus one if the upgrade says X+1. It needs at least one pass to be played. A card that costs 0 this turn counts the Energy without spending it. A card that repeats the play (Twin, Ghost, echo relics) repeats the same X. A fused X card pays its other half first.
+
+| Card | Who | Effect per Energy | Upgrade |
+|---|---|---|---|
+| All In | Neutral | 8 damage | 11 damage |
+| Open the Sluices | Neutral | 6 damage to all | 8 damage |
+| Every Last Plank | Neutral | 7 Block | 10 Block |
+| Ring All Night | Bellkeeper | A brass and a silver Peal | X+1 |
+| Open Every Damper | Glasswright | 7 damage and 2 Heat | 10 damage |
+| Spin Until Dawn | Mothbinder | 6 Block and 1 Silk | X+1 |
+| Count the Stars | Starreader | 5 Block and 1 card | X+1 |
+
+The Long Dusk (neutral, 3 Energy, Exhaust, upgraded to 2) gives another turn before any enemy acts.
+
+Cold Ember costs 2 HP if it is in hand at the end of your turn, and Creeping Doubt gives 1 Weak. Splinter in the Thumb costs 1 HP whenever you play an Attack while holding it. Owed Toll costs 1 Energy, draws a card and exhausts. They come from three new events (The Sunken Strongroom, The Spendthrift Furnace and The Hour Broker) and from one priced gift.
+
 ## Neutral cards
 
 Starting in campaign version 29, all four characters can take neutral cards. An elite victory offers two class cards and one neutral card, with the usual elite rarity rolls. A merchant stocks two class cards and one neutral card at the standard rarity price. The third slot uses the original number of RNG draws. Normal fight rewards and the starting decks keep their class pools. Versions through 28 keep their original offers.

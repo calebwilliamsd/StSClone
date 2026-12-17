@@ -48,7 +48,7 @@ const CARD_EFFECTS := ["bell", "crucible", "orrery", "chrysalis", "attack", "att
 	"attack_fault", "cracked", "double_vulnerable", "fault_guard", "vulnerable_hold",
 	"brim", "fester", "peal", "aligned", "annealed",
 	"pattern", "pupate", "attack_plays", "block_plays", "attack_patterns", "block_patterns", "attack_emerged", "attack_rot",
-	"on_pattern", "on_emerge", "spore_count",
+	"on_pattern", "on_emerge", "spore_count", "x", "extra_turn", "cling",
 	"attack_shards", "area_shards", "block_shards", "turn_shard", "on_shard", "kept_heat", "heat_cap",
 	"wax", "burn", "attack_burnt", "area_burnt", "block_burnt", "turn_wax", "on_burn",
 	"recast", "attack_vuln", "on_splinter",
@@ -275,6 +275,13 @@ func _valid_card_effect(effect: Variant, status_names: Array, allow_conditional 
 	if not _natural(effect.get("amount")):
 		return false
 	match effect.kind:
+		"x":
+			return allow_conditional and effect.amount <= 3 and effect.get("effects") is Array and not effect.effects.is_empty() \
+				and effect.effects.all(func(bonus): return _valid_card_effect(bonus, status_names, false))
+		"extra_turn":
+			return effect.amount == 1
+		"cling":
+			return effect.amount > 0 and effect.get("harm") in ["hp", "weak", "thorn"]
 		"bell":
 			return _valid_bell_effect(effect, status_names, allow_conditional)
 		"crucible":
@@ -611,6 +618,8 @@ func _needs_target(effects: Array, previous_type: String) -> bool:
 				or (effect.kind == "bell" and effect.op == "attack_peals") or (effect.kind == "orrery" and _orrery_targets(effect, previous_type)):
 			return true
 		if effect.kind == "bell" and effect.op in ["if_tone", "if_tones"] and _needs_target(effect.effects, previous_type):
+			return true
+		if effect.kind == "x" and _needs_target(effect.effects, previous_type):
 			return true
 		if effect.kind == "crucible" and _crucible_needs_target(effect, previous_type):
 			return true
@@ -1713,6 +1722,18 @@ func _card_effect(state: Dictionary, effect: Dictionary, enemy_index: int, block
 	if state.has("crucible"):
 		amount += crucible_tint_bonus(state.crucible, effect.kind)
 	match effect["kind"]:
+		"x":
+			# A card played for free from outside the hand carries its own count. Otherwise it is the last X paid.
+			for _time in range(int(effect.get("times", state.get("x", 0))) + amount):
+				var aim := enemy_index
+				if aim >= 0 and state.enemies[aim].hp <= 0 and _needs_target(effect.effects, ""):
+					aim = _first_living(state)
+					if aim < 0:
+						break
+				_apply_card_bonuses(state, effect.effects, aim)
+		"extra_turn":
+			state["extraTurn"] = true
+			_log(state, "extra_turn", {"actor": player.name})
 		"bell":
 			_bell_effect(state, effect, enemy_index)
 		"crucible":
@@ -2122,6 +2143,20 @@ func _apply_card_bonuses(state: Dictionary, effects: Array, target: int) -> void
 			break
 		_card_effect(state, bonus, target)
 
+# Curses that act while they sit in hand.
+func _clinging(state: Dictionary, harms: Array) -> void:
+	for instance in state.piles.hand.duplicate():
+		for effect in _card_of(instance).effects:
+			if effect.kind != "cling" or effect.harm not in harms or state.player.hp <= 0:
+				continue
+			_log(state, "cling", {"card": _card_of(instance).name, "harm": effect.harm, "amount": effect.amount})
+			if effect.harm == "weak":
+				_card_effect(state, {"kind": "status", "target": "self", "status": "weak", "amount": effect.amount}, -1)
+			else:
+				_card_effect(state, {"kind": "selfLoss", "amount": effect.amount}, -1)
+				if state.player.hp <= 0 and state.result == null:
+					state["result"] = "defeat"
+
 # Recast returns the newest exhausted cards to hand, free this turn. Copper Splinters and other made cards stay gone.
 func _recast(state: Dictionary, amount: int) -> void:
 	for _index in range(amount):
@@ -2415,6 +2450,8 @@ func _cast_free(state: Dictionary, instance: Dictionary, enemy_index: int) -> vo
 		if card_effect.kind in PASSIVE_POWER_EFFECTS:
 			continue
 		var action := {"type": "card_effect", "effect": card_effect.duplicate(true), "target": aim}
+		if card_effect.kind == "x":
+			action.effect["times"] = int(state.energy)
 		if card_effect.kind in HELD_EFFECTS:
 			action.effect["held"] = 0
 		if card_effect.kind == "breach_bonus":
@@ -2929,13 +2966,26 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 				waiting["cut"] = int(waiting.get("cut", 0)) - 1
 				if waiting.cut <= 0:
 					waiting.erase("cut")
+	var unpaid: bool = instance.get("free", false)
 	# A card counts the turns it was held only until it is played.
 	var held: int = instance.get("held", 0)
 	instance.erase("held")
 	instance.erase("free")
 	var enemy_index: int = -1 if command["target"] == null else command["target"]
 	state["energy"] -= card["cost"]
-	_log(state, "play", {"card": card["name"]})
+	if card.get("x", false):
+		# X is all the Energy left after the card's own cost. A free card counts it without spending it.
+		state["x"] = maxi(0, int(state.energy))
+		if not unpaid:
+			state.energy = mini(0, int(state.energy))
+	_log(state, "play", {"card": card["name"]} if not card.get("x", false) else {"card": card["name"], "x": state.x})
+	if card.type == "attack":
+		_clinging(state, ["thorn"])
+		if state.player.hp <= 0:
+			# The splinter was fatal, so the card never lands.
+			state.piles.discard.append(instance)
+			_settle(state)
+			return
 	EnemyTraits.card_played(self, state, card)
 	BossRelics.card_played(self, state, card)
 	if state.has("turnPlays"):
@@ -3037,7 +3087,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			_queue_item_effects(state, [{"kind": "draw", "amount": 1}], state.rules.changeling_bead)
 	if state.has("gong"):
 		state.gong += 1
-	if int(card.cost) == 0 and state.has("rules") and state.rules.has("pinfeather") and state.player.hp > 0:
+	if int(card.cost) == 0 and not card.get("x", false) and state.has("rules") and state.rules.has("pinfeather") and state.player.hp > 0:
 		# Pinfeather Charm: every free card leaves 2 Block behind.
 		_log(state, "relic", {"id": state.rules.pinfeather})
 		_gain_block(state, state.player, PINFEATHER_GUARD)
@@ -3390,6 +3440,8 @@ func _end_turn(state: Dictionary) -> void:
 	_tick_duration(state["player"])
 	if not _rule_relic(state, "quickwater").is_empty():
 		_tick_duration(state["player"])
+	if state.result == null:
+		_clinging(state, ["hp", "weak"])
 	# Aftertone counts the visible hand before discard, Retain and Ethereal resolve.
 	var hand_size: int = state.piles.hand.size()
 	var lung := _rule_relic(state, "glass_lung")
@@ -3416,6 +3468,11 @@ func _end_turn(state: Dictionary) -> void:
 			state["piles"]["discard"].append(instance)
 	state["piles"]["hand"] = retained
 	var retained_count := retained.size()
+	if state.get("extraTurn", false) and state.result == null:
+		# The Long Dusk: another turn before any enemy acts.
+		state.erase("extraTurn")
+		_start_player(state, TURN_DRAW, retained_count)
+		return
 	if state.result == null and BossRelics.steals_turn(self, state):
 		# Time boss relics (Stolen Hour): the enemies are skipped and the hero takes another turn at once.
 		_start_player(state, TURN_DRAW, retained_count)
@@ -3462,7 +3519,7 @@ func setup_error(options: Dictionary) -> String:
 			or not _natural(hp) or hp == 0 or not _natural(maximum_hp) or maximum_hp < hp \
 			or typeof(deck) != TYPE_ARRAY or deck.is_empty():
 		return "Invalid combat setup"
-	if not _natural(attack_bonus) or attack_bonus > 12:
+	if not _natural(attack_bonus) or attack_bonus > 24:
 		return "Invalid enemy attack bonus"
 	if not _natural(options.get("enemyStartBlock", 0)):
 		return "Invalid opening enemy Block"
@@ -3550,6 +3607,7 @@ func start(options: Dictionary) -> Dictionary:
 		state["cardsPlayedThisTurn"] = 0
 	if options.get("keepLastCards", false):
 		state["keepLastCards"] = true
+	Content.note_kept_cards(relic_definitions, state.has("keepLastCards"))
 	if options.get("reserveSiphonEnergy", false):
 		state["reserveSiphonEnergy"] = true
 	if character != Characters.BELLKEEPER:
@@ -3786,9 +3844,19 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 	if state["energy"] < card["cost"] and (not state.has("bossRelics") or BossRelics.EngineGroup.blood_cost(state, int(card.cost)) <= 0):
 		# Blood Price (boss engine group) pays missing Energy in HP.
 		return "Insufficient energy."
+	if card.get("x", false) and x_times(card, int(state.energy)) <= 0:
+		return "Needs at least 1 Energy."
 	if _needs_target(card.effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
 		return "Select a living enemy."
 	return null
+
+# How many times an X card would resolve with this much Energy.
+static func x_times(card: Dictionary, energy: int) -> int:
+	var times := 0
+	for effect in card.effects:
+		if effect.kind == "x":
+			times = maxi(times, maxi(0, energy - int(card.cost)) + int(effect.amount))
+	return times
 
 func _is_living_target(state: Dictionary, target: Variant) -> bool:
 	return _natural(target) and target < state.enemies.size() and state.enemies[target].hp > 0
@@ -3875,6 +3943,8 @@ func view(state: Dictionary) -> Dictionary:
 		var card := _played_card(state, instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		if card.get("x", false):
+			card["times"] = x_times(card, int(state.energy))
 		if state.has("bossRelics") and int(card.cost) > int(state.energy):
 			# Blood Price (boss engine group): the HP this card takes for the Energy missing.
 			var price := BossRelics.EngineGroup.blood_cost(state, int(card.cost))
@@ -4566,6 +4636,7 @@ func _crucible_fused_card(instance: Dictionary) -> Dictionary:
 	var cost := 0
 	var effects := []
 	var exhaust := false
+	var spends_all := false
 	for piece in instance.fused:
 		var upgraded: bool = (bool(piece.get("upgraded", false)) or bool(instance.get("upgraded", false))) \
 			and definitions[piece.card].has("upgrade")
@@ -4573,6 +4644,7 @@ func _crucible_fused_card(instance: Dictionary) -> Dictionary:
 		names.append(part.name)
 		cost += int(part.cost)
 		exhaust = exhaust or part.get("exhaust", false)
+		spends_all = spends_all or part.get("x", false)
 		for effect in part.effects:
 			effects.append_array(_fused_effects(effect))
 	var tint := str(instance.get("tint", "gold"))
@@ -4581,6 +4653,8 @@ func _crucible_fused_card(instance: Dictionary) -> Dictionary:
 		"crucible": true, "character": Characters.GLASSWRIGHT, "introduced_in": Characters.GLASS_CRUCIBLE_VERSION}
 	if exhaust:
 		card["exhaust"] = true
+	if spends_all:
+		card["x"] = true
 	return card
 
 static func _fused_effects(effect: Dictionary) -> Array:
@@ -5109,6 +5183,8 @@ func _orrery_rejection(state: Dictionary, command: Dictionary) -> Variant:
 				return "Unplayable."
 			if state.energy < int(_card_of(instance).cost) + orrery_extra(state, instance):
 				return "Insufficient energy."
+			if _card_of(instance).get("x", false) and x_times(_card_of(instance), state.energy - orrery_extra(state, instance)) <= 0:
+				return "Needs at least 1 Energy."
 			if _needs_target(_card_of(instance).effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
 				return "Select a living enemy."
 		"reorder":
@@ -5225,6 +5301,8 @@ func orrery_view(state: Dictionary) -> Dictionary:
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
 		card["extra"] = orrery_extra(state, instance)
 		card["reachable"] = _orrery_reachable(state, instance) and _orrery_playable(instance)
+		card["affordable"] = state.energy >= int(card.cost) + int(card.extra) \
+			and (not card.get("x", false) or x_times(card, state.energy - int(card.extra)) > 0)
 		cards.append(card)
 	var seen := orrery.duplicate(true)
 	seen.erase("from")

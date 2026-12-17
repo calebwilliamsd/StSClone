@@ -31,6 +31,7 @@ const KEYWORDS := [
 	["Intent", "What an enemy plans to do on its next turn."],
 	["Break", "Removing all of an enemy's Block. Some enemies lose a charged attack when their Block breaks."],
 	["Upgrade", "A card can be upgraded once for better numbers or a lower cost. Upgraded cards show a +."],
+	["X", "An X card spends all the Energy you have left and works once for each Energy spent."],
 	["Ethereal", "Exhausts if it is still in your hand at the end of your turn."],
 	["Unplayable", "Cannot be played. It only takes up room in your hand."],
 	["Poison", "Deals its amount as damage at the start of the holder's turn, then drops by 1."],
@@ -112,6 +113,7 @@ func build() -> void:
 		return
 	cards = Content.cards(version)
 	relics = Content.relics()
+	Content.note_kept_cards(relics, true)
 	potions = Content.potions()
 	tabs = TabContainer.new()
 	tabs.custom_minimum_size = Vector2(840, 560)
@@ -308,7 +310,7 @@ func refresh_cards() -> void:
 	card_list.clear()
 	for id in shown_cards:
 		var card: Dictionary = cards[id]
-		card_list.add_item("%s  ·  %d Energy  ·  %s" % [card.name, card.cost, card_rarity_of(id).capitalize()])
+		card_list.add_item("%s  ·  %s Energy  ·  %s" % [card.name, CombatCard.cost_text(card), card_rarity_of(id).capitalize()])
 	card_count.text = "%d card%s" % [shown_cards.size(), "" if shown_cards.size() == 1 else "s"]
 	if shown_cards.is_empty():
 		_stand_cards("")

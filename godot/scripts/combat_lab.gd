@@ -1355,6 +1355,10 @@ func _render() -> void:
 			lines.append("Festering  ·  An enemy has %d+ Poison" % event.amount)
 		elif event.kind == "brim":
 			lines.append("Brimming  ·  %d+ Heat held" % event.amount)
+		elif event.kind == "extra_turn":
+			lines.append("You take another turn after this one")
+		elif event.kind == "cling":
+			lines.append("%s  ·  %s" % [event.card, "%d Weak" % event.amount if event.harm == "weak" else "Lose %d HP" % event.amount])
 		elif event.kind == "set_block":
 			lines.append("Set %d Block" % event.amount)
 		elif event.kind == "kept_block":
@@ -1793,7 +1797,7 @@ func _render_hand(current: Dictionary) -> void:
 	for card in current.hand:
 		# Blood Price (a boss relic) lets a card short of Energy be played for HP.
 		var playable: bool = not card.get("unplayable", false) and (card.cost <= current.energy or card.has("blood_price")) \
-			and current.result == null
+			and current.result == null and not (card.get("x", false) and int(card.times) <= 0)
 		if wrapping:
 			playable = rules.rejection(combat, {"type": "wrap", "uid": card.uid}) == null
 		var button := CombatCard.new()
@@ -1957,6 +1961,9 @@ func _render_hand(current: Dictionary) -> void:
 				button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
 			elif card.has("blood_price"):
 				button.tooltip_text = "Blood Price: costs %d HP for the Energy you lack.\n" % card.blood_price + button.tooltip_text
+			elif card.get("x", false):
+				button.tooltip_text = ("Right now X is %d.\n" % maxi(0, current.energy - card.cost) if int(card.times) > 0 \
+					else "Needs at least 1 Energy.\n") + button.tooltip_text
 			elif card.cost > current.energy:
 				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
@@ -2260,6 +2267,13 @@ func _status_text(statuses: Dictionary) -> String:
 
 func _effect_text(effects: Array) -> String:
 	return effect_text(effects, card_definitions)
+
+# Joins lines of card text into one sentence: "Add a brass Peal, add a silver Peal".
+static func _run_on(text: String) -> String:
+	var lines := text.split("\n")
+	for index in range(1, lines.size()):
+		lines[index] = lines[index].left(1).to_lower() + lines[index].substr(1)
+	return ", ".join(lines)
 
 static func effect_text(effects: Array, definitions: Dictionary, compact := false) -> String:
 	var parts: Array[String] = []
@@ -2600,6 +2614,13 @@ static func effect_text(effects: Array, definitions: Dictionary, compact := fals
 				parts.append("Next Attack hits all foes" if amount == 1 else "Next %d Attacks hit all foes" % amount)
 			"twin_next":
 				parts.append("Next card plays twice" if amount == 1 else "Next %d cards play twice" % amount)
+			"x":
+				parts.append("%s times:\n%s" % ["X" if amount == 0 else "X+%d" % amount, _run_on(effect_text(effect.effects, definitions, compact))])
+			"extra_turn":
+				parts.append("Take another turn after this one")
+			"cling":
+				parts.append({"hp": "Turn end in hand:\nlose %d HP", "weak": "Turn end in hand:\ngain %d Weak",
+					"thorn": "In hand: lose %d HP when you play an Attack"}[effect.harm] % amount)
 			"swap_block":
 				parts.append("Swap Block with it")
 			"fate":
@@ -2656,6 +2677,8 @@ func _card_tooltip(card: Dictionary) -> String:
 		detail += "\nWax: every waiting Omen deals and blocks that much more."
 	if card.effects.any(func(effect): return effect.kind == "recast"):
 		detail += "\nRecast: return the newest exhausted card to your hand. It costs 0 this turn. Copper Splinters stay exhausted."
+	if card.get("x", false):
+		detail += "\nX: spends all the Energy you have left, and works once for each Energy spent."
 	if card.effects.any(func(effect): return effect.kind == "burn"):
 		detail += "\nBurn: remove Omens from the front without resolving them. A Far Omen counts as two."
 	if card.effects.any(func(effect): return effect.kind in ["attack_shards", "area_shards", "block_shards"]):
@@ -2823,8 +2846,8 @@ Its targeted effects require the chosen enemy to survive."
 				"ethereal": "Ethereal: Exhaust this card if it is in hand at turn end."
 			}[keyword]
 	if card.has("upgrade") and not card.upgraded:
-		detail += "\n\nUpgrade · %d Energy\n%s" % [
-			card.upgrade.get("cost", card.cost), _effect_text(card.upgrade.effects)]
+		detail += "\n\nUpgrade · %s Energy\n%s" % [
+			CombatCard.cost_text(card.merged(card.upgrade, true)), _effect_text(card.upgrade.effects)]
 	return detail
 
 func _on_card_pressed(uid: int) -> void:
@@ -3153,7 +3176,7 @@ func _build_orrery(stack: VBoxContainer) -> void:
 		orrery_row.add_child(button)
 
 static func orrery_text(orrery: Dictionary) -> String:
-	var names: Array = orrery.cards.map(func(card): return "%s (%d)" % [card.name, card.cost])
+	var names: Array = orrery.cards.map(func(card): return "%s (%s)" % [card.name, CombatCard.cost_text(card)])
 	var text := "ORRERY  %s" % ("  ›  ".join(names) if not names.is_empty() else "—")
 	var marks := {"attack": "A", "skill": "S", "power": "P"}
 	for star in orrery.stars:
@@ -3182,11 +3205,16 @@ func _render_orrery(current: Dictionary) -> void:
 	orrery_label.text = orrery_text(orrery)
 	var details: Array[String] = []
 	for card in orrery.cards:
-		details.append("%s (%d): %s" % [card.name, card.cost, effect_text(card.effects, card_definitions, true).replace("\n", " ")])
+		details.append("%s (%s): %s" % [card.name, CombatCard.cost_text(card), effect_text(card.effects, card_definitions, true).replace("\n", " ")])
 	orrery_label.tooltip_text = ORRERY_HELP + ("\n\n" + "\n".join(details) if not details.is_empty() else "")
 	var top: Dictionary = orrery.cards[0] if not orrery.cards.is_empty() else {}
-	orrery_reach.disabled = top.is_empty() or not top.reachable or int(top.cost) + int(top.extra) > int(current.energy)
-	orrery_reach.text = "Play %s (%d)" % [top.name, int(top.cost) + int(top.extra)] if not top.is_empty() else "Play top"
+	orrery_reach.disabled = top.is_empty() or not top.reachable or not top.affordable
+	orrery_reach.text = "Play top"
+	if not top.is_empty():
+		var price := str(int(top.cost) + int(top.extra))
+		if top.get("x", false):
+			price = "X" if price == "0" else price + "+X"
+		orrery_reach.text = "Play %s (%s)" % [top.name, price]
 	orrery_eclipse.disabled = not orrery.eclipse_ready
 	orrery_reorder.disabled = int(orrery.reorder_cost) < 0 or int(orrery.reorder_cost) > int(current.energy)
 	orrery_reorder.text = "Reorder (%d)" % maxi(0, int(orrery.reorder_cost))

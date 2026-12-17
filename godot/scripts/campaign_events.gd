@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Campaign = preload("res://scripts/campaign.gd")
+const Characters = preload("res://scripts/characters.gd")
 const FERRYMAN := "ferryman_toll"
 const ASH_COLLECTOR := "ash_collector"
 const BELLROPE := "last_bellrope"
@@ -140,6 +141,15 @@ const TIDEWORKS := [
 			{"id": "pray", "label": "Ask for a blessing", "cost": {"max_hp": 2}, "reward": {"upgrade_random": 2}},
 			{"id": "offer", "label": "Leave your best work", "selection": "sell", "reward": {"heal": 20, "max_hp": 3}}
 		]
+	},
+	{
+		"id": "sunken_strongroom", "since": Characters.LONG_CLIMB_VERSION, "title": "The Sunken Strongroom",
+		"description": "A strongroom lies open to the tide, its lamps still burning under water. The shelves nearest the door are safe enough. Whatever burns at the back has burned everyone who reached for it.",
+		"choices": [
+			{"id": "deep", "label": "Reach for the back shelf", "reward": {"curse": "coldEmber", "relic": null}},
+			{"id": "everything", "label": "Fill your arms", "cost": {"hp": 9}, "reward": {"gold": 130, "curse": "thumbSplinter"}},
+			{"id": "near", "label": "Take what is near", "reward": {"gold": 28}}
+		]
 	}
 ]
 
@@ -277,6 +287,16 @@ const KILNWARD := [
 			{"id": "barter", "label": "Trade a potion for his kit", "selection": "potion", "card_pool": ["neutralPackframe", "neutralTrailRations", "neutralWaystone", "neutralRidgeLine"], "reward": {"card": null, "upgraded": true}},
 			{"id": "carry", "label": "Help with the load", "selection": "upgrade", "cost": {"hp": 5}, "reward": {"potion": null}}
 		]
+	},
+	{
+		"id": "spendthrift_furnace", "since": Characters.LONG_CLIMB_VERSION, "title": "The Spendthrift Furnace",
+		"description": "A furnace roars with its doors chained open. Its keeper swears that holding anything back is what kills people. She will teach you to spend it all, if you leave something of yourself behind.",
+		"choices": [
+			{"id": "learn", "label": "Learn to hold nothing back", "cost": {"hp": 5},
+				"card_pool": ["neutralEmptyThePurse", "neutralOpenSluices", "neutralEveryPlank"], "reward": {"card": null, "upgraded": true}},
+			{"id": "stoke", "label": "Feed it your certainty", "reward": {"upgrade_random": 4, "curse": "creepingDoubt"}},
+			{"id": "warm", "label": "Warm yourself and go", "reward": {"heal": 10}}
+		]
 	}
 ]
 
@@ -405,6 +425,15 @@ const BELFRY := [
 		"choices": [
 			{"id": "rest", "label": "Sleep on a pew", "cost": {"max_hp": 3}, "reward": {"heal": 25}},
 			{"id": "carve", "label": "Scratch out a verse", "selection": "remove", "reward": {"max_hp": 3}}
+		]
+	},
+	{
+		"id": "hour_broker", "since": Characters.LONG_CLIMB_VERSION, "title": "The Hour Broker",
+		"description": "A broker keeps stolen hours in stoppered jars. He sells them dear, and he also buys debts. His own are the kind that follow a person up the stairs.",
+		"choices": [
+			{"id": "hour", "label": "Buy an hour", "cost": {"max_hp": 5}, "reward": {"card": "neutralLongDusk"}},
+			{"id": "debts", "label": "Carry his debt", "reward": {"curse": "owedToll", "relic": null}},
+			{"id": "sit", "label": "Wait with him", "reward": {"heal": 12}}
 		]
 	}
 ]

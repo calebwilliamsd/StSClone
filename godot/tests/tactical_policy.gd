@@ -47,7 +47,7 @@ static func choose(visible: Dictionary) -> Dictionary:
 	if _relic_ready(visible, "slackTide"):
 		bank_value += 1.5
 	for card in hand:
-		if card.get("unplayable", false) or card.cost > visible.energy:
+		if card.get("unplayable", false) or card.cost > visible.energy or (card.get("x", false) and int(card.get("times", 0)) <= 0):
 			continue
 		var setup := 0.0
 		if visible.has("last_card_type") and card.type != visible.last_card_type:
@@ -882,6 +882,15 @@ static func _card_score(card: Dictionary, target: int, visible: Dictionary) -> f
 			"cold":
 				if heat == 0:
 					_insert_effects(steps, cursor, effect.effects, effect_target)
+			"x":
+				# Each Energy spent is one more pass, and what else it could have paid for is the price.
+				for _time in range(int(card.get("times", 0))):
+					_insert_effects(steps, cursor, effect.effects, effect_target)
+				score -= maxi(0, int(visible.energy) - int(card.cost)) * 1.6
+			"extra_turn":
+				# The next hand is worth about a turn, and nothing lands in between.
+				var longer_fight := enemies.any(func(enemy): return enemy.hp > 22)
+				score += 24.0 if longer_fight else 9.0
 			"pattern":
 				if Rules.pattern_ready(effect.order, visible.get("turn_types", [])):
 					_insert_effects(steps, cursor, effect.effects, effect_target)

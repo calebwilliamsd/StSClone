@@ -11,6 +11,7 @@ const MothbinderCards = preload("res://scripts/mothbinder_cards.gd")
 const StarreaderCards = preload("res://scripts/starreader_cards.gd")
 const OrreryCards = preload("res://scripts/orrery_cards.gd")
 const NeutralCards = preload("res://scripts/neutral_cards.gd")
+const ClimbCards = preload("res://scripts/climb_cards.gd")
 const AlchemyPotions = preload("res://scripts/alchemy_potions.gd")
 const ClockworkRelics = preload("res://scripts/clockwork_relics.gd")
 const BallastRelics = preload("res://scripts/ballast_relics.gd")
@@ -156,6 +157,7 @@ static func cards(version := CardRevisions.CURRENT) -> Dictionary:
 		orrery[id]["character"] = Characters.STARREADER
 	starter.merge(orrery)
 	starter.merge(NeutralCards.cards())
+	starter.merge(ClimbCards.cards())
 	return CardRevisions.apply(starter, version)
 
 static func deck_presets() -> Dictionary:
@@ -243,6 +245,16 @@ static func starting_deck(character := Characters.BELLKEEPER, tideworks_starter 
 	]
 
 # Version 123 retires the oldest shared relics from new runs and adds the clockwork set.
+# Relics that burn the hand spare its last cards only in the long climb, so only there do they say so.
+const KEPT_CARDS_NOTE := " Your last %d cards never burn."
+
+static func note_kept_cards(relics: Dictionary, spared: bool) -> void:
+	for id in relics:
+		for effect in relics[id].effects:
+			if effect is Dictionary and effect.has("keep"):
+				var note: String = KEPT_CARDS_NOTE % int(effect.keep)
+				relics[id].description = relics[id].description.trim_suffix(note) + (note if spared else "")
+
 static func relics() -> Dictionary:
 	var result := _legacy_relics()
 	for id in result:

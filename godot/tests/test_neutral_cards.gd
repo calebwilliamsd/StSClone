@@ -10,7 +10,7 @@ var failures := 0
 var rules := Rules.new()
 
 func _initialize() -> void:
-	var neutral := Run.new(42)._draftable_cards(Characters.NEUTRAL)
+	var neutral := Run.new(42, [], 3, 0, Characters.BOSS_RELICS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var wayfarer := Run.new(42, [], 3, 0, Characters.NEUTRAL_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var lamplight := Run.new(42, [], 3, 0, Characters.LAMPLIGHT_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)
 	var stormbreak := Run.new(42, [], 3, 0, Characters.STORMBREAK_REWARDS_VERSION)._draftable_cards(Characters.NEUTRAL)

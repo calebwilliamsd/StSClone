@@ -515,8 +515,24 @@ MOTHBINDER_CHRYSALIS = {
     "stolenDream": t("a", k(key, mat="gold"), k(smoke, color="#7a5a8a", n=6, at=(.6, .5, 1.8), spread=.6), k(slash, size=1.0, width=.08)),
 }
 
+# The long climb (version 142): cards that spend everything, an extra turn and four curses.
+LONG_CLIMB = {
+    "neutralEmptyThePurse": n("a", k(burst, mat="gold", n=26, size=.16, spread=1.7), k(slash, size=1.7, angle=.5, width=.14), k(knife, angle=.5, at=(0, -.5, 1.2))),
+    "neutralOpenSluices": n("a", gates, k(slash, size=1.8, angle=.05, at=(0, -.6, .9), mat="blue_glow", width=.22), k(gusts, n=7, mat="blue_glow")),
+    "neutralEveryPlank": n("s", k(planks, n=9), k(shield, mat="wood", size=.75, at=(.2, -.7, 1.2))),
+    "neutralLongDusk": n("s", k(sun, half=True, r=.85), k(hourglass, mat="gold_glow"), road),
+    "ringAllNight": b("s", k(moon, at=(-.9, 1.0, 1.9), r=.5), k(bells, n=6, swing=.6), k(rings, n=3, mat="gold_glow")),
+    "openEveryDamper": g("a", furnace, k(rays, n=22, at=(0, .3, 1.1), mat="ember", length=2.2), k(coals, n=24, glow=.7, at=(0, -.8, .15)), k(sparks, mat="ember", n=60, spread=1.7)),
+    "spinUntilDawn": t("s", k(sun, half=True, r=.75), k(spool, at=(-.6, -.2, .8)), k(cocoon, at=(.85, -.1, 1.25), size=.75), k(small_moths, n=5)),
+    "countTheStars": r("s", k(sky, n=120), k(chart, links=11), k(star, at=(.7, -.3, 1.7), r=.35)),
+    "coldEmber": c("s", k(coals, n=14, glow=.9, spread=.5), k(smoke, color="#39485a", n=16, at=(0, .1, 1.1))),
+    "creepingDoubt": c("s", k(moon, eclipse=True, at=(0, .9, 1.45), r=.75), k(thorns, n=8), k(smoke, color="#54467a", n=6, at=(0, .2, .35), spread=1.5)),
+    "thumbSplinter": c("s", k(mitts), k(knife, mat="wood", angle=1.1, at=(.1, -.7, 1.3), length=.9)),
+    "owedToll": c("s", k(book, mat="leather"), k(seal, broken=True), k(ropes, n=2)),
+}
+
 CARDS = {**BELLKEEPER, **NEUTRAL, **GLASSWRIGHT, **MOTHBINDER, **STARREADER,
-         **BELLKEEPER_BELL, **GLASSWRIGHT_CRUCIBLE, **STARREADER_ORRERY, **MOTHBINDER_CHRYSALIS}
+         **BELLKEEPER_BELL, **GLASSWRIGHT_CRUCIBLE, **STARREADER_ORRERY, **MOTHBINDER_CHRYSALIS, **LONG_CLIMB}
 
 
 def bloom():

@@ -365,7 +365,7 @@ func _exercise_belfry_events() -> bool:
 	screen.room_actions.get_child(0).pressed.emit()
 	screen.removal_list.select(1)
 	screen.removal_list.item_selected.emit(1)
-	if screen.removal_list.get_item_text(1) != screen.relics.harborBell.name or not screen.removal_preview.text.contains(screen.relics.harborBell.description) 			or not screen.removal_dialog.title.contains("Take %s" % screen.relics[offered].name):
+	if screen.removal_list.get_item_text(1) != screen.relics.harborBell.name or not screen.removal_preview.text.contains(screen.relics.harborBell.description) 			or not screen.removal_preview.text.contains("Take %s" % screen.relics[offered].name):
 		_fail("The Reliquary must show the relic you leave and the one you take.")
 		return false
 	screen.removal_dialog.confirmed.emit()

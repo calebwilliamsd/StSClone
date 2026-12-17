@@ -48,7 +48,7 @@ func _check_tutorial() -> void:
 	for page in HowToPlay.PAGES:
 		all_text += page.text
 	for word in ["Energy", "Block", "intent", "Space", "Rare", "upgraded", "Relics", "Potions", "rest site",
-			"merchant", "Events", "Retain", "Exhaust", "Poison", "Refract", "Twin", "Fate", "Omen", "Pealing"]:
+			"merchant", "Events", "Retain", "Exhaust", "Poison", "Strength", "Weak", "Vulnerable", "Curses", "X card", "Peal", "Crucible", "Chrysalis", "Orrery"]:
 		_check(all_text.contains(word), "How to play mentions %s." % word)
 	guide.back_button.pressed.emit()
 	_check(guide.page == guide.page_count() - 2 and not guide.next_button.disabled, "Back turns a page back.")

@@ -105,6 +105,7 @@ Campaign cards use the vertical slice's card frame with a rendered picture for e
 All of it is original and made by scripts in this repository, with no outside pictures, models, icon packs or fonts added:
 
 - `art/blender/card_library.py` and `card_motifs.py` render the card pictures in `godot/assets/slice/art/`.
+  The twelve long climb cards (version 142) are the `LONG_CLIMB` set there, rendered in Blender 5.3.1 from the same original motifs.
 - `art/blender/relic_library.py` renders one icon for each of the 298 relics into `godot/assets/ui/relics/`.
 - `art/blender/room_library.py` renders the room pictures, character portraits and title cover in `godot/assets/ui/rooms/`, using the same motifs and the game's own character models.
 - `art/ui/make_ui.py` computes the panel, button, switch and slider textures in `godot/assets/ui/`. `godot/tools/build_theme.gd` turns them into `theme.tres`, which every screen uses.

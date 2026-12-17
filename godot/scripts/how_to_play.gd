@@ -44,22 +44,22 @@ Events are short scenes with a choice. Read the costs: some give gold, HP, cards
 Fights pay gold, and elites pay more."""},
 	{"title": "Bending the rules", "text": """Many cards change how a fight works. A few to know:
 
-Retain keeps a card in your hand at the end of the turn. Exhaust removes a card for the rest of the fight. Ethereal cards exhaust if still in hand at the end of the turn.
+An X card spends all the Energy you have left and works once for each Energy spent.
+
+Retain keeps a card in your hand at the end of the turn. Exhaust removes a card for the rest of the fight.
+
+Strength adds damage to each hit. Weak cuts the attacks of whoever has it by a quarter, and Vulnerable makes attacks against them hit half again as hard.
 
 Poison hurts an enemy at the start of its turn, then drops by 1.
 
-Refract makes your next Attack hit every enemy. Twin makes your next card play twice. Mirror sends the next hit on you back at the attacker.
+Curses clog your deck, and some hurt you from your hand. A merchant can remove them."""},
+	{"title": "The four characters", "text": """The Bellkeeper has a Bell. Each card you exhaust adds a Peal: brass for Attacks, silver for Skills, gold for Powers. Three Peals ring it for damage, Block and cards, and one of each pays double.
 
-Fate marks an enemy. At the next dawn it loses again the HP it lost since it was marked, up to the card's limit.
+The Glasswright has a Crucible. Once per fight, fuse two cards in hand into one that does both. Cards add Heat, and at 10 Heat it vents: 8 damage to every enemy and 3 to you.
 
-Pealing gives a bonus when the card is at least the Nth card you played this turn."""},
-	{"title": "The four characters", "text": """The Bellkeeper breaks enemy Block, makes Copper Splinters and turns exhausted cards into power.
+The Mothbinder has a Chrysalis. Wrap cards and let them wait. They hatch cheaper after 1 turn, stronger after 2, and after 3 they play twice.
 
-The Glasswright builds Heat, up to 6. Temper spends Heat for a bonus, and Glass Shards are free attacks.
-
-The Mothbinder plays cards in order. Follow rewards the right card type just before, Patterns reward a set order, and Poison spreads.
-
-The Starreader sets Omens that happen at the start of the next turn. Unseal releases one early.
+The Starreader has an Orrery that shows the next three cards. Play the top one for 1 extra Energy. When all three share a cost, Eclipse plays them all for free, once per fight.
 
 The Library on the title screen and in the pause menu lists every card, relic, potion and keyword."""},
 ]

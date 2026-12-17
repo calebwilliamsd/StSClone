@@ -65,7 +65,7 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not disabled else Control.CURSOR_ARROW
 	var tags := keyword_tags(card)
-	accessibility_name = "%s. %d energy. %s" % [card.name, card.cost, effect_lines.replace("\n", ". ")]
+	accessibility_name = "%s. %s energy. %s" % [card.name, cost_text(card), effect_lines.replace("\n", ". ")]
 	if not ready_keyword.is_empty():
 		accessibility_name += ". %s ready" % ready_keyword
 	for tag in tags:
@@ -78,6 +78,12 @@ func _ready() -> void:
 	focus_entered.connect(_sync_face)
 	focus_exited.connect(_sync_face)
 	_sync_face()
+
+# The cost as printed: X cards spend whatever is left, and a fused X card pays its other half first.
+static func cost_text(definition: Dictionary) -> String:
+	if not definition.get("x", false):
+		return str(definition.cost)
+	return "X" if int(definition.cost) == 0 else "%d+X" % definition.cost
 
 static func keyword_tags(definition: Dictionary) -> Array[String]:
 	var tags: Array[String] = []
@@ -107,7 +113,7 @@ func _build_face(tags: Array[String]) -> void:
 	var kind: String = card.type
 	var rarity: String = card.get("rarity", "basic")
 	_paint(kind, rarity)
-	cost_label = _line(str(card.cost) if not card.get("unplayable", false) else "–", "number", 30,
+	cost_label = _line(cost_text(card) if not card.get("unplayable", false) else "–", "number", 30,
 		Style.INK if not disabled else Style.DOWN, 8, Rect2(2, 3, 44, 44))
 	var length: int = card.name.length()
 	heading = _line(card.name, "title", 19 if length <= 11 else (17 if length <= 14 else (15 if length <= 17 else 13)),
