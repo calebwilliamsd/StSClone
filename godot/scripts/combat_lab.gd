@@ -666,7 +666,8 @@ func _build_corners() -> void:
 	orb_shade.shader = OrbShader
 	core.material = orb_shade
 	orb.add_child(core)
-	energy_label = Style.label("", "number", 40, Style.INK, 10)
+	orb.pivot_offset = orb.size * 0.5
+	energy_label = Style.label("", "number", 54, Style.INK, 13)
 	energy_label.size = orb.size
 	energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -678,6 +679,7 @@ func _build_corners() -> void:
 	for pile in [["draw", "Draw pile", Color("#2d4a55")], ["discard", "Discard pile", Color("#5a3a2a")],
 			["exhaust", "Exhausted cards", Color("#4a3a5e")], ["powers", "Powers in play", Color("#6a5320")]]:
 		var button := IconButton.make(_draw_pile_icon.bind(pile[0], pile[2]), Vector2(84, 84), pile[1])
+		button.pivot_offset = button.size * 0.5
 		button.pressed.connect(_show_pile.bind(pile[0]))
 		pile_buttons[pile[0]] = button
 		add_child(button)
@@ -688,17 +690,40 @@ func _build_corners() -> void:
 	end_button.pressed.connect(_end_turn)
 	add_child(end_button)
 
+const PILE_NOTES := {
+	"draw": "Draw pile: %d cards.\nYou draw your next cards from here. Click to see them.",
+	"discard": "Discard pile: %d cards.\nPlayed and discarded cards go here. Click to see them.",
+	"exhaust": "Exhausted cards: %d.\nRemoved from play for the rest of this fight. Click to see them.",
+	"powers": "Powers in play: %d.\nThey stay in effect for the rest of this fight. Click to see them."}
+
+# A small bounce and glow when a counter changes.
+func _pulse(node: Control, tint := Color(1.35, 1.28, 1.12)) -> void:
+	if reduced_motion.button_pressed or not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	if node.has_meta("pulse") and node.get_meta("pulse") is Tween and node.get_meta("pulse").is_valid():
+		node.get_meta("pulse").kill()
+	node.pivot_offset = node.size * 0.5
+	node.scale = Vector2.ONE * 1.16
+	node.modulate = tint
+	var pulse := node.create_tween().set_parallel()
+	pulse.tween_property(node, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pulse.tween_property(node, "modulate", Color.WHITE, 0.4).set_trans(Tween.TRANS_QUAD)
+	node.set_meta("pulse", pulse)
+
 func _draw_pile_icon(canvas: Control, center: Vector2, pile: String, tint: Color) -> void:
 	Icons.deck(canvas, center + Vector2(-4, -4), 66, tint)
 	var amount: int = combat.get("piles", {}).get(pile, []).size()
-	var at := center + Vector2(20, 22)
-	canvas.draw_circle(at, 16, Color("#140d0a"))
-	canvas.draw_circle(at, 14, tint.lightened(0.12))
-	canvas.draw_arc(at, 14, 0, TAU, 28, Color("#c79a52"), 2.0, true)
+	# A large count in a ringed badge, readable at a glance from across the table.
+	var at := center + Vector2(20, 20)
+	canvas.draw_circle(at, 22, Color("#140d0a"))
+	canvas.draw_circle(at, 19.5, tint.lightened(0.18))
+	canvas.draw_arc(at, 19.5, 0, TAU, 32, Color("#e0b46a"), 2.5, true)
 	var font := Style.font("number")
-	var wide := font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	canvas.draw_string_outline(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Style.OUTLINE)
-	canvas.draw_string(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.INK)
+	var text_size := 25 if amount < 100 else 19
+	var wide := font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+	var base := at + Vector2(-wide * 0.5, text_size * 0.36)
+	canvas.draw_string_outline(font, base, str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 7, Style.OUTLINE)
+	canvas.draw_string(font, base, str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Style.INK)
 
 func _build_outcome() -> void:
 	outcome = _layer()
@@ -752,6 +777,19 @@ func _place_hud() -> void:
 	end_button.position = Vector2(wide - 196, low - 196)
 	hand_row.draw_from = pile_buttons.draw.position + Vector2(42, 42)
 	hand_row.discard_to = pile_buttons.discard.position + Vector2(42, 42)
+	hand_row.exhaust_to = pile_buttons.exhaust.position + Vector2(42, 42)
+	# Counters pulse when they change, and their notes say what each pile is.
+	for pile in pile_buttons:
+		var amount: int = combat.get("piles", {}).get(pile, []).size()
+		var counter: Control = pile_buttons[pile]
+		if counter.get_meta("shown", amount) != amount:
+			_pulse(counter)
+		counter.set_meta("shown", amount)
+		counter.tooltip_text = PILE_NOTES[pile] % amount
+		counter.accessibility_name = counter.tooltip_text
+	if orb.get_meta("shown", energy_label.text) != energy_label.text:
+		_pulse(orb)
+	orb.set_meta("shown", energy_label.text)
 	var fitted := FanHand.CARD_SCALE * clampf(low / 900.0, 0.70, 1.0)
 	if not is_equal_approx(fitted, hand_row.rest_scale):
 		hand_row.rest_scale = fitted
