@@ -31,6 +31,9 @@ const READY_COLORS := {"Follow": Color("#eec180"), "Temper": Color("#7de5d8"), "
 
 static var _keyword_pattern: RegEx
 
+## Sent when the player tries to play this card while it cannot be played.
+signal refused
+
 var card: Dictionary
 var effect_lines: String
 var highlighted := false
@@ -41,6 +44,9 @@ var card_scale := DEFAULT_SCALE
 var moves_itself := true
 ## Shows the rules glow of a playable card in hand.
 var glows := false
+## In hand, a card the player cannot afford shows its cost in red; one held back
+## for another reason shows it dimmed.
+var short_of_energy := false
 var face: Control
 var plate: ColorRect
 var shade: ShaderMaterial
@@ -50,6 +56,7 @@ var type_label: Label
 var body: RichTextLabel
 var body_font := BODY_FONT
 var glide: Tween
+var shake: Tween
 
 func configure(definition: Dictionary, effect_text: String, available: bool, selected: bool, still: bool,
 		ready := "") -> void:
@@ -77,7 +84,38 @@ func _ready() -> void:
 	mouse_exited.connect(_sync_face)
 	focus_entered.connect(_sync_face)
 	focus_exited.connect(_sync_face)
+	gui_input.connect(_on_gui_input)
 	_sync_face()
+
+## A click, or Accept, on a card that cannot be played asks why instead of
+## doing nothing.
+func _on_gui_input(event: InputEvent) -> void:
+	if not disabled:
+		return
+	var clicked: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if clicked or (event is InputEventKey and event.is_action_pressed("ui_accept")) \
+			or (event is InputEventJoypadButton and event.is_action_pressed("ui_accept")):
+		refused.emit()
+		accept_event()
+
+## A short shake, with the cost flashing red when Energy is what is missing.
+func refuse(red_cost: bool) -> void:
+	if red_cost and is_instance_valid(cost_label):
+		cost_label.pivot_offset = cost_label.size * 0.5
+		cost_label.modulate = Color(1.8, 0.45, 0.4)
+		var flash := cost_label.create_tween().set_parallel()
+		flash.tween_property(cost_label, "modulate", Color.WHITE, 0.5).set_trans(Tween.TRANS_QUAD)
+		if not reduce_motion:
+			cost_label.scale = Vector2.ONE * 1.35
+			flash.tween_property(cost_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if reduce_motion:
+		return
+	if shake != null and shake.is_valid():
+		shake.kill()
+	var home := position
+	shake = create_tween()
+	for nudge in [-10.0, 9.0, -7.0, 5.0, -3.0, 0.0]:
+		shake.tween_property(self, "position:x", home.x + nudge, 0.035)
 
 static func keyword_tags(definition: Dictionary) -> Array[String]:
 	var tags: Array[String] = []
@@ -107,8 +145,12 @@ func _build_face(tags: Array[String]) -> void:
 	var kind: String = card.type
 	var rarity: String = card.get("rarity", "basic")
 	_paint(kind, rarity)
+	var cost_tint := Style.INK
+	if disabled:
+		# In hand, red means short of Energy; a card held back for another reason is dimmed.
+		cost_tint = Style.DOWN if moves_itself or short_of_energy else Color("#a39a8c")
 	cost_label = _line(str(card.cost) if not card.get("unplayable", false) else "–", "number", 30,
-		Style.INK if not disabled else Style.DOWN, 8, Rect2(2, 3, 44, 44))
+		cost_tint, 8, Rect2(2, 3, 44, 44))
 	var length: int = card.name.length()
 	heading = _line(card.name, "title", 19 if length <= 11 else (17 if length <= 14 else (15 if length <= 17 else 13)),
 		Style.UP if card.name.ends_with("+") else Style.INK, 6, Rect2(46, 17, 162, 30))
@@ -173,6 +215,11 @@ func _line(value: String, font: String, font_size: int, tint: Color, outline: in
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	face.add_child(label)
 	return label
+
+## In hand the card's note is shown beside the raised card, so the pointer's
+## tooltip would only cover the card.
+func _get_tooltip(_at_position: Vector2) -> String:
+	return tooltip_text if moves_itself else ""
 
 func is_raised() -> bool:
 	return is_hovered() or has_focus()
