@@ -1,12 +1,14 @@
 extends RefCounted
 ## The tooltip shown over a fighter or one of its badges: an optional heading,
 ## then one row per status or ability with its icon, name and rule. It sits in
-## the theme's tooltip frame, so it matches every other tooltip in the game.
+## the theme's tooltip frame, so it matches every other tooltip in the game, and
+## fades in with them (see ui_feel.gd). Rules are set at the game's body size so
+## they read at a glance; numbers in them are lit gold.
 
 const Style = preload("res://scripts/slice/slice_style.gd")
 const Badges = preload("res://scripts/ui/status_badges.gd")
 
-const WIDTH := 360.0
+const WIDTH := 384.0
 const ICON := 40.0
 const NAME_TINT := {"buff": Color("#f6cf7a"), "debuff": Color("#ff9d8c"), "trait": Color("#cfe2f2")}
 
@@ -45,22 +47,22 @@ static func _label(text: String, kind: String, font_size: int, tint: Color) -> L
 	item.label_settings.shadow_size = 0
 	return item
 
-static func _rule(text: String, font_size := 15) -> RichTextLabel:
+static func _rule(text: String, font_size := 16) -> RichTextLabel:
 	var body := Style.rich(font_size, Style.INK, 0)
 	body.custom_minimum_size.x = WIDTH - ICON - 14
-	body.add_theme_constant_override("line_separation", 1)
+	body.add_theme_constant_override("line_separation", 2)
 	body.text = _highlight(text)
 	return body
 
 ## Builds the tooltip. Each entry is a dictionary with key, tone, name, amount and text.
 static func build(entries: Array, heading := "", subheading := "") -> Control:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 5)
+	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not heading.is_empty():
-		column.add_child(_label(heading, "title", 19, Style.GOLD))
+		column.add_child(_label(heading, "title", 21, Style.GOLD))
 	if not subheading.is_empty():
-		var under := _rule(subheading, 15)
+		var under := _rule(subheading, 16)
 		under.custom_minimum_size.x = WIDTH
 		column.add_child(under)
 	for entry in entries:
@@ -75,7 +77,7 @@ static func build(entries: Array, heading := "", subheading := "") -> Control:
 		var title: String = entry.name
 		if not str(entry.get("amount", "")).is_empty():
 			title += "  " + str(entry.amount)
-		words.add_child(_label(title, "title", 17, NAME_TINT.get(entry.tone, Style.GOLD)))
+		words.add_child(_label(title, "title", 18, NAME_TINT.get(entry.tone, Style.GOLD)))
 		if not str(entry.get("text", "")).is_empty():
 			words.add_child(_rule(entry.text))
 		row.add_child(words)

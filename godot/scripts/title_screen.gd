@@ -48,6 +48,20 @@ var how_to_play
 var library
 var opened_scene := ""
 
+# A thin gold rule with a diamond, between the name and the menu.
+class Flourish extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(300, 26)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var middle := size * 0.5
+		var gold := Color("#d9a85a")
+		for side in [-1.0, 1.0]:
+			var points := PackedVector2Array([middle + Vector2(side * 12, 0), middle + Vector2(side * size.x * 0.46, 0)])
+			draw_polyline_colors(points, PackedColorArray([Color(gold, 0.9), Color(gold, 0.0)]), 1.5, true)
+		var diamond := PackedVector2Array([middle + Vector2(0, -5), middle + Vector2(5, 0), middle + Vector2(0, 5), middle + Vector2(-5, 0)])
+		draw_colored_polygon(diamond, Color("#f2c46b"))
+
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
 	get_tree().paused = false
@@ -86,15 +100,46 @@ func _build() -> void:
 	center.offset_right = 494
 	add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
-	column.custom_minimum_size.x = 340
+	column.add_theme_constant_override("separation", 6)
+	column.custom_minimum_size.x = 380
 	center.add_child(column)
-	var name_label := Style.label("Bellwrought", "title", 72, Style.GOLD, 16)
+	var name_label := Style.label("Bellwrought", "title", 76, Style.GOLD, 16)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.label_settings.shadow_size = 10
+	name_label.label_settings.shadow_color = Color(0, 0, 0, 0.55)
+	name_label.label_settings.shadow_offset = Vector2(0, 5)
 	column.add_child(name_label)
-	var tagline := Style.label(tr("TITLE_TAGLINE"), "body", 18, Color("#e0d3ba"), 6)
+	var tagline := Style.label(tr("TITLE_TAGLINE"), "body", 19, Color("#e6d9bf"), 6)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(tagline)
+	column.add_child(Flourish.new())
+	# One menu: the likeliest choice large and lit, the rest smaller and plain.
+	var menu := VBoxContainer.new()
+	menu.add_theme_constant_override("separation", 8)
+	column.add_child(menu)
+	for entry in [["continue", "TITLE_CONTINUE", _continue], ["new", "TITLE_NEW_RUN", _ask_new_run],
+			["help", "How to play", func(): how_to_play.open()], ["library", "Library", func(): library.open()],
+			["settings", "TITLE_SETTINGS", _open_settings], ["credits", "TITLE_CREDITS", _show_credits],
+			["quit", "TITLE_QUIT", _quit]]:
+		var button := Button.new()
+		button.text = tr(entry[1])
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		button.pressed.connect(func(): Sounds.ui("button"))
+		button.pressed.connect(entry[2])
+		if entry[0] == "quit":
+			var gap := Control.new()
+			gap.custom_minimum_size.y = 4
+			menu.add_child(gap)
+		menu.add_child(button)
+		buttons[entry[0]] = button
+		_emphasize(button, entry[0] in ["continue", "new"])
+		if entry[0] == "continue":
+			saved_note = Label.new()
+			saved_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			saved_note.add_theme_font_size_override("font_size", 16)
+			saved_note.add_theme_color_override("font_color", Color("#cdbfa5"))
+			menu.add_child(saved_note)
+	# The profile row sits below the menu, quieter than it.
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 10
 	column.add_child(gap)
@@ -102,27 +147,7 @@ func _build() -> void:
 	profile_picker.slot_chosen.connect(_choose_profile)
 	profile_picker.slot_deleted.connect(func(_slot: int): refresh())
 	column.add_child(profile_picker)
-	for entry in [["continue", "TITLE_CONTINUE", _continue], ["new", "TITLE_NEW_RUN", _ask_new_run],
-			["help", "How to play", func(): how_to_play.open()], ["library", "Library", func(): library.open()],
-			["settings", "TITLE_SETTINGS", _open_settings], ["credits", "TITLE_CREDITS", _show_credits],
-			["quit", "TITLE_QUIT", _quit]]:
-		var button := Button.new()
-		button.text = tr(entry[1])
-		button.custom_minimum_size = Vector2(330, 48)
-		if entry[0] in ["continue", "new"]:
-			button.theme_type_variation = "EmberButton"
-		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		button.add_theme_font_size_override("font_size", 20)
-		button.pressed.connect(func(): Sounds.ui("button"))
-		button.pressed.connect(entry[2])
-		column.add_child(button)
-		buttons[entry[0]] = button
-		if entry[0] == "continue":
-			saved_note = Label.new()
-			saved_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			saved_note.add_theme_font_size_override("font_size", 14)
-			saved_note.add_theme_color_override("font_color", Color("#b9ad96"))
-			column.add_child(saved_note)
+	_style_profiles()
 	new_confirm = ConfirmationDialog.new()
 	new_confirm.title = tr("TITLE_NEW_CONFIRM_TITLE")
 	new_confirm.dialog_text = tr("TITLE_NEW_CONFIRM_TEXT")
@@ -157,14 +182,43 @@ func _build() -> void:
 	library = LibraryScreen.new()
 	add_child(library)
 
+# The lit, larger plate for the one action the screen expects next; the others
+# are plain and a step smaller.
+static func _emphasize(button: Button, primary: bool) -> void:
+	button.theme_type_variation = "EmberButton" if primary else ""
+	button.custom_minimum_size = Vector2(360, 58) if primary else Vector2(290, 44)
+	button.add_theme_font_size_override("font_size", 25 if primary else 19)
+
+# The profile slots are a quiet row under the menu. Deleting is offered only
+# for a slot that has something in it.
+func _style_profiles() -> void:
+	var heading := profile_picker.get_child(0) as Label
+	if heading != null:
+		heading.add_theme_font_size_override("font_size", 16)
+	for button in profile_picker.slot_buttons:
+		button.custom_minimum_size = Vector2(122, 62)
+		button.add_theme_font_size_override("font_size", 15)
+	profile_picker.delete_button.add_theme_font_size_override("font_size", 15)
+	profile_picker.delete_button.add_theme_color_override("font_color", Color("#c9a98a"))
+	_show_delete()
+
+func _show_delete() -> void:
+	var delete: Button = profile_picker.delete_button
+	var offered := not delete.disabled
+	# Kept in the layout either way, so the menu does not shift.
+	delete.modulate.a = 1.0 if offered else 0.0
+	delete.mouse_filter = Control.MOUSE_FILTER_STOP if offered else Control.MOUSE_FILTER_IGNORE
+	delete.focus_mode = Control.FOCUS_ALL if offered else Control.FOCUS_NONE
+
 # Shows Continue only when a saved run can be read, and says whose run it is.
 func refresh() -> void:
 	var summary := saved_run_summary(save_path)
 	buttons["continue"].visible = not summary.is_empty()
 	saved_note.visible = buttons["continue"].visible
 	# Only the likeliest choice is lit.
-	buttons["new"].theme_type_variation = "" if buttons["continue"].visible else "EmberButton"
+	_emphasize(buttons["new"], not buttons["continue"].visible)
 	saved_note.text = summary
+	_show_delete()
 	(buttons["continue"] if buttons["continue"].visible else buttons["new"]).grab_focus.call_deferred()
 
 static func saved_run_summary(path: String) -> String:
