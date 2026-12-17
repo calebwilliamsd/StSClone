@@ -1821,13 +1821,28 @@ func _render_hand(current: Dictionary) -> void:
 	var focused_uid: int = previous_focus.get_meta("card_uid", -1) if is_instance_valid(previous_focus) else -1
 	var places: Dictionary = hand_row.remember()
 	var staying: Array = current.hand.map(func(card): return card.uid)
+	hand_row.reduce_motion = reduced_motion.button_pressed
 	for old in hand_row.cards():
 		var uid: int = old.get_meta("card_uid", -1)
 		if not uid in staying and current.result == null:
-			hand_row.send_away(old, uid == leaving_uid, combat.piles.exhaust.any(func(item): return item.uid == uid))
+			# Each card that left flies to the pile it went to; a played one first heads for its target.
+			var goes := "discard"
+			for pile in ["exhaust", "powers", "draw"]:
+				if combat.piles.get(pile, []).any(func(item): return item is Dictionary and item.get("uid", -1) == uid):
+					goes = {"exhaust": "exhaust", "powers": "power", "draw": "draw"}[pile]
+					break
+			var aim := Vector2(-1, -1)
+			var commands: Array = combat.get("commands", [])
+			if uid == leaving_uid and not commands.is_empty() and commands[-1].get("uid", -1) == uid:
+				var picked: Variant = commands[-1].get("target", -1)
+				var target: int = int(picked) if (picked is int or picked is float) else -1
+				if target >= 0 and target < stage.opponents.size():
+					var anchor: Dictionary = stage.actor_anchor(target)
+					if not anchor.is_empty():
+						aim = (anchor.foot + anchor.head) * 0.5
+			hand_row.send_away(old, uid == leaving_uid, goes, aim)
 		hand_row.remove_child(old)
 		old.queue_free()
-	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
 		# Blood Price (a boss relic) lets a card short of Energy be played for HP.
 		var playable: bool = not card.get("unplayable", false) and (card.cost <= current.energy or card.has("blood_price")) \
@@ -1883,6 +1898,8 @@ func _render_hand(current: Dictionary) -> void:
 		button.card_scale = hand_row.rest_scale
 		button.moves_itself = false
 		button.glows = true
+		button.short_of_energy = not playable and current.result == null and not fusing and not wrapping \
+			and not card.get("unplayable", false) and card.cost > current.energy and not card.has("blood_price")
 		button.set_meta("card_uid", card.uid)
 		if not places.has(card.uid):
 			button.set_meta("arriving", true)
@@ -1998,6 +2015,7 @@ func _render_hand(current: Dictionary) -> void:
 			elif card.cost > current.energy:
 				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
+		button.refused.connect(_card_refused.bind(button, card))
 		button.set_drag_forwarding(_drag_card.bind(button, card), Callable(), Callable())
 		hand_row.add_child(button)
 		for change in [button.mouse_entered, button.mouse_exited, button.focus_entered, button.focus_exited]:
@@ -2010,6 +2028,18 @@ func _render_hand(current: Dictionary) -> void:
 func _arrange_hand() -> void:
 	if is_inside_tree() and not is_queued_for_deletion():
 		hand_row.arrange()
+
+# A card that cannot be played shakes and says why, rather than failing silently.
+func _card_refused(button: Control, card: Dictionary) -> void:
+	if busy or combat.is_empty() or combat.result != null or not is_instance_valid(button):
+		return
+	var short: bool = button.short_of_energy
+	button.refuse(short)
+	if short:
+		message_label.text = "Not enough Energy: %s costs %d." % [card.name, card.cost]
+		_pulse(orb, Color(1.6, 0.55, 0.5))
+	elif card.get("unplayable", false):
+		message_label.text = "%s cannot be played." % card.name
 
 func _applies_status(effects: Array, status: String) -> bool:
 	for effect in effects:
@@ -2935,17 +2965,20 @@ func _stage_input(event: InputEvent) -> void:
 func _drag_card(_point: Vector2, button: Button, card: Dictionary) -> Variant:
 	if busy or button.disabled:
 		return null
-	var preview := Control.new()
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var preview: Control
 	if card.target:
+		# A targeted card stays lifted in hand while the arrow aims from it.
 		dragged_uid = card.uid
+		preview = Control.new()
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hand_row.hold(button)
 	else:
+		# Any other card is picked up and follows the pointer.
 		var copy := CombatCard.new()
 		copy.configure(card, button.effect_lines, true, true, true, button.ready_keyword)
-		copy.card_scale = 0.7
+		copy.card_scale = hand_row.rest_scale * 1.12
 		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		copy.position = -CombatCard.NATIVE * 0.35
-		preview.add_child(copy)
+		preview = hand_row.carry(button, copy)
 	button.set_drag_preview(preview)
 	stage.set_targeting(card.target)
 	return {"uid": card.uid, "needs_target": card.target}
