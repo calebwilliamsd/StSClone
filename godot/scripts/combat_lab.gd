@@ -1620,14 +1620,24 @@ func _intent_mark(enemy: Dictionary) -> Array:
 			return ["defend", str(intent.guard)]
 		var hits: int = intent.get("hits", 1)
 		var blow := int(intent.amount) * hits
-		return ["heavy" if blow >= 14 else "attack", "%d×%d" % [intent.amount, hits] if hits > 1 else str(intent.amount)]
+		var strike := "heavy" if blow >= 14 else "attack"
+		# A blow that also burns or feeds the attacker shows the second effect in the icon's corner.
+		if intent.kind == "hot_rivet":
+			strike += "+debuff"
+		elif intent.kind == "leech":
+			strike += "+buff"
+		return [strike, "%d×%d" % [intent.amount, hits] if hits > 1 else str(intent.amount)]
 	match intent.kind:
-		"block", "brace", "pour_mantle", "ward_ally", "refire", "draft_guard":
+		"pour_mantle":
+			return ["defend+buff", str(intent.amount)]
+		"block", "brace", "ward_ally", "refire", "draft_guard":
 			return ["defend", str(intent.amount)]
 		"pilfer":
 			return ["debuff", str(intent.taken) if intent.taken > 0 else ""]
-		"strength", "muster":
-			return ["buff", str(intent.amount) if intent.kind == "strength" else ""]
+		"strength":
+			return ["buff", str(intent.amount)]
+		"muster":
+			return ["buff+defend", str(intent.amount)]
 		"fuse":
 			return ["bomb", str(intent.blast)]
 		"recover":
@@ -1766,6 +1776,7 @@ func _intent_panel(enemy: Dictionary, intent_text: String, index: int, predicted
 	panel.intent_icon = mark[0]
 	panel.intent_value = mark[1]
 	panel.intent_name = intent_text.get_slice("\n", 0).get_slice("  ·  ", 0).get_slice(":", 0)
+	panel.intent_tip = "%s\nNext move: %s" % [enemy.name, intent_text] if not mark[0].is_empty() else ""
 	panel.targeting = selected_uid >= 0 or selected_potion_slot >= 0
 	panel.forecast = mini(predicted_damage, enemy.hp)
 	var extra := intent_text.find("\nYour hit  ·  ")
