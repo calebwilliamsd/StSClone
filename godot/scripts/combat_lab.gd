@@ -27,7 +27,7 @@ const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
 const OrbShader = preload("res://shaders/slice_orb.gdshader")
 const BAR_HEIGHT := 52.0
-const SIDE_WIDTH := 232.0
+const SIDE_WIDTH := 184.0
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const GUILD_RELIC_FEEDBACK := {
@@ -603,6 +603,9 @@ func _build_top_bar() -> void:
 	restart.pressed.connect(_start_fight)
 	lab_controls.add_child(restart)
 
+# The board piece (Bell, Crucible, Orrery or Chrysalis) is drawn at this scale in the side panel.
+const PIECE_SCALE := 0.66
+
 # Relics, then counters that only some characters or oaths use.
 func _build_side_panel() -> void:
 	relic_row = HFlowContainer.new()
@@ -653,6 +656,55 @@ func _build_side_panel() -> void:
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(event_label)
+	_compact_side_panel(stack)
+
+# Keeps the side panel small: each board piece sits scaled down in a holder of
+# its scaled size (its tooltip and clicks still work), the counters use a
+# slightly smaller type, long button names are cut short with their tooltip
+# intact, and the panel shrinks back whenever a counter hides.
+func _compact_side_panel(stack: VBoxContainer) -> void:
+	stack.add_theme_constant_override("separation", 4)
+	for key in board_pieces:
+		var piece: Control = board_pieces[key]
+		var holder := Control.new()
+		holder.name = piece.name + "Holder"
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.custom_minimum_size = piece.custom_minimum_size * PIECE_SCALE
+		holder.visible = piece.visible
+		stack.add_child(holder)
+		stack.move_child(holder, piece.get_index())
+		piece.reparent(holder, false)
+		piece.scale = Vector2.ONE * PIECE_SCALE
+		# Pieces scale about their own centre, so centre each one in its holder.
+		var centre := func(): piece.position = (holder.size - piece.size) * 0.5
+		holder.resized.connect(centre)
+		piece.resized.connect(centre)
+		centre.call()
+		piece.visibility_changed.connect(func(): holder.visible = piece.visible)
+		if piece.tooltip_text.is_empty():
+			piece.tooltip_text = {"bell": bell_label.tooltip_text, "crucible": CRUCIBLE_HELP,
+				"orrery": ORRERY_HELP, "chrysalis": CHRYSALIS_HELP}.get(key, "")
+	for counter in [heat_label, follow_label, bell_label, crucible_label, chrysalis_label]:
+		counter.label_settings.font_size = mini(counter.label_settings.font_size, 17)
+	for counter in [omen_label, oath_label, orrery_label]:
+		counter.label_settings.font_size = mini(counter.label_settings.font_size, 15)
+	for button in [fuse_button, orrery_reach, orrery_reorder, orrery_eclipse]:
+		_fit_panel_button(button)
+	# The Chrysalis makes its Wrap and Hatch buttons on every render.
+	chrysalis_row.child_entered_tree.connect(func(node: Node):
+		if node is Button:
+			_fit_panel_button(node))
+	for row in [orrery_row, chrysalis_row]:
+		row.add_theme_constant_override("v_separation", 3)
+	hero_panel.minimum_size_changed.connect(hero_panel.reset_size, CONNECT_DEFERRED)
+
+# One button per row in the side panel; a long name is cut short and its tooltip explains it.
+func _fit_panel_button(button: Button) -> void:
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_theme_font_size_override("font_size", 14)
+	button.custom_minimum_size = Vector2(SIDE_WIDTH - 40.0, 32)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _build_corners() -> void:
 	orb = Control.new()
@@ -666,7 +718,8 @@ func _build_corners() -> void:
 	orb_shade.shader = OrbShader
 	core.material = orb_shade
 	orb.add_child(core)
-	energy_label = Style.label("", "number", 40, Style.INK, 10)
+	orb.pivot_offset = orb.size * 0.5
+	energy_label = Style.label("", "number", 54, Style.INK, 13)
 	energy_label.size = orb.size
 	energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	energy_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -678,6 +731,7 @@ func _build_corners() -> void:
 	for pile in [["draw", "Draw pile", Color("#2d4a55")], ["discard", "Discard pile", Color("#5a3a2a")],
 			["exhaust", "Exhausted cards", Color("#4a3a5e")], ["powers", "Powers in play", Color("#6a5320")]]:
 		var button := IconButton.make(_draw_pile_icon.bind(pile[0], pile[2]), Vector2(84, 84), pile[1])
+		button.pivot_offset = button.size * 0.5
 		button.pressed.connect(_show_pile.bind(pile[0]))
 		pile_buttons[pile[0]] = button
 		add_child(button)
@@ -688,17 +742,40 @@ func _build_corners() -> void:
 	end_button.pressed.connect(_end_turn)
 	add_child(end_button)
 
+const PILE_NOTES := {
+	"draw": "Draw pile: %d cards.\nYou draw your next cards from here. Click to see them.",
+	"discard": "Discard pile: %d cards.\nPlayed and discarded cards go here. Click to see them.",
+	"exhaust": "Exhausted cards: %d.\nRemoved from play for the rest of this fight. Click to see them.",
+	"powers": "Powers in play: %d.\nThey stay in effect for the rest of this fight. Click to see them."}
+
+# A small bounce and glow when a counter changes.
+func _pulse(node: Control, tint := Color(1.35, 1.28, 1.12)) -> void:
+	if reduced_motion.button_pressed or not is_instance_valid(node) or not node.is_inside_tree():
+		return
+	if node.has_meta("pulse") and node.get_meta("pulse") is Tween and node.get_meta("pulse").is_valid():
+		node.get_meta("pulse").kill()
+	node.pivot_offset = node.size * 0.5
+	node.scale = Vector2.ONE * 1.16
+	node.modulate = tint
+	var pulse := node.create_tween().set_parallel()
+	pulse.tween_property(node, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pulse.tween_property(node, "modulate", Color.WHITE, 0.4).set_trans(Tween.TRANS_QUAD)
+	node.set_meta("pulse", pulse)
+
 func _draw_pile_icon(canvas: Control, center: Vector2, pile: String, tint: Color) -> void:
 	Icons.deck(canvas, center + Vector2(-4, -4), 66, tint)
 	var amount: int = combat.get("piles", {}).get(pile, []).size()
-	var at := center + Vector2(20, 22)
-	canvas.draw_circle(at, 16, Color("#140d0a"))
-	canvas.draw_circle(at, 14, tint.lightened(0.12))
-	canvas.draw_arc(at, 14, 0, TAU, 28, Color("#c79a52"), 2.0, true)
+	# A large count in a ringed badge, readable at a glance from across the table.
+	var at := center + Vector2(20, 20)
+	canvas.draw_circle(at, 22, Color("#140d0a"))
+	canvas.draw_circle(at, 19.5, tint.lightened(0.18))
+	canvas.draw_arc(at, 19.5, 0, TAU, 32, Color("#e0b46a"), 2.5, true)
 	var font := Style.font("number")
-	var wide := font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	canvas.draw_string_outline(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Style.OUTLINE)
-	canvas.draw_string(font, at + Vector2(-wide * 0.5, 6.5), str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Style.INK)
+	var text_size := 25 if amount < 100 else 19
+	var wide := font.get_string_size(str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
+	var base := at + Vector2(-wide * 0.5, text_size * 0.36)
+	canvas.draw_string_outline(font, base, str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 7, Style.OUTLINE)
+	canvas.draw_string(font, base, str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, Style.INK)
 
 func _build_outcome() -> void:
 	outcome = _layer()
@@ -752,6 +829,19 @@ func _place_hud() -> void:
 	end_button.position = Vector2(wide - 196, low - 196)
 	hand_row.draw_from = pile_buttons.draw.position + Vector2(42, 42)
 	hand_row.discard_to = pile_buttons.discard.position + Vector2(42, 42)
+	hand_row.exhaust_to = pile_buttons.exhaust.position + Vector2(42, 42)
+	# Counters pulse when they change, and their notes say what each pile is.
+	for pile in pile_buttons:
+		var amount: int = combat.get("piles", {}).get(pile, []).size()
+		var counter: Control = pile_buttons[pile]
+		if counter.get_meta("shown", amount) != amount:
+			_pulse(counter)
+		counter.set_meta("shown", amount)
+		counter.tooltip_text = PILE_NOTES[pile] % amount
+		counter.accessibility_name = counter.tooltip_text
+	if orb.get_meta("shown", energy_label.text) != energy_label.text:
+		_pulse(orb)
+	orb.set_meta("shown", energy_label.text)
 	var fitted := FanHand.CARD_SCALE * clampf(low / 900.0, 0.70, 1.0)
 	if not is_equal_approx(fitted, hand_row.rest_scale):
 		hand_row.rest_scale = fitted
@@ -1624,14 +1714,24 @@ func _intent_mark(enemy: Dictionary) -> Array:
 			return ["defend", str(intent.guard)]
 		var hits: int = intent.get("hits", 1)
 		var blow := int(intent.amount) * hits
-		return ["heavy" if blow >= 14 else "attack", "%d×%d" % [intent.amount, hits] if hits > 1 else str(intent.amount)]
+		var strike := "heavy" if blow >= 14 else "attack"
+		# A blow that also burns or feeds the attacker shows the second effect in the icon's corner.
+		if intent.kind == "hot_rivet":
+			strike += "+debuff"
+		elif intent.kind == "leech":
+			strike += "+buff"
+		return [strike, "%d×%d" % [intent.amount, hits] if hits > 1 else str(intent.amount)]
 	match intent.kind:
-		"block", "brace", "pour_mantle", "ward_ally", "refire", "draft_guard":
+		"pour_mantle":
+			return ["defend+buff", str(intent.amount)]
+		"block", "brace", "ward_ally", "refire", "draft_guard":
 			return ["defend", str(intent.amount)]
 		"pilfer":
 			return ["debuff", str(intent.taken) if intent.taken > 0 else ""]
-		"strength", "muster":
-			return ["buff", str(intent.amount) if intent.kind == "strength" else ""]
+		"strength":
+			return ["buff", str(intent.amount)]
+		"muster":
+			return ["buff+defend", str(intent.amount)]
 		"fuse":
 			return ["bomb", str(intent.blast)]
 		"recover":
@@ -1640,6 +1740,13 @@ func _intent_mark(enemy: Dictionary) -> Array:
 			return ["debuff", str(intent.amount)]
 	return ["unknown", str(intent.get("amount", ""))]
 
+## Health and Block each plate shows while a command's blows are still landing,
+## by fighter index (-1 is the hero). Empty when nothing is in flight.
+var fighter_holds := {}
+## The health and Block each plate showed before the latest render, and now.
+var fighter_before := {}
+var fighter_seen := {}
+
 func _fill_plate(plate, fighter: Dictionary, index: int) -> void:
 	plate.title = fighter.name
 	plate.hp = fighter.hp
@@ -1647,6 +1754,12 @@ func _fill_plate(plate, fighter: Dictionary, index: int) -> void:
 	plate.block = fighter.block
 	plate.statuses = fighter.status
 	plate.still = reduced_motion.button_pressed
+	var now := {"hp": int(fighter.hp), "block": int(fighter.block)}
+	fighter_before[index] = fighter_seen.get(index, now)
+	fighter_seen[index] = now
+	var hold: Dictionary = fighter_holds.get(index, {})
+	plate.held_hp = int(hold.get("hp", -1))
+	plate.held_block = int(hold.get("block", -1))
 	plate.ghost = float(shown_hp.get(index, fighter.hp))
 	if plate.is_inside_tree():
 		plate.settle()
@@ -1770,6 +1883,7 @@ func _intent_panel(enemy: Dictionary, intent_text: String, index: int, predicted
 	panel.intent_icon = mark[0]
 	panel.intent_value = mark[1]
 	panel.intent_name = intent_text.get_slice("\n", 0).get_slice("  ·  ", 0).get_slice(":", 0)
+	panel.intent_tip = "%s\nNext move: %s" % [enemy.name, intent_text] if not mark[0].is_empty() else ""
 	panel.targeting = selected_uid >= 0 or selected_potion_slot >= 0
 	panel.forecast = mini(predicted_damage, enemy.hp)
 	var extra := intent_text.find("\nYour hit  ·  ")
@@ -1787,13 +1901,28 @@ func _render_hand(current: Dictionary) -> void:
 	var focused_uid: int = previous_focus.get_meta("card_uid", -1) if is_instance_valid(previous_focus) else -1
 	var places: Dictionary = hand_row.remember()
 	var staying: Array = current.hand.map(func(card): return card.uid)
+	hand_row.reduce_motion = reduced_motion.button_pressed
 	for old in hand_row.cards():
 		var uid: int = old.get_meta("card_uid", -1)
 		if not uid in staying and current.result == null:
-			hand_row.send_away(old, uid == leaving_uid, combat.piles.exhaust.any(func(item): return item.uid == uid))
+			# Each card that left flies to the pile it went to; a played one first heads for its target.
+			var goes := "discard"
+			for pile in ["exhaust", "powers", "draw"]:
+				if combat.piles.get(pile, []).any(func(item): return item is Dictionary and item.get("uid", -1) == uid):
+					goes = {"exhaust": "exhaust", "powers": "power", "draw": "draw"}[pile]
+					break
+			var aim := Vector2(-1, -1)
+			var commands: Array = combat.get("commands", [])
+			if uid == leaving_uid and not commands.is_empty() and commands[-1].get("uid", -1) == uid:
+				var picked: Variant = commands[-1].get("target", -1)
+				var target: int = int(picked) if (picked is int or picked is float) else -1
+				if target >= 0 and target < stage.opponents.size():
+					var anchor: Dictionary = stage.actor_anchor(target)
+					if not anchor.is_empty():
+						aim = (anchor.foot + anchor.head) * 0.5
+			hand_row.send_away(old, uid == leaving_uid, goes, aim)
 		hand_row.remove_child(old)
 		old.queue_free()
-	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
 		# Blood Price (a boss relic) lets a card short of Energy be played for HP.
 		var playable: bool = not card.get("unplayable", false) and (card.cost <= current.energy or card.has("blood_price")) \
@@ -1849,6 +1978,9 @@ func _render_hand(current: Dictionary) -> void:
 		button.card_scale = hand_row.rest_scale
 		button.moves_itself = false
 		button.glows = true
+		button.short_of_energy = not playable and current.result == null and not fusing and not wrapping \
+			and not card.get("unplayable", false) and not card.has("blood_price") \
+			and (card.cost > current.energy or (card.get("x", false) and int(card.times) <= 0))
 		button.set_meta("card_uid", card.uid)
 		if not places.has(card.uid):
 			button.set_meta("arriving", true)
@@ -1967,6 +2099,7 @@ func _render_hand(current: Dictionary) -> void:
 			elif card.cost > current.energy:
 				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
+		button.refused.connect(_card_refused.bind(button, card))
 		button.set_drag_forwarding(_drag_card.bind(button, card), Callable(), Callable())
 		hand_row.add_child(button)
 		for change in [button.mouse_entered, button.mouse_exited, button.focus_entered, button.focus_exited]:
@@ -1979,6 +2112,19 @@ func _render_hand(current: Dictionary) -> void:
 func _arrange_hand() -> void:
 	if is_inside_tree() and not is_queued_for_deletion():
 		hand_row.arrange()
+
+# A card that cannot be played shakes and says why, rather than failing silently.
+func _card_refused(button: Control, card: Dictionary) -> void:
+	if busy or combat.is_empty() or combat.result != null or not is_instance_valid(button):
+		return
+	var short: bool = button.short_of_energy
+	button.refuse(short)
+	if short:
+		message_label.text = "Not enough Energy: %s needs at least %d." % [card.name, int(card.cost) + 1] if card.get("x", false) \
+			else "Not enough Energy: %s costs %d." % [card.name, card.cost]
+		_pulse(orb, Color(1.6, 0.55, 0.5))
+	elif card.get("unplayable", false):
+		message_label.text = "%s cannot be played." % card.name
 
 func _applies_status(effects: Array, status: String) -> bool:
 	for effect in effects:
@@ -2173,25 +2319,68 @@ Defeat the %s first and it strikes for %d." % [
 		value += " × %d" % intent.hits
 	return value
 
+const CombatPopups = preload("res://scripts/ui/combat_popups.gd")
+## The stage's own plain hit numbers, which the floating numbers replace.
+var stage_number_pattern := RegEx.create_from_string("^([0-9]+( BLOCK| POISON| SCORCH)?|−[0-9]+ BLOCK|\\+[0-9]+ (Block|Strength))$")
+## Floating numbers over the fighters, made with the first command.
+var popups: Control
+
+# Each blow lands on screen when the stage shows it: the number pops, the plate
+# flashes and jolts and its bar steps down, and a big hit shakes the camera.
+# Block, healing and statuses pop at the beat they happen. Other events tint
+# the plate they belong to at once.
 func _animate_feedback(events: Array) -> void:
 	if feedback_tween != null and feedback_tween.is_valid():
 		feedback_tween.kill()
 	hero_plate.modulate = Color.WHITE
-	if reduced_motion.button_pressed:
-		return
+	_ensure_feedback_layer()
+	var still: bool = reduced_motion.button_pressed
+	popups.reduce_motion = still
+	_release_holds()
+	var beats: Array = []
+	var packets := 0
+	var lead := 0.0
+	var order := 0
+	for event in events:
+		var at: float = order * 0.07 if still else packets * Stage.HIT_SPACING + lead
+		match event.kind:
+			"damage", "strip_block":
+				if not still:
+					at += Stage.IMPACT_TIME
+					_hold(int(event.target))
+				beats.append([at, _land_hit.bind(event)])
+				packets += 1
+				order += 1
+			"guard_break":
+				if not still:
+					beats.append([maxf(0.0, at - Stage.HIT_SPACING) + Stage.IMPACT_TIME + 0.03, _flash_guard_break.bind(int(event.target))])
+			"block", "heal", "status":
+				if int(event.get("amount", 0)) != 0 and _fighter_index(str(event.get("actor", ""))) > -2:
+					beats.append([at, _show_gain.bind(event)])
+					order += 1
+			"pilfer":
+				if int(event.get("amount", 0)) > 0:
+					lead = Stage.PILFER_LEAD
+			"turn":
+				# The hero's Block resets as a turn starts, so the hero's plate shows the real values from here.
+				if not still and fighter_holds.has(-1):
+					beats.append([at + 0.4, _release_hold.bind(-1)])
+	if not fighter_holds.is_empty():
+		var last := 0.0
+		for beat in beats:
+			last = maxf(last, beat[0])
+		beats.append([last + 0.05, _release_holds])
+	for index in fighter_holds:
+		var plate = _plate_of(index)
+		if plate != null:
+			_apply_hold(plate, index)
 	var tints := {}
 	for event in events:
+		if still:
+			continue
 		var panel: Control
 		var tint := Color("#ffc0ab")
-		if event.kind == "damage":
-			panel = hero_plate if event.target == -1 else enemy_row.get_child(event.target)
-			if event.amount == 0:
-				tint = Color("#b3d9f5")
-		elif event.kind == "guard_break":
-			panel = enemy_row.get_child(event.target)
-			tint = Color("#ffffff") * 1.25
-			tint.a = 1.0
-		elif event.kind == "siphon" and event.amount > 0:
+		if event.kind == "siphon" and event.amount > 0:
 			panel = hero_plate
 			tint = Color("#d9aeff")
 		elif event.kind == "quench" and event.amount > 0:
@@ -2250,12 +2439,153 @@ func _animate_feedback(events: Array) -> void:
 		else:
 			continue
 		tints[panel] = tint
-	if tints.is_empty():
+	if tints.is_empty() and beats.is_empty():
 		return
 	feedback_tween = create_tween().set_parallel()
 	for panel in tints:
 		panel.modulate = tints[panel]
 		feedback_tween.tween_property(panel, "modulate", Color.WHITE, 0.22)
+	for beat in beats:
+		feedback_tween.tween_callback(beat[1]).set_delay(beat[0])
+
+func _ensure_feedback_layer() -> void:
+	if popups != null:
+		return
+	popups = CombatPopups.new()
+	add_child(popups)
+	if stage.effects != null:
+		stage.effects.child_entered_tree.connect(_watch_stage_effect)
+
+func _watch_stage_effect(node: Node) -> void:
+	if not node.child_entered_tree.is_connected(_mute_stage_number):
+		node.child_entered_tree.connect(_mute_stage_number)
+
+# Hides a stage caption that only repeats a number the floating numbers already
+# show. Captions with more to say, like a broken guard or Glaze, stay.
+func _mute_stage_number(node: Node) -> void:
+	var caption := node as Label3D
+	if caption == null:
+		return
+	var effect := caption.get_parent() as Node3D
+	var hero_heal := caption.text.begins_with("+") and caption.text.ends_with(" HP") and effect != null \
+		and is_instance_valid(stage.hero) and effect.position.distance_to(stage.hero.position) < 0.01
+	if hero_heal or stage_number_pattern.search(caption.text) != null:
+		caption.visible = false
+		caption.modulate.a = 0.0
+
+# The fighter an event names: -1 for the hero, an enemy index, or -2 if none.
+func _fighter_index(actor_name: String) -> int:
+	if combat.is_empty():
+		return -2
+	if actor_name == str(combat.player.name):
+		return -1
+	var found := -2
+	for index in range(combat.enemies.size()):
+		if str(combat.enemies[index].name) == actor_name:
+			if int(combat.enemies[index].hp) > 0:
+				return index
+			if found == -2:
+				found = index
+	return found
+
+func _plate_of(index: int):
+	if index == -1:
+		return hero_plate
+	if index >= 0 and index < enemy_row.get_child_count():
+		return enemy_row.get_child(index)
+	return null
+
+# A point on a fighter's figure, `height` of the way from the feet to the head.
+func _fighter_point(index: int, height: float) -> Vector2:
+	if index < stage.opponents.size():
+		var anchor: Dictionary = stage.actor_anchor(index)
+		if not anchor.is_empty():
+			return anchor.foot.lerp(anchor.head, height)
+	var plate = _plate_of(index)
+	return plate.position + Vector2(plate.size.x * 0.5, -60.0) if plate != null else size * 0.5
+
+# Keeps a fighter's plate showing its health and Block from before this command
+# until each blow lands on screen.
+func _hold(index: int) -> void:
+	if fighter_holds.has(index) or not fighter_before.has(index):
+		return
+	fighter_holds[index] = fighter_before[index].duplicate()
+
+func _apply_hold(plate, index: int) -> void:
+	var hold: Dictionary = fighter_holds.get(index, {})
+	plate.held_hp = int(hold.get("hp", -1))
+	plate.held_block = int(hold.get("block", -1))
+	plate.settle()
+
+func _release_holds() -> void:
+	for index in fighter_holds.keys():
+		_release_hold(index)
+
+func _release_hold(index: int) -> void:
+	fighter_holds.erase(index)
+	var plate = _plate_of(index)
+	if plate != null:
+		_apply_hold(plate, index)
+
+func _land_hit(event: Dictionary) -> void:
+	var index := int(event.target)
+	var stripped: bool = event.kind == "strip_block"
+	var loss := 0 if stripped else int(event.amount)
+	var absorbed := int(event.amount) if stripped else int(event.get("absorbed", 0))
+	if fighter_holds.has(index):
+		var hold: Dictionary = fighter_holds[index]
+		hold.hp = maxi(0, int(hold.hp) - loss)
+		hold.block = maxi(0, int(hold.block) - absorbed)
+	var plate = _plate_of(index)
+	if plate != null:
+		_apply_hold(plate, index)
+		if loss > 0 or absorbed > 0:
+			plate.hit(loss == 0, clampf(loss / 20.0, 0.0, 1.0), -1.0 if index < 0 else 1.0)
+	var at := _fighter_point(index, 0.6)
+	var crowd := "hit %d" % index
+	var burn := str(event.get("status", ""))
+	if loss > 0:
+		var kind := burn if burn in ["poison", "scorch"] else "damage"
+		popups.pop(at, kind, str(loss), clampf(0.85 + loss / 40.0, 0.85, 1.5), "", "", crowd)
+	if absorbed > 0:
+		var soaked := "−%d" % absorbed if stripped else str(absorbed)
+		if loss > 0:
+			popups.pop(at + Vector2(-46, 34), "blocked", soaked, 0.6, "shield")
+		else:
+			popups.pop(at, "blocked", soaked, 0.85, "shield", "", crowd)
+	if loss >= 8 and not reduced_motion.button_pressed:
+		stage.shake(minf(0.55, 0.14 + loss / 40.0 + (0.08 if index < 0 else 0.0)))
+
+func _flash_guard_break(index: int) -> void:
+	var plate = _plate_of(index)
+	if plate != null:
+		plate.hit(false, 1.0)
+
+# A Block gain, heal or status pops over the fighter it happened to.
+func _show_gain(event: Dictionary) -> void:
+	var index := _fighter_index(str(event.actor))
+	if index < -1:
+		return
+	var amount := int(event.amount)
+	if fighter_holds.has(index) and event.kind != "status":
+		var hold: Dictionary = fighter_holds[index]
+		if event.kind == "block":
+			hold.block = int(hold.block) + amount
+		else:
+			hold.hp = int(hold.hp) + amount
+		var plate = _plate_of(index)
+		if plate != null:
+			_apply_hold(plate, index)
+	match event.kind:
+		"block":
+			popups.pop(_fighter_point(index, 0.34) + Vector2(-34, 0), "block", "+%d" % amount, 0.78, "shield", "", "gain %d" % index)
+		"heal":
+			popups.pop(_fighter_point(index, 0.5) + Vector2(30, 0), "heal", "+%d" % amount, 0.9, "", "", "gain %d" % index)
+		"status":
+			var key := str(event.key)
+			var tone := StatusBadges.tone_for(key, amount)
+			var named: String = STATUS_NAMES.get(key, key.capitalize())
+			popups.pop(_fighter_point(index, 0.86), "status", "%+d %s" % [amount, named], 0.56, key, tone, "status %d" % index)
 
 func _status_text(statuses: Dictionary) -> String:
 	var parts: Array[String] = []
@@ -2920,17 +3250,20 @@ func _stage_input(event: InputEvent) -> void:
 func _drag_card(_point: Vector2, button: Button, card: Dictionary) -> Variant:
 	if busy or button.disabled:
 		return null
-	var preview := Control.new()
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var preview: Control
 	if card.target:
+		# A targeted card stays lifted in hand while the arrow aims from it.
 		dragged_uid = card.uid
+		preview = Control.new()
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hand_row.hold(button)
 	else:
+		# Any other card is picked up and follows the pointer.
 		var copy := CombatCard.new()
 		copy.configure(card, button.effect_lines, true, true, true, button.ready_keyword)
-		copy.card_scale = 0.7
+		copy.card_scale = hand_row.rest_scale * 1.12
 		copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		copy.position = -CombatCard.NATIVE * 0.35
-		preview.add_child(copy)
+		preview = hand_row.carry(button, copy)
 	button.set_drag_preview(preview)
 	stage.set_targeting(card.target)
 	return {"uid": card.uid, "needs_target": card.target}

@@ -26,6 +26,8 @@ const CardBrowser = preload("res://scripts/ui/card_browser.gd")
 const IconButton = preload("res://scripts/ui/icon_button.gd")
 const RelicIcon = preload("res://scripts/ui/relic_icon.gd")
 const PotionArt = preload("res://scripts/ui/potion_art.gd")
+const OfferCard = preload("res://scripts/ui/offer_card.gd")
+const Backdrop = preload("res://scripts/ui/backdrop.gd")
 const BAR_HEIGHT := 52.0
 const DETAIL_WIDTH := 392.0
 const TITLE_SCENE := "res://scenes/title_screen.tscn"
@@ -34,6 +36,12 @@ const ROOM_LABELS := {
 	"event": "Event", "treasure": "Treasure", "boss": "Boss"
 }
 const GOLD := Color("#edcf9b")
+## The frame of a relic, potion or service for sale, above its price.
+const WARE := Vector2(184, 138)
+## A rule across the offers is this much narrower than the list it divides.
+const RULE_SLACK := 40.0
+## How long the screen takes to come back out of the dark between rooms.
+const PHASE_FADE := 0.26
 
 var run
 var map_layout: Control
@@ -106,6 +114,16 @@ var hover_heard := ""
 # The room chosen while the run's opening gift is still open. The gift comes first, then the room.
 var gift_room := ""
 var gift_taken := false
+# Dims the room behind an open dialog.
+var dialog_shade: ColorRect
+# The dark that a change of room fades out of, above the fight as well.
+var curtain_layer: CanvasLayer
+var curtain: ColorRect
+var curtain_fade: Tween
+# The part of the run the screen last showed, so only a change fades.
+var shown_phase := ""
+# Reward and shop offers are laid out in rows when these are set.
+var reward_strip: HBoxContainer
 # Set by the title screen: "new" clears the saved run before starting.
 static var launch := ""
 
@@ -179,13 +197,63 @@ func _build_screen() -> void:
 			if run != null:
 				_render_route())
 	pause_menu = PauseMenu.new()
+	pause_menu.settings_path = settings_path
 	add_child(pause_menu)
 	pause_menu.settings_requested.connect(settings_dialog.open)
 	pause_menu.restart_requested.connect(restart_run)
 	pause_menu.title_requested.connect(quit_to_title)
 	pause_menu.quit_requested.connect(func(): get_tree().quit())
 	_build_dialogs()
+	_build_curtain()
 	resized.connect(_place_detail)
+
+# Open dialogs dim the screen behind them, and a change of room fades through
+# a short dark instead of cutting.
+func _build_curtain() -> void:
+	dialog_shade = Backdrop.new()
+	dialog_shade.z_index = 70
+	dialog_shade.hide()
+	add_child(dialog_shade)
+	for dialog in [history_dialog, potion_dialog, removal_dialog]:
+		dialog.visibility_changed.connect(_sync_dialog_shade)
+	curtain_layer = CanvasLayer.new()
+	curtain_layer.layer = 30
+	add_child(curtain_layer)
+	curtain = ColorRect.new()
+	curtain.color = Color(0.01, 0.01, 0.02)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	curtain.hide()
+	curtain_layer.add_child(curtain)
+
+func _sync_dialog_shade() -> void:
+	var open := [history_dialog, potion_dialog, removal_dialog].any(func(dialog): return dialog.visible)
+	if open and not dialog_shade.visible:
+		dialog_shade.fade_in(route_board.still)
+	elif not open:
+		dialog_shade.hide()
+
+# Called whenever the screen shows the run. Entering a room, a fight, the
+# rewards or the route again comes up out of a brief dark. Reduced motion cuts.
+func _phase_shift() -> void:
+	if run == null or curtain == null:
+		return
+	var phase := "combat" if is_instance_valid(battle) else str(run.state.phase)
+	if phase == shown_phase:
+		return
+	var opening := shown_phase.is_empty()
+	shown_phase = phase
+	if curtain_fade != null and curtain_fade.is_valid():
+		curtain_fade.kill()
+	if opening or route_board.still or not is_inside_tree():
+		curtain.hide()
+		return
+	curtain.show()
+	curtain.modulate.a = 1.0
+	curtain_fade = create_tween()
+	curtain_fade.tween_interval(0.05)
+	curtain_fade.tween_property(curtain, "modulate:a", 0.0, PHASE_FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	curtain_fade.tween_callback(curtain.hide)
 
 # Health, gold, potions and the deck stay in one strip along the top.
 func _build_bar() -> void:
@@ -280,6 +348,14 @@ func _build_detail() -> void:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
+	# Room above and below the offers, so a card that rises under the pointer
+	# is not cut off at the top of the list.
+	scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	reward_strip = HBoxContainer.new()
+	reward_strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	reward_strip.add_theme_constant_override("separation", 14)
+	reward_strip.hide()
+	room_panel.add_child(reward_strip)
 	room_panel.add_child(scroll)
 	room_actions = HFlowContainer.new()
 	room_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -416,14 +492,17 @@ func _build_dialogs() -> void:
 	removal_list.custom_minimum_size = Vector2(310, 470)
 	removal_list.add_theme_font_size_override("font_size", 18)
 	removal_list.item_selected.connect(_preview_selection)
+	# Pointing at a name shows its card, or its card before and after an upgrade.
+	removal_list.gui_input.connect(_hover_selection)
+	removal_list.mouse_exited.connect(_show_selection_cards.bind(-1))
 	picker_body.add_child(removal_list)
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 12)
 	picker_body.add_child(side)
 	removal_cards = HBoxContainer.new()
 	removal_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	removal_cards.custom_minimum_size = Vector2(450, 290)
-	removal_cards.add_theme_constant_override("separation", 22)
+	removal_cards.custom_minimum_size = Vector2(470, 290)
+	removal_cards.add_theme_constant_override("separation", 12)
 	side.add_child(removal_cards)
 	removal_preview = RichTextLabel.new()
 	removal_preview.custom_minimum_size = Vector2(450, 168)
@@ -443,13 +522,17 @@ func _place_detail() -> void:
 		# Before the first room the panel also holds the run's choices. In a
 		# short window the smaller notes make way for them.
 		var roomy := low >= 800.0 or not setup.visible
-		oath_note.visible = roomy
+		oath_note.visible = roomy and setup.visible
 		route_guide.brief = not roomy
 		route_guide.keys.visible = roomy and route_guide.legend.visible
 		route_guide.custom_minimum_size.y = 178 if roomy else 140
 		detail.size = Vector2(DETAIL_WIDTH, low - 24.0)
 		return
 	var wide := minf(1120.0, size.x - 48.0)
+	# Rules across the offers follow the panel's width before it is measured.
+	for rule in room_actions.get_children():
+		if rule.has_meta("rule"):
+			rule.custom_minimum_size.x = maxf(160.0, wide - 60.0 - RULE_SLACK)
 	var tall := low - 34.0
 	var top := BAR_HEIGHT + 17.0
 	# Relics stand in the space beside the panel, or in a row above it.
@@ -662,7 +745,10 @@ func _render() -> void:
 		relic_row.add_child(relic_mark)
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[character_picker.selected]).description
-	setup.visible = can_reset and gift_room.is_empty()
+	# The run's choices show only while a run is being set up: on the route
+	# before the first room, and once a run has ended. Inside a run, in a room
+	# or on its route, the panel keeps to the act, a hint and the legend.
+	setup.visible = setup_shown()
 	for face in face_buttons:
 		face.queue_redraw()
 	seed_input.editable = can_reset
@@ -678,6 +764,17 @@ func _render() -> void:
 	_place_detail()
 	_place_detail.call_deferred()
 	Music.request(music_context())
+	_phase_shift()
+
+## Whether the new-run choices (character, oath, seed and the demo links) are
+## on screen: before the first room of a fresh run, or after a run has ended.
+func setup_shown() -> bool:
+	if run == null:
+		return true
+	var state: Dictionary = run.state
+	if state.result != null:
+		return true
+	return _on_route() and state.act == 0 and state.visited.is_empty()
 
 func _render_route() -> void:
 	var names := {}
@@ -693,7 +790,7 @@ func _render_route() -> void:
 	picture.texture = null if on_route else _room_picture()
 	for words in [phase_heading, room_description, room_message]:
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on_route else HORIZONTAL_ALIGNMENT_CENTER
-	oath_note.visible = on_route or run.state.result != null
+	oath_note.visible = setup_shown()
 	_place_detail()
 	route_guide.visible = on_route
 	room_actions.get_parent().visible = not route_guide.visible
@@ -745,6 +842,7 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	map_layout.hide()
 	add_child(battle)
 	Music.request(music_context())
+	_phase_shift()
 
 # The music for what the screen shows: the fight, the merchant, the rest site,
 # the event, the route of the current act, or the end of the run.
@@ -840,11 +938,137 @@ func _dress(button: Button, value: String, art: Callable) -> void:
 		tall = maxf(tall, 76.0)
 	button.custom_minimum_size = Vector2(wide, tall)
 
-# A real card to press, with an optional price or note beneath it.
-func _card_offer(id: String, upgraded: bool, callback: Callable, tooltip := "", note := "", available := true) -> Button:
-	var button := CombatCard.new()
+# One thing a fight already paid, shown above the reward offers.
+func _spoil(paint: Callable, heading: String, note: String, tooltip := "") -> void:
+	var chip := PanelContainer.new()
+	chip.theme_type_variation = "BarPanel"
+	chip.tooltip_text = tooltip
+	reward_strip.add_child(chip)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	chip.add_child(row)
+	var mark := IconButton.make(paint, Vector2(44, 44), "")
+	mark.focus_mode = Control.FOCUS_NONE
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mark)
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	words.add_child(Style.label(heading, "title", 19, Style.GOLD, 5))
+	words.add_child(_label(note, 14, Color("#c9bfa8")))
+	row.add_child(words)
+	var tick := Style.label("✓", "number", 22, Style.UP, 5)
+	tick.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(tick)
+	reward_strip.show()
+
+# A rule across the offers that starts a new group, with an optional caption.
+func _divider(caption := "") -> Control:
+	var rule := Control.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# As wide as the list, so the rule always takes a line of its own.
+	rule.custom_minimum_size = Vector2(maxf(160.0, minf(1120.0, size.x - 48.0) - 60.0 - RULE_SLACK), 30 if not caption.is_empty() else 22)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.set_meta("rule", true)
+	rule.draw.connect(func():
+		var middle := rule.size.y * 0.5
+		var line := Color(Style.GOLD, 0.35)
+		if caption.is_empty():
+			rule.draw_line(Vector2(rule.size.x * 0.2, middle), Vector2(rule.size.x * 0.8, middle), line, 1.5, true)
+			return
+		var font := Style.font("title")
+		var wide := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		var left := (rule.size.x - wide) * 0.5
+		rule.draw_line(Vector2(0, middle), Vector2(left - 14, middle), line, 1.5, true)
+		rule.draw_line(Vector2(left + wide + 14, middle), Vector2(rule.size.x, middle), line, 1.5, true)
+		rule.draw_string_outline(font, Vector2(left, middle + 6), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Style.OUTLINE)
+		rule.draw_string(font, Vector2(left, middle + 6), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#e2c48e")))
+	room_actions.add_child(rule)
+	return rule
+
+# Tiles narrow when a merchant has many wares, so they share one row and Leave stays in view.
+func _ware_width() -> float:
+	var offers: Dictionary = run.state.offers
+	var count: int = offers.potions.size() + offers.get("relics", [offers.get("relic")]).size() + 1
+	var row := minf(1120.0, size.x - 48.0) - 60.0 - RULE_SLACK
+	return clampf(floorf((row + 20.0) / count - 20.0), 120.0, WARE.x)
+
+# A relic, a potion or a service for sale: a tile with its picture and name,
+# and its price beneath. The description is in the tooltip and read aloud.
+func _ware(heading: String, description: String, price: int, paint: Callable, callback: Callable, available: bool,
+		refusal := "") -> Button:
+	var wide := _ware_width()
+	var button := _button("%s  ·  %d gold\n%s" % [heading, price, description], "ChoiceButton")
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color", "font_outline_color"]:
+		button.add_theme_color_override(state, Color.TRANSPARENT)
+	button.clip_text = true
+	# The tile's own frame covers the picture and name only, so the price
+	# stands beneath it like a card's.
+	var looks := {}
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		looks[state] = button.get_theme_stylebox(state, "ChoiceButton")
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var plate := Control.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.size = Vector2(wide, WARE.y)
+	plate.draw.connect(func():
+		var look: String = {BaseButton.DRAW_PRESSED: "pressed", BaseButton.DRAW_HOVER_PRESSED: "pressed",
+			BaseButton.DRAW_HOVER: "hover", BaseButton.DRAW_DISABLED: "disabled"}.get(button.get_draw_mode(), "normal")
+		plate.draw_style_box(looks[look], Rect2(Vector2.ZERO, plate.size))
+		if button.has_focus():
+			plate.draw_style_box(looks.focus, Rect2(Vector2.ZERO, plate.size)))
+	button.add_child(plate)
+	for cue in [button.mouse_entered, button.mouse_exited, button.focus_entered, button.focus_exited, button.button_down, button.button_up]:
+		cue.connect(plate.queue_redraw)
+	button.pressed.connect(callback)
+	button.disabled = not available
+	button.tooltip_text = description + ("\n" + refusal if not refusal.is_empty() else "")
+	button.accessibility_name = "%s, %d gold. %s" % [heading, price, description]
+	button.custom_minimum_size = Vector2(wide, WARE.y)
+	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_deny_sound(button)
+	_short_of_gold(button, price)
+	room_actions.add_child(button)
+	var faded := Color(1, 1, 1, 0.5) if button.disabled else Color.WHITE
+	var mark := Control.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.position = Vector2(0, 6)
+	mark.size = Vector2(wide, 78)
+	mark.modulate = faded
+	mark.draw.connect(func(): paint.call(mark, mark.size * 0.5))
+	button.add_child(mark)
+	var name_line := Style.label(heading, "title", 17, Color("#fff3d8"), 5)
+	name_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_line.position = Vector2(10, 84)
+	name_line.size = Vector2(wide - 20, 50)
+	name_line.modulate = faded
+	button.add_child(name_line)
+	var tint := Color("#ffd98a") if available else Color("#9a92a4")
+	if run.state.gold < price:
+		tint = Style.DOWN
+	var tag := Style.label("%d gold" % price, "number", 20, tint, 7)
+	tag.name = "Tag"
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.position = Vector2(0, WARE.y + 3)
+	tag.size = Vector2(wide, 28)
+	button.add_child(tag)
+	button.custom_minimum_size.y += 32
+	return button
+
+# A real card to press, with an optional price or note beneath it. With
+# `upgrade_preview` the card shows as it is now, and turns to its upgraded face
+# while the pointer or focus rests on it. A price shows red when the purse is
+# short of it.
+func _card_offer(id: String, upgraded: bool, callback: Callable, tooltip := "", note := "", available := true,
+		upgrade_preview := false, card_size := 0.88, price := -1) -> Button:
+	var button := OfferCard.new()
 	button.configure(_card_face(id, upgraded), _card_words(id, upgraded), true, false, route_board.still)
-	button.card_scale = 0.88
+	button.card_scale = card_size
+	button.lift = 14.0
+	if upgrade_preview and not upgraded:
+		button.preview_upgrade(_card_face(id, true), _card_words(id, true))
 	button.tooltip_text = tooltip if not tooltip.is_empty() else _describe_card(id, upgraded)
 	button.pressed.connect(_click)
 	button.pressed.connect(callback)
@@ -852,12 +1076,22 @@ func _card_offer(id: String, upgraded: bool, callback: Callable, tooltip := "", 
 	button.disabled = not available
 	_deny_sound(button)
 	if not note.is_empty():
-		var tag := Style.label(note, "number", 20, Color("#ffd98a") if available else Style.DOWN, 7)
+		var tint := Color("#ffd98a") if available else Color("#9a92a4")
+		if price >= 0 and run.state.gold < price:
+			tint = Style.DOWN
+		var tag := Style.label(note, "number", 20, tint, 7)
+		tag.name = "Tag"
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.position = Vector2(0, button.custom_minimum_size.y + 3)
 		tag.size = Vector2(button.custom_minimum_size.x, 28)
 		button.add_child(tag)
 		button.custom_minimum_size.y += 32
+		if upgrade_preview:
+			button.preview_changed.connect(func(showing: bool):
+				tag.label_settings.font_color = Style.UP if showing else tint)
+	if upgrade_preview:
+		# The face itself shows the upgrade, so no tooltip covers it.
+		button.tooltip_text = ""
 	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if not available:
 		button.face.modulate = Color(0.55, 0.55, 0.6)
@@ -1017,7 +1251,7 @@ func _show_deck() -> void:
 		var first := kinds.find(a.definition.type)
 		var second := kinds.find(b.definition.type)
 		return first < second if first != second else a.definition.name < b.definition.name)
-	var counts: Array[String] = []
+	var counts: Array[String] = ["%d cards" % run.state.deck.size()]
 	for kind in kinds:
 		if type_counts.has(kind):
 			counts.append("%d %s" % [type_counts[kind], {"attack": "Attacks", "skill": "Skills", "power": "Powers", "status": "Statuses", "curse": "Curses"}[kind]])
@@ -1176,17 +1410,7 @@ func _preview_selection(index: int) -> void:
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			removal_cards.add_child(mark)
 	else:
-		var chosen: Variant = run.state.deck[slot]
-		var card_id: String = chosen if chosen is String else chosen.card
-		var versions := [chosen is Dictionary and chosen.get("upgraded", false)]
-		if removal_mode == "upgrade":
-			versions.append(true)
-		for version in versions:
-			var shown := CombatCard.new()
-			shown.configure(_card_face(card_id, version), _card_words(card_id, version), true, false, true)
-			shown.card_scale = 0.88
-			shown.focus_mode = Control.FOCUS_NONE
-			removal_cards.add_child(shown)
+		_show_selection_cards(index)
 	if removal_mode == "potion":
 		var potion: Dictionary = potions[run.state.potions[slot]]
 		removal_preview.text = "Slot %d · %s\nCombat effect · %s\nSpent here." % [slot + 1, potion.name, potion.description]
@@ -1209,6 +1433,65 @@ func _preview_selection(index: int) -> void:
 		removal_preview.text += "\n\n" + selection_summary + " on confirmation."
 	removal_preview.scroll_to_line(0)
 	removal_dialog.get_ok_button().disabled = false
+
+var hovered_choice := -1
+
+func _hover_selection(event: InputEvent) -> void:
+	if not event is InputEventMouseMotion or removal_mode in ["potion", "relic"]:
+		return
+	var index := removal_list.get_item_at_position(event.position, true)
+	if index != hovered_choice:
+		_show_selection_cards(index)
+
+# The card at this place in the list, or the selected one when `index` is -1.
+# An upgrade shows the card as it is, an arrow, and the upgraded card with
+# what changes marked in green.
+func _show_selection_cards(index: int) -> void:
+	if removal_mode in ["potion", "relic"] or run == null:
+		return
+	hovered_choice = index
+	if index < 0:
+		var picked := removal_list.get_selected_items()
+		index = picked[0] if not picked.is_empty() else -1
+	_clear(removal_cards)
+	if index < 0 or index >= removal_choices.size():
+		return
+	var chosen: Variant = run.state.deck[removal_choices[index]]
+	var card_id: String = chosen if chosen is String else chosen.card
+	var upgraded: bool = chosen is Dictionary and chosen.get("upgraded", false)
+	var shown := CombatCard.new()
+	shown.configure(_card_face(card_id, upgraded), _card_words(card_id, upgraded), true, false, true)
+	shown.card_scale = 0.88
+	shown.focus_mode = Control.FOCUS_NONE
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	removal_cards.add_child(shown)
+	if removal_mode != "upgrade" or upgraded:
+		return
+	removal_cards.add_child(upgrade_arrow())
+	var after := OfferCard.new()
+	after.configure(_card_face(card_id, false), _card_words(card_id, false), true, false, true)
+	after.preview_upgrade(_card_face(card_id, true), _card_words(card_id, true))
+	after.always_upgraded = true
+	after.card_scale = 0.88
+	after.focus_mode = Control.FOCUS_NONE
+	after.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	removal_cards.add_child(after)
+
+## A green arrow that points from a card to its upgraded face.
+static func upgrade_arrow() -> Control:
+	var arrow := Control.new()
+	arrow.custom_minimum_size = Vector2(40, 48)
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow.draw.connect(func():
+		var mid := arrow.size * 0.5
+		var shape := PackedVector2Array([mid + Vector2(-17, -6), mid + Vector2(2, -6), mid + Vector2(2, -15), mid + Vector2(18, 0),
+			mid + Vector2(2, 15), mid + Vector2(2, 6), mid + Vector2(-17, 6)])
+		var ring := shape.duplicate()
+		ring.append(shape[0])
+		arrow.draw_polyline(ring, Style.OUTLINE, 5.0, true)
+		arrow.draw_colored_polygon(shape, Style.UP))
+	return arrow
 
 func _cancel_selection() -> void:
 	removal_choices.clear()
@@ -1361,6 +1644,12 @@ func _note_text(note: Dictionary) -> String:
 
 func _render_room() -> void:
 	_clear(room_actions)
+	# Rooms that offer cards leave room above them for a card that rises.
+	var breathing := StyleBoxEmpty.new()
+	breathing.content_margin_top = 16.0 if run.state.phase in ["reward", "shop", "rest"] else 0.0
+	room_actions.get_parent().add_theme_stylebox_override("panel", breathing)
+	_clear(reward_strip)
+	reward_strip.hide()
 	var state: Dictionary = run.state
 	var offers: Dictionary = state.offers
 	var region := Campaign.act(state.act)
@@ -1368,14 +1657,19 @@ func _render_room() -> void:
 		"route" when not gift_room.is_empty():
 			_render_gift()
 		"route":
-			phase_heading.text = "Choose your route"
 			var boss: String = run.boss_name()
-			room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % boss \
-				if state.visited.is_empty() else "Choose a highlighted passage toward %s." % boss
+			if setup_shown():
+				phase_heading.text = "Choose your route"
+				room_description.text = "Start at the bottom. Follow the lit passages to reach %s." % boss
+			else:
+				# Inside a run the panel names the act and gives a short hint.
+				phase_heading.text = region.name
+				room_description.text = ("Start at the bottom and follow the lit passages to %s." if state.visited.is_empty() \
+					else "Choose a highlighted passage toward %s.") % boss
 			var boss_hint: String = run.boss_hint()
 			if not boss_hint.is_empty():
 				room_description.text += "\n\n" + boss_hint
-			if state.act == 0 and state.visited.is_empty():
+			if setup_shown():
 				room_description.text += "\n\n" + Characters.profile(run.character_id()).description
 		"reward":
 			phase_heading.text = "Combat rewards"
@@ -1384,8 +1678,16 @@ func _render_room() -> void:
 				room_description.text += "\nYou found %s." % relics[offers.relic_gained].name
 			if not offers.cards.is_empty():
 				room_description.text += " You may add one card."
+			# What the fight already paid stands in a row above the offers.
+			# An elite also leaves relics to choose from, so there the line above is enough.
+			var crowded: bool = not offers.get("relics", []).is_empty()
+			if int(offers.gold_gained) > 0 and not crowded:
+				_spoil(func(canvas, center): Icons.coin(canvas, center, 34), "+%d gold" % offers.gold_gained, "Added to your purse")
+			if offers.relic_gained != null:
+				_spoil(RelicIcon.paint.bind(offers.relic_gained, 40.0), relics[offers.relic_gained].name, "Added to your relics",
+					relics[offers.relic_gained].description)
 			for id in offers.cards:
-				_card_offer(id, id in offers.get("upgraded", []), func(): _choose(run.choose_reward.bind(id)))
+				_card_offer(id, id in offers.get("upgraded", []), func(): _choose(run.choose_reward.bind(id)), "", "", true, false, 0.84 if crowded else 1.0)
 			if not offers.get("relics", []).is_empty():
 				room_description.text += "\nThe fallen guarded %s relics. Take one." % _count_word(offers.relics.size())
 				_relic_picks(offers.relics)
@@ -1400,6 +1702,9 @@ func _render_room() -> void:
 			var continue_label := "Return to route" if state.version >= ActRun.ECONOMY_VERSION else "Skip card"
 			if not offers.get("relics", []).is_empty():
 				continue_label = "Leave the relics and return to route"
+			# Leaving stands apart from the cards, under a rule of its own.
+			if room_actions.get_child_count() > 0:
+				_divider()
 			_action(continue_label, func(): _choose(run.choose_reward.bind("skip")), "", true, Callable(), true)
 		"rest":
 			phase_heading.text = region.rest
@@ -1421,12 +1726,16 @@ func _render_room() -> void:
 			if offers.heal <= 0 and offers.upgradable.is_empty():
 				room_description.text = "You are at full health and every card is upgraded."
 				_action("Move on", func(): _choose(run.choose_rest.bind("leave")))
+			if not offers.upgradable.is_empty():
+				room_description.text += "\nPoint at a card, or move to it, to see it upgraded."
+			# Each card shows as it is now. Pointing at it, or moving focus to
+			# it, turns it to its upgraded face with the changes in green.
 			for index in offers.upgradable:
 				var entry: Variant = state.deck[index]
 				var id: String = entry if entry is String else entry.card
-				var smith := _card_offer(id, true, func(): _choose(run.choose_rest.bind("upgrade", index)),
-					"Upgrade %s\nNow:\n%s" % [_card_name(entry), _describe_card(id)], "Upgrade")
-				smith.accessibility_name = "Upgrade %s. After: %s" % [_card_name(entry), _describe_card(id, true)]
+				var smith := _card_offer(id, false, func(): _choose(run.choose_rest.bind("upgrade", index)),
+					"", "Upgrade", true, true)
+				smith.accessibility_name = "Upgrade %s. Now: %s. After: %s" % [_card_name(entry), _describe_card(id), _describe_card(id, true)]
 		"event":
 			if offers.has("choices"):
 				phase_heading.text = str(offers.title)
@@ -1484,35 +1793,41 @@ func _render_room() -> void:
 			if offers.has("transactions_left"):
 				room_description.text = "Choose one purchase or card removal." if can_trade \
 					else "You made your bargain at this merchant."
+			# The wares stand in groups: cards, then relics and potions, then the
+			# removal service. Each price sits under its ware, red when short.
 			for index in range(offers.cards.size()):
 				var offer: Variant = offers.cards[index]
 				if offer != null:
 					var card: Dictionary = cards[offer.id]
 					var tag := _card_offer(offer.id, false, func(): _choose(run.shop_action.bind("buy_card", index)),
-						"", "Half price · %d gold" % offer.price if offer.get("sale", false) else "%d gold" % offer.price, can_trade and state.gold >= offer.price)
+						"", "Half price · %d gold" % offer.price if offer.get("sale", false) else "%d gold" % offer.price, can_trade and state.gold >= offer.price, false, 0.8, offer.price)
 					_short_of_gold(tag, offer.price)
 					tag.accessibility_name = "%s, %d gold. %s" % [card.name, offer.price, _describe_card(offer.id)]
-			for index in range(offers.potions.size()):
-				var offer: Variant = offers.potions[index]
-				if offer != null:
-					var bottle := _action("%s  ·  %d gold\n%s" % [potions[offer.id].name, offer.price, potions[offer.id].description],
-						func(): _choose(run.shop_action.bind("buy_potion", index)), "" if null in state.potions else "Your potion belt is full.",
-						can_trade and state.gold >= offer.price and null in state.potions, _potion_art(offer.id))
-					_short_of_gold(bottle, offer.price)
 			var wares: Array = offers.get("relics", [offers.get("relic")])
+			var bottles: Array = offers.potions.filter(func(offer): return offer != null)
+			if wares.any(func(ware): return ware != null) or not bottles.is_empty() or not offers.removable_indices.is_empty():
+				_divider("Relics, potions and services")
 			for index in range(wares.size()):
 				var ware: Variant = wares[index]
 				if ware == null:
 					continue
 				var relic: Dictionary = relics[ware.id]
-				var relic_button := _action("%s  ·  %d gold\n%s" % [relic.name, ware.price, relic.description],
-					func(): _choose(run.shop_action.bind("buy_relic", index if offers.has("relics") else -1)), "",
-					can_trade and state.gold >= ware.price, _relic_art(ware.id))
-				_short_of_gold(relic_button, ware.price)
+				_ware(relic.name, relic.description, ware.price, RelicIcon.paint.bind(ware.id, 70.0),
+					func(): _choose(run.shop_action.bind("buy_relic", index if offers.has("relics") else -1)),
+					can_trade and state.gold >= ware.price)
+			for index in range(offers.potions.size()):
+				var offer: Variant = offers.potions[index]
+				if offer != null:
+					var potion: Dictionary = potions[offer.id]
+					_ware(potion.name, potion.description, offer.price, PotionArt.paint.bind(offer.id, false, false, 70.0),
+						func(): _choose(run.shop_action.bind("buy_potion", index)),
+						can_trade and state.gold >= offer.price and null in state.potions,
+						"" if null in state.potions else "Your potion belt is full.")
+			# Card removal shares the row with the wares, so Leave stays in view.
 			if not offers.removable_indices.is_empty():
-				var remover := _action("Remove a card  ·  %d gold\nTake one card out of your deck for good." % offers.remove_cost, _show_removal,
-					"", can_trade and state.gold >= offers.remove_cost, func(canvas, center): Icons.deck(canvas, center, 58, Color("#5a3a2a")))
-				_short_of_gold(remover, offers.remove_cost)
+				_ware("Remove a card", "Take one card out of your deck for good.", offers.remove_cost,
+					func(canvas, center): Icons.deck(canvas, center, 66, Color("#5a3a2a")), _show_removal,
+					can_trade and state.gold >= offers.remove_cost)
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")), "", true, Callable(), true)
 		"treasure":
 			phase_heading.text = "A sealed strongbox"
