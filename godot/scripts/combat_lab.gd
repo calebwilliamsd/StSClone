@@ -1646,6 +1646,13 @@ func _intent_mark(enemy: Dictionary) -> Array:
 			return ["debuff", str(intent.amount)]
 	return ["unknown", str(intent.get("amount", ""))]
 
+## Health and Block each plate shows while a command's blows are still landing,
+## by fighter index (-1 is the hero). Empty when nothing is in flight.
+var fighter_holds := {}
+## The health and Block each plate showed before the latest render, and now.
+var fighter_before := {}
+var fighter_seen := {}
+
 func _fill_plate(plate, fighter: Dictionary, index: int) -> void:
 	plate.title = fighter.name
 	plate.hp = fighter.hp
@@ -1653,6 +1660,12 @@ func _fill_plate(plate, fighter: Dictionary, index: int) -> void:
 	plate.block = fighter.block
 	plate.statuses = fighter.status
 	plate.still = reduced_motion.button_pressed
+	var now := {"hp": int(fighter.hp), "block": int(fighter.block)}
+	fighter_before[index] = fighter_seen.get(index, now)
+	fighter_seen[index] = now
+	var hold: Dictionary = fighter_holds.get(index, {})
+	plate.held_hp = int(hold.get("hp", -1))
+	plate.held_block = int(hold.get("block", -1))
 	plate.ghost = float(shown_hp.get(index, fighter.hp))
 	if plate.is_inside_tree():
 		plate.settle()
@@ -2177,25 +2190,68 @@ Defeat the %s first and it strikes for %d." % [
 		value += " × %d" % intent.hits
 	return value
 
+const CombatPopups = preload("res://scripts/ui/combat_popups.gd")
+## The stage's own plain hit numbers, which the floating numbers replace.
+var stage_number_pattern := RegEx.create_from_string("^([0-9]+( BLOCK| POISON| SCORCH)?|−[0-9]+ BLOCK|\\+[0-9]+ (Block|Strength))$")
+## Floating numbers over the fighters, made with the first command.
+var popups: Control
+
+# Each blow lands on screen when the stage shows it: the number pops, the plate
+# flashes and jolts and its bar steps down, and a big hit shakes the camera.
+# Block, healing and statuses pop at the beat they happen. Other events tint
+# the plate they belong to at once.
 func _animate_feedback(events: Array) -> void:
 	if feedback_tween != null and feedback_tween.is_valid():
 		feedback_tween.kill()
 	hero_plate.modulate = Color.WHITE
-	if reduced_motion.button_pressed:
-		return
+	_ensure_feedback_layer()
+	var still: bool = reduced_motion.button_pressed
+	popups.reduce_motion = still
+	_release_holds()
+	var beats: Array = []
+	var packets := 0
+	var lead := 0.0
+	var order := 0
+	for event in events:
+		var at: float = order * 0.07 if still else packets * Stage.HIT_SPACING + lead
+		match event.kind:
+			"damage", "strip_block":
+				if not still:
+					at += Stage.IMPACT_TIME
+					_hold(int(event.target))
+				beats.append([at, _land_hit.bind(event)])
+				packets += 1
+				order += 1
+			"guard_break":
+				if not still:
+					beats.append([maxf(0.0, at - Stage.HIT_SPACING) + Stage.IMPACT_TIME + 0.03, _flash_guard_break.bind(int(event.target))])
+			"block", "heal", "status":
+				if int(event.get("amount", 0)) != 0 and _fighter_index(str(event.get("actor", ""))) > -2:
+					beats.append([at, _show_gain.bind(event)])
+					order += 1
+			"pilfer":
+				if int(event.get("amount", 0)) > 0:
+					lead = Stage.PILFER_LEAD
+			"turn":
+				# The hero's Block resets as a turn starts, so the hero's plate shows the real values from here.
+				if not still and fighter_holds.has(-1):
+					beats.append([at + 0.4, _release_hold.bind(-1)])
+	if not fighter_holds.is_empty():
+		var last := 0.0
+		for beat in beats:
+			last = maxf(last, beat[0])
+		beats.append([last + 0.05, _release_holds])
+	for index in fighter_holds:
+		var plate = _plate_of(index)
+		if plate != null:
+			_apply_hold(plate, index)
 	var tints := {}
 	for event in events:
+		if still:
+			continue
 		var panel: Control
 		var tint := Color("#ffc0ab")
-		if event.kind == "damage":
-			panel = hero_plate if event.target == -1 else enemy_row.get_child(event.target)
-			if event.amount == 0:
-				tint = Color("#b3d9f5")
-		elif event.kind == "guard_break":
-			panel = enemy_row.get_child(event.target)
-			tint = Color("#ffffff") * 1.25
-			tint.a = 1.0
-		elif event.kind == "siphon" and event.amount > 0:
+		if event.kind == "siphon" and event.amount > 0:
 			panel = hero_plate
 			tint = Color("#d9aeff")
 		elif event.kind == "quench" and event.amount > 0:
@@ -2254,12 +2310,153 @@ func _animate_feedback(events: Array) -> void:
 		else:
 			continue
 		tints[panel] = tint
-	if tints.is_empty():
+	if tints.is_empty() and beats.is_empty():
 		return
 	feedback_tween = create_tween().set_parallel()
 	for panel in tints:
 		panel.modulate = tints[panel]
 		feedback_tween.tween_property(panel, "modulate", Color.WHITE, 0.22)
+	for beat in beats:
+		feedback_tween.tween_callback(beat[1]).set_delay(beat[0])
+
+func _ensure_feedback_layer() -> void:
+	if popups != null:
+		return
+	popups = CombatPopups.new()
+	add_child(popups)
+	if stage.effects != null:
+		stage.effects.child_entered_tree.connect(_watch_stage_effect)
+
+func _watch_stage_effect(node: Node) -> void:
+	if not node.child_entered_tree.is_connected(_mute_stage_number):
+		node.child_entered_tree.connect(_mute_stage_number)
+
+# Hides a stage caption that only repeats a number the floating numbers already
+# show. Captions with more to say, like a broken guard or Glaze, stay.
+func _mute_stage_number(node: Node) -> void:
+	var caption := node as Label3D
+	if caption == null:
+		return
+	var effect := caption.get_parent() as Node3D
+	var hero_heal := caption.text.begins_with("+") and caption.text.ends_with(" HP") and effect != null \
+		and is_instance_valid(stage.hero) and effect.position.distance_to(stage.hero.position) < 0.01
+	if hero_heal or stage_number_pattern.search(caption.text) != null:
+		caption.visible = false
+		caption.modulate.a = 0.0
+
+# The fighter an event names: -1 for the hero, an enemy index, or -2 if none.
+func _fighter_index(actor_name: String) -> int:
+	if combat.is_empty():
+		return -2
+	if actor_name == str(combat.player.name):
+		return -1
+	var found := -2
+	for index in range(combat.enemies.size()):
+		if str(combat.enemies[index].name) == actor_name:
+			if int(combat.enemies[index].hp) > 0:
+				return index
+			if found == -2:
+				found = index
+	return found
+
+func _plate_of(index: int):
+	if index == -1:
+		return hero_plate
+	if index >= 0 and index < enemy_row.get_child_count():
+		return enemy_row.get_child(index)
+	return null
+
+# A point on a fighter's figure, `height` of the way from the feet to the head.
+func _fighter_point(index: int, height: float) -> Vector2:
+	if index < stage.opponents.size():
+		var anchor: Dictionary = stage.actor_anchor(index)
+		if not anchor.is_empty():
+			return anchor.foot.lerp(anchor.head, height)
+	var plate = _plate_of(index)
+	return plate.position + Vector2(plate.size.x * 0.5, -60.0) if plate != null else size * 0.5
+
+# Keeps a fighter's plate showing its health and Block from before this command
+# until each blow lands on screen.
+func _hold(index: int) -> void:
+	if fighter_holds.has(index) or not fighter_before.has(index):
+		return
+	fighter_holds[index] = fighter_before[index].duplicate()
+
+func _apply_hold(plate, index: int) -> void:
+	var hold: Dictionary = fighter_holds.get(index, {})
+	plate.held_hp = int(hold.get("hp", -1))
+	plate.held_block = int(hold.get("block", -1))
+	plate.settle()
+
+func _release_holds() -> void:
+	for index in fighter_holds.keys():
+		_release_hold(index)
+
+func _release_hold(index: int) -> void:
+	fighter_holds.erase(index)
+	var plate = _plate_of(index)
+	if plate != null:
+		_apply_hold(plate, index)
+
+func _land_hit(event: Dictionary) -> void:
+	var index := int(event.target)
+	var stripped: bool = event.kind == "strip_block"
+	var loss := 0 if stripped else int(event.amount)
+	var absorbed := int(event.amount) if stripped else int(event.get("absorbed", 0))
+	if fighter_holds.has(index):
+		var hold: Dictionary = fighter_holds[index]
+		hold.hp = maxi(0, int(hold.hp) - loss)
+		hold.block = maxi(0, int(hold.block) - absorbed)
+	var plate = _plate_of(index)
+	if plate != null:
+		_apply_hold(plate, index)
+		if loss > 0 or absorbed > 0:
+			plate.hit(loss == 0, clampf(loss / 20.0, 0.0, 1.0), -1.0 if index < 0 else 1.0)
+	var at := _fighter_point(index, 0.6)
+	var crowd := "hit %d" % index
+	var burn := str(event.get("status", ""))
+	if loss > 0:
+		var kind := burn if burn in ["poison", "scorch"] else "damage"
+		popups.pop(at, kind, str(loss), clampf(0.85 + loss / 40.0, 0.85, 1.5), "", "", crowd)
+	if absorbed > 0:
+		var soaked := "−%d" % absorbed if stripped else str(absorbed)
+		if loss > 0:
+			popups.pop(at + Vector2(-46, 34), "blocked", soaked, 0.6, "shield")
+		else:
+			popups.pop(at, "blocked", soaked, 0.85, "shield", "", crowd)
+	if loss >= 8 and not reduced_motion.button_pressed:
+		stage.shake(minf(0.55, 0.14 + loss / 40.0 + (0.08 if index < 0 else 0.0)))
+
+func _flash_guard_break(index: int) -> void:
+	var plate = _plate_of(index)
+	if plate != null:
+		plate.hit(false, 1.0)
+
+# A Block gain, heal or status pops over the fighter it happened to.
+func _show_gain(event: Dictionary) -> void:
+	var index := _fighter_index(str(event.actor))
+	if index < -1:
+		return
+	var amount := int(event.amount)
+	if fighter_holds.has(index) and event.kind != "status":
+		var hold: Dictionary = fighter_holds[index]
+		if event.kind == "block":
+			hold.block = int(hold.block) + amount
+		else:
+			hold.hp = int(hold.hp) + amount
+		var plate = _plate_of(index)
+		if plate != null:
+			_apply_hold(plate, index)
+	match event.kind:
+		"block":
+			popups.pop(_fighter_point(index, 0.34) + Vector2(-34, 0), "block", "+%d" % amount, 0.78, "shield", "", "gain %d" % index)
+		"heal":
+			popups.pop(_fighter_point(index, 0.5) + Vector2(30, 0), "heal", "+%d" % amount, 0.9, "", "", "gain %d" % index)
+		"status":
+			var key := str(event.key)
+			var tone := StatusBadges.tone_for(key, amount)
+			var named: String = STATUS_NAMES.get(key, key.capitalize())
+			popups.pop(_fighter_point(index, 0.86), "status", "%+d %s" % [amount, named], 0.56, key, tone, "status %d" % index)
 
 func _status_text(statuses: Dictionary) -> String:
 	var parts: Array[String] = []
