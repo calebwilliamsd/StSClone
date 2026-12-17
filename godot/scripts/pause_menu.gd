@@ -12,6 +12,8 @@ const Style = preload("res://scripts/slice/slice_style.gd")
 const HowToPlay = preload("res://scripts/how_to_play.gd")
 const LibraryScreen = preload("res://scripts/library_screen.gd")
 const Sounds = preload("res://scripts/slice/slice_audio.gd")
+const Backdrop = preload("res://scripts/ui/backdrop.gd")
+const Settings = preload("res://scripts/game_settings.gd")
 
 var panel: PanelContainer
 var buttons := {}
@@ -19,15 +21,15 @@ var restart_confirm: ConfirmationDialog
 var was_paused := false
 var how_to_play
 var library
+var shade: ColorRect
+## Where the reduced motion setting is read when the menu opens.
+var settings_path: String = Settings.DEFAULT_PATH
 
 func _init() -> void:
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.05, 0.08, 0.72)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade = Backdrop.new()
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -80,6 +82,7 @@ func open() -> void:
 	was_paused = get_tree().paused
 	get_tree().paused = true
 	visible = true
+	shade.fade_in(Settings.load_from(settings_path).reduced_motion)
 	Sounds.ui("menu_open")
 	buttons.resume.grab_focus.call_deferred()
 
