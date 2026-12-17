@@ -1693,13 +1693,13 @@ func _render_room() -> void:
 				if offer != null:
 					var card: Dictionary = cards[offer.id]
 					var tag := _card_offer(offer.id, false, func(): _choose(run.shop_action.bind("buy_card", index)),
-						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price, false, 0.88, offer.price)
+						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price, false, 0.8, offer.price)
 					_short_of_gold(tag, offer.price)
 					tag.accessibility_name = "%s, %d gold. %s" % [card.name, offer.price, _describe_card(offer.id)]
 			var relic_offer: Variant = offers.get("relic")
 			var bottles: Array = offers.potions.filter(func(offer): return offer != null)
-			if relic_offer != null or not bottles.is_empty():
-				_divider("Relics and potions")
+			if relic_offer != null or not bottles.is_empty() or not offers.removable_indices.is_empty():
+				_divider("Relics, potions and services")
 			if relic_offer != null:
 				var relic: Dictionary = relics[relic_offer.id]
 				_ware(relic.name, relic.description, relic_offer.price, RelicIcon.paint.bind(relic_offer.id, 70.0),
@@ -1712,12 +1712,11 @@ func _render_room() -> void:
 						func(): _choose(run.shop_action.bind("buy_potion", index)),
 						can_trade and state.gold >= offer.price and null in state.potions,
 						"" if null in state.potions else "Your potion belt is full.")
+			# Card removal shares the row with the wares, so Leave stays in view.
 			if not offers.removable_indices.is_empty():
-				_divider("Card removal")
 				_ware("Remove a card", "Take one card out of your deck for good.", offers.remove_cost,
 					func(canvas, center): Icons.deck(canvas, center, 66, Color("#5a3a2a")), _show_removal,
 					can_trade and state.gold >= offers.remove_cost)
-			_divider()
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")), "", true, Callable(), true)
 		"treasure":
 			phase_heading.text = "A sealed strongbox"

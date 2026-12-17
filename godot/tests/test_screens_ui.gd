@@ -254,7 +254,8 @@ func _reward_and_shop(screen) -> void:
 	var offers: Dictionary = state.offers
 	var wares: Array = screen.room_actions.get_children()
 	var captions: Array = wares.filter(func(node): return node.has_meta("rule"))
-	_check("the merchant groups its wares under rules", captions.size() >= 2)
+	# Cards sit above one rule; relics, potions and card removal share the row under it.
+	_check("the merchant groups its wares under a rule", captions.size() >= 1)
 	var red := 0
 	var gold := 0
 	for node in wares:

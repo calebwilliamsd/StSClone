@@ -140,7 +140,7 @@ func _settle(button: Button, time: float, spring := false) -> void:
 	if not is_instance_valid(button) or not button.is_inside_tree():
 		return
 	var target := Vector2.ONE * scale_for(button)
-	var running: Tween = button.get_meta("_feel_tween", null)
+	var running: Tween = button.get_meta("_feel_tween") if button.has_meta("_feel_tween") else null
 	if running != null and running.is_valid():
 		running.kill()
 	if button.scale.is_equal_approx(target):
@@ -158,7 +158,7 @@ func _settle(button: Button, time: float, spring := false) -> void:
 func _reset(button: Button) -> void:
 	if not is_instance_valid(button):
 		return
-	var running: Tween = button.get_meta("_feel_tween", null)
+	var running: Tween = button.get_meta("_feel_tween") if button.has_meta("_feel_tween") else null
 	if running != null and running.is_valid():
 		running.kill()
 	button.set_meta("_feel_down", false)
