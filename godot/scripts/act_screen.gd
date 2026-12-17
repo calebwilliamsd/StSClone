@@ -97,6 +97,8 @@ var pause_menu
 # The first new run offers How to play once. Headless test runs skip it.
 var tutorial_hint_enabled := DisplayServer.get_name() != "headless"
 var tutorial_hint: ConfirmationDialog
+# The room the pointer or the keys last rested on, so a hover sounds once.
+var hover_heard := ""
 # Set by the title screen: "new" clears the saved run before starting.
 static var launch := ""
 
@@ -140,6 +142,7 @@ func _build_screen() -> void:
 	route_board.side_room = DETAIL_WIDTH + 30.0
 	route_board.still = Settings.load_from(settings_path).reduced_motion
 	route_board.room_hovered.connect(_preview_room)
+	route_board.room_hovered.connect(_hover_sound)
 	map_layout.add_child(route_board)
 	veil = ColorRect.new()
 	veil.color = Color(0.02, 0.03, 0.05, 0.74)
@@ -623,7 +626,14 @@ func _render() -> void:
 	_clear(relic_row)
 	for id in state.relics:
 		var relic_mark := RelicIcon.new()
-		relic_mark.setup({"id": id}, "%s\n%s" % [relics[id].name, relics[id].description])
+		var shown := {"id": id}
+		var hint := "%s\n%s" % [relics[id].name, relics[id].description]
+		if relics[id].get("boss", false):
+			# A boss relic shows its run-long growth on its icon and in its tooltip.
+			var grown := int(state.get("bossGrowth", {}).get(id, 0))
+			shown["progress"] = str(grown)
+			hint += "\nGrown %d this run." % grown
+		relic_mark.setup(shown, hint)
 		relic_row.add_child(relic_mark)
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[character_picker.selected]).description
@@ -665,12 +675,22 @@ func _preview_room(room_id: String) -> void:
 	route_guide.describe(route_board.rooms.get(room_id, {}), route_board.rooms, run.boss_name(),
 		route_board.tiles[room_id] if route_board.tiles.has(room_id) else null)
 
+func _hover_sound(room_id: String) -> void:
+	if room_id.is_empty() or room_id == hover_heard:
+		return
+	hover_heard = room_id
+	Audio.ui("map_hover")
+
 func _enter_room(room_id: String) -> void:
 	var result: Dictionary = run.enter(room_id)
 	if not result.ok:
 		room_message.text = result.reason
+		Audio.ui("deny")
 		return
 	room_message.text = ""
+	hover_heard = ""
+	Audio.ui("map_select")
+	Audio.ui("travel", 0.1)
 	if run.state.phase == "combat":
 		_open_battle()
 	else:
@@ -682,6 +702,7 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	var options: Dictionary = run.combat_options()
 	options["regionName"] = Campaign.TRIAL_REGION if run.state.roomKind == "trial" else Campaign.act(run.state.act).name
 	battle.prepare_encounter(options, restored, run.state.version)
+	battle.room_kind = str(run.state.roomKind)
 	battle.fight_finished.connect(_finish_battle)
 	battle.command_accepted.connect(_save_run)
 	battle.menu_requested.connect(pause_menu.open)
@@ -689,15 +710,19 @@ func _open_battle(restored: Dictionary = {}) -> void:
 	add_child(battle)
 	Music.request(music_context())
 
-# The music for what the screen shows: the fight, the route, or the end of the run.
+# The music for what the screen shows: the fight, the merchant, the rest site,
+# the event, the route of the current act, or the end of the run.
 func music_context() -> String:
 	if run == null:
-		return "map"
+		return Music.map_context(0)
+	var act := int(run.state.act)
 	if run.state.result != null:
 		return "victory" if run.state.result == "victory" else "defeat"
 	if is_instance_valid(battle):
-		return Music.context_for_room(str(run.state.roomKind))
-	return "map"
+		return Music.context_for_room(str(run.state.roomKind), act)
+	if run.state.phase in ["shop", "rest", "event"]:
+		return Music.context_for_room(str(run.state.phase), act)
+	return Music.map_context(act)
 
 func _finish_battle(final_state: Dictionary) -> void:
 	var result: Dictionary = run.finish_combat(final_state)
@@ -711,6 +736,18 @@ func _finish_battle(final_state: Dictionary) -> void:
 	_render()
 	_save_run()
 	_record_finished_run()
+	_reward_sounds()
+
+# The spoils of a won fight are laid out: the reveal, then the gold and any relic.
+func _reward_sounds() -> void:
+	var offers: Dictionary = run.state.offers
+	if run.state.phase not in ["reward", "boss_reward"]:
+		return
+	Audio.ui("reward_reveal", 0.25)
+	if int(offers.get("gold_gained", 0)) > 0:
+		Audio.ui("gold_gain", 0.6)
+	if offers.get("relic_gained") != null:
+		Audio.ui("relic_gain", 0.85)
 
 # A wide button for one thing to do here. Extra lines explain it under its name.
 func _action(value: String, callback: Callable, tooltip := "", available := true, art := Callable(), main := false) -> Button:
@@ -718,6 +755,7 @@ func _action(value: String, callback: Callable, tooltip := "", available := true
 	button.pressed.connect(callback)
 	button.tooltip_text = tooltip
 	button.disabled = not available
+	_deny_sound(button)
 	button.accessibility_name = value
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if main:
@@ -775,6 +813,7 @@ func _card_offer(id: String, upgraded: bool, callback: Callable, tooltip := "", 
 	button.pressed.connect(callback)
 	room_actions.add_child(button)
 	button.disabled = not available
+	_deny_sound(button)
 	if not note.is_empty():
 		var tag := Style.label(note, "number", 20, Color("#ffd98a") if available else Style.DOWN, 7)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -786,6 +825,17 @@ func _card_offer(id: String, upgraded: bool, callback: Callable, tooltip := "", 
 	if not available:
 		button.face.modulate = Color(0.55, 0.55, 0.6)
 	return button
+
+# A press on an offer that cannot be taken answers with a refusal: "not enough
+# gold" at a merchant the player cannot afford, a plain one elsewhere.
+func _deny_sound(button: BaseButton) -> void:
+	button.gui_input.connect(func(event: InputEvent):
+		if button.disabled and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			Audio.ui(str(button.get_meta("deny_sound", "deny"))))
+
+func _short_of_gold(button: BaseButton, price: int) -> void:
+	if run.state.gold < price:
+		button.set_meta("deny_sound", "gold_short")
 
 func _card_face(id: String, upgraded: bool) -> Dictionary:
 	var face: Dictionary = cards[id].duplicate(true)
@@ -811,8 +861,13 @@ func _relic_action(verb: String, id: String, choice: String) -> void:
 		func(): _choose(run.choose_boss_reward.bind(choice)), "", true, _relic_art(id))
 
 func _choose(callback: Callable) -> void:
+	var before := _sound_state()
 	var result: Dictionary = callback.call()
 	room_message.text = "" if result.ok else result.reason
+	if not result.ok:
+		Audio.ui("deny")
+	else:
+		_change_sounds(before)
 	if result.ok:
 		if run.state.phase == "combat":
 			_open_battle()
@@ -820,6 +875,56 @@ func _choose(callback: Callable) -> void:
 			_render()
 		_save_run()
 		_record_finished_run()
+
+# What the sounds of a choice compare: the run before and after it.
+func _sound_state() -> Dictionary:
+	var state: Dictionary = run.state
+	return {"phase": str(state.phase), "act": int(state.act), "gold": int(state.gold), "hp": int(state.hp),
+		"deck": state.deck.size(), "upgraded": _upgraded_count(state.deck), "relics": state.relics.duplicate(),
+		"potions": state.potions.filter(func(slot): return slot != null).size()}
+
+static func _upgraded_count(deck: Array) -> int:
+	return deck.filter(func(entry): return entry is Dictionary and entry.get("upgraded", false)).size()
+
+# The sounds of what a choice changed, in order and a moment apart. Only the
+# player's own choices come here.
+func _change_sounds(before: Dictionary) -> void:
+	var now := _sound_state()
+	var phase: String = before.phase
+	var sounds: Array[String] = []
+	if now.act != before.act:
+		sounds.append("act_transition")
+	match phase:
+		"treasure":
+			sounds.append("chest_open")
+		"event":
+			sounds.append("event_choice")
+		"shop":
+			if now.gold < before.gold:
+				sounds.append("shop_buy")
+	if now.hp > before.hp:
+		sounds.append("rest_heal" if phase == "rest" else "heal")
+	if now.upgraded > before.upgraded:
+		sounds.append("card_upgrade")
+	if now.deck > before.deck:
+		sounds.append("card_pick")
+	elif now.deck < before.deck:
+		sounds.append("card_remove")
+	if now.gold > before.gold:
+		sounds.append("gold_gain")
+	elif now.gold < before.gold:
+		sounds.append("gold_spend")
+	var gained: Array = now.relics.filter(func(id): return not before.relics.has(id))
+	if not gained.is_empty():
+		sounds.append("boss_relic" if gained.any(func(id): return relics[id].get("boss", false)) else "relic_gain")
+	if now.potions > before.potions:
+		sounds.append("potion_gain")
+	elif now.potions < before.potions:
+		sounds.append("potion_drink" if phase == "event" else "potion_throw")
+	if sounds.is_empty() and phase == "reward" and now.phase != "reward":
+		sounds.append("reward_skip")
+	for index in range(mini(sounds.size(), 4)):
+		Audio.ui(sounds[index], index * 0.09)
 
 func _choose_event(choice_id: String) -> void:
 	_choose(run.choose_event.bind(choice_id))
@@ -1288,21 +1393,25 @@ func _render_room() -> void:
 					var card: Dictionary = cards[offer.id]
 					var tag := _card_offer(offer.id, false, func(): _choose(run.shop_action.bind("buy_card", index)),
 						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price)
+					_short_of_gold(tag, offer.price)
 					tag.accessibility_name = "%s, %d gold. %s" % [card.name, offer.price, _describe_card(offer.id)]
 			for index in range(offers.potions.size()):
 				var offer: Variant = offers.potions[index]
 				if offer != null:
-					_action("%s  ·  %d gold\n%s" % [potions[offer.id].name, offer.price, potions[offer.id].description],
+					var bottle := _action("%s  ·  %d gold\n%s" % [potions[offer.id].name, offer.price, potions[offer.id].description],
 						func(): _choose(run.shop_action.bind("buy_potion", index)), "" if null in state.potions else "Your potion belt is full.",
 						can_trade and state.gold >= offer.price and null in state.potions, _potion_art(offer.id))
+					_short_of_gold(bottle, offer.price)
 			var relic_offer: Variant = offers.get("relic")
 			if relic_offer != null:
 				var relic: Dictionary = relics[relic_offer.id]
-				_action("%s  ·  %d gold\n%s" % [relic.name, relic_offer.price, relic.description],
+				var relic_button := _action("%s  ·  %d gold\n%s" % [relic.name, relic_offer.price, relic.description],
 					func(): _choose(run.shop_action.bind("buy_relic")), "", can_trade and state.gold >= relic_offer.price, _relic_art(relic_offer.id))
+				_short_of_gold(relic_button, relic_offer.price)
 			if not offers.removable_indices.is_empty():
-				_action("Remove a card  ·  %d gold\nTake one card out of your deck for good." % offers.remove_cost, _show_removal,
+				var remover := _action("Remove a card  ·  %d gold\nTake one card out of your deck for good." % offers.remove_cost, _show_removal,
 					"", can_trade and state.gold >= offers.remove_cost, func(canvas, center): Icons.deck(canvas, center, 58, Color("#5a3a2a")))
+				_short_of_gold(remover, offers.remove_cost)
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")), "", true, Callable(), true)
 		"treasure":
 			phase_heading.text = "A sealed strongbox"
@@ -1318,6 +1427,11 @@ func _render_room() -> void:
 			phase_heading.text = "Room cleared"
 			room_description.text = "Choose your next passage."
 			_action("Return to route", func(): _choose(run.continue_route), "", true, Callable(), true)
+		"boss_reward" when offers.has("boss"):
+			phase_heading.text = "A relic of the fallen"
+			room_description.text = "%s falls. Take one boss relic. Each one changes a rule of the fight and grows stronger for the rest of the run." % run.boss_name()
+			for index in offers.boss.size():
+				_relic_action("Take", offers.boss[index], "boss%d" % index)
 		"boss_reward":
 			phase_heading.text = "The passage opens"
 			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()

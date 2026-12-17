@@ -391,6 +391,10 @@ var settings_path: String = Settings.DEFAULT_PATH
 var settings_dialog
 var audio
 var sound_revision := 0
+# The campaign sets the kind of room this fight is in ("fight", "elite", "boss"
+# or "trial"), so elites and bosses can announce themselves. The lab works it
+# out from the encounter.
+var room_kind := ""
 
 func _ready() -> void:
 	get_window().min_size = Vector2i(900, 700)
@@ -877,6 +881,8 @@ func _start_fight() -> void:
 			combat.get("character", Characters.BELLKEEPER))
 		message_label.text = "Choose a card to play."
 		_render()
+		if resumed_combat.is_empty():
+			_play_opening(room_kind)
 		return
 	var seed_text := seed_input.text.strip_edges()
 	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
@@ -904,6 +910,7 @@ func _start_fight() -> void:
 	hero_plate.modulate = Color.WHITE
 	message_label.text = "Choose a card to play."
 	_render()
+	_play_opening(_lab_room_kind(encounter_id))
 
 func _clear(container: Node) -> void:
 	for child in container.get_children():
@@ -1784,7 +1791,9 @@ func _render_hand(current: Dictionary) -> void:
 		old.queue_free()
 	hand_row.reduce_motion = reduced_motion.button_pressed
 	for card in current.hand:
-		var playable: bool = not card.get("unplayable", false) and card.cost <= current.energy and current.result == null
+		# Blood Price (a boss relic) lets a card short of Energy be played for HP.
+		var playable: bool = not card.get("unplayable", false) and (card.cost <= current.energy or card.has("blood_price")) \
+			and current.result == null
 		if wrapping:
 			playable = rules.rejection(combat, {"type": "wrap", "uid": card.uid}) == null
 		var button := CombatCard.new()
@@ -1946,6 +1955,8 @@ func _render_hand(current: Dictionary) -> void:
 				button.tooltip_text = "%s ready\n" % ready + button.tooltip_text
 			if card.get("unplayable", false):
 				button.tooltip_text = "Unplayable status or curse.\n" + button.tooltip_text
+			elif card.has("blood_price"):
+				button.tooltip_text = "Blood Price: costs %d HP for the Energy you lack.\n" % card.blood_price + button.tooltip_text
 			elif card.cost > current.energy:
 				button.tooltip_text = "Insufficient energy.\n" + button.tooltip_text
 		button.pressed.connect(_on_card_pressed.bind(card.uid))
@@ -2955,6 +2966,7 @@ func _on_potion_pressed(slot: int) -> void:
 func _commit(command: Dictionary) -> void:
 	busy = true
 	var event_start: int = combat.events.size()
+	var heard_before := _sound_context(command)
 	var previous_glaze: int = combat.enemies[0].get("glaze", {}).get("layers", 0)
 	leaving_uid = command.get("uid", -1)
 	var result: Dictionary = rules.dispatch(combat, command)
@@ -2975,23 +2987,69 @@ func _commit(command: Dictionary) -> void:
 		var recent: Array = combat.events.slice(event_start)
 		_animate_feedback(recent)
 		_animate_board_pieces(recent)
-		_play_sounds(command, recent)
+		_play_sounds(command, recent, heard_before)
 		stage.present(command, recent, previous_glaze)
 		command_accepted.emit(combat.commands)
 
-func _play_sounds(command: Dictionary, events: Array) -> void:
+# What the sounds of a command need to know from before it resolves. It only
+# reads copies, so listening never changes the fight.
+func _sound_context(command: Dictionary) -> Dictionary:
+	var context := {
+		"hero": str(combat.get("character", Characters.BELLKEEPER)),
+		"piles_before": _pile_counts(), "hp_before": int(combat.player.hp)
+	}
+	if command.get("type", "") == "end":
+		# The intents shown before the turn say which enemies cast instead of striking.
+		context["foes"] = rules.view(combat).get("enemies", [])
+	return context
+
+func _pile_counts() -> Dictionary:
+	return {"hand": combat.piles.hand.map(func(card): return card.uid),
+		"draw": combat.piles.draw.size(), "discard": combat.piles.discard.size()}
+
+func _play_sounds(command: Dictionary, events: Array, context := {}) -> void:
 	var revision := sound_revision
-	for cue in BattleSounds.cues(command, events, combat.player.name):
-		if cue.at <= 0.0:
-			audio.play(cue.sound)
-		else:
-			get_tree().create_timer(cue.at).timeout.connect(func():
-				if revision == sound_revision and is_inside_tree():
-					audio.play(cue.sound))
+	context["piles_after"] = _pile_counts()
+	context["hp"] = int(combat.player.hp)
+	context["max_hp"] = int(combat.player.maxHp)
+	for cue in BattleSounds.cues(command, events, combat.player.name, context):
+		_play_cue(cue, revision)
 	if combat.result != null:
 		get_tree().create_timer(0.7).timeout.connect(func():
 			if is_inside_tree():
 				audio.play("victory" if combat.result == "victory" else "defeat", 0.0))
+
+func _play_cue(cue: Dictionary, revision: int) -> void:
+	if cue.at <= 0.0:
+		audio.play(cue.sound)
+	else:
+		get_tree().create_timer(cue.at).timeout.connect(func():
+			if revision == sound_revision and is_inside_tree():
+				audio.play(cue.sound))
+
+# The opening hand is dealt, and an elite or boss announces itself.
+func _play_opening(kind: String) -> void:
+	if combat.is_empty() or not is_inside_tree():
+		return
+	var revision := sound_revision
+	_play_cue({"at": 0.25, "sound": "shuffle"}, revision)
+	_play_cue({"at": 0.55, "sound": "card_draw"}, revision)
+	for cue in BattleSounds.intro_cues(combat.enemies, kind):
+		_play_cue({"at": cue.at + 0.9, "sound": cue.sound}, revision)
+
+# The lab has no rooms: a campaign boss counts as a boss, and a lone enemy of
+# elite size as an elite.
+func _lab_room_kind(encounter_id: String) -> String:
+	if encounter_id == Campaign.TRIAL_ENCOUNTER:
+		return "trial"
+	for act in Campaign.ACTS:
+		if act.bosses.any(func(boss): return boss.id == encounter_id):
+			return "boss"
+		if act.elite == encounter_id:
+			return "elite"
+	if combat.enemies.size() == 1 and int(combat.enemies[0].maxHp) >= 60:
+		return "elite"
+	return "fight"
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

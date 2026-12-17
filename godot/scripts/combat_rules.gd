@@ -17,6 +17,7 @@ extends RefCounted
 const Content = preload("res://scripts/game_content.gd")
 const Characters = preload("res://scripts/characters.gd")
 const RefitRelics = preload("res://scripts/refit_relics.gd")
+const BossRelics = preload("res://scripts/boss_relics.gd")
 const EnemyTraits = preload("res://scripts/enemy_traits.gd")
 const HAND_LIMIT := 10
 const START_ENERGY := 3
@@ -103,7 +104,7 @@ const RULE_RELICS := ["borrowed_hour", "twice_brewed", "inverted_prism", "shephe
 	"glass_knuckles", "steady_drip", "sappers_ring", "pinfeather", "overcharge_coil", "stoic_mask", "spite_lens",
 	"echo_clapper", "splinter_quiver", "tolling_hammer", "shard_lens", "overheat_core", "mirror_kiln", "silk_loom", "rot_bloom",
 	"chrysalis_pin", "candle_stub", "tallow_crown", "eclipse_glass", "red_ledger", "twinned_soul", "debt_collector"] \
-	+ RefitRelics.RULES
+	+ RefitRelics.RULES + BossRelics.RULES
 const GRIEVANCE_LIMIT := 15
 const CHANGELING_DRAWS := 2
 const KILN_MOUTH_DAMAGE := 3
@@ -565,6 +566,9 @@ func _attack_value(amount: int, attacker: Dictionary, defender: Dictionary) -> i
 func _card_of(instance: Dictionary) -> Dictionary:
 	if instance.has("form") or instance.has("dream"):
 		return _hatched_card(instance)
+	if instance.has("bossCard"):
+		# Boss relics (control group): a fight-only card that carries its own definition.
+		return instance.bossCard
 	var base: Dictionary = definitions[instance["card"]]
 	if instance.get("free", false):
 		var free_card: Dictionary = _card_of(instance.merged({"free": false}, true))
@@ -692,6 +696,8 @@ func _log(state: Dictionary, kind: String, detail: Dictionary) -> void:
 
 func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index: int,
 		bypass_block := false, source := "", burning := "") -> void:
+	# Damage group boss relics may change the amount before it lands.
+	amount = BossRelics.damage_scale(self, state, defender, amount, target_index, bypass_block, source, burning)
 	if int(defender["hp"]) <= 0 or amount <= 0:
 		return
 	if target_index >= 0 and defender.has("stoke") and source == state.player.name:
@@ -745,6 +751,10 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	_log(state, "damage", hit)
 	if target_index >= 0 and defender.has("traits") and source == state.player.name:
 		EnemyTraits.enemy_hit(self, state, defender, loss, absorbed, burning)
+	if target_index >= 0 and source == state.player.name:
+		BossRelics.enemy_hit(self, state, defender, target_index, loss)
+	if is_same(defender, state.player):
+		BossRelics.player_hit(self, state, loss, absorbed, source if burning.is_empty() else burning)
 	if shadowed:
 		_log(state, "relic", {"id": state.rules.second_shadow})
 		_gain_block(state, defender, SHADOW_GUARD)
@@ -776,6 +786,7 @@ func _damage(state: Dictionary, defender: Dictionary, amount: int, target_index:
 	if defender["hp"] == 0:
 		_log(state, "death", {"actor": defender["name"]})
 		if target_index >= 0:
+			BossRelics.enemy_died(self, state, defender, target_index)
 			# Each surviving Mourner gains Strength when another enemy falls.
 			for ally in state.enemies:
 				if ally != defender and ally.hp > 0 and ally.has("grief"):
@@ -908,7 +919,7 @@ func _bent_strike(state: Dictionary, source: Dictionary, base: int) -> bool:
 
 # Fulcrum Weight adds Dexterity to each hit; Grievance Ledger spends its stored HP on the next one.
 func _hero_hit_bonus(state: Dictionary) -> int:
-	var bonus := 0
+	var bonus := BossRelics.hit_bonus(self, state)
 	if not _rule_relic(state, "fulcrum").is_empty():
 		bonus += int(state.player.status.dexterity)
 	if int(state.get("grievance", 0)) > 0:
@@ -1033,6 +1044,11 @@ func _strip_block(state: Dictionary, index: int, amount: int) -> void:
 		_resolve_guard_break(state, index, enemy)
 
 func _gain_block(state: Dictionary, target: Dictionary, amount: int) -> void:
+	if state.has("bossRelics") and amount > 0 and not is_same(target, state.player):
+		# Shackle Mark (boss engine group): the hero takes Block an enemy would gain.
+		amount = BossRelics.EngineGroup.enemy_gain(self, state, "block", amount)
+		if amount <= 0:
+			return
 	target["block"] += amount
 	_log(state, "block", {"actor": target["name"], "amount": amount})
 	if amount >= 2 and not is_same(target, state.player) and state.player.hp > 0:
@@ -1046,6 +1062,11 @@ const REFLUX_KEYS := ["weak", "vulnerable", "poison", "scorch"]
 func _give_status(state: Dictionary, target: Dictionary, key: String, amount: int) -> void:
 	if target["hp"] == 0:
 		return
+	if state.has("bossRelics") and key == "strength" and amount > 0 and not is_same(target, state.player):
+		# Shackle Mark (boss engine group): the hero takes Strength an enemy would gain.
+		amount = BossRelics.EngineGroup.enemy_gain(self, state, "strength", amount)
+		if amount <= 0:
+			return
 	if key == "vulnerable" and amount > 0 and not is_same(target, state.player) and state.has("rules") and state.rules.has("tolling_hammer"):
 		# Tolling Hammer: Vulnerable you apply lasts a turn longer.
 		amount += 1
@@ -1209,6 +1230,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 		_crucible_turn_start(state)
 	if state.has("orrery"):
 		_orrery_turn_reset(state)
+	BossRelics.turn_start(self, state)
 	if state.has("mirror"):
 		state.mirror = 0
 	if state.has("twinNext"):
@@ -1287,6 +1309,7 @@ func _start_player(state: Dictionary, draw_count := TURN_DRAW, retained_count :=
 	_emerge_cocoons(state)
 	if state.has("chrysalis"):
 		_chrysalis_turn_start(state)
+	BossRelics.after_draw(self, state)
 	_log(state, "turn", {"turn": state["turn"]})
 	if state.has("bead"):
 		state.bead = {"type": "", "draws": 0}
@@ -1577,6 +1600,9 @@ func _keep_set_block(state: Dictionary) -> void:
 	if not keel.is_empty() and int(state.player.block) >= 3:
 		_log(state, "relic", {"id": keel})
 		held_over += int(state.player.block) / 3
+	if state.has("bossRelics"):
+		# Second Skin (boss engine group) keeps all Block.
+		held_over += BossRelics.EngineGroup.kept_block(state)
 	var kept := mini(int(state.player.block), held_over)
 	state.player.block = kept
 	state.erase("setBlock")
@@ -2906,6 +2932,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 	state["energy"] -= card["cost"]
 	_log(state, "play", {"card": card["name"]})
 	EnemyTraits.card_played(self, state, card)
+	BossRelics.card_played(self, state, card)
 	if state.has("turnPlays"):
 		state.turnPlays += 1
 	if state.has("verdictEvidence"):
@@ -2948,7 +2975,7 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			action["block_before_play"] = state.enemies[enemy_index].block
 		state["actionQueue"].append(action)
 	_drain_action_queue(state)
-	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card)):
+	for _echo in range(int(twinned) + _ghost_repeats(state, instance, card) + BossRelics.extra_repeats(self, state, instance, card)):
 		if state.player.hp <= 0 or state.result != null:
 			break
 		_log(state, "twinned", {"card": card.name})
@@ -3111,6 +3138,9 @@ func _play(state: Dictionary, command: Dictionary) -> void:
 			for enemy in state.enemies:
 				if enemy.hp > 0:
 					_gain_block(state, enemy, amount)
+	if state.result == null and BossRelics.active(state):
+		BossRelics.card_resolved(self, state, card, instance)
+		_settle(state)
 
 # Energy left unspent when the player ends the turn feeds every living vigil Strength.
 func _keep_vigils(state: Dictionary) -> void:
@@ -3308,6 +3338,9 @@ func _end_turn(state: Dictionary) -> void:
 	if state.has("traitPlays"):
 		EnemyTraits.turn_end(self, state)
 		_settle(state)
+	if BossRelics.active(state):
+		BossRelics.turn_end(self, state)
+		_settle(state)
 	var borrowed := _rule_relic(state, "borrowed_hour")
 	if not borrowed.is_empty() and state.energy > 0:
 		_log(state, "relic", {"id": borrowed})
@@ -3378,6 +3411,10 @@ func _end_turn(state: Dictionary) -> void:
 			state["piles"]["discard"].append(instance)
 	state["piles"]["hand"] = retained
 	var retained_count := retained.size()
+	if state.result == null and BossRelics.steals_turn(self, state):
+		# Time boss relics (Stolen Hour): the enemies are skipped and the hero takes another turn at once.
+		_start_player(state, TURN_DRAW, retained_count)
+		return
 	if state.has("echoHits"):
 		state.echoPhase = true
 		state.echoHits = state.enemies.map(func(_enemy): return -1)
@@ -3425,7 +3462,7 @@ func setup_error(options: Dictionary) -> String:
 	if not _natural(options.get("enemyStartBlock", 0)):
 		return "Invalid opening enemy Block"
 	var hp_percent: Variant = options.get("enemyHpPercent", 100)
-	if not _natural(hp_percent) or hp_percent < 100 or hp_percent > 400:
+	if not _natural(hp_percent) or hp_percent < 100 or hp_percent > 600:
 		return "Invalid enemy HP percent"
 	if not _natural(options.get("playerStartWeak", 0)):
 		return "Invalid opening player Weak"
@@ -3438,6 +3475,12 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid turn four Strength"
 	if not _natural(options.get("bossFourthCardBlock", 0)):
 		return "Invalid fourth card Block"
+	if not options.get("bossMemory", {}) is Dictionary or not _natural(options.get("gold", 0)):
+		return "Invalid boss relic memory"
+	var growth: Variant = options.get("bossGrowth", {})
+	if not growth is Dictionary or growth.keys().any(func(id): return not id is String) \
+			or growth.values().any(func(amount): return not _natural(amount)):
+		return "Invalid boss relic growth"
 	if not options.get("openingRustFlake", false) is bool:
 		return "Invalid opening Rust Flake rule"
 	if not options.get("reserveSiphonEnergy", false) is bool:
@@ -3651,6 +3694,13 @@ func start(options: Dictionary) -> Dictionary:
 	if opening_weak > 0:
 		_give_status(state, state.player, "weak", opening_weak)
 	_pay_fight_costs(state)
+	if owned_relics.any(func(id): return relic_definitions[id].get("boss", false)):
+		state["bossRelics"] = true
+		state["bossGrowth"] = options.get("bossGrowth", {}).duplicate()
+		state["bossMemory"] = options.get("bossMemory", {}).duplicate(true)
+		state["runGold"] = int(options.get("gold", 0))
+		state["bossGold"] = 0
+		BossRelics.fight_start(self, state)
 	_start_player(state, options.get("openingHandSize", TURN_DRAW))
 	_trigger_relics(state, "combat_start")
 	if state.player.hp * 2 <= int(state.player.maxHp):
@@ -3724,7 +3774,8 @@ func rejection(state: Dictionary, command: Dictionary) -> Variant:
 	var card := _card_of(instance)
 	if card.get("unplayable", false):
 		return "Unplayable."
-	if state["energy"] < card["cost"]:
+	if state["energy"] < card["cost"] and (not state.has("bossRelics") or BossRelics.EngineGroup.blood_cost(state, int(card.cost)) <= 0):
+		# Blood Price (boss engine group) pays missing Energy in HP.
 		return "Insufficient energy."
 	if _needs_target(card.effects, state.get("lastCardType", "")) and not _is_living_target(state, command.get("target")):
 		return "Select a living enemy."
@@ -3815,6 +3866,11 @@ func view(state: Dictionary) -> Dictionary:
 		var card := _played_card(state, instance).duplicate(true)
 		card.merge(instance.duplicate(true), true)
 		card["target"] = _needs_target(card.effects, state.get("lastCardType", ""))
+		if state.has("bossRelics") and int(card.cost) > int(state.energy):
+			# Blood Price (boss engine group): the HP this card takes for the Energy missing.
+			var price := BossRelics.EngineGroup.blood_cost(state, int(card.cost))
+			if price > 0:
+				card["blood_price"] = price
 		for effect in card.effects:
 			if effect.kind == "return_discard":
 				var index := _last_discard_index(state.piles.discard, effect.card_type)
@@ -3840,6 +3896,9 @@ func view(state: Dictionary) -> Dictionary:
 			relics[-1]["progress"] = "%d/4" % mini(4, state.turnCards)
 		elif definition["trigger"] == "tally" and definition.every > 1:
 			relics[-1]["progress"] = "%d/%d" % [state.tallies[id] % int(definition.every), definition.every]
+		elif definition.get("boss", false):
+			# A boss relic shows how far it has grown this run.
+			relics[-1]["progress"] = str(int(state.get("bossGrowth", {}).get(id, 0)))
 	var potions := []
 	for id in state["potions"]:
 		if id == null:
@@ -4443,7 +4502,7 @@ static func fuse_cost(crucible: Dictionary) -> int:
 	return 0 if int(crucible.get("free", 0)) > 0 else FUSE_COST
 
 static func can_fuse(card: Dictionary) -> bool:
-	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false)
+	return card.get("type") in ["attack", "skill"] and not card.get("unplayable", false) and not card.get("unfusable", false)
 
 # The tint a Fuse of these pieces gives: every piece an Attack is red, every piece a Skill blue, else gold.
 static func fuse_tint(kinds: Array) -> String:

@@ -471,6 +471,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 			break
 		if run.state["result"] != null:
 			break
+		if run.state.phase == "boss_reward" and run.state.offers.has("boss"):
+			var pick := 0 if planner == null else planner.boss_relic_pick(run.state.offers.boss)
+			if not run.choose_boss_reward("boss%d" % pick).ok:
+				all_actions_ok = false
+				break
 		if run.state.phase == "boss_reward":
 			var choice := "heal" if run.state.offers.heal >= 8 else "cache"
 			if planner != null:
@@ -728,6 +733,8 @@ func _initialize() -> void:
 		== mini(24, old_passage.state.maxHp - old_passage.state.hp))
 	var previous_deck: Array = passage.state.deck.duplicate(true)
 	var previous_gold: int = passage.state.gold
+	_check("the passage offers boss relics first", passage.state.offers.get("boss", []).size() == 3
+		and not passage.choose_boss_reward("cache").ok and passage.choose_boss_reward("boss0").ok)
 	_check("act transition preserves deck and gold", passage.choose_boss_reward("cache").ok
 		and passage.advance_act().ok and passage.state.act == 1
 		and passage.state.deck == previous_deck and passage.state.gold >= previous_gold
@@ -4352,7 +4359,7 @@ func _verify_tideglass_rotation() -> void:
 	var expected := 4000.0 * 12 / (sampler._available_relics().size() + 9)
 	_check("a character's own relics are offered four times as often", other_offers == 0 and absf(own_offers - expected) < expected * 0.2)
 	# Version 123 keeps the 150 older relics for saved runs and adds 34 clockwork relics.
-	_check("the relic list reaches the 150 target", Content.relics().size() == 319)
+	_check("the relic list reaches the 150 target", Content.relics().size() == 335)
 
 func _verify_duet_route() -> void:
 	var original := Run.new(609, [], 3, 0, Characters.MERIDIAN_REWARDS_VERSION)
