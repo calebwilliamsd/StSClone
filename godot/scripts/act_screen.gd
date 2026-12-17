@@ -341,6 +341,14 @@ func _build_detail() -> void:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.follow_focus = true
+	# Room above and below the offers, so a card that rises under the pointer
+	# is not cut off at the top of the list.
+	scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	reward_strip = HBoxContainer.new()
+	reward_strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	reward_strip.add_theme_constant_override("separation", 14)
+	reward_strip.hide()
+	room_panel.add_child(reward_strip)
 	room_panel.add_child(scroll)
 	room_actions = HFlowContainer.new()
 	room_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -512,6 +520,10 @@ func _place_detail() -> void:
 		detail.size = Vector2(DETAIL_WIDTH, low - 24.0)
 		return
 	var wide := minf(1120.0, size.x - 48.0)
+	# Rules across the offers follow the panel's width before it is measured.
+	for rule in room_actions.get_children():
+		if rule.has_meta("rule"):
+			rule.custom_minimum_size.x = maxf(160.0, wide - 60.0 - RULE_SLACK)
 	var tall := low - 34.0
 	var top := BAR_HEIGHT + 17.0
 	# Relics stand in the space beside the panel, or in a row above it.
@@ -1536,6 +1548,12 @@ func _note_text(note: Dictionary) -> String:
 
 func _render_room() -> void:
 	_clear(room_actions)
+	# Rooms that offer cards leave room above them for a card that rises.
+	var breathing := StyleBoxEmpty.new()
+	breathing.content_margin_top = 16.0 if run.state.phase in ["reward", "shop", "rest"] else 0.0
+	room_actions.get_parent().add_theme_stylebox_override("panel", breathing)
+	_clear(reward_strip)
+	reward_strip.hide()
 	var state: Dictionary = run.state
 	var offers: Dictionary = state.offers
 	var region := Campaign.act(state.act)
@@ -1562,8 +1580,14 @@ func _render_room() -> void:
 				room_description.text += "\nYou found %s." % relics[offers.relic_gained].name
 			if not offers.cards.is_empty():
 				room_description.text += " You may add one card."
+			# What the fight already paid stands in a row above the offers.
+			if int(offers.gold_gained) > 0:
+				_spoil(func(canvas, center): Icons.coin(canvas, center, 34), "+%d gold" % offers.gold_gained, "Added to your purse")
+			if offers.relic_gained != null:
+				_spoil(RelicIcon.paint.bind(offers.relic_gained, 40.0), relics[offers.relic_gained].name, "Added to your relics",
+					relics[offers.relic_gained].description)
 			for id in offers.cards:
-				_card_offer(id, false, func(): _choose(run.choose_reward.bind(id)))
+				_card_offer(id, false, func(): _choose(run.choose_reward.bind(id)), "", "", true, false, 1.0)
 			var potion_id: Variant = offers.get("potion")
 			if potion_id != null:
 				var potion: Dictionary = potions[potion_id]
@@ -1573,6 +1597,9 @@ func _render_room() -> void:
 				if not has_space:
 					_action("Free a potion slot", _show_potions)
 			var continue_label := "Return to route" if state.version >= ActRun.ECONOMY_VERSION else "Skip card"
+			# Leaving stands apart from the cards, under a rule of its own.
+			if room_actions.get_child_count() > 0:
+				_divider()
 			_action(continue_label, func(): _choose(run.choose_reward.bind("skip")), "", true, Callable(), true)
 		"rest":
 			phase_heading.text = region.rest
@@ -1659,31 +1686,38 @@ func _render_room() -> void:
 			if offers.has("transactions_left"):
 				room_description.text = "Choose one purchase or card removal." if can_trade \
 					else "You made your bargain at this merchant."
+			# The wares stand in groups: cards, then relics and potions, then the
+			# removal service. Each price sits under its ware, red when short.
 			for index in range(offers.cards.size()):
 				var offer: Variant = offers.cards[index]
 				if offer != null:
 					var card: Dictionary = cards[offer.id]
 					var tag := _card_offer(offer.id, false, func(): _choose(run.shop_action.bind("buy_card", index)),
-						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price)
+						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price, false, 0.88, offer.price)
 					_short_of_gold(tag, offer.price)
 					tag.accessibility_name = "%s, %d gold. %s" % [card.name, offer.price, _describe_card(offer.id)]
+			var relic_offer: Variant = offers.get("relic")
+			var bottles: Array = offers.potions.filter(func(offer): return offer != null)
+			if relic_offer != null or not bottles.is_empty():
+				_divider("Relics and potions")
+			if relic_offer != null:
+				var relic: Dictionary = relics[relic_offer.id]
+				_ware(relic.name, relic.description, relic_offer.price, RelicIcon.paint.bind(relic_offer.id, 70.0),
+					func(): _choose(run.shop_action.bind("buy_relic")), can_trade and state.gold >= relic_offer.price)
 			for index in range(offers.potions.size()):
 				var offer: Variant = offers.potions[index]
 				if offer != null:
-					var bottle := _action("%s  ·  %d gold\n%s" % [potions[offer.id].name, offer.price, potions[offer.id].description],
-						func(): _choose(run.shop_action.bind("buy_potion", index)), "" if null in state.potions else "Your potion belt is full.",
-						can_trade and state.gold >= offer.price and null in state.potions, _potion_art(offer.id))
-					_short_of_gold(bottle, offer.price)
-			var relic_offer: Variant = offers.get("relic")
-			if relic_offer != null:
-				var relic: Dictionary = relics[relic_offer.id]
-				var relic_button := _action("%s  ·  %d gold\n%s" % [relic.name, relic_offer.price, relic.description],
-					func(): _choose(run.shop_action.bind("buy_relic")), "", can_trade and state.gold >= relic_offer.price, _relic_art(relic_offer.id))
-				_short_of_gold(relic_button, relic_offer.price)
+					var potion: Dictionary = potions[offer.id]
+					_ware(potion.name, potion.description, offer.price, PotionArt.paint.bind(offer.id, false, false, 70.0),
+						func(): _choose(run.shop_action.bind("buy_potion", index)),
+						can_trade and state.gold >= offer.price and null in state.potions,
+						"" if null in state.potions else "Your potion belt is full.")
 			if not offers.removable_indices.is_empty():
-				var remover := _action("Remove a card  ·  %d gold\nTake one card out of your deck for good." % offers.remove_cost, _show_removal,
-					"", can_trade and state.gold >= offers.remove_cost, func(canvas, center): Icons.deck(canvas, center, 58, Color("#5a3a2a")))
-				_short_of_gold(remover, offers.remove_cost)
+				_divider("Card removal")
+				_ware("Remove a card", "Take one card out of your deck for good.", offers.remove_cost,
+					func(canvas, center): Icons.deck(canvas, center, 66, Color("#5a3a2a")), _show_removal,
+					can_trade and state.gold >= offers.remove_cost)
+			_divider()
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")), "", true, Callable(), true)
 		"treasure":
 			phase_heading.text = "A sealed strongbox"
