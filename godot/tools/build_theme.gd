@@ -7,6 +7,15 @@ extends SceneTree
 const Style = preload("res://scripts/slice/slice_style.gd")
 const DIRECTORY := "res://assets/ui/"
 
+# Hover brightens a plate past its own art, so the change reads at a glance.
+const HOVER_LIFT := Color(1.16, 1.12, 1.06)
+const FOCUS := Color("#ffd27a")
+const BRIGHT := Color("#fffaf0")
+const DIM := Color("#7f7a71")
+const SHADOW := Color(0, 0, 0, 0.5)
+# The corner cut of each plate texture, for the focus ring that hugs it.
+const CHAMFER := {"button": 12, "ember": 12, "choice": 15}
+
 var theme := Theme.new()
 
 func _initialize() -> void:
@@ -36,34 +45,65 @@ func patch(name: String, margin: Vector2, content: Vector2, spill := 6.0) -> Sty
 	box.content_margin_bottom = content.y
 	return box
 
+# Every plated button reads the same way: hover lifts the plate into warm light,
+# a press sinks it and drops the plate and its words by a pixel or two, keyboard
+# and controller focus get a gold ring, and a disabled plate goes grey and flat.
 func _button_set(type: String, name: String, margin: Vector2, content: Vector2) -> void:
-	for state in [["normal", ""], ["hover", "_hover"], ["pressed", "_pressed"], ["hover_pressed", "_hover"]]:
-		theme.set_stylebox(state[0], type, patch(name + state[1], margin, content))
+	theme.set_stylebox("normal", type, patch(name, margin, content))
+	var hover := patch(name + "_hover", margin, content)
+	hover.modulate_color = HOVER_LIFT
+	theme.set_stylebox("hover", type, hover)
+	theme.set_stylebox("pressed", type, _sunk(patch(name + "_pressed", margin, content)))
+	# A toggle that is on keeps its sunk plate under the pointer, a little lit.
+	var lit := _sunk(patch(name + "_pressed", margin, content))
+	lit.modulate_color = HOVER_LIFT
+	theme.set_stylebox("hover_pressed", type, lit)
 	theme.set_stylebox("disabled", type, patch(("button" if name == "ember" else name) + "_disabled", margin, content))
-	var focus := patch(name + "_hover", margin, content)
-	focus.draw_center = false
-	theme.set_stylebox("focus", type, focus)
+	theme.set_stylebox("focus", type, focus_ring(CHAMFER.get(name, 12)))
+
+# Sinks a plate: its drawing moves down a pixel and its contents two.
+func _sunk(box: StyleBoxTexture) -> StyleBoxTexture:
+	box.expand_margin_top -= 1
+	box.expand_margin_bottom += 1
+	box.content_margin_top += 2
+	box.content_margin_bottom = maxf(box.content_margin_bottom - 2, 0)
+	return box
+
+# A gold ring just outside a plate. The cut corners of the plates are matched
+# with one-step corners; a soft-edged control asks for round ones.
+static func focus_ring(corner: int, round := false, grow := 4.0) -> StyleBoxFlat:
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = FOCUS
+	ring.set_border_width_all(2)
+	ring.set_corner_radius_all(corner)
+	ring.corner_detail = 8 if round else 1
+	ring.set_expand_margin_all(grow)
+	ring.shadow_color = Color(FOCUS, 0.35)
+	ring.shadow_size = 6
+	ring.anti_aliasing = true
+	return ring
 
 func _button_colors(type: String) -> void:
 	theme.set_color("font_color", type, Style.INK)
-	theme.set_color("font_hover_color", type, Color("#fff8e6"))
-	theme.set_color("font_focus_color", type, Color("#fff8e6"))
+	theme.set_color("font_hover_color", type, BRIGHT)
+	theme.set_color("font_focus_color", type, BRIGHT)
 	theme.set_color("font_pressed_color", type, Style.GOLD)
-	theme.set_color("font_hover_pressed_color", type, Style.GOLD)
-	theme.set_color("font_disabled_color", type, Color("#8d877c"))
+	theme.set_color("font_hover_pressed_color", type, Color("#ffd98f"))
+	theme.set_color("font_disabled_color", type, DIM)
 	theme.set_color("font_outline_color", type, Style.OUTLINE)
 	theme.set_constant("outline_size", type, 4)
 
 func _buttons() -> void:
 	for type in ["Button", "OptionButton", "MenuButton"]:
-		_button_set(type, "button", Vector2(22, 20), Vector2(16, 7))
+		_button_set(type, "button", Vector2(22, 20), Vector2(20, 8))
 		_button_colors(type)
 		theme.set_font("font", type, Style.font("title"))
 		theme.set_font_size("font_size", type, 18)
 	theme.set_constant("arrow_margin", "OptionButton", 14)
 	# The one action a screen wants next.
 	theme.set_type_variation("EmberButton", "Button")
-	_button_set("EmberButton", "ember", Vector2(22, 20), Vector2(20, 8))
+	_button_set("EmberButton", "ember", Vector2(22, 20), Vector2(24, 9))
 	_button_colors("EmberButton")
 	# A wide row that holds an offer and its wording.
 	theme.set_type_variation("ChoiceButton", "Button")
@@ -75,14 +115,18 @@ func _buttons() -> void:
 	_button_colors("QuietButton")
 	for state in ["normal", "disabled"]:
 		theme.set_stylebox(state, "QuietButton", StyleBoxEmpty.new())
-	for state in ["hover", "pressed", "hover_pressed", "focus"]:
-		theme.set_stylebox(state, "QuietButton", patch("plate", Vector2(18, 18), Vector2(8, 4), 4))
+	var quiet_hover := patch("plate", Vector2(18, 18), Vector2(8, 4), 4)
+	quiet_hover.modulate_color = HOVER_LIFT
+	theme.set_stylebox("hover", "QuietButton", quiet_hover)
+	theme.set_stylebox("pressed", "QuietButton", _sunk(patch("plate", Vector2(18, 18), Vector2(8, 4), 4)))
+	theme.set_stylebox("hover_pressed", "QuietButton", _sunk(patch("plate", Vector2(18, 18), Vector2(8, 4), 4)))
+	theme.set_stylebox("focus", "QuietButton", focus_ring(9, true, 2))
 	for type in ["CheckButton", "CheckBox"]:
 		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var clear := StyleBoxEmpty.new()
 			clear.set_content_margin_all(4)
 			theme.set_stylebox(state, type, clear)
-		theme.set_stylebox("focus", type, patch("plate", Vector2(18, 18), Vector2(4, 4), 4))
+		theme.set_stylebox("focus", type, focus_ring(9, true, 1))
 		_button_colors(type)
 		for state in [["checked", "switch_on"], ["unchecked", "switch_off"], ["checked_disabled", "switch_on_disabled"], ["unchecked_disabled", "switch_off_disabled"]]:
 			theme.set_icon(state[0], type, load("res://assets/ui/%s.png" % state[1]))
@@ -120,12 +164,21 @@ func _panels() -> void:
 	theme.set_stylebox("panel", "BarPanel", patch("bar", Vector2(16, 14), Vector2(18, 4), 7))
 	theme.set_stylebox("panel", "TooltipPanel", patch("tooltip", Vector2(21, 21), Vector2(18, 14), 4))
 	theme.set_color("font_color", "TooltipLabel", Style.INK)
-	theme.set_font_size("font_size", "TooltipLabel", 16)
+	theme.set_font_size("font_size", "TooltipLabel", 17)
 	theme.set_color("font_outline_color", "TooltipLabel", Style.OUTLINE)
 	theme.set_constant("outline_size", "TooltipLabel", 3)
 	theme.set_constant("line_spacing", "TooltipLabel", 3)
+	# Plain text gets a soft drop shadow, so it holds up where it sits over art.
 	theme.set_color("font_color", "Label", Style.INK)
+	theme.set_color("font_shadow_color", "Label", SHADOW)
+	theme.set_constant("shadow_offset_x", "Label", 0)
+	theme.set_constant("shadow_offset_y", "Label", 2)
+	theme.set_constant("shadow_outline_size", "Label", 2)
 	theme.set_color("default_color", "RichTextLabel", Style.INK)
+	theme.set_color("font_shadow_color", "RichTextLabel", SHADOW)
+	theme.set_constant("shadow_offset_x", "RichTextLabel", 0)
+	theme.set_constant("shadow_offset_y", "RichTextLabel", 2)
+	theme.set_constant("shadow_outline_size", "RichTextLabel", 2)
 	theme.set_font("bold_font", "RichTextLabel", Style.font("title"))
 	theme.set_font("normal_font", "RichTextLabel", Style.font("body"))
 	theme.set_type_variation("HeadingLabel", "Label")

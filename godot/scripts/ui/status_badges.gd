@@ -67,10 +67,17 @@ static func badge(canvas: CanvasItem, key: String, tone: String, center: Vector2
 	if amount.is_empty():
 		return
 	var font := Style.font("number")
-	var font_size := int(round(clampf(size * 0.46, 13.0, 22.0)))
+	var font_size := int(round(clampf(size * 0.5, 13.0, 22.0)))
 	var negative := amount.begins_with("-")
 	var tint := Style.DOWN if negative else Color("#fff6e2")
 	var wide := font.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var point := center + Vector2(size * 0.52 - wide, size * 0.56)
+	var point := center + Vector2(size * 0.56 - wide, size * 0.6)
+	# A dark pill behind the count keeps it readable over any glyph or scene.
+	var tall := font_size * 0.95
+	var pill := Rect2(point + Vector2(-3 - maxf(0.0, tall - wide - 6) * 0.5, -font_size * 0.78), Vector2(maxf(wide + 6, tall), tall))
+	var round_end := pill.size.y * 0.5
+	canvas.draw_rect(pill.grow_individual(-round_end, 0, -round_end, 0), Color(0.05, 0.03, 0.03, 0.82))
+	canvas.draw_circle(Vector2(pill.position.x + round_end, pill.get_center().y), round_end, Color(0.05, 0.03, 0.03, 0.82))
+	canvas.draw_circle(Vector2(pill.end.x - round_end, pill.get_center().y), round_end, Color(0.05, 0.03, 0.03, 0.82))
 	canvas.draw_string_outline(font, point, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(4, int(size * 0.2)), Icons.LINE)
 	canvas.draw_string(font, point, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, tint)
