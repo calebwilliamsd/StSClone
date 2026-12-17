@@ -58,6 +58,8 @@ ACT_SETTINGS_TIP,"Window, interface size, animation speed, motion and volume. F1
 ACT_MENU,Menu
 ACT_MENU_TIP,"Pause, restart the run, or quit. Esc opens it too."
 ACT_SEED,Seed
+ACT_SEED_RANDOM,Random
+ACT_SEED_TIP,"Every run gets its own seed. Type one to play that climb again, or clear the box for a random one."
 ACT_OATH_NAME,Campaign oath for the next run
 ACT_CHARACTER_NAME,Playable character
 ACT_POTIONS,Potions

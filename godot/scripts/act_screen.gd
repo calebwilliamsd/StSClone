@@ -333,7 +333,9 @@ func _build_run_setup(room_panel: VBoxContainer) -> void:
 	setup.add_child(seed_row)
 	seed_row.add_child(_label(tr("ACT_SEED"), 16))
 	seed_input = LineEdit.new()
-	seed_input.text = "42"
+	seed_input.text = random_seed()
+	seed_input.placeholder_text = tr("ACT_SEED_RANDOM")
+	seed_input.tooltip_text = tr("ACT_SEED_TIP")
 	seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	seed_row.add_child(seed_input)
 	new_run_button = _button(tr("ACT_NEW_RUN"))
@@ -481,9 +483,15 @@ func _room_picture() -> Texture2D:
 			return _room_art("act_break")
 	return _room_art(run.state.phase)
 
+# Every run gets its own seed unless the player types one, so no two climbs are alike.
+static func random_seed() -> String:
+	return str(randi_range(1, 999999999))
+
 func _new_run() -> void:
 	if run != null and not _record_finished_run():
 		return
+	if seed_input.text.strip_edges().is_empty():
+		seed_input.text = random_seed()
 	var seed_text := seed_input.text.strip_edges()
 	if not seed_text.is_valid_int() or int(seed_text) < 0 or int(seed_text) > 4294967295:
 		room_message.text = "Enter a whole seed from 0 to 4294967295."
@@ -641,6 +649,9 @@ func _render() -> void:
 	for face in face_buttons:
 		face.queue_redraw()
 	seed_input.editable = can_reset
+	if state.result != null and seed_input.text == str(state.seed):
+		# The next climb after a finished one is a new one. The old seed can still be typed in.
+		seed_input.text = random_seed()
 	oath_picker.disabled = not can_reset
 	_update_oath_note()
 	new_run_button.visible = can_reset
@@ -1013,13 +1024,15 @@ func _show_event_picker(choice: Dictionary) -> void:
 	selection_summary = "Pay %d gold" % cost.gold if cost.has("gold") else \
 		"Lose %d HP" % cost.hp if cost.has("hp") else ""
 	if removal_mode == "sell":
-		selection_summary = "Gain %d gold" % reward.gold
+		selection_summary = "Gain %d gold" % reward.gold if reward.has("gold") else _trade_summary(reward)
 		if reward.get("heal", 0) > 0:
 			selection_summary += " and recover %d HP" % reward.heal
 	elif removal_mode == "potion":
-		selection_summary = "Gain %d maximum HP" % reward.max_hp if reward.has("max_hp") else "Recover %d HP" % reward.heal
+		selection_summary = _trade_summary(reward)
 	elif removal_mode == "relic" and reward.has("relic"):
 		selection_summary = "Take %s" % relics[reward.relic].name
+	elif removal_mode == "relic" and not reward.has("gold"):
+		selection_summary = _trade_summary(reward)
 	if removal_mode != "sell" and reward.get("gold", 0) > 0:
 		selection_summary = "Gain %d gold" % reward.gold if selection_summary.is_empty() else selection_summary + " and gain %d gold" % reward.gold
 	if removal_mode not in ["sell", "upgrade", "copy"] and reward.get("heal", 0) > 0 and "recover" not in selection_summary.to_lower():
@@ -1037,6 +1050,20 @@ func _show_event_picker(choice: Dictionary) -> void:
 		"relic": "Leave selected relic" if not event_relic.is_empty() else "Sell selected relic", "transform": "Change selected card"
 	}[removal_mode]
 	_populate_selection()
+
+# What a traded potion, card or relic buys. Gold is added by the caller, so a trade for gold alone starts empty here.
+func _trade_summary(reward: Dictionary) -> String:
+	if reward.has("max_hp"):
+		return "Gain %d maximum HP" % reward.max_hp
+	if reward.has("heal"):
+		return "Recover %d HP" % reward.heal
+	if reward.get("relic") != null:
+		return "Take %s" % relics[reward.relic].name
+	if reward.get("card") != null:
+		return "Add %s%s" % [cards[reward.card].name, "+" if reward.get("upgraded", false) else ""]
+	if reward.has("upgrade_random"):
+		return "Upgrade %d random cards" % reward.upgrade_random
+	return ""
 
 func _populate_selection() -> void:
 	var spending_potion := removal_mode == "potion"
