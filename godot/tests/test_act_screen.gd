@@ -16,6 +16,7 @@ func _initialize() -> void:
 
 func _exercise_screen() -> void:
 	var screen = ActScene.instantiate()
+	screen.get_script().fixed_seed = "42"
 	var save_path := "user://test-campaign-screen-%d.dat" % Time.get_ticks_usec()
 	var ledger_path := save_path + ".ledger"
 	var original_history := Ledger.fresh()
@@ -27,6 +28,8 @@ func _exercise_screen() -> void:
 		return
 	screen.save_path = save_path
 	screen.ledger_path = ledger_path
+	# This walk was written for the eight-room acts. test_long_climb_screen.gd covers the long ones.
+	screen.run_version = 141
 	root.add_child(screen)
 	await process_frame
 	screen.seed_input.text = "43"
@@ -680,6 +683,7 @@ func _exercise_old_cards(save_path: String) -> bool:
 	root.add_child(screen)
 	await process_frame
 	var current: bool = screen.run.state.version == ActRun.VERSION and screen.cards == Content.cards() 		and "ally" in screen._describe_card("deepToll")
+	screen.run.state.erase("gifts")
 	screen._enter_room(screen.run.legal_rooms()[0])
 	current = current and screen.battle != null and screen.battle.card_version == ActRun.VERSION
 	screen.queue_free()
@@ -723,6 +727,7 @@ func _exercise_oaths(save_path: String, ledger_path: String) -> bool:
 			or not screen.oath_note.text.contains("Run oath"):
 		_fail("Starting Short belt should show two potion slots and the active oath.")
 		return false
+	screen.run.state.erase("gifts")
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var reopened := Save.read(save_path, Snapshot.restore)
@@ -738,6 +743,7 @@ func _exercise_oaths(save_path: String, ledger_path: String) -> bool:
 
 func _exercise_glasswright(save_path: String) -> bool:
 	var screen = ActScene.instantiate()
+	screen.run_version = 141
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	root.add_child(screen)
@@ -748,6 +754,7 @@ func _exercise_glasswright(save_path: String) -> bool:
 	if screen.run.character_id() != Characters.GLASSWRIGHT or screen.run.state.hp != Characters.starting_max_hp(Characters.GLASSWRIGHT, screen.run.state.version):
 		_fail("Selecting the Glasswright at the map should prepare the character and the starter HP.")
 		return false
+	screen.run.state.erase("gifts")
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle
@@ -805,6 +812,7 @@ func _exercise_history_retry(save_path: String) -> bool:
 	screen.ledger_path = save_path + "/ledger.dat"
 	root.add_child(screen)
 	await process_frame
+	screen.run.state.erase("gifts")
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle

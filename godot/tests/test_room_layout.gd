@@ -11,6 +11,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var screen = ActScene.instantiate()
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = ""
 	screen.ledger_path = ""
 	screen.tutorial_hint_enabled = false

@@ -28,7 +28,25 @@ func route(visible: Dictionary, legal: Array, preferred_kind := "") -> String:
 			best = id
 	return best
 
+# The long climb of version 142 has five lanes and fifteen rooms an act, so there is time to take risks and recover.
+func _climb_room_value(kind: String, visible: Dictionary) -> float:
+	var health := float(visible.hp) / maxf(1.0, visible.maxHp)
+	match kind:
+		"fight":
+			return 5.0 if visible.deck.size() < 24 else 3.0
+		"elite":
+			return 9.0 if health >= 0.7 else (3.0 if health >= 0.5 else -10.0)
+		"rest":
+			return 4.0 + 8.0 * (1.0 - health)
+		"event":
+			return 4.0
+		"shop":
+			return 8.0 if visible.gold >= 150 else (4.0 if visible.gold >= 80 else 0.0)
+	return 0.0
+
 func _room_value(kind: String, visible: Dictionary) -> float:
+	if visible.map.size() > 8:
+		return _climb_room_value(kind, visible)
 	var health: int = visible.hp
 	match kind:
 		"fight":
@@ -726,6 +744,26 @@ func _event_card_value(entry: Variant, visible: Dictionary) -> float:
 		value += _value(upgraded, upgraded.effects, visible) - _value(original, original.effects, visible)
 	return value
 
+# The best of the relics an elite or strongbox offers.
+func relic_pick(offered: Array, visible: Dictionary) -> String:
+	var best: String = offered[0]
+	for id in offered:
+		if _guild_relic_value(id, visible) > _guild_relic_value(best, visible):
+			best = id
+	return best
+
+# A rare card from a beaten boss, or "" for none.
+func boss_card(offered: Array, visible: Dictionary) -> String:
+	var pick := reward(visible, offered)
+	return "" if pick == "skip" else pick
+
+# The gift at the gate: health first, then a relic or a rare card.
+func gift(offered: Array, _visible: Dictionary) -> String:
+	for id in ["keepsake", "rare", "vigor", "pruning", "purse", "whetstone", "belt"]:
+		if offered.any(func(entry): return entry.id == id):
+			return id
+	return offered[0].id
+
 func _guild_relic_value(id: String, visible: Dictionary) -> float:
 	match id:
 		"engraversLens":
@@ -1156,9 +1194,16 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 	if offers.get("transactions_left", 1) == 0:
 		return {}
 	var relic: Variant = offers.get("relic")
+	var relic_index := -1
+	for index in range(offers.get("relics", []).size()):
+		var ware: Variant = offers.relics[index]
+		if ware != null and visible.gold >= ware.price \
+				and (relic == null or _guild_relic_value(ware.id, visible) > _guild_relic_value(relic.id, visible)):
+			relic = ware
+			relic_index = index
 	var relic_value := _guild_relic_value(relic.id, visible) if relic != null and visible.gold >= relic.price else -INF
 	if relic_value == INF:
-		return {"action": "buy_relic", "index": -1}
+		return {"action": "buy_relic", "index": relic_index}
 	if visible.hp <= 36 and null in visible.potions:
 		for index in range(offers.potions.size()):
 			var potion: Variant = offers.potions[index]
@@ -1175,7 +1220,7 @@ func shop(visible: Dictionary, offers: Dictionary) -> Dictionary:
 			best_index = index
 			best_value = value
 	if relic_value >= best_value:
-		return {"action": "buy_relic", "index": -1}
+		return {"action": "buy_relic", "index": relic_index}
 	if null in visible.potions:
 		var potion_index := -1
 		var potion_score := best_value

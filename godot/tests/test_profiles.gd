@@ -76,6 +76,7 @@ func _check_slots(settings_path: String) -> void:
 	screen.character_picker.select(Characters.IDS.find("bellkeeper"))
 	screen.new_run_button.pressed.emit()
 	await process_frame
+	screen.run.state.erase("gifts")
 	screen._enter_room(screen.run.legal_rooms()[0])
 	await process_frame
 	screen.queue_free()

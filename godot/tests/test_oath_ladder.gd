@@ -357,8 +357,8 @@ func _verify_wages_and_cache() -> void:
 	_check("Dwindling wages pays exactly 30 gold for 6 HP", wages.choose_event("gold").ok
 		and wages.state.gold == before.gold + 30 and wages.state.hp == before.hp - 6)
 	for act in range(2):
-		prior = Run.new(42, [], 3, DWINDLING_WAGES)
-		var cache := Run.new(42, [], 3, HOLLOW_CACHE)
+		prior = Run.new(42, [], 3, DWINDLING_WAGES, Characters.BOSS_RELICS_VERSION)
+		var cache := Run.new(42, [], 3, HOLLOW_CACHE, Characters.BOSS_RELICS_VERSION)
 		prior.state.act = act
 		cache.state.act = act
 		prior._open_act()
@@ -375,8 +375,8 @@ func _verify_wages_and_cache() -> void:
 			_check("the second act strongbox keeps its seeded relic", cache.state.offers == prior.state.offers)
 
 func _verify_flaked_start() -> void:
-	var prior := Run.new(42, [], 3, HOLLOW_CACHE)
-	var flaked := Run.new(42, [], 3, FLAKED_START)
+	var prior := Run.new(42, [], 3, HOLLOW_CACHE, Characters.BOSS_RELICS_VERSION)
+	var flaked := Run.new(42, [], 3, FLAKED_START, Characters.BOSS_RELICS_VERSION)
 	_check("Flaked start modifies only the elite opening", _reach_kind(prior, "elite") and _reach_kind(flaked, "elite")
 		and not prior.combat_options().has("openingRustFlake") and flaked.combat_options().openingRustFlake)
 	var rules := Rules.new()
@@ -395,9 +395,9 @@ func _verify_flaked_start() -> void:
 	_check("invalid opening Rust Flake setups are rejected", not rules.setup_error(options.merged({"openingRustFlake": 1}, true)).is_empty())
 
 func _verify_final_measure() -> void:
-	var boss := Run.new(43, [], 3, FINAL_MEASURE)
-	var elite := Run.new(42, [], 3, FINAL_MEASURE)
-	var field := Run.new(42, [], 3, FINAL_MEASURE)
+	var boss := Run.new(43, [], 3, FINAL_MEASURE, Characters.BOSS_RELICS_VERSION)
+	var elite := Run.new(42, [], 3, FINAL_MEASURE, Characters.BOSS_RELICS_VERSION)
+	var field := Run.new(42, [], 3, FINAL_MEASURE, Characters.BOSS_RELICS_VERSION)
 	_check("Final measure applies only to boss parties", _reach_kind(boss, "boss") and _reach_kind(elite, "elite")
 		and field.enter(field.legal_rooms()[0]).ok and boss.combat_options().bossFourthCardBlock == 4
 		and not boss.combat_options().has("openingRustFlake") and not elite.combat_options().has("bossFourthCardBlock")
@@ -427,7 +427,7 @@ func _verify_final_measure() -> void:
 		and fight.enemies[0].block == 0 and fight.enemies[1].block == 10 and fight.cardsPlayedThisTurn == 5)
 	_check("Final measure resets to zero on the next turn and replays exactly", rules.dispatch(fight, {"type": "end"}).ok
 		and fight.cardsPlayedThisTurn == 0 and rules.replay(options, fight.commands) == fight)
-	var trial := Run.new(47, [], 3, FINAL_MEASURE)
+	var trial := Run.new(47, [], 3, FINAL_MEASURE, Characters.BOSS_RELICS_VERSION)
 	trial.state.act = 2
 	trial._open_act()
 	_check("the Still Engine also uses Final measure", _reach_kind(trial, "boss") and _finish_fast(trial)

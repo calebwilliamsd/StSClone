@@ -302,6 +302,8 @@ func _screens() -> void:
 	_check("the first act's route plays map_1", screen.music_context() == "map_1")
 	Bank.heard.clear()
 	var room: String = screen.run.legal_rooms()[0]
+	# The opening gift would come first. test_long_climb_screen.gd covers it.
+	screen.run.state.erase("gifts")
 	screen._enter_room(room)
 	await process_frame
 	_check("entering a room selects it and travels", Bank.heard.slice(0, 2) == ["map_select", "travel"])

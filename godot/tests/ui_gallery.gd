@@ -36,6 +36,7 @@ func _enter(screen, kind: String) -> void:
 						if room.id in from.get("next", []):
 							screen.run.state.current = from.id
 				screen.run.state.phase = "route"
+				screen.run.state.erase("gifts")
 				screen._enter_room(room.id)
 				return
 
@@ -82,6 +83,13 @@ func _run() -> void:
 	var state: Dictionary = screen.run.state
 	if _wanted("map"):
 		await _save("map")
+		screen.route_board.slide_to(9999.0, false)
+		await _save("map_top")
+	if _wanted("gift"):
+		screen._enter_room(screen.run.legal_rooms()[0])
+		await _save("gift")
+		screen.gift_room = ""
+		screen._render()
 	state.gold = 320
 	state.hp = 41
 	var relic_ids: Array = screen.relics.keys()
@@ -95,7 +103,10 @@ func _run() -> void:
 	if _wanted("reward"):
 		state.phase = "reward"
 		state.roomKind = "elite"
-		state.offers = {"gold_gained": 28, "relic_gained": relic_ids[12], "cards": screen.run._reward_cards(true), "potion": potion_ids[5]}
+		screen.run.state.act = 2
+		state.offers = screen.run._climb_cards(true).merged({"gold_gained": 28, "relic_gained": null,
+			"relics": [relic_ids[12], relic_ids[60]], "potion": potion_ids[5]})
+		screen.run.state.act = 0
 		screen._render()
 		await _save("reward")
 	if _wanted("boss_reward"):
@@ -103,6 +114,9 @@ func _run() -> void:
 		state.offers = {"heal": 20, "relic": relic_ids[20], "bargain": relic_ids[40]}
 		screen._render()
 		await _save("boss_reward")
+		state.offers["cards"] = screen.run._boss_cards()
+		screen._render()
+		await _save("boss_cards")
 	if _wanted("dead"):
 		state.phase = "dead"
 		state.result = "defeat"

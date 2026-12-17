@@ -2720,7 +2720,10 @@ func _apply_alchemy(state: Dictionary, effect: Dictionary, source: String, targe
 				_gain_block(state, player, int(player.block))
 		"ash_pact":
 			var burned: int = hand.size()
-			for index in range(hand.size() - 1, -1, -1):
+			if state.get("keepLastCards", false):
+				# From version 142 a relic that burns the hand leaves enough cards to keep fighting with.
+				burned = clampi(hand.size() + state.piles.draw.size() + state.piles.discard.size() - int(effect.get("keep", 0)), 0, burned)
+			for index in range(hand.size() - 1, hand.size() - 1 - burned, -1):
 				_exhaust_from(state, "hand", index)
 			_hit_all(state, amount * burned)
 		"crack_block":
@@ -2802,7 +2805,9 @@ func _queue_item_effects(state: Dictionary, effects: Array, source: String, targ
 		state["actionQueue"].append({
 			"type": "item_effect", "source": source, "effect": effect.duplicate(true), "target": target
 		})
-	_drain_action_queue(state)
+	# An effect set off in the middle of a card, such as by a fall, waits for the queue already running.
+	if not state["resolving"]:
+		_drain_action_queue(state)
 
 func _drain_action_queue(state: Dictionary) -> void:
 	if state["resolving"]:
@@ -3483,6 +3488,8 @@ func setup_error(options: Dictionary) -> String:
 		return "Invalid boss relic growth"
 	if not options.get("openingRustFlake", false) is bool:
 		return "Invalid opening Rust Flake rule"
+	if not options.get("keepLastCards", false) is bool:
+		return "Invalid last cards rule"
 	if not options.get("reserveSiphonEnergy", false) is bool:
 		return "Invalid Siphon reserve rule"
 	for entry in deck:
@@ -3541,6 +3548,8 @@ func start(options: Dictionary) -> Dictionary:
 	if options.get("bossFourthCardBlock", 0) > 0:
 		state["bossFourthCardBlock"] = options.bossFourthCardBlock
 		state["cardsPlayedThisTurn"] = 0
+	if options.get("keepLastCards", false):
+		state["keepLastCards"] = true
 	if options.get("reserveSiphonEnergy", false):
 		state["reserveSiphonEnergy"] = true
 	if character != Characters.BELLKEEPER:

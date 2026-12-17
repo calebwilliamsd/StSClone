@@ -20,6 +20,11 @@ func _check(label: String, ok: bool) -> void:
 		failures += 1
 		push_error("FAIL: " + label)
 
+# A run with the eight-room acts used up to version 141, which the fixtures below were written for.
+# test_long_climb.gd covers the acts of version 142.
+func _short_run(seed: int) -> RefCounted:
+	return Run.new(seed, [], 3, 0, Characters.BOSS_RELICS_VERSION)
+
 func _room_index(run: RefCounted) -> Dictionary:
 	var index := {}
 	for floor in run.state["map"]:
@@ -183,6 +188,13 @@ func _inventory_totals(state: Dictionary) -> Dictionary:
 		"upgrades": state.deck.filter(func(entry): return entry is Dictionary and entry.upgraded).size(),
 		"relics": state.relics.size(), "potions": state.potions.size() - state.potions.count(null)}
 
+# Picks one of the relics an elite or a strongbox offers, when there are any.
+func _take_visible_relic(run: RefCounted, planner: RefCounted = null) -> bool:
+	var offered: Array = run.state.offers.get("relics", [])
+	if offered.is_empty():
+		return true
+	return run.choose_relic(offered[0] if planner == null else planner.relic_pick(offered, _observe_campaign(run))).ok
+
 func _take_visible_potion(run: RefCounted, planner: RefCounted = null) -> Dictionary:
 	var offered: Variant = run.state.offers.get("potion")
 	if offered == null:
@@ -246,6 +258,8 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 	var kilnward_entry := {}
 	var replays_ok := true
 	var all_actions_ok := true
+	if planner != null and run.state.has("gifts"):
+		all_actions_ok = run.choose_gift(planner.gift(run.state.gifts, _observe_campaign(run))).ok
 	for _room in range(run.state["map"].size() * act_count):
 		var legal: Array = run.legal_rooms()
 		if legal.is_empty():
@@ -330,6 +344,9 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 						fight_samples[room_id]["requiem_silenced"] = combat.events.filter(func(event):
 							return event.kind == "requiem_silenced").size()
 				if run.state["phase"] == "reward":
+					if not _take_visible_relic(run, planner):
+						all_actions_ok = false
+						break
 					if not potion_samples.is_empty():
 						var offered: Variant = run.state.offers.get("potion")
 						var claim := _take_visible_potion(run, planner)
@@ -462,7 +479,7 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 					all_actions_ok = false
 					break
 			"treasure":
-				if not run.claim_treasure()["ok"]:
+				if not _take_visible_relic(run, planner) or (run.state.phase == "treasure" and not run.claim_treasure()["ok"]):
 					all_actions_ok = false
 					break
 		if run.state.phase == "trial_gate":
@@ -474,6 +491,11 @@ func _run_visible_act(seed: int, deck: Array = [], market_first := false,
 		if run.state.phase == "boss_reward" and run.state.offers.has("boss"):
 			var pick := 0 if planner == null else planner.boss_relic_pick(run.state.offers.boss)
 			if not run.choose_boss_reward("boss%d" % pick).ok:
+				all_actions_ok = false
+				break
+		if run.state.phase == "boss_reward" and run.state.offers.has("cards"):
+			var card: String = "" if planner == null else planner.boss_card(run.state.offers.cards, _observe_campaign(run))
+			if not run.choose_boss_reward("card:" + card).ok:
 				all_actions_ok = false
 				break
 		if run.state.phase == "boss_reward":
@@ -541,15 +563,15 @@ func _report_act_probe(market_first: bool, first_legal := false) -> void:
 	print("Encounter mix: ", encounters)
 
 func _initialize() -> void:
-	var run := Run.new(42)
+	var run := _short_run(42)
 	_check("initial route and economy", run.state["phase"] == "route"
 		and run.state["hp"] == 64 and run.state["maxHp"] == 64
 		and run.state["gold"] == 99 and run.state["deck"].size() == 10
 		and run.state["potions"] == [null, null, null])
 	_check("map has eight floors and legal starts", run.state["map"].size() == 8
 		and run.legal_rooms().size() == 3)
-	var room_a := Run.new(42)
-	var room_b := Run.new(42)
+	var room_a := _short_run(42)
+	var room_b := _short_run(42)
 	room_b.state["rng"] = 17
 	var room_id: String = room_a.legal_rooms()[0]
 	_check("room encounter and shuffle are independent of reward RNG",
@@ -561,7 +583,7 @@ func _initialize() -> void:
 	for seed in range(42, 50):
 		var opening := {}
 		for lane in range(3):
-			var route := Run.new(seed)
+			var route := _short_run(seed)
 			route.enter(route.legal_rooms()[lane])
 			opening[route.combat_options()["encounter"]] = true
 		distinct_starts = distinct_starts or opening.size() > 1
@@ -595,14 +617,14 @@ func _initialize() -> void:
 	_check("leaving rewards restores legal choices", run.choose_reward("skip").ok
 		and not run.legal_rooms().is_empty())
 
-	var rest := Run.new(42)
+	var rest := _short_run(42)
 	rest.state["hp"] = 30
 	_check("rest reachable", _reach_kind(rest, "rest"))
 	# The offered heal was fixed when the room opened; it cannot exceed max HP.
 	var rest_heal: int = rest.state["offers"]["heal"]
 	_check("rest heal option resolves", rest.choose_rest("heal")["ok"]
 		and rest.state["hp"] == 30 + rest_heal and rest.state["phase"] == "room_done")
-	var upgrade := Run.new(42)
+	var upgrade := _short_run(42)
 	_check("upgrade rest reachable", _reach_kind(upgrade, "rest"))
 	var upgrade_index: int = upgrade.state["offers"]["upgradable"][0]
 	_check("rest upgrade persists", upgrade.choose_rest("upgrade", upgrade_index)["ok"]
@@ -617,13 +639,13 @@ func _initialize() -> void:
 		and event_run.state["hp"] == event_hp - 6
 		and event_run.state["gold"] == event_gold + 40)
 	_verify_tideworks_events()
-	var treasure := Run.new(42)
+	var treasure := _short_run(42)
 	_check("treasure reachable", _reach_kind(treasure, "treasure"))
 	var offered_relic: Variant = treasure.state["offers"]["relic"]
 	_check("treasure claim persists relic", treasure.claim_treasure()["ok"]
 		and treasure.state["relics"].has(offered_relic))
 
-	var shop := Run.new(42)
+	var shop := _short_run(42)
 	_check("shop reachable", _reach_kind(shop, "shop"))
 	var card_offer: Dictionary = shop.state["offers"]["cards"][0]
 	var before_gold: int = shop.state["gold"]
@@ -637,12 +659,12 @@ func _initialize() -> void:
 		and shop.state == snapshot)
 	_check("shop leave completes room", shop.shop_action("leave")["ok"]
 		and shop.state["phase"] == "room_done")
-	var potion_shop := Run.new(42)
+	var potion_shop := _short_run(42)
 	_check("potion shop reachable", _reach_kind(potion_shop, "shop"))
 	var stocked_potion: String = potion_shop.state.offers.potions[0].id
 	_check("shop potion purchase fills first slot", potion_shop.shop_action("buy_potion", 0)["ok"]
 		and potion_shop.state.potions[0] == stocked_potion)
-	var removal_shop := Run.new(42)
+	var removal_shop := _short_run(42)
 	_check("removal shop reachable", _reach_kind(removal_shop, "shop"))
 	var remove_index: int = removal_shop.state.deck.find("hallowedWard")
 	var remove_size: int = removal_shop.state["deck"].size()
@@ -651,7 +673,7 @@ func _initialize() -> void:
 	var after_removal: Dictionary = removal_shop.state.duplicate(true)
 	_check("removal is once per visit and does not charge a second time",
 		not removal_shop.shop_action("remove", 0).ok and removal_shop.state == after_removal)
-	var trader := Run.new(42)
+	var trader := _short_run(42)
 	_check("relic shop reachable", _reach_kind(trader, "shop"))
 	var relic_offer: Dictionary = trader.state.offers.relic
 	trader.state.gold = relic_offer.price - 1
@@ -697,7 +719,7 @@ func _initialize() -> void:
 		and reopened.ok and reopened.run.state == legacy.run.state and Snapshot.take(reopened.run) == legacy_save)
 	_verify_trial()
 
-	var boss := Run.new(43, [], 1)
+	var boss := Run.new(43, [], 1, 0, Characters.BOSS_RELICS_VERSION)
 	_check("boss reachable via run model", _reach_kind(boss, "boss"))
 	var boss_options: Dictionary = boss.combat_options()
 	_check("current seed 43 names the Saltcoil and enters the same encounter",
@@ -708,7 +730,7 @@ func _initialize() -> void:
 		and Run.new(43, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION).boss_encounter() == "carillon_trial"
 		and Run.new(45, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION).boss_encounter() == Campaign.SLUICEHEART)
 	_check("the three-way Tideworks pool preserves both original bosses on stable seeds",
-		Run.new(47).boss_encounter() == "carillon_trial" and Run.new(41).boss_encounter() == Campaign.SLUICEHEART)
+		_short_run(47).boss_encounter() == "carillon_trial" and _short_run(41).boss_encounter() == Campaign.SLUICEHEART)
 	_verify_kilnward_selection()
 	_verify_belfry_selection()
 	var boss_receipt := {"seed": boss_options["seed"], "encounter": boss_options["encounter"],
@@ -716,7 +738,7 @@ func _initialize() -> void:
 		"potions": boss.state["potions"].duplicate(true)}
 	_check("boss victory ends act", boss.finish_combat(boss_receipt)["ok"]
 		and boss.state["phase"] == "victory" and boss.state["result"] == "victory")
-	var passage := Run.new(42)
+	var passage := _short_run(42)
 	_check("campaign reaches first boss", _reach_kind(passage, "boss"))
 	var passage_before: Dictionary = passage.state.duplicate(true)
 	_check("passage requires boss and choice", not passage.advance_act().ok
@@ -740,7 +762,7 @@ func _initialize() -> void:
 		and passage.state.deck == previous_deck and passage.state.gold >= previous_gold
 		and passage.legal_rooms().size() == 3)
 	_check("second act uses a new seeded map", passage.state.map != passage_before.map)
-	var oath := Run.new(42, [], 3, 3)
+	var oath := Run.new(42, [], 3, 3, Characters.BOSS_RELICS_VERSION)
 	_check("preset difficulty lowers starting gold", oath.state.gold == 75)
 	oath.enter(oath.legal_rooms()[0])
 	_check("preset difficulty passes pressure to combat", oath.combat_options().enemyAttackBonus == 1 + Run.TRAIT_ENEMY_ATTACK_EXTRA[0])
@@ -755,7 +777,7 @@ func _initialize() -> void:
 		Ledger.valid(tally) and tally.highest_oath == 1 and tally.attempts == 1 and tally.victories == 1)
 	_check("a resumed completion does not duplicate run history",
 		Ledger.record(tally, "one", completed, "2026-12-03") == tally)
-	var death := Run.new(42)
+	var death := _short_run(42)
 	death.enter(death.legal_rooms()[0])
 	var death_options: Dictionary = death.combat_options()
 	var death_receipt := {"seed": death_options["seed"], "encounter": death_options["encounter"],
@@ -4420,8 +4442,8 @@ func _report_belfry_duet(first_seed: int) -> void:
 
 func _verify_kilnward_selection() -> void:
 	var original := Run.new(47, [], 3, 0, Run.TIDEWORKS_BOSS_POOL_VERSION)
-	var expanded := Run.new(47)
-	var even_seed := Run.new(44)
+	var expanded := _short_run(47)
+	var even_seed := _short_run(44)
 	for run in [original, expanded, even_seed]:
 		run.state.act = 1
 		run._open_act()
@@ -4433,7 +4455,7 @@ func _verify_kilnward_selection() -> void:
 		_reach_kind(expanded, "boss") and expanded.combat_options().encounter == Campaign.KILN_MATRON)
 	for sample in [[46, "furnace_cantor"], [88, Campaign.KILN_MATRON]]:
 		var prior := Run.new(sample[0], [], 3, 0, Campaign.TIDEWORKS_THIRD_BOSS_VERSION)
-		var current := Run.new(sample[0])
+		var current := _short_run(sample[0])
 		for run in [prior, current]:
 			run.state.act = 1
 			run._open_act()
@@ -4446,7 +4468,7 @@ func _verify_kilnward_selection() -> void:
 func _verify_belfry_selection() -> void:
 	var prior := Run.new(43, [], 3, 0, Run.KILNWARD_BOSS_POOL_VERSION)
 	var expanded := Run.new(43, [], 3, 0, Campaign.BELFRY_BOSS_POOL_VERSION)
-	var even_seed := Run.new(42)
+	var even_seed := _short_run(42)
 	for run in [prior, expanded, even_seed]:
 		run.state.act = 2
 		run._open_act()
@@ -4464,7 +4486,7 @@ func _verify_belfry_selection() -> void:
 		and even_seed.combat_options().encounter == Campaign.TRIAL_ENCOUNTER)
 	for sample in [[85, "hollow_crown"], [47, Campaign.MOURNING_HARP]]:
 		var original := Run.new(sample[0], [], 3, 0, Campaign.KILNWARD_THIRD_BOSS_VERSION)
-		var current := Run.new(sample[0])
+		var current := _short_run(sample[0])
 		for run in [original, current]:
 			run.state.act = 2
 			run._open_act()

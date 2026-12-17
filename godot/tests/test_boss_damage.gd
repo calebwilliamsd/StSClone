@@ -444,6 +444,8 @@ func _act_run(hero: String) -> void:
 	var pick: String = ours[0]
 	_check(run.choose_boss_reward("boss%d" % offered.find(pick)).ok and run.state.relics.has(pick),
 		"%s: taking %s adds it to the run" % [hero, pick])
+	if run.state.offers.has("cards"):
+		run.choose_boss_reward("card:")
 	if run.state.phase == "boss_reward":
 		run.choose_boss_reward("cache")
 	_check(run.advance_act().ok, "%s: the next act opens" % hero)

@@ -1020,6 +1020,7 @@ func _verify_vigil_campaign(run: RefCounted, rules: RefCounted) -> void:
 func _exercise_screen() -> void:
 	var save_path := "user://test-starreader-%d.dat" % Time.get_ticks_usec()
 	var screen = ActScene.instantiate()
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	root.add_child(screen)

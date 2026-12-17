@@ -189,6 +189,7 @@ func _check_first_run_hint() -> void:
 	_check(not Settings.defaults().has("seen_tutorial") and not Settings.tutorial_seen(settings_path),
 		"A new player has not seen the guide.")
 	var screen = ActScene.instantiate()
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	screen.settings_path = settings_path

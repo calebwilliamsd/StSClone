@@ -9,7 +9,9 @@ const PICTURES := ["act_break", "reward", "event2", "treasure", "rest0", "event6
 const PAGES := [
 	{"title": "The climb", "text": """Pick a character and climb three acts: the Tideworks, Kilnward and the Mute Belfry.
 
-Each act is a route map. Start at the bottom and choose one of the lit passages to the next room. Arrow keys move between open rooms and number keys pick one.
+Each act is a route map. Start at the bottom and choose one of the lit passages to the next room. Arrow keys move between open rooms, number keys pick one, and the mouse wheel looks further up the act.
+
+Before the first room you choose a gift. Some have a price.
 
 Rooms are fights, elites, rests, merchants, events and treasure. A boss waits at the top of each act. Beat the third boss to win the run. If your HP reaches 0, the run ends.
 
@@ -21,21 +23,21 @@ Attacks deal damage. Block stops damage until your next turn, then it is gone.
 Each enemy shows its intent: what it plans to do on its turn, such as attack for a number, gain Block or weaken you. Use it to decide when to attack and when to defend.
 
 When you are done, press End turn or Space. Your unplayed cards go to the discard pile, and the enemies act."""},
-	{"title": "Cards and upgrades", "text": """After a fight you may add one of the offered cards to your deck, or take none.
+	{"title": "Cards and upgrades", "text": """After a fight you may add one of the offered cards to your deck, or take none. Later acts offer some cards already upgraded, and bosses offer rare ones.
 
 Cards are Starter, Common, Uncommon or Rare. Rare cards turn up less often. Neutral cards can be used by every character.
 
 Most cards can be upgraded once, at a rest site or by some events and relics. An upgraded card shows a + after its name and has better numbers or a lower cost.
 
 A smaller deck draws its best cards more often, so not every card is worth taking."""},
-	{"title": "Relics and potions", "text": """Relics are kept for the whole run and work on their own. Elites and bosses give them, and you also find them in treasure rooms, at merchants and in events. Some belong to one character.
+	{"title": "Relics and potions", "text": """Relics are kept for the whole run and work on their own. Elites and strongboxes let you choose one of two. Bosses give the strongest, and you also find relics at merchants and in events. Some belong to one character.
 
 Bargains are strong relics with a cost written on them.
 
 Potions are used once, during a fight, from your potion belt. The belt only holds a few. Fights sometimes drop them and merchants sell them."""},
 	{"title": "Rest, merchants and events", "text": """At a rest site, recover some HP or upgrade one card.
 
-A merchant sells cards, potions and a relic for gold, and can remove a card from your deck. Each removal costs a little more than the last.
+A merchant sells cards, potions and relics for gold, with one card at half price, and can remove a card from your deck. Each removal costs a little more than the last.
 
 Events are short scenes with a choice. Read the costs: some give gold, HP, cards or relics, and some take them.
 

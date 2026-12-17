@@ -73,6 +73,16 @@ var legal: Array = []
 var hovered := ""
 var clock := 0.0
 var radius := 22.0
+## The least height of a floor. An act too tall for the window scrolls instead of shrinking further.
+const ROW_MIN := 48.0
+const CROWN := 34.0
+## How far the view has moved up the act, from 0 at its first floor to `reach` at its boss.
+var pan := 0.0
+var reach := 0.0
+var row := 60.0
+var glide: Tween
+var dragging := false
+var seen_room := "?"
 ## Width kept clear at the right for the panel that explains the route.
 var side_room := 0.0
 var backdrop: ColorRect
@@ -136,6 +146,12 @@ func show_run(current_run, names: Dictionary, enter: Callable, style: Callable) 
 	paint.set_shader_parameter("accent", region[2])
 	paint.set_shader_parameter("region", clampi(state.act, 0, REGIONS.size() - 1))
 	arrange()
+	var here := "%d/%s" % [state.act, state.current]
+	if here != seen_room:
+		# The view follows the climb: each step up brings the next floors into sight.
+		var first := seen_room == "?" or not seen_room.begins_with("%d/" % state.act)
+		seen_room = here
+		look_at_floor(_floor_of(state.current) if not state.current.is_empty() else 0, not first)
 
 ## Every room that can still be entered from `from`. An empty start means the whole first floor.
 func _ahead(from: String) -> Dictionary:
@@ -160,21 +176,24 @@ func arrange() -> void:
 	paint.set_shader_parameter("extent", size)
 	var floors: Array = run.state.map
 	var wide := size.x - side_room
-	var crown := 34.0
-	var row := (size.y - 26.0 - crown) / floors.size()
-	radius = clampf(row * 0.31, 17.0, 27.0)
+	row = maxf(ROW_MIN, (size.y - 26.0 - CROWN) / floors.size())
+	reach = maxf(0.0, row * floors.size() + 26.0 + CROWN - size.y)
+	pan = clampf(pan, 0.0, reach)
+	radius = clampf(row * 0.33, 17.0, 27.0)
 	var left := 34.0
+	# Acts of eight floors have three lanes, and the long climb's have five.
+	var lanes := 5.0 if floors.size() > 8 else 3.0
 	for index in range(floors.size()):
 		for room in floors[index]:
 			var seed := hash("%s/%d" % [room.id, run.state.act])
 			var sway := Vector2((seed % 101) / 50.0 - 1.0, ((seed / 101) % 101) / 50.0 - 1.0)
-			var at := Vector2(left + (wide - left) * (room.lane + 0.42) / 3.0, size.y - 13.0 - row * (index + 0.5))
+			var at := Vector2(left + (wide - left) * (room.lane + 0.42 - 0.08 * float(lanes > 3.0)) / lanes, _height_of(index))
 			if floors[index].size() > 1:
 				at += sway * Vector2(minf(34.0, wide * 0.028), row * 0.07)
 			var disc := radius
 			if room.kind == "boss":
 				disc = radius * 1.5
-				at.y = 18.0 + disc
+				at.y = 18.0 + disc + pan - reach
 			centers[room.id] = at
 			tiles[room.id].place(at, disc)
 	# Left and right step between the open rooms instead of leaving the map.
@@ -184,6 +203,50 @@ func arrange() -> void:
 		tiles[order[index]].focus_neighbor_left = tiles[order[posmod(index - 1, order.size())]].get_path()
 		tiles[order[index]].focus_neighbor_right = tiles[order[(index + 1) % order.size()]].get_path()
 	queue_redraw()
+
+## Where a floor's middle stands on screen.
+func _height_of(index: int) -> float:
+	return size.y - 13.0 - row * (index + 0.5) + pan
+
+static func _floor_of(id: String) -> int:
+	return int(id.get_slice("-", 0).trim_prefix("f"))
+
+## Brings a floor near the lower third of the view, so the way ahead fills the rest.
+func look_at_floor(index: int, smooth := true) -> void:
+	slide_to(row * (index + 0.5) - size.y * 0.3, smooth)
+
+func slide_to(target: float, smooth := true) -> void:
+	target = clampf(target, 0.0, reach)
+	if glide != null:
+		glide.kill()
+		glide = null
+	if still or not smooth or not is_inside_tree():
+		_set_pan(target)
+		return
+	glide = create_tween()
+	glide.tween_method(_set_pan, pan, target, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+func _set_pan(value: float) -> void:
+	pan = value
+	arrange()
+
+## The wheel, or dragging the background, moves along an act too tall for the window.
+func _gui_input(event: InputEvent) -> void:
+	if reach <= 0.0:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			dragging = event.pressed
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			slide_to(pan + row * (1.5 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.5))
+			accept_event()
+	elif event is InputEventMouseMotion and dragging:
+		if glide != null:
+			glide.kill()
+			glide = null
+		_set_pan(clampf(pan + event.relative.y, 0.0, reach))
+	elif event is InputEventPanGesture:
+		_set_pan(clampf(pan - event.delta.y * 20.0, 0.0, reach))
 
 func _hover(id: String) -> void:
 	hovered = id
@@ -212,6 +275,7 @@ func focus_route(step: int) -> bool:
 			at = index
 	at = posmod(at + step, order.size()) if at >= 0 else (0 if step >= 0 else order.size() - 1)
 	tiles[order[at]].grab_focus()
+	look_at_floor(_floor_of(order[at]) - 1)
 	return true
 
 func _process(delta: float) -> void:
@@ -259,8 +323,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	# Floor marks on the left edge.
 	for index in range(floors.size() - 1):
-		var row := (size.y - 60.0) / floors.size()
-		var y := size.y - 13.0 - row * (index + 0.5)
+		var y := _height_of(index)
 		var here: bool = not state.current.is_empty() and str(state.current).begins_with("f%d-" % index)
 		draw_line(Vector2(34, y), Vector2(size.x - side_room - 12, y), Color(1, 1, 1, 0.035), 1.0)
 		draw_string(font, Vector2(11, y + 5), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
@@ -289,3 +352,9 @@ func _draw() -> void:
 					_dotted(points, Color(0.86, 0.84, 0.92, 0.20 if not hovered.is_empty() else 0.50), 2.5, near, far)
 				else:
 					_dotted(points, Color(0.8, 0.8, 0.9, 0.13), 2.0, near, far, 3.0, 9.0)
+	if reach > 0.0:
+		# A slim rail shows how much of the act is in view.
+		var track := Rect2(4.0, 12.0, 3.0, size.y - 24.0)
+		var share := size.y / (size.y + reach)
+		draw_rect(track, Color(1, 1, 1, 0.08))
+		draw_rect(Rect2(track.position.x, track.position.y + track.size.y * (1.0 - share) * (1.0 - pan / reach), 3.0, track.size.y * share), Color(LIT, 0.55))

@@ -85,13 +85,15 @@ static func _apply(run: RefCounted, rules: RefCounted, entry: Variant) -> Dictio
 		return _fail("Malformed decision.")
 	var args: Array = entry.args
 	match entry.kind:
-		"enter", "reward", "boss_reward":
+		"enter", "reward", "boss_reward", "gift", "relic":
 			if args.size() != 1 or not args[0] is String:
 				return _fail("Expected one choice.")
 			match entry.kind:
 				"enter": return run.enter(args[0])
 				"reward": return run.choose_reward(args[0])
 				"boss_reward": return run.choose_boss_reward(args[0])
+				"gift": return run.choose_gift(args[0])
+				"relic": return run.choose_relic(args[0])
 		"event":
 			if args.size() == 1 and args[0] is String:
 				return run.choose_event(args[0])

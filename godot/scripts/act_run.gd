@@ -10,6 +10,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const CampaignEvents = preload("res://scripts/campaign_events.gd")
 const Characters = preload("res://scripts/characters.gd")
 const BossRelics = preload("res://scripts/boss_relics.gd")
+const LongClimb = preload("res://scripts/long_climb.gd")
 const LEGACY_VERSION := 4
 const ECONOMY_VERSION := 5
 const TRIAL_VERSION := 6
@@ -78,6 +79,9 @@ const BARNACLE_HULK_SALT := 0x7e2b49d1
 const REFLUX_SMELTER_SALT := 0x1a6fd357
 const SILENT_VERGER_SALT := 0x5c93e0b7
 const DROWNED_ANCHORITE_SALT := 0x2d84b6f1
+const FIGHT_POOL_SALT := 0x4e17ac5d
+const SALE_SALT := 0x3b60d1f7
+const GIFT_SALT := 0x71c3e92b
 const KILN_COLOSSUS_SALT := 0x6be1a2c5
 const BELFRY_WATCHMAN_SALT := 0x39d7f40b
 
@@ -119,12 +123,23 @@ func _init(seed: int, deck: Array = [], act_count: int = 3, difficulty: int = 0,
 	if version >= CHARACTER_VERSION:
 		state["character"] = character
 	_open_act()
+	if long_climb():
+		state["rareChance"] = LongClimb.RARE_START
+		state["gifts"] = LongClimb.gifts(self, _gift_roll)
+
+# Whether this run uses the long acts and bigger rewards of version 142.
+func long_climb() -> bool:
+	return state.version >= Characters.LONG_CLIMB_VERSION
+
+func _gift_roll(step: int) -> int:
+	return _mix(int(state.seed) ^ GIFT_SALT ^ (step * 0x9e3779b9))
 
 func character_id() -> String:
 	return state.get("character", Characters.BELLKEEPER)
 
 func _open_act() -> void:
-	var map: Array = ActMap.generate(state.seed ^ Campaign.act(state.act).map_salt, state.version >= ECONOMY_VERSION)
+	var map_seed: int = state.seed ^ Campaign.act(state.act).map_salt
+	var map: Array = LongClimb.generate(map_seed) if long_climb() else ActMap.generate(map_seed, state.version >= ECONOMY_VERSION)
 	_rooms.clear()
 	for floor in range(map.size()):
 		for room in map[floor]:
@@ -134,6 +149,8 @@ func _open_act() -> void:
 		"map": map, "current": "", "visited": [], "phase": "route", "roomKind": "",
 		"encounter": "", "combatSeed": 0, "offers": {}
 	}, true)
+	if long_climb():
+		state["seenFights"] = []
 
 func _record(kind: String, args: Array = []) -> Dictionary:
 	journal.append({"kind": kind, "args": args})
@@ -158,7 +175,10 @@ func _room_roll(room: Dictionary, salt: int) -> int:
 	var floor_tag: int = (room["floor"] + 1) * 0x9e3779b9
 	var lane_tag: int = (room["lane"] + 1) * 0x85ebca77
 	var act_salt: int = Campaign.act(state.act).map_salt
-	var key := (int(state["seed"]) ^ act_salt ^ floor_tag ^ lane_tag ^ salt) & UINT32_MASK
+	return _mix(int(state["seed"]) ^ act_salt ^ floor_tag ^ lane_tag ^ salt)
+
+func _mix(value: int) -> int:
+	var key := value & UINT32_MASK
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	key = ((key ^ (key >> 16)) * 0x45d9f3b) & UINT32_MASK
 	return key ^ (key >> 16)
@@ -180,6 +200,8 @@ func boss_hint() -> String:
 
 func _encounter(room: Dictionary) -> String:
 	var region := Campaign.act(state.act)
+	if long_climb() and room.kind != "boss":
+		return _fresh_encounter(room)
 	match room["kind"]:
 		"boss":
 			return boss_encounter()
@@ -252,6 +274,20 @@ func _encounter(room: Dictionary) -> String:
 	var choices: Array = region.late if late else region.opening
 	return choices[roll % choices.size()]
 
+# A fight or elite this act has not shown yet. Only once its whole pool has been met can one come back.
+func _fresh_encounter(room: Dictionary) -> String:
+	var act: int = clampi(state.act, 0, 2)
+	var pool: Array = LongClimb.ELITES[act]
+	if room.kind == "fight":
+		var fought: int = state.seenFights.filter(func(id): return id not in LongClimb.ELITES[act]).size()
+		pool = LongClimb.GENTLE[act] if fought < LongClimb.GENTLE_FIGHTS else LongClimb.FIERCE[act]
+		if fought >= LongClimb.GENTLE_FIGHTS and pool.all(func(id): return id in state.seenFights):
+			pool = LongClimb.GENTLE[act] + LongClimb.FIERCE[act]
+	var fresh := pool.filter(func(id): return id not in state.seenFights)
+	if fresh.is_empty():
+		fresh = pool.filter(func(id): return id != state.seenFights.back())
+	return fresh[_room_roll(room, FIGHT_POOL_SALT) % fresh.size()]
+
 func _pick_distinct(pool: Array, count: int) -> Array:
 	var remaining: Array = pool.duplicate()
 	var picks := []
@@ -308,6 +344,83 @@ func _available_relics() -> Array:
 	pool.sort()
 	return pool
 
+# Reward cards of the long climb. The chance of a rare card climbs with every common one offered, some cards are
+# for any hero, and cards found in later acts may come upgraded.
+func _climb_cards(elite: bool) -> Dictionary:
+	var own := _reward_pool()
+	var neutral := _draftable_cards(Characters.NEUTRAL)
+	var offers := []
+	var upgraded := []
+	for index in range(3):
+		var any_hero: bool = index == 2 and (elite or (_random() >> 8) % 100 < LongClimb.NEUTRAL_CHANCE)
+		var candidates: Array = (neutral if any_hero else own).filter(func(id): return id not in offers)
+		var roll := (_random() >> 8) % 100
+		var rare: int = 7 + int(state.rareChance) + (9 if elite else 0)
+		var rarity := "rare" if roll < rare else ("uncommon" if roll < rare + 35 else "common")
+		var matching := candidates.filter(func(id): return _cards[id].get("rarity", "common") == rarity)
+		var pool: Array = matching if not matching.is_empty() else candidates
+		var id: String = pool[(_random() >> 8) % pool.size()]
+		var found: String = _cards[id].get("rarity", "common")
+		if found == "rare":
+			state.rareChance = LongClimb.RARE_START
+		elif found == "common":
+			state.rareChance += LongClimb.RARE_STEP
+		offers.append(id)
+		if (_random() >> 8) % 100 < LongClimb.UPGRADED_CHANCE[clampi(state.act, 0, 2)] and _cards[id].has("upgrade"):
+			upgraded.append(id)
+	if not elite:
+		# Roll all three so an oath that hides the third does not shift later rewards.
+		offers = offers.slice(0, _oath_rules.fight_reward_cards)
+	return {"cards": offers, "upgraded": upgraded.filter(func(id): return id in offers)}
+
+# Three different rare cards from the hero's own pool, for beating a boss.
+func _boss_cards() -> Array:
+	return _pick_distinct(_reward_pool().filter(func(id): return _cards[id].get("rarity", "common") == "rare"), LongClimb.BOSS_CARDS)
+
+# Different relics to choose between, weighted toward the hero's own as every relic offer is.
+func _relic_choices(count: int) -> Array:
+	var picks := []
+	var wanted := mini(count, _available_relics().size())
+	for _try in range(40):
+		if picks.size() >= wanted:
+			break
+		var id: String = _relic_offer()
+		if id not in picks:
+			picks.append(id)
+	return picks
+
+func _climb_shop(room: Dictionary) -> Dictionary:
+	var stock := []
+	var picked := []
+	var sale := _room_roll(room, SALE_SALT) % (LongClimb.SHOP_OWN_CARDS + 1)
+	for index in range(LongClimb.SHOP_OWN_CARDS + 1):
+		var source := _draftable_cards(Characters.NEUTRAL) if index == LongClimb.SHOP_OWN_CARDS else _reward_pool()
+		var candidates := source.filter(func(id): return id not in picked)
+		var roll := (_random() >> 8) % 100
+		var rarity := "rare" if roll < 12 else ("uncommon" if roll < 50 else "common")
+		var matching := candidates.filter(func(id): return _cards[id].get("rarity", "common") == rarity)
+		var pool: Array = matching if not matching.is_empty() else candidates
+		var id: String = pool[(_random() >> 8) % pool.size()]
+		picked.append(id)
+		var offer := {"id": id, "price": {"rare": 110, "uncommon": 70}.get(_cards[id].get("rarity", "common"), 48)}
+		if index == sale:
+			offer.price = offer.price / 2
+			offer["sale"] = true
+		stock.append(offer)
+	var potions := _potion_pool()
+	var bottles := []
+	for index in range(mini(LongClimb.SHOP_POTIONS, potions.size())):
+		var bottle: String = potions.pop_at(_room_roll(room, POTION_TYPE_SALT + index) % potions.size())
+		bottles.append({"id": bottle, "price": _potions[bottle].price})
+	var wares := []
+	for id in _relic_choices(LongClimb.SHOP_RELIC_PRICES.size()):
+		wares.append({"id": id, "price": LongClimb.SHOP_RELIC_PRICES[wares.size()]})
+	var offers := {"cards": stock, "potions": bottles, "relics": wares, "relic": null, "removable_indices": _removable_indices(),
+		"remove_cost": REMOVE_COST + _oath_rules.removal_surcharge + state.removals * REMOVE_COST_STEP}
+	if _oath_rules.shop_transactions > 0:
+		offers["transactions_left"] = _oath_rules.shop_transactions
+	return offers
+
 func _reward_cards(elite: bool) -> Array:
 	var available := _reward_pool()
 	if state.version == LEGACY_VERSION:
@@ -341,6 +454,8 @@ func _potion_drop(room: Dictionary) -> Variant:
 	return potions[_room_roll(room, POTION_TYPE_SALT) % potions.size()]
 
 func _shop_offers(room: Dictionary) -> Dictionary:
+	if long_climb():
+		return _climb_shop(room)
 	var offers := {"cards": _shop_cards(), "removable_indices": _removable_indices()}
 	if state.version == LEGACY_VERSION:
 		offers["potions"] = [{"id": "sparkVial", "price": 40}]
@@ -422,7 +537,8 @@ func _resolve_pickup(id: String) -> void:
 func _pickup_random(id: String, kind: String, count: int) -> void:
 	var names: Array[String] = []
 	for step in range(count):
-		var roll := _room_roll(_rooms[state.current], PICKUP_SALT + step)
+		# A gift taken before the first room has no room to roll from.
+		var roll := _gift_roll(PICKUP_SALT + step) if state.current == "" else _room_roll(_rooms[state.current], PICKUP_SALT + step)
 		if kind in ["remove_basic", "duplicate"]:
 			# Pruning removes a starting basic; copying picks any card that is not one.
 			var basics: Array = Characters.profile(character_id()).starter_basics
@@ -690,15 +806,19 @@ func enter(room_id: String) -> Dictionary:
 	state["roomKind"] = room["kind"]
 	state["offers"] = {}
 	state.erase("relicNotes")
+	# A gift left at the gate is gone once the climb begins.
+	state.erase("gifts")
 	match room["kind"]:
 		"fight", "elite", "boss":
 			state["phase"] = "combat"
 			state["encounter"] = _encounter(room)
 			state["combatSeed"] = _room_roll(room, SHUFFLE_SALT)
+			if long_climb():
+				state.seenFights.append(state.encounter)
 		"rest":
 			state["phase"] = "rest"
 			var upgradable := _upgradable_indices()
-			var recovery: int = 14 - _oath_rules.rest_penalty
+			var recovery: int = (ceili(state.maxHp * LongClimb.REST_PERCENT / 100.0) if long_climb() else 14) - _oath_rules.rest_penalty
 			for id in state.relics:
 				recovery = maxi(0, recovery - _relics[id].get("cost", {}).get("rest_heal", 0))
 			state["offers"] = {"heal": mini(recovery, state["maxHp"] - state["hp"]),
@@ -728,6 +848,11 @@ func enter(room_id: String) -> Dictionary:
 			state["offers"] = _shop_offers(room)
 		"treasure":
 			state["phase"] = "treasure"
+			if long_climb():
+				var sealed_away: bool = _oath_rules.tideworks_relic_to_gold and state.act == 0
+				state["offers"] = {"relics": [] if sealed_away else _relic_choices(LongClimb.RELIC_CHOICES),
+					"relic": null, "gold_if_no_relic": LongClimb.STRONGBOX_GOLD}
+				return _record("enter", [room_id])
 			var relic: Variant = _relic_offer()
 			if _oath_rules.tideworks_relic_to_gold and state.act == 0:
 				relic = null
@@ -761,6 +886,11 @@ func combat_options() -> Dictionary:
 			if state.version >= BossRelics.VERSION:
 				hp_percent = BOSS_RELIC_ENEMY_HP_PERCENT[character_id()][trait_index]
 				attack_extra = BOSS_RELIC_ENEMY_ATTACK_EXTRA[character_id()][trait_index]
+			if long_climb():
+				var height: int = _rooms[state.current].floor
+				hp_percent = LongClimb.toughness(LongClimb.ENEMY_HP, character_id(), state.act, height)
+				attack_extra = LongClimb.toughness(LongClimb.ENEMY_ATTACK, character_id(), state.act, height)
+				options["keepLastCards"] = true
 		options["enemyHpPercent"] = hp_percent
 		options["enemyAttackBonus"] = mini(12, int(_oath_rules.attack_bonus) + attack_extra)
 	if _oath_rules.elite_boss_block > 0 and state.roomKind in ["elite", "boss", "trial"]:
@@ -837,7 +967,7 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 			else:
 				_win_campaign()
 		else:
-			state.gold += 35
+			state.gold += LongClimb.BOSS_GOLD if long_climb() else 35
 			if state.version >= Characters.ACT_HEAL_VERSION:
 				# From version 139 the hero walks into each new act at full HP, so the passage's heal has nothing left to give.
 				state.hp = state.maxHp
@@ -850,12 +980,21 @@ func finish_combat(combat_state: Dictionary) -> Dictionary:
 				var boss_relics := BossRelics.offer(_relics, character_id(), state.relics, _random)
 				if not boss_relics.is_empty():
 					state.offers["boss"] = boss_relics
+			if long_climb():
+				state.offers["cards"] = _boss_cards()
 			state["phase"] = "boss_reward"
 		return accepted
 	var elite: bool = state.roomKind == "elite"
 	var gain: int = (25 + _random() % 11) if elite else (12 + _random() % 7)
 	state["gold"] += gain
 	var relic: Variant = null
+	if long_climb():
+		state["offers"] = _climb_cards(elite)
+		state.offers.merge({"gold_gained": gain, "relic_gained": null, "potion": _potion_drop(_rooms[state.current])})
+		if elite:
+			state.offers["relics"] = _relic_choices(LongClimb.RELIC_CHOICES)
+		state["phase"] = "reward"
+		return accepted
 	if elite:
 		relic = _relic_offer()
 		if relic != null:
@@ -888,11 +1027,65 @@ func choose_trial(enter: bool) -> Dictionary:
 		_win_campaign()
 	return _record("trial", [enter])
 
+# Takes one of the gifts offered before the first room of a run.
+func choose_gift(id: String) -> Dictionary:
+	if state.phase != "route" or not state.has("gifts"):
+		return _fail("No gift is offered.")
+	for gift in state.gifts:
+		if gift.id != id:
+			continue
+		var lost: int = mini(gift.get("lose_max_hp", 0), state.maxHp - 1)
+		state.maxHp += gift.get("max_hp", 0) - lost
+		state.hp = clampi(state.hp + gift.get("max_hp", 0), 1, state.maxHp)
+		if gift.has("lose_gold"):
+			state.gold = 0
+		state.gold += gift.get("gold", 0)
+		if gift.has("lose_relic"):
+			state.relics.erase(gift.lose_relic)
+		for kind in {"upgrades": "upgrade", "remove_basics": "remove_basic", "potions": "potion"}:
+			if gift.has(kind):
+				_pickup_random("gift", {"upgrades": "upgrade", "remove_basics": "remove_basic", "potions": "potion"}[kind], gift[kind])
+		if gift.has("card"):
+			state.deck.append({"card": gift.card, "upgraded": true} if gift.get("upgraded", false) else gift.card)
+		if gift.has("relic"):
+			_gain_relic(gift.relic)
+		state.erase("gifts")
+		# A gift is not a relic: its notes read like an event's, and it has no count of its own.
+		for note in state.get("relicNotes", []):
+			if note.get("id", "") == "gift":
+				note.erase("id")
+				note["event"] = true
+		if state.has("relicGains"):
+			state.relicGains.erase("gift")
+		return _record("gift", [id])
+	return _fail("That gift is not offered.")
+
+# Picks one of the relics an elite or a strongbox offers. The others stay behind.
+func choose_relic(id: String) -> Dictionary:
+	if state.phase not in ["reward", "treasure"] or id not in state.offers.get("relics", []):
+		return _fail("That relic is not offered here.")
+	_gain_relic(id)
+	state.offers.relics = []
+	if state.phase == "treasure":
+		_room_done()
+	return _record("relic", [id])
+
 func choose_boss_reward(choice: String) -> Dictionary:
 	if state.phase != "boss_reward":
 		return _fail("No passage reward is open.")
 	if state.offers.has("boss") and _boss_pick(choice) == "":
 		return _fail("Choose a boss relic first")
+	if not state.offers.has("boss") and state.offers.has("cards"):
+		# The boss's rare cards come after its relic and before the passage reward. "card:" alone takes none.
+		if not choice.begins_with("card:"):
+			return _fail("Choose a card or leave them first.")
+		var picked := choice.trim_prefix("card:")
+		if picked != "" and picked not in state.offers.cards:
+			return _fail("Card is not in this reward.")
+		if picked != "":
+			state.deck.append(picked)
+		state.offers.erase("cards")
+		return _record("boss_reward", [choice])
 	if choice == "cache" or (choice == "heal" and state.offers.heal > 0) \
 			or (choice == "bargain" and state.offers.has("bargain")) or _boss_pick(choice) != "":
 		state.erase("relicNotes")
@@ -957,7 +1150,7 @@ func choose_reward(card_id: String) -> Dictionary:
 	if card_id != "skip" and not state["offers"]["cards"].has(card_id):
 		return _fail("Card is not in this reward.")
 	if card_id != "skip":
-		state["deck"].append(card_id)
+		state["deck"].append({"card": card_id, "upgraded": true} if card_id in state.offers.get("upgraded", []) else card_id)
 		if state.version >= ECONOMY_VERSION:
 			state.offers.cards.clear()
 			return _record("reward", [card_id])
@@ -1128,6 +1321,15 @@ func shop_action(action: String, index: int = -1) -> Dictionary:
 			state["gold"] -= offer["price"]
 			state["potions"][slot] = offer["id"]
 			offers[index] = null
+		"buy_relic" when state.offers.has("relics"):
+			var wares: Array = state.offers.relics
+			if index < 0 or index >= wares.size() or wares[index] == null or state.relics.has(wares[index].id):
+				return _fail("Relic is unavailable.")
+			if state.gold < wares[index].price:
+				return _fail("Not enough gold.")
+			state.gold -= wares[index].price
+			_gain_relic(wares[index].id)
+			wares[index] = null
 		"buy_relic":
 			var offer: Variant = state.offers.get("relic")
 			if offer == null or state.relics.has(offer.id):

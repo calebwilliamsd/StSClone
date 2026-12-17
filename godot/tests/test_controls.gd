@@ -121,6 +121,9 @@ func _rebinding(path: String) -> void:
 func _controller(path: String) -> void:
 	var save_path := "user://test-controls-%d.dat" % Time.get_ticks_usec()
 	var screen = ActScene.instantiate()
+	# The opening hand below belongs to the eight-room acts of version 141.
+	screen.run_version = 141
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	screen.settings_path = path
@@ -142,6 +145,8 @@ func _controller(path: String) -> void:
 	var focused := root.gui_get_focus_owner()
 	_check(focused != null and focused in screen.route_tiles.values(), "The d-pad must put focus on a route room.")
 	var first: String = screen.run.legal_rooms()[0]
+	# The opening gift would come first. test_long_climb_screen.gd covers it.
+	screen.run.state.erase("gifts")
 	screen._enter_room(first)
 	await process_frame
 	var battle = screen.battle

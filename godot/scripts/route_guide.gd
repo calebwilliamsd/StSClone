@@ -10,11 +10,11 @@ const NAMES := {
 }
 const NOTES := {
 	"fight": "A fight. Win gold and a choice of cards.",
-	"elite": "A harder fight. Win more gold, a choice of cards and a relic.",
+	"elite": "A harder fight. Win more gold, better cards and a relic of your choice.",
 	"rest": "Recover HP or upgrade a card.",
 	"shop": "Spend gold on cards, potions and relics, or remove a card.",
 	"event": "A choice with a price and a reward.",
-	"treasure": "A sealed strongbox. No fight.",
+	"treasure": "A sealed strongbox with relics to choose from. No fight.",
 	"boss": "The fight that ends this act."
 }
 

@@ -30,7 +30,7 @@ func _check(label: String, ok: bool) -> void:
 # Enters the first reachable room of a kind with controlled HP, gold and relics.
 func _enter(kind: String, relics: Array, hp := 30, difficulty := 0) -> RefCounted:
 	for seed in range(32):
-		var run := Run.new(seed, [], 3, difficulty)
+		var run := Run.new(seed, [], 3, difficulty, Characters.BOSS_RELICS_VERSION)
 		run.state.hp = hp
 		run.state.gold = 100
 		run.state.relics = relics.duplicate()

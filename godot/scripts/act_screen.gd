@@ -69,6 +69,10 @@ var ledger: Dictionary
 var run_recovered := false
 var ledger_recovered := false
 var attempt_id := ""
+# Set by tests that need the same run every time.
+static var fixed_seed := ""
+# The campaign version new runs use. Tests of older acts set an earlier one.
+var run_version: int = ActRun.VERSION
 var new_run_button: Button
 var lab_button: Button
 var history_dialog: AcceptDialog
@@ -99,6 +103,9 @@ var tutorial_hint_enabled := DisplayServer.get_name() != "headless"
 var tutorial_hint: ConfirmationDialog
 # The room the pointer or the keys last rested on, so a hover sounds once.
 var hover_heard := ""
+# The room chosen while the run's opening gift is still open. The gift comes first, then the room.
+var gift_room := ""
+var gift_taken := false
 # Set by the title screen: "new" clears the saved run before starting.
 static var launch := ""
 
@@ -428,7 +435,7 @@ func _build_dialogs() -> void:
 func _place_detail() -> void:
 	if run == null or detail == null:
 		return
-	var on_route: bool = run.state.phase == "route"
+	var on_route := _on_route()
 	var low := size.y - BAR_HEIGHT
 	relic_row.size = Vector2(size.x - DETAIL_WIDTH - 50.0, 0)
 	if on_route:
@@ -470,6 +477,10 @@ func _place_detail() -> void:
 	detail.size = Vector2(wide, tall)
 	detail.position = Vector2((size.x - wide) * 0.5, top + (size.y - 17.0 - top - tall) * 0.4)
 
+# The route shows unless a room, or the gift before the first room, is open.
+func _on_route() -> bool:
+	return run.state.phase == "route" and gift_room.is_empty()
+
 func _room_picture() -> Texture2D:
 	var act: int = clampi(run.state.act, 0, 2)
 	match run.state.phase:
@@ -479,12 +490,14 @@ func _room_picture() -> Texture2D:
 			return _room_art("event%d" % (hash(str(run.state.offers.get("title", act))) % 10))
 		"trial_gate":
 			return _room_art("trial")
-		"room_done":
+		"room_done", "route":
 			return _room_art("act_break")
 	return _room_art(run.state.phase)
 
 # Every run gets its own seed unless the player types one, so no two climbs are alike.
 static func random_seed() -> String:
+	if not fixed_seed.is_empty():
+		return fixed_seed
 	return str(randi_range(1, 999999999))
 
 func _new_run() -> void:
@@ -502,9 +515,11 @@ func _new_run() -> void:
 	var difficulty: int = mini(oath_picker.selected, ledger.highest_oath)
 	oath_picker.select(difficulty)
 	var character: String = Characters.IDS[character_picker.selected]
-	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty, ActRun.VERSION, character)
+	run = ActRun.new(int(seed_text), [], Campaign.ACTS.size(), difficulty, run_version, character)
 	cards = GameContent.cards(run.state.version)
 	attempt_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	gift_room = ""
+	gift_taken = false
 	room_message.text = ""
 	_render()
 	_offer_tutorial()
@@ -645,7 +660,7 @@ func _render() -> void:
 		relic_row.add_child(relic_mark)
 	var can_reset: bool = (state.act == 0 and state.visited.is_empty()) or state.result != null
 	character_picker.tooltip_text = Characters.profile(Characters.IDS[character_picker.selected]).description
-	setup.visible = can_reset
+	setup.visible = can_reset and gift_room.is_empty()
 	for face in face_buttons:
 		face.queue_redraw()
 	seed_input.editable = can_reset
@@ -654,8 +669,8 @@ func _render() -> void:
 		seed_input.text = random_seed()
 	oath_picker.disabled = not can_reset
 	_update_oath_note()
-	new_run_button.visible = can_reset
-	lab_button.visible = can_reset
+	new_run_button.visible = setup.visible
+	lab_button.visible = setup.visible
 	_render_route()
 	_render_room()
 	_place_detail()
@@ -670,7 +685,7 @@ func _render_route() -> void:
 			names[room.id] = words + ("  ✓" if room.id in run.state.visited else "")
 	route_board.show_run(run, names, _enter_room, _button)
 	route_tiles = route_board.tiles
-	var on_route: bool = run.state.phase == "route"
+	var on_route := _on_route()
 	veil.visible = not on_route
 	picture.visible = not on_route
 	picture.texture = null if on_route else _room_picture()
@@ -678,7 +693,7 @@ func _render_route() -> void:
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on_route else HORIZONTAL_ALIGNMENT_CENTER
 	oath_note.visible = on_route or run.state.result != null
 	_place_detail()
-	route_guide.visible = run.state.phase == "route"
+	route_guide.visible = on_route
 	room_actions.get_parent().visible = not route_guide.visible
 	_preview_room("")
 
@@ -693,6 +708,14 @@ func _hover_sound(room_id: String) -> void:
 	Audio.ui("map_hover")
 
 func _enter_room(room_id: String) -> void:
+	if run.state.has("gifts") and room_id in run.legal_rooms():
+		# The first room waits while the gift at the gate is chosen.
+		gift_room = room_id
+		Audio.ui("map_select")
+		_render()
+		return
+	gift_room = ""
+	gift_taken = false
 	var result: Dictionary = run.enter(room_id)
 	if not result.ok:
 		room_message.text = result.reason
@@ -793,8 +816,9 @@ func _dress(button: Button, value: String, art: Callable) -> void:
 	words.offset_bottom = -10
 	var faded := Color(1, 1, 1, 0.45) if button.disabled else Color.WHITE
 	var tall := 24.0
-	# A merchant has many things to sell, so they stand two to a line.
-	var wide := 500.0 if run.state.phase == "shop" and size.x >= 1150.0 else 620.0
+	# A merchant has many things to sell and an elite leaves two relics, so they stand two to a line.
+	var paired: bool = run.state.phase == "shop" or (run.state.phase == "reward" and run.state.offers.has("relics"))
+	var wide := 500.0 if paired and size.x >= 1150.0 else 620.0
 	for index in range(value.get_slice_count("\n")):
 		var line := Style.label(value.get_slice("\n", index), "title" if index == 0 else "body", 20 if index == 0 else 16,
 			Color("#fff3d8") if index == 0 else Color("#d9cdb6"), 5)
@@ -870,6 +894,39 @@ func _potion_art(id: String) -> Callable:
 func _relic_action(verb: String, id: String, choice: String) -> void:
 	_action("%s %s\n%s" % [verb, relics[id].name, relics[id].description],
 		func(): _choose(run.choose_boss_reward.bind(choice)), "", true, _relic_art(id))
+
+func _choose_gift(id: String) -> void:
+	gift_taken = true
+	_choose(run.choose_gift.bind(id))
+	# A gift that changed cards at random says which before the climb starts.
+	if run.state.get("relicNotes", []).is_empty():
+		_enter_room(gift_room)
+
+func _render_gift() -> void:
+	if gift_taken:
+		phase_heading.text = "The gift is yours"
+		room_description.text = ""
+		_action("Begin the climb", func(): _enter_room(gift_room), "", true, Callable(), true)
+		return
+	phase_heading.text = "A gift at the gate"
+	room_description.text = "The old toll keeper offers every climber one thing. Choose well: it stays with you for the whole run."
+	for gift in run.state.gifts:
+		var art := Callable()
+		if gift.has("relic"):
+			art = _relic_art(str(gift.relic))
+		elif gift.has("gold"):
+			art = func(canvas, center): Icons.coin(canvas, center, 46)
+		elif gift.has("max_hp"):
+			art = func(canvas, center): Icons.heart(canvas, center, 50)
+		elif gift.has("potions"):
+			art = _potion_art("spiteDraught")
+		else:
+			art = func(canvas, center): Icons.deck(canvas, center, 58, Color("#5a3a2a"))
+		var tooltip: String = _describe_card(gift.card, gift.get("upgraded", false)) if gift.has("card") else ""
+		var words: String = gift.detail
+		if gift.has("card") and cards[gift.card].type != "curse":
+			words += " " + _card_words(gift.card, gift.get("upgraded", false))
+		_action("%s\n%s" % [gift.label, words], _choose_gift.bind(str(gift.id)), tooltip, true, art)
 
 func _choose(callback: Callable) -> void:
 	var before := _sound_state()
@@ -1282,6 +1339,8 @@ func _name_list(names: Array) -> String:
 func _event_note_text(note: Dictionary) -> String:
 	if note.kind == "transform":
 		return "%s became %s" % note.names
+	if note.kind != "upgrade":
+		return _note_text(note).capitalize().left(1) + _note_text(note).substr(1)
 	return "Upgraded " + _name_list(note.names)
 
 func _note_text(note: Dictionary) -> String:
@@ -1304,6 +1363,8 @@ func _render_room() -> void:
 	var offers: Dictionary = state.offers
 	var region := Campaign.act(state.act)
 	match state.phase:
+		"route" when not gift_room.is_empty():
+			_render_gift()
 		"route":
 			phase_heading.text = "Choose your route"
 			var boss: String = run.boss_name()
@@ -1322,7 +1383,10 @@ func _render_room() -> void:
 			if not offers.cards.is_empty():
 				room_description.text += " You may add one card."
 			for id in offers.cards:
-				_card_offer(id, false, func(): _choose(run.choose_reward.bind(id)))
+				_card_offer(id, id in offers.get("upgraded", []), func(): _choose(run.choose_reward.bind(id)))
+			if not offers.get("relics", []).is_empty():
+				room_description.text += "\nThe fallen guarded %s relics. Take one." % _count_word(offers.relics.size())
+				_relic_picks(offers.relics)
 			var potion_id: Variant = offers.get("potion")
 			if potion_id != null:
 				var potion: Dictionary = potions[potion_id]
@@ -1332,6 +1396,8 @@ func _render_room() -> void:
 				if not has_space:
 					_action("Free a potion slot", _show_potions)
 			var continue_label := "Return to route" if state.version >= ActRun.ECONOMY_VERSION else "Skip card"
+			if not offers.get("relics", []).is_empty():
+				continue_label = "Leave the relics and return to route"
 			_action(continue_label, func(): _choose(run.choose_reward.bind("skip")), "", true, Callable(), true)
 		"rest":
 			phase_heading.text = region.rest
@@ -1419,7 +1485,7 @@ func _render_room() -> void:
 				if offer != null:
 					var card: Dictionary = cards[offer.id]
 					var tag := _card_offer(offer.id, false, func(): _choose(run.shop_action.bind("buy_card", index)),
-						"", "%d gold" % offer.price, can_trade and state.gold >= offer.price)
+						"", "Half price · %d gold" % offer.price if offer.get("sale", false) else "%d gold" % offer.price, can_trade and state.gold >= offer.price)
 					_short_of_gold(tag, offer.price)
 					tag.accessibility_name = "%s, %d gold. %s" % [card.name, offer.price, _describe_card(offer.id)]
 			for index in range(offers.potions.size()):
@@ -1429,12 +1495,16 @@ func _render_room() -> void:
 						func(): _choose(run.shop_action.bind("buy_potion", index)), "" if null in state.potions else "Your potion belt is full.",
 						can_trade and state.gold >= offer.price and null in state.potions, _potion_art(offer.id))
 					_short_of_gold(bottle, offer.price)
-			var relic_offer: Variant = offers.get("relic")
-			if relic_offer != null:
-				var relic: Dictionary = relics[relic_offer.id]
-				var relic_button := _action("%s  ·  %d gold\n%s" % [relic.name, relic_offer.price, relic.description],
-					func(): _choose(run.shop_action.bind("buy_relic")), "", can_trade and state.gold >= relic_offer.price, _relic_art(relic_offer.id))
-				_short_of_gold(relic_button, relic_offer.price)
+			var wares: Array = offers.get("relics", [offers.get("relic")])
+			for index in range(wares.size()):
+				var ware: Variant = wares[index]
+				if ware == null:
+					continue
+				var relic: Dictionary = relics[ware.id]
+				var relic_button := _action("%s  ·  %d gold\n%s" % [relic.name, ware.price, relic.description],
+					func(): _choose(run.shop_action.bind("buy_relic", index if offers.has("relics") else -1)), "",
+					can_trade and state.gold >= ware.price, _relic_art(ware.id))
+				_short_of_gold(relic_button, ware.price)
 			if not offers.removable_indices.is_empty():
 				var remover := _action("Remove a card  ·  %d gold\nTake one card out of your deck for good." % offers.remove_cost, _show_removal,
 					"", can_trade and state.gold >= offers.remove_cost, func(canvas, center): Icons.deck(canvas, center, 58, Color("#5a3a2a")))
@@ -1442,6 +1512,12 @@ func _render_room() -> void:
 			_action("Leave merchant", func(): _choose(run.shop_action.bind("leave")), "", true, Callable(), true)
 		"treasure":
 			phase_heading.text = "A sealed strongbox"
+			if not offers.get("relics", []).is_empty():
+				room_description.text = "The lock gives, but only one thing can leave the box."
+				_relic_picks(offers.relics)
+				_action("Take %d gold instead" % offers.gold_if_no_relic, func(): _choose(run.claim_treasure), "", true,
+					func(canvas, center): Icons.coin(canvas, center, 46))
+				return
 			if offers.relic != null:
 				var relic: Dictionary = relics[offers.relic]
 				room_description.text = "%s\n%s" % [relic.name, relic.description]
@@ -1459,12 +1535,19 @@ func _render_room() -> void:
 			room_description.text = "%s falls. Take one boss relic. Each one changes a rule of the fight and grows stronger for the rest of the run." % run.boss_name()
 			for index in offers.boss.size():
 				_relic_action("Take", offers.boss[index], "boss%d" % index)
+		"boss_reward" when offers.has("cards"):
+			phase_heading.text = "What the fallen knew"
+			room_description.text = "Add one of these rare cards to your deck."
+			for id in offers.cards:
+				_card_offer(id, false, func(): _choose(run.choose_boss_reward.bind("card:" + id)))
+			_action("Take none", func(): _choose(run.choose_boss_reward.bind("card:")), "", true, Callable(), true)
 		"boss_reward":
 			phase_heading.text = "The passage opens"
 			room_description.text = "%s falls. You found 35 gold. Choose one reward before crossing." % run.boss_name()
 			if state.version >= Characters.ACT_HEAL_VERSION:
 				# The hero is already back to full HP, so the passage offers no heal.
-				room_description.text = "%s falls. You recover to full HP and find 35 gold. Choose one reward before crossing." % run.boss_name()
+				room_description.text = "%s falls. You recover to full HP and find %d gold. Choose one reward before crossing." % [
+					run.boss_name(), ActRun.LongClimb.BOSS_GOLD if run.long_climb() else 35]
 			else:
 				_action("Recover %d HP" % offers.heal, func(): _choose(run.choose_boss_reward.bind("heal")),
 					"", offers.heal > 0, func(canvas, center): Icons.heart(canvas, center, 50))
@@ -1503,10 +1586,19 @@ func _render_room() -> void:
 	if state.result != null:
 		_action("Return to title", quit_to_title, "", true, Callable(), true)
 	# A gain belongs to the room that paid it, so it is gone once the route shows.
-	if state.result == null and state.phase != "route":
+	if state.result == null and not _on_route():
 		for note in state.get("relicNotes", []):
 			room_description.text += "\n%s." % _event_note_text(note) if note.has("event") \
 				else "\n%s: %s." % [relics[note.id].name, _note_text(note)]
+
+# Relics to choose between, each with its full text.
+func _relic_picks(offered: Array) -> void:
+	for id in offered:
+		_action("Take %s\n%s" % [relics[id].name, relics[id].description],
+			func(): _choose(run.choose_relic.bind(id)), "", true, _relic_art(id))
+
+static func _count_word(count: int) -> String:
+	return ["no", "one", "two", "three", "four"][clampi(count, 0, 4)]
 
 # The strongbox shows its relic large above the button that takes it.
 func _show_prize(paint: Callable) -> void:
@@ -1541,7 +1633,7 @@ func _handle_action(event: InputEvent) -> void:
 
 # The route keys move between open rooms, and the pick keys choose the room with that badge.
 func _steer_route(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or run == null or run.state.phase != "route" or is_instance_valid(battle) \
+	if not event.is_pressed() or event.is_echo() or run == null or not _on_route() or is_instance_valid(battle) \
 			or not map_layout.visible:
 		return
 	var owner := get_viewport().gui_get_focus_owner()

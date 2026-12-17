@@ -90,8 +90,11 @@ const ACT_HEAL_VERSION := 139
 const ENEMY_TRAITS_VERSION := 140
 # From version 141, beating an act's boss offers a choice of boss relics that grow over the run.
 const BOSS_RELICS_VERSION := 141
+# The long climb: acts of fifteen rooms and a boss, a gift before the first room, fights that do not repeat within
+# an act, a choice of relics, rare cards from bosses, bigger merchants, and enemies that toughen room by room.
+const LONG_CLIMB_VERSION := 142
 # The newest content version: new runs, the combat lab and the Library use it.
-const LATEST_VERSION := BOSS_RELICS_VERSION
+const LATEST_VERSION := LONG_CLIMB_VERSION
 # From the Wax and Burn rework on, the Starreader starts with 4 more maximum HP, since Burn gives up queued Block.
 const STAR_CHART_HP := 4
 # From the brood rework on, the Mothbinder starts with 6 less maximum HP, since its decks now grow stronger.

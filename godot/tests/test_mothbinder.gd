@@ -1083,6 +1083,9 @@ func _verify_rhythm_campaign(run: RefCounted, rules: RefCounted) -> void:
 func _exercise_screen() -> void:
 	var save_path := "user://test-mothbinder-%d.dat" % Time.get_ticks_usec()
 	var screen = ActScene.instantiate()
+	# The opening hand below belongs to the eight-room acts of version 141.
+	screen.run_version = 141
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	root.add_child(screen)
@@ -1100,6 +1103,7 @@ func _exercise_screen() -> void:
 		and shown["Silk Guard"].get_child_count() > 1 and shown["Silk Guard"].get_child(1).text == "×3"
 		and shown.has("Spin") and "Silk" in shown["Spin"].get_child(0).tooltip_text)
 	screen.browser.close()
+	screen.run.state.erase("gifts")
 	screen.route_tiles[screen.run.legal_rooms()[0]].pressed.emit()
 	await process_frame
 	var battle = screen.battle

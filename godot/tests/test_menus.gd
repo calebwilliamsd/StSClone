@@ -25,6 +25,7 @@ func _run() -> void:
 	title.queue_free()
 
 	var screen = ActScene.instantiate()
+	screen.get_script().fixed_seed = "42"
 	screen.save_path = save_path
 	screen.ledger_path = ""
 	root.add_child(screen)
@@ -34,6 +35,8 @@ func _run() -> void:
 	screen.new_run_button.pressed.emit()
 	await process_frame
 	var first: String = screen.run.legal_rooms()[0]
+	# The opening gift would come first. test_long_climb_screen.gd covers it.
+	screen.run.state.erase("gifts")
 	screen._enter_room(first)
 	await process_frame
 	_check(screen.battle != null, "Entering the first room should open a fight.")
