@@ -27,7 +27,7 @@ const Style = preload("res://scripts/slice/slice_style.gd")
 const Icons = preload("res://scripts/slice/slice_icons.gd")
 const OrbShader = preload("res://shaders/slice_orb.gdshader")
 const BAR_HEIGHT := 52.0
-const SIDE_WIDTH := 232.0
+const SIDE_WIDTH := 184.0
 const Campaign = preload("res://scripts/campaign.gd")
 const Characters = preload("res://scripts/characters.gd")
 const GUILD_RELIC_FEEDBACK := {
@@ -603,6 +603,9 @@ func _build_top_bar() -> void:
 	restart.pressed.connect(_start_fight)
 	lab_controls.add_child(restart)
 
+# The board piece (Bell, Crucible, Orrery or Chrysalis) is drawn at this scale in the side panel.
+const PIECE_SCALE := 0.66
+
 # Relics, then counters that only some characters or oaths use.
 func _build_side_panel() -> void:
 	relic_row = HFlowContainer.new()
@@ -653,6 +656,55 @@ func _build_side_panel() -> void:
 	event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(event_label)
+	_compact_side_panel(stack)
+
+# Keeps the side panel small: each board piece sits scaled down in a holder of
+# its scaled size (its tooltip and clicks still work), the counters use a
+# slightly smaller type, long button names are cut short with their tooltip
+# intact, and the panel shrinks back whenever a counter hides.
+func _compact_side_panel(stack: VBoxContainer) -> void:
+	stack.add_theme_constant_override("separation", 4)
+	for key in board_pieces:
+		var piece: Control = board_pieces[key]
+		var holder := Control.new()
+		holder.name = piece.name + "Holder"
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.custom_minimum_size = piece.custom_minimum_size * PIECE_SCALE
+		holder.visible = piece.visible
+		stack.add_child(holder)
+		stack.move_child(holder, piece.get_index())
+		piece.reparent(holder, false)
+		piece.scale = Vector2.ONE * PIECE_SCALE
+		# Pieces scale about their own centre, so centre each one in its holder.
+		var centre := func(): piece.position = (holder.size - piece.size) * 0.5
+		holder.resized.connect(centre)
+		piece.resized.connect(centre)
+		centre.call()
+		piece.visibility_changed.connect(func(): holder.visible = piece.visible)
+		if piece.tooltip_text.is_empty():
+			piece.tooltip_text = {"bell": bell_label.tooltip_text, "crucible": CRUCIBLE_HELP,
+				"orrery": ORRERY_HELP, "chrysalis": CHRYSALIS_HELP}.get(key, "")
+	for counter in [heat_label, follow_label, bell_label, crucible_label, chrysalis_label]:
+		counter.label_settings.font_size = mini(counter.label_settings.font_size, 17)
+	for counter in [omen_label, oath_label, orrery_label]:
+		counter.label_settings.font_size = mini(counter.label_settings.font_size, 15)
+	for button in [fuse_button, orrery_reach, orrery_reorder, orrery_eclipse]:
+		_fit_panel_button(button)
+	# The Chrysalis makes its Wrap and Hatch buttons on every render.
+	chrysalis_row.child_entered_tree.connect(func(node: Node):
+		if node is Button:
+			_fit_panel_button(node))
+	for row in [orrery_row, chrysalis_row]:
+		row.add_theme_constant_override("v_separation", 3)
+	hero_panel.minimum_size_changed.connect(hero_panel.reset_size, CONNECT_DEFERRED)
+
+# One button per row in the side panel; a long name is cut short and its tooltip explains it.
+func _fit_panel_button(button: Button) -> void:
+	button.clip_text = true
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.add_theme_font_size_override("font_size", 14)
+	button.custom_minimum_size = Vector2(SIDE_WIDTH - 40.0, 32)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _build_corners() -> void:
 	orb = Control.new()
